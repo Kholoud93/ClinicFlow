@@ -1,0 +1,276 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { z } from 'zod'
+import { PageHeader } from '../../../components/common/PageHeader.tsx'
+import { SearchInput } from '../../../components/common/SearchInput.tsx'
+import { DepartmentBadge } from '../../../components/shared/DepartmentBadge.tsx'
+import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
+import { EmptyState } from '../../../components/ui/EmptyState.tsx'
+import { Input } from '../../../components/ui/Input.tsx'
+import { Modal } from '../../../components/ui/Modal.tsx'
+import { Select } from '../../../components/ui/Select.tsx'
+import { Textarea } from '../../../components/ui/Textarea.tsx'
+import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
+import { useAssignPackage, usePackageSession, usePackages, usePatientPackages, usePatients, useSavePackage } from '../../../hooks/use-clinic.ts'
+import { getApiErrorMessage } from '../../../lib/api.ts'
+import { departments } from '../../../types/department.types.ts'
+import type { EnrollmentFormValues, PackageFormValues, SessionPackage } from '../../../types/package.types.ts'
+import { fieldError } from '../../../utils/forms.ts'
+import { formatDate, formatMoney } from '../../../utils/formatDate.ts'
+import { findName, fullName } from '../../../utils/people.ts'
+
+const packageSchema = z.object({
+  department: z.enum(departments),
+  name: z.string().trim().min(2, 'min'),
+  description: z.string(),
+  sessionCount: z.number().int().min(1, 'required'),
+  price: z.number().min(0, 'required'),
+  validityDays: z.number().int().min(1, 'required'),
+  active: z.boolean(),
+})
+
+const enrollmentSchema = z.object({
+  packageId: z.string().min(1, 'required'),
+  patientId: z.string().min(1, 'required'),
+  purchasedOn: z.string().min(1, 'required'),
+})
+
+function today() {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function PackageForm({ item, onDone }: { item?: SessionPackage; onDone: () => void }) {
+  const { t } = useTranslation()
+  const save = useSavePackage()
+  const form = useForm<PackageFormValues>({
+    resolver: zodResolver(packageSchema),
+    defaultValues: {
+      department: item?.department ?? 'therapy',
+      name: item?.name ?? '',
+      description: item?.description ?? '',
+      sessionCount: item?.sessionCount ?? 8,
+      price: item?.price ?? 0,
+      validityDays: item?.validityDays ?? 90,
+      active: item?.active ?? true,
+    },
+  })
+
+  return (
+    <form
+      className="grid gap-4 sm:grid-cols-2"
+      onSubmit={form.handleSubmit((values) => save.mutate({ values, id: item?.id }, {
+        onSuccess: () => { toast.success(t('packages.saved')); onDone() },
+        onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
+      }))}
+      noValidate
+    >
+      <Select label={t('departments.label')} options={departments.map((value) => ({ value, label: t(`departments.${value}`) }))} {...form.register('department')} />
+      <Input label={t('packages.sessions')} type="number" min={1} error={fieldError(t, form.formState.errors.sessionCount?.message)} {...form.register('sessionCount', { valueAsNumber: true })} />
+      <div className="sm:col-span-2">
+        <Input label={t('common.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
+      </div>
+      <Input label={t('common.price')} type="number" min={0} {...form.register('price', { valueAsNumber: true })} />
+      <Input label={t('packages.validity')} type="number" min={1} {...form.register('validityDays', { valueAsNumber: true })} />
+      <div className="sm:col-span-2">
+        <Textarea label={t('common.notes')} rows={2} {...form.register('description')} />
+      </div>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" {...form.register('active')} />
+        {t('common.active')}
+      </label>
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
+      </div>
+    </form>
+  )
+}
+
+function AssignForm({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation()
+  const packages = usePackages()
+  const patients = usePatients()
+  const save = useAssignPackage()
+  const available = (packages.data ?? []).filter((item) => item.active)
+  const form = useForm<EnrollmentFormValues>({
+    resolver: zodResolver(enrollmentSchema),
+    defaultValues: {
+      packageId: available[0]?.id ?? '',
+      patientId: patients.data?.[0]?.id ?? '',
+      purchasedOn: today(),
+    },
+  })
+
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={form.handleSubmit((values) => save.mutate(values, {
+        onSuccess: () => { toast.success(t('packages.assigned')); onDone() },
+        onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
+      }))}
+      noValidate
+    >
+      <Select label={t('packages.title')} options={available.map((item) => ({ value: item.id, label: item.name }))} error={fieldError(t, form.formState.errors.packageId?.message)} {...form.register('packageId')} />
+      <Select label={t('common.patient')} options={(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))} {...form.register('patientId')} />
+      <Input label={t('common.date')} type="date" {...form.register('purchasedOn')} />
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
+      </div>
+    </form>
+  )
+}
+
+export function PackagesPage() {
+  const { t, i18n } = useTranslation()
+  const packages = usePackages()
+  const enrollments = usePatientPackages()
+  const patients = usePatients()
+  const useSession = usePackageSession()
+  const [search, setSearch] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<SessionPackage | null>(null)
+  const [assigning, setAssigning] = useState(false)
+  const filtered = (packages.data ?? []).filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+
+  return (
+    <QueryState
+      isLoading={packages.isLoading || enrollments.isLoading || patients.isLoading}
+      isError={packages.isError || enrollments.isError}
+      onRetry={() => { void packages.refetch(); void enrollments.refetch() }}
+    >
+      <PageHeader
+        title={t('packages.title')}
+        description={t('packages.description')}
+        actions={(
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setAssigning(true)}>{t('packages.assign')}</Button>
+            <Button onClick={() => setCreating(true)}>{t('packages.add')}</Button>
+          </div>
+        )}
+      />
+      <div className="mb-4 max-w-md"><SearchInput label={t('packages.search')} value={search} onChange={setSearch} /></div>
+      {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('packages.empty')} /> : (
+        <>
+          <DataTable>
+            <THead>
+              <tr>
+                <Th>{t('common.name')}</Th>
+                <Th>{t('departments.label')}</Th>
+                <Th>{t('packages.sessions')}</Th>
+                <Th>{t('common.price')}</Th>
+                <Th>{t('packages.validity')}</Th>
+                <Th>{t('common.status')}</Th>
+                <Th>{t('common.actions')}</Th>
+              </tr>
+            </THead>
+            <tbody>
+              {filtered.map((item) => (
+                <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                  <Td className="font-medium">{item.name}</Td>
+                  <Td><DepartmentBadge department={item.department} /></Td>
+                  <Td>{item.sessionCount}</Td>
+                  <Td>{formatMoney(item.price, i18n.language)}</Td>
+                  <Td>{t('packages.days', { count: item.validityDays })}</Td>
+                  <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
+                  <Td><Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button></Td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+          <MobileCards>
+            {filtered.map((item) => (
+              <RecordCard key={item.id} title={item.name} meta={<span>{formatMoney(item.price, i18n.language)}</span>} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
+            ))}
+          </MobileCards>
+        </>
+      )}
+
+      <h2 className="mb-3 mt-8 text-base font-semibold">{t('packages.enrollments')}</h2>
+      {(enrollments.data ?? []).length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('packages.noEnrollments')} /> : (
+        <>
+        <DataTable>
+          <THead>
+            <tr>
+              <Th>{t('common.patient')}</Th>
+              <Th>{t('packages.title')}</Th>
+              <Th>{t('packages.remaining')}</Th>
+              <Th>{t('packages.expires')}</Th>
+              <Th>{t('common.status')}</Th>
+              <Th>{t('common.actions')}</Th>
+            </tr>
+          </THead>
+          <tbody>
+            {(enrollments.data ?? []).map((item) => {
+              const pack = (packages.data ?? []).find((entry) => entry.id === item.packageId)
+              const left = item.sessionsTotal - item.sessionsUsed
+              return (
+                <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                  <Td className="font-medium">{findName(patients.data, item.patientId)}</Td>
+                  <Td>{pack?.name ?? ''}</Td>
+                  <Td>{t('packages.usedOf', { used: item.sessionsUsed, total: item.sessionsTotal })}</Td>
+                  <Td>{formatDate(item.expiresOn, i18n.language)}</Td>
+                  <Td><StatusBadge status={item.status} /></Td>
+                  <Td>
+                    {item.status === 'active' && left > 0 ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={useSession.isPending}
+                        onClick={() => useSession.mutate(item.id, {
+                          onSuccess: () => toast.success(t('packages.sessionUsed')),
+                          onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
+                        })}
+                      >
+                        {t('packages.useSession')}
+                      </Button>
+                    ) : null}
+                  </Td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </DataTable>
+        <MobileCards>
+          {(enrollments.data ?? []).map((item) => {
+            const pack = (packages.data ?? []).find((entry) => entry.id === item.packageId)
+            const left = item.sessionsTotal - item.sessionsUsed
+            return (
+              <RecordCard
+                key={item.id}
+                title={findName(patients.data, item.patientId)}
+                meta={<p>{pack?.name} · {t('packages.usedOf', { used: item.sessionsUsed, total: item.sessionsTotal })}</p>}
+                action={item.status === 'active' && left > 0 ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={useSession.isPending}
+                    onClick={() => useSession.mutate(item.id, {
+                      onSuccess: () => toast.success(t('packages.sessionUsed')),
+                      onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
+                    })}
+                  >
+                    {t('packages.useSession')}
+                  </Button>
+                ) : <StatusBadge status={item.status} />}
+              />
+            )
+          })}
+        </MobileCards>
+        </>
+      )}
+
+      <Modal open={creating || Boolean(editing)} title={editing ? t('packages.edit') : t('packages.add')} onClose={() => { setCreating(false); setEditing(null) }}>
+        {creating || editing ? <PackageForm key={editing?.id ?? 'new'} item={editing ?? undefined} onDone={() => { setCreating(false); setEditing(null) }} /> : null}
+      </Modal>
+      <Modal open={assigning} title={t('packages.assign')} onClose={() => setAssigning(false)}>
+        {assigning ? <AssignForm onDone={() => setAssigning(false)} /> : null}
+      </Modal>
+    </QueryState>
+  )
+}

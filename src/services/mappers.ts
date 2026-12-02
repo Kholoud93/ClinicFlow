@@ -5,15 +5,19 @@ import type { Clinic } from '../types/clinic.types.ts'
 import type { Doctor } from '../types/doctor.types.ts'
 import { isDepartment, type Department } from '../types/department.types.ts'
 import type { Patient } from '../types/patient.types.ts'
+import type { PatientPackage, SessionPackage } from '../types/package.types.ts'
 import {
   emptyMentalStatus,
   emptyRisk,
+  emptySession,
   recordTypes,
   type MedicalRecord,
   type MentalStatus,
   type RecordType,
   type RiskAssessment,
+  type TherapySession,
 } from '../types/record.types.ts'
+import type { PlanStatus, TreatmentPlan } from '../types/treatment-plan.types.ts'
 import { emptyPrescriptionItem, type Prescription, type PrescriptionItem } from '../types/prescription.types.ts'
 import type { StaffMember, StaffRole, StaffStatus } from '../types/staff.types.ts'
 
@@ -133,6 +137,7 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
 export function mapRecord(raw: Record<string, unknown>): MedicalRecord {
   const mentalStatus = (raw.mentalStatus ?? {}) as Partial<MentalStatus>
   const risk = (raw.risk ?? {}) as Partial<RiskAssessment>
+  const session = (raw.session ?? {}) as Partial<TherapySession>
   const type = recordTypes.includes(raw.type as RecordType) ? (raw.type as RecordType) : 'general'
   return {
     id: String(raw.id),
@@ -146,12 +151,61 @@ export function mapRecord(raw: Record<string, unknown>): MedicalRecord {
     historyOfPresentIllness: String(raw.historyOfPresentIllness ?? ''),
     mentalStatus: { ...emptyMentalStatus(), ...mentalStatus },
     risk: { ...emptyRisk(), ...risk },
+    session: { ...emptySession(), ...session },
+    patientPackageId: raw.patientPackageId ? String(raw.patientPackageId) : null,
     diagnosisKey: '',
     diagnosis: String(raw.diagnosis ?? ''),
     diagnosisCode: String(raw.diagnosisCode ?? ''),
     notesKey: '',
     notes: String(raw.notes ?? ''),
     treatment: String(raw.treatment ?? ''),
+  }
+}
+
+export function mapTreatmentPlan(raw: Record<string, unknown>): TreatmentPlan {
+  const status = raw.status === 'paused' || raw.status === 'completed' ? raw.status : 'active'
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    patientId: String(raw.patientId),
+    doctorId: String(raw.doctorId),
+    focus: String(raw.focus ?? ''),
+    goals: Array.isArray(raw.goals) ? raw.goals.map(String) : [],
+    interventions: String(raw.interventions ?? ''),
+    frequency: String(raw.frequency ?? ''),
+    startDate: dateOnly(raw.startDate),
+    reviewDate: dateOnly(raw.reviewDate),
+    status: status as PlanStatus,
+    notes: String(raw.notes ?? ''),
+  }
+}
+
+export function mapPackage(raw: Record<string, unknown>): SessionPackage {
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    department: department(raw.department),
+    name: String(raw.name ?? ''),
+    description: String(raw.description ?? ''),
+    sessionCount: Number(raw.sessionCount ?? 0),
+    price: Number(raw.price ?? 0),
+    validityDays: Number(raw.validityDays ?? 0),
+    active: Boolean(raw.active ?? true),
+  }
+}
+
+export function mapPatientPackage(raw: Record<string, unknown>): PatientPackage {
+  const status = raw.status === 'completed' || raw.status === 'expired' || raw.status === 'cancelled' ? raw.status : 'active'
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    packageId: String(raw.packageId),
+    patientId: String(raw.patientId),
+    purchasedOn: dateOnly(raw.purchasedOn),
+    expiresOn: dateOnly(raw.expiresOn),
+    sessionsTotal: Number(raw.sessionsTotal ?? 0),
+    sessionsUsed: Number(raw.sessionsUsed ?? 0),
+    status,
   }
 }
 

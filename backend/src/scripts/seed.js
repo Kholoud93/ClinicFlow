@@ -13,8 +13,10 @@ import { Clinic } from '../modules/clinics/clinic.model.js'
 import { Doctor } from '../modules/doctors/doctor.model.js'
 import { Membership } from '../modules/memberships/membership.model.js'
 import { MedicalRecord } from '../modules/medical-records/medical-record.model.js'
+import { PatientPackage, SessionPackage } from '../modules/packages/package.model.js'
 import { Patient } from '../modules/patients/patient.model.js'
 import { Prescription } from '../modules/prescriptions/prescription.model.js'
+import { TreatmentPlan } from '../modules/treatment-plans/treatment-plan.model.js'
 import { Service } from '../modules/services/service.model.js'
 import { Specialty } from '../modules/specialties/specialty.model.js'
 import { User } from '../modules/users/user.model.js'
@@ -34,6 +36,9 @@ async function seed() {
     Appointment.deleteMany({}),
     MedicalRecord.deleteMany({}),
     Prescription.deleteMany({}),
+    TreatmentPlan.deleteMany({}),
+    SessionPackage.deleteMany({}),
+    PatientPackage.deleteMany({}),
   ])
 
   const password = await hashPassword('clinicflow')
@@ -159,7 +164,7 @@ async function seed() {
     service(familyTherapy, 'Family therapy session', 60, 900),
   ])
 
-  const [ahmed] = await Doctor.create([
+  const [ahmed, , mariam] = await Doctor.create([
     {
       clinicId: clinic._id,
       userId: psychiatristUser._id,
@@ -295,6 +300,63 @@ async function seed() {
     ],
     notes: 'Contact the clinic if side effects appear.',
     createdBy: psychiatristUser._id,
+  })
+
+  const cbtPackage = await SessionPackage.create({
+    clinicId: clinic._id,
+    department: DEPARTMENT.THERAPY,
+    name: 'CBT package — 8 sessions',
+    description: 'Eight weekly individual CBT sessions.',
+    sessionCount: 8,
+    price: 4000,
+    validityDays: 120,
+    active: true,
+  })
+
+  const aminaPackage = await PatientPackage.create({
+    clinicId: clinic._id,
+    packageId: cbtPackage._id,
+    patientId: amina._id,
+    purchasedOn: '2026-11-27',
+    expiresOn: '2027-03-27',
+    sessionsTotal: 8,
+    sessionsUsed: 1,
+    status: 'active',
+  })
+
+  await MedicalRecord.create({
+    clinicId: clinic._id,
+    patientId: amina._id,
+    doctorId: mariam._id,
+    type: 'therapy-session',
+    date: '2026-11-27',
+    reason: 'First CBT session after the psychiatry referral.',
+    session: {
+      modality: 'CBT',
+      interventions: 'Introduced activity scheduling and a thought record.',
+      response: 'Engaged and completed the in-session example.',
+      homework: 'One thought record each day.',
+    },
+    risk: { suicide: 'low', selfHarm: 'none', harmToOthers: 'none', notes: 'No plan or intent. Safety plan remains in place.' },
+    patientPackageId: aminaPackage._id,
+    diagnosis: 'Major depressive disorder, single episode, moderate',
+    diagnosisCode: 'F32.1',
+    notes: 'Session 1 of weekly CBT.',
+    treatment: 'Continue weekly CBT and review the plan after eight sessions.',
+  })
+
+  await TreatmentPlan.create({
+    clinicId: clinic._id,
+    patientId: amina._id,
+    doctorId: mariam._id,
+    focus: 'Moderate depressive episode. Medication stays with psychiatry; therapy is weekly CBT.',
+    goals: ['Return to a regular sleep pattern', 'Resume job applications', 'Reduce low mood through the week'],
+    interventions: 'Weekly individual CBT: activity scheduling, thought records, and behavioral experiments.',
+    frequency: 'Weekly',
+    startDate: '2026-11-27',
+    reviewDate: '2027-01-22',
+    status: 'active',
+    notes: 'Coordinate with psychiatry if mood drops or risk changes.',
   })
 
   const secondTherapy = await Specialty.create({

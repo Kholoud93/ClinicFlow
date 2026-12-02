@@ -8,7 +8,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useDoctors, useMyClinicianProfile, usePatients, usePrescriptions, useRecord } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, usePrescriptions, useRecord } from '../../../hooks/use-clinic.ts'
 import { mentalStatusFields, psychiatricRecordTypes } from '../../../types/record.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -43,7 +43,12 @@ export function RecordDetailsPage() {
   const prescriptions = usePrescriptions(current?.patientId)
   const [editing, setEditing] = useState(false)
   const [prescribing, setPrescribing] = useState(false)
+  const packages = usePackages()
+  const enrollments = usePatientPackages(current?.patientId)
   const psychiatric = current ? psychiatricRecordTypes.includes(current.type) : false
+  const therapy = current?.type === 'therapy-session'
+  const usedPackage = (enrollments.data ?? []).find((item) => item.id === current?.patientPackageId)
+  const usedPackageName = (packages.data ?? []).find((item) => item.id === usedPackage?.packageId)?.name
   const canPrescribe = me.data?.department === 'psychiatry'
   const linked = (prescriptions.data ?? []).filter((item) => item.recordId === recordId)
 
@@ -56,7 +61,7 @@ export function RecordDetailsPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge>{t(`records.types.${current.type}`)}</Badge>
-                {psychiatric ? <RiskBadge risk={current.risk} /> : null}
+                {psychiatric || therapy ? <RiskBadge risk={current.risk} /> : null}
               </div>
               <h1 className="mt-2 flex flex-wrap items-baseline gap-x-3 text-2xl font-semibold">
                 <span dir="auto">{contentText(t, current.diagnosisKey, current.diagnosis)}</span>
@@ -72,7 +77,7 @@ export function RecordDetailsPage() {
             </div>
           </div>
 
-          <Section title={t('records.chiefComplaint')}><Text value={contentText(t, current.reasonKey, current.reason)} /></Section>
+          <Section title={therapy ? t('records.sessionFocus') : t('records.chiefComplaint')}><Text value={contentText(t, current.reasonKey, current.reason)} /></Section>
           {current.type === 'psychiatric-assessment' ? (
             <Section title={t('records.historyOfPresentIllness')}><Text value={current.historyOfPresentIllness} /></Section>
           ) : null}
@@ -103,7 +108,50 @@ export function RecordDetailsPage() {
             </>
           ) : null}
 
-          <Section title={t('records.clinicalNotes')}><Text value={contentText(t, current.notesKey, current.notes)} /></Section>
+          {therapy ? (
+            <Section title={t('records.types.therapy-session')}>
+              <dl className="grid gap-3">
+                <div>
+                  <dt className="text-xs text-slate-500">{t('records.modality')}</dt>
+                  <dd dir="auto">{current.session.modality || '—'}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-500">{t('records.interventions')}</dt>
+                  <dd dir="auto" className="whitespace-pre-line">{current.session.interventions || '—'}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-500">{t('records.response')}</dt>
+                  <dd dir="auto" className="whitespace-pre-line">{current.session.response || '—'}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-500">{t('records.homework')}</dt>
+                  <dd dir="auto" className="whitespace-pre-line">{current.session.homework || '—'}</dd>
+                </div>
+                {usedPackage ? (
+                  <div>
+                    <dt className="text-xs text-slate-500">{t('records.sessionPackage')}</dt>
+                    <dd>{usedPackageName} · {t('packages.usedOf', { used: usedPackage.sessionsUsed, total: usedPackage.sessionsTotal })}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            </Section>
+          ) : null}
+
+          {therapy ? (
+            <Section title={t('records.riskAssessment')}>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {(['suicide', 'selfHarm', 'harmToOthers'] as const).map((key) => (
+                  <div key={key}>
+                    <p className="text-xs text-slate-500">{t(`records.riskTypes.${key}`)}</p>
+                    <div className="mt-1"><RiskBadge level={current.risk[key]} /></div>
+                  </div>
+                ))}
+              </div>
+              {current.risk.notes ? <p dir="auto" className="mt-3 whitespace-pre-line">{current.risk.notes}</p> : null}
+            </Section>
+          ) : null}
+
+          <Section title={therapy ? t('records.sessionNotes') : t('records.clinicalNotes')}><Text value={contentText(t, current.notesKey, current.notes)} /></Section>
           <Section title={t('records.plan')}><Text value={current.treatment} /></Section>
 
           {psychiatric ? (

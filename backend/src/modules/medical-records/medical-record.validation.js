@@ -12,6 +12,13 @@ const risk = z.object({
   notes: z.string().trim().max(2000).optional(),
 })
 
+const session = z.object({
+  modality: z.string().trim().max(120).optional(),
+  interventions: z.string().trim().max(5000).optional(),
+  response: z.string().trim().max(5000).optional(),
+  homework: z.string().trim().max(2000).optional(),
+})
+
 export const createRecordSchema = z.object({
   body: z.object({
     patientId: z.string().min(1),
@@ -23,6 +30,8 @@ export const createRecordSchema = z.object({
     historyOfPresentIllness: z.string().trim().max(5000).optional(),
     mentalStatus: mentalStatus.optional(),
     risk: risk.optional(),
+    session: session.optional(),
+    patientPackageId: z.string().min(1).optional(),
     diagnosis: z.string().trim().min(2).max(500),
     diagnosisCode: z.string().trim().max(40).optional(),
     notes: z.string().trim().max(5000).optional(),

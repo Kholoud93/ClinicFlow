@@ -4,7 +4,8 @@ import { Appointment } from '../appointments/appointment.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { DEPARTMENT } from '../../constants/roles.js'
-import { MedicalRecord, PSYCHIATRIC_RECORD_TYPES } from './medical-record.model.js'
+import { consumeEnrollment } from '../packages/package.service.js'
+import { MedicalRecord, PSYCHIATRIC_RECORD_TYPES, RECORD_TYPE } from './medical-record.model.js'
 
 async function assertLinks(clinicId, input) {
   const [patient, doctor] = await Promise.all([
@@ -15,6 +16,9 @@ async function assertLinks(clinicId, input) {
   if (!doctor) throw new ApiError(400, 'Doctor does not belong to this clinic')
   if (PSYCHIATRIC_RECORD_TYPES.includes(input.type) && doctor.department !== DEPARTMENT.PSYCHIATRY) {
     throw new ApiError(400, 'Psychiatric notes must be written by a psychiatry clinician')
+  }
+  if (input.type === RECORD_TYPE.THERAPY_SESSION && doctor.department !== DEPARTMENT.THERAPY) {
+    throw new ApiError(400, 'Therapy session notes must be written by a therapy clinician')
   }
 
   if (input.appointmentId) {
@@ -42,6 +46,8 @@ export async function createRecord(clinicId, input) {
     historyOfPresentIllness: input.historyOfPresentIllness || '',
     mentalStatus: input.mentalStatus || {},
     risk: input.risk || {},
+    session: input.session || {},
+    patientPackageId: input.type === RECORD_TYPE.THERAPY_SESSION ? input.patientPackageId || null : null,
     diagnosis: input.diagnosis,
     diagnosisCode: input.diagnosisCode || '',
     notes: input.notes || '',
@@ -50,6 +56,14 @@ export async function createRecord(clinicId, input) {
     heartRate: input.heartRate ?? null,
     temperature: input.temperature ?? null,
   })
+  if (input.type === RECORD_TYPE.THERAPY_SESSION && input.patientPackageId) {
+    try {
+      await consumeEnrollment(clinicId, input.patientPackageId, input.patientId, DEPARTMENT.THERAPY)
+    } catch (error) {
+      await MedicalRecord.deleteOne({ _id: record._id, clinicId })
+      throw error
+    }
+  }
   return record.toSafeObject()
 }
 
@@ -92,11 +106,12 @@ export async function updateRecord(clinicId, recordId, input) {
     type: input.type || record.type,
   }
   await assertLinks(clinicId, next)
-  const { mentalStatus, risk, ...rest } = input
+  const { mentalStatus, risk, session, ...rest } = input
+  delete rest.patientPackageId
   Object.assign(record, rest)
-  // Merge partial sub-documents instead of replacing them.
   if (mentalStatus) record.mentalStatus = { ...record.toSafeObject().mentalStatus, ...mentalStatus }
   if (risk) record.risk = { ...record.toSafeObject().risk, ...risk }
+  if (session) record.session = { ...record.toSafeObject().session, ...session }
   await record.save()
   return record.toSafeObject()
 }

@@ -3,6 +3,7 @@ import mongoose from 'mongoose'
 export const RECORD_TYPE = {
   PSYCHIATRIC_ASSESSMENT: 'psychiatric-assessment',
   PSYCHIATRIC_FOLLOW_UP: 'psychiatric-follow-up',
+  THERAPY_SESSION: 'therapy-session',
   GENERAL: 'general',
 }
 
@@ -10,7 +11,6 @@ export const PSYCHIATRIC_RECORD_TYPES = [RECORD_TYPE.PSYCHIATRIC_ASSESSMENT, REC
 
 export const RISK_LEVELS = ['none', 'low', 'moderate', 'high']
 
-// Mental status examination, the core of a psychiatric visit note.
 export const MENTAL_STATUS_FIELDS = [
   'appearance',
   'behavior',
@@ -27,6 +27,16 @@ export const MENTAL_STATUS_FIELDS = [
 
 const mentalStatusSchema = new mongoose.Schema(
   Object.fromEntries(MENTAL_STATUS_FIELDS.map((field) => [field, { type: String, default: '', trim: true }])),
+  { _id: false },
+)
+
+const sessionSchema = new mongoose.Schema(
+  {
+    modality: { type: String, default: '', trim: true },
+    interventions: { type: String, default: '', trim: true },
+    response: { type: String, default: '', trim: true },
+    homework: { type: String, default: '', trim: true },
+  },
   { _id: false },
 )
 
@@ -48,16 +58,15 @@ const medicalRecordSchema = new mongoose.Schema(
     appointmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Appointment', default: null },
     type: { type: String, enum: Object.values(RECORD_TYPE), default: RECORD_TYPE.GENERAL },
     date: { type: String, required: true },
-    // Chief complaint.
     reason: { type: String, default: '' },
     historyOfPresentIllness: { type: String, default: '' },
     mentalStatus: { type: mentalStatusSchema, default: () => ({}) },
     risk: { type: riskSchema, default: () => ({}) },
+    session: { type: sessionSchema, default: () => ({}) },
+    patientPackageId: { type: mongoose.Schema.Types.ObjectId, ref: 'PatientPackage', default: null },
     diagnosis: { type: String, required: true, trim: true },
-    // ICD-10 or DSM-5 code, free text.
     diagnosisCode: { type: String, default: '', trim: true },
     notes: { type: String, default: '' },
-    // Management plan.
     treatment: { type: String, default: '' },
     bloodPressure: { type: String, default: '' },
     heartRate: { type: Number, default: null },
@@ -80,6 +89,13 @@ medicalRecordSchema.methods.toSafeObject = function toSafeObject() {
     reason: this.reason,
     historyOfPresentIllness: this.historyOfPresentIllness,
     mentalStatus: Object.fromEntries(MENTAL_STATUS_FIELDS.map((field) => [field, this.mentalStatus?.[field] ?? ''])),
+    session: {
+      modality: this.session?.modality ?? '',
+      interventions: this.session?.interventions ?? '',
+      response: this.session?.response ?? '',
+      homework: this.session?.homework ?? '',
+    },
+    patientPackageId: this.patientPackageId ? this.patientPackageId.toString() : null,
     risk: {
       suicide: this.risk?.suicide ?? 'none',
       selfHarm: this.risk?.selfHarm ?? 'none',

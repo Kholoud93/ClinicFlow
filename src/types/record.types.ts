@@ -1,5 +1,4 @@
-// "general" is kept for notes written before the psychiatric note types existed.
-export const recordTypes = ['psychiatric-assessment', 'psychiatric-follow-up', 'general'] as const
+export const recordTypes = ['psychiatric-assessment', 'psychiatric-follow-up', 'therapy-session', 'general'] as const
 export type RecordType = (typeof recordTypes)[number]
 
 export const psychiatricRecordTypes: RecordType[] = ['psychiatric-assessment', 'psychiatric-follow-up']
@@ -7,7 +6,6 @@ export const psychiatricRecordTypes: RecordType[] = ['psychiatric-assessment', '
 export const riskLevels = ['none', 'low', 'moderate', 'high'] as const
 export type RiskLevel = (typeof riskLevels)[number]
 
-// Mental status examination fields, in the order clinicians usually write them.
 export const mentalStatusFields = [
   'appearance',
   'behavior',
@@ -31,6 +29,13 @@ export type RiskAssessment = {
   notes: string
 }
 
+export type TherapySession = {
+  modality: string
+  interventions: string
+  response: string
+  homework: string
+}
+
 export type MedicalRecord = {
   id: string
   clinicId: string
@@ -43,6 +48,8 @@ export type MedicalRecord = {
   historyOfPresentIllness: string
   mentalStatus: MentalStatus
   risk: RiskAssessment
+  session: TherapySession
+  patientPackageId: string | null
   diagnosisKey: string
   diagnosis: string
   diagnosisCode: string
@@ -60,6 +67,8 @@ export type MedicalRecordFormValues = {
   historyOfPresentIllness: string
   mentalStatus: MentalStatus
   risk: RiskAssessment
+  session: TherapySession
+  patientPackageId: string
   diagnosis: string
   diagnosisCode: string
   notes: string
@@ -74,7 +83,10 @@ export function emptyRisk(): RiskAssessment {
   return { suicide: 'none', selfHarm: 'none', harmToOthers: 'none', notes: '' }
 }
 
-// The highest of the suicide, self-harm and harm-to-others levels.
+export function emptySession(): TherapySession {
+  return { modality: '', interventions: '', response: '', homework: '' }
+}
+
 export function highestRisk(risk: RiskAssessment): RiskLevel {
   return [risk.suicide, risk.selfHarm, risk.harmToOthers].reduce<RiskLevel>(
     (highest, level) => (riskLevels.indexOf(level) > riskLevels.indexOf(highest) ? level : highest),

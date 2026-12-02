@@ -8,7 +8,9 @@ import type { DoctorFormValues, WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
 import type { PatientFormValues } from '../types/patient.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
+import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import { psychiatricRecordTypes, type MedicalRecordFormValues } from '../types/record.types.ts'
+import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
 import type { StaffFormValues } from '../types/staff.types.ts'
 import { buildDashboard, buildReport } from './metrics.ts'
@@ -20,9 +22,12 @@ import {
   mapInvoice,
   mapPatient,
   mapPayment,
+  mapPackage,
+  mapPatientPackage,
   mapPrescription,
   mapRecord,
   mapService,
+  mapTreatmentPlan,
   mapSpecialty,
   mapStaff,
   toApiStaffRole,
@@ -276,6 +281,7 @@ export const clinicApi = {
 
   async saveRecord(values: MedicalRecordFormValues, id?: string) {
     const psychiatric = psychiatricRecordTypes.includes(values.type)
+    const therapy = values.type === 'therapy-session'
     const payload = {
       patientId: values.patientId,
       doctorId: values.doctorId,
@@ -283,7 +289,10 @@ export const clinicApi = {
       date: values.date,
       reason: values.reason,
       historyOfPresentIllness: psychiatric ? values.historyOfPresentIllness : '',
-      ...(psychiatric ? { mentalStatus: values.mentalStatus, risk: values.risk } : {}),
+      ...(psychiatric ? { mentalStatus: values.mentalStatus } : {}),
+      ...(psychiatric || therapy ? { risk: values.risk } : {}),
+      ...(therapy ? { session: values.session } : {}),
+      ...(therapy && !id && values.patientPackageId ? { patientPackageId: values.patientPackageId } : {}),
       diagnosis: values.diagnosis,
       diagnosisCode: values.diagnosisCode,
       notes: values.notes,
@@ -293,6 +302,71 @@ export const clinicApi = {
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/medical-records/${id}`, payload))
       : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/medical-records', payload))
     return mapRecord(raw)
+  },
+
+  async treatmentPlans(patientId?: string) {
+    return listResource('/treatment-plans', mapTreatmentPlan, { patientId })
+  },
+
+  async treatmentPlan(id: string) {
+    try {
+      const raw = unwrapData(await api.get<ApiEnvelope<Record<string, unknown>>>(`/treatment-plans/${id}`))
+      return mapTreatmentPlan(raw)
+    } catch {
+      return null
+    }
+  },
+
+  async saveTreatmentPlan(values: TreatmentPlanFormValues, id?: string) {
+    const payload = {
+      patientId: values.patientId,
+      focus: values.focus,
+      goals: values.goals.split('\n').map((goal) => goal.trim()).filter(Boolean),
+      interventions: values.interventions,
+      frequency: values.frequency,
+      startDate: values.startDate,
+      reviewDate: values.reviewDate,
+      status: values.status,
+      notes: values.notes,
+    }
+    const raw = id
+      ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/treatment-plans/${id}`, payload))
+      : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/treatment-plans', payload))
+    return mapTreatmentPlan(raw)
+  },
+
+  async packages() {
+    return listResource('/packages', mapPackage)
+  },
+
+  async savePackage(values: PackageFormValues, id?: string) {
+    const payload = {
+      department: values.department,
+      name: values.name,
+      description: values.description,
+      sessionCount: values.sessionCount,
+      price: values.price,
+      validityDays: values.validityDays,
+      active: values.active,
+    }
+    const raw = id
+      ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/packages/${id}`, payload))
+      : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/packages', payload))
+    return mapPackage(raw)
+  },
+
+  async patientPackages(patientId?: string) {
+    return listResource('/packages/enrollments', mapPatientPackage, { patientId })
+  },
+
+  async assignPackage(values: EnrollmentFormValues) {
+    const raw = unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/packages/enrollments', values))
+    return mapPatientPackage(raw)
+  },
+
+  async usePackageSession(id: string) {
+    const raw = unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/packages/enrollments/${id}/use`))
+    return mapPatientPackage(raw)
   },
 
   async prescriptions(patientId?: string) {

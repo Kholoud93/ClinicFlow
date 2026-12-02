@@ -1,0 +1,144 @@
+import { ApiError } from '../../utils/api-error.js'
+import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { Patient } from '../patients/patient.model.js'
+import { ENROLLMENT_STATUS, PatientPackage, SessionPackage } from './package.model.js'
+
+function todayIso() {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function addDays(iso, days) {
+  const [year, month, day] = iso.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+function refreshStatus(enrollment) {
+  if (enrollment.status === ENROLLMENT_STATUS.CANCELLED) return false
+  const today = todayIso()
+  let next = ENROLLMENT_STATUS.ACTIVE
+  if (enrollment.sessionsUsed >= enrollment.sessionsTotal) next = ENROLLMENT_STATUS.COMPLETED
+  else if (enrollment.expiresOn < today) next = ENROLLMENT_STATUS.EXPIRED
+  if (enrollment.status === next) return false
+  enrollment.status = next
+  return true
+}
+
+async function saveRefreshed(items) {
+  await Promise.all(items.filter(refreshStatus).map((item) => item.save()))
+}
+
+export async function createPackage(clinicId, input) {
+  const created = await SessionPackage.create({
+    clinicId,
+    department: input.department,
+    name: input.name,
+    description: input.description || '',
+    sessionCount: input.sessionCount,
+    price: input.price,
+    validityDays: input.validityDays,
+    active: input.active ?? true,
+  })
+  return created.toSafeObject()
+}
+
+export async function listPackages(clinicId, query) {
+  const { page, limit, skip } = parsePagination(query)
+  const filter = { clinicId }
+  if (query.department) filter.department = query.department
+  const [items, total] = await Promise.all([
+    SessionPackage.find(filter).sort({ name: 1 }).skip(skip).limit(limit),
+    SessionPackage.countDocuments(filter),
+  ])
+  return {
+    items: items.map((item) => item.toSafeObject()),
+    meta: buildMeta({ page, limit, total }),
+  }
+}
+
+export async function updatePackage(clinicId, packageId, input) {
+  const current = await SessionPackage.findOne({ _id: packageId, clinicId })
+  if (!current) throw new ApiError(404, 'Package not found')
+  Object.assign(current, input)
+  await current.save()
+  return current.toSafeObject()
+}
+
+export async function createEnrollment(clinicId, input) {
+  const [pack, patient] = await Promise.all([
+    SessionPackage.findOne({ _id: input.packageId, clinicId }),
+    Patient.findOne({ _id: input.patientId, clinicId }),
+  ])
+  if (!pack || !pack.active) throw new ApiError(400, 'Package is not available')
+  if (!patient) throw new ApiError(400, 'Patient does not belong to this clinic')
+  const enrollment = await PatientPackage.create({
+    clinicId,
+    packageId: pack._id,
+    patientId: patient._id,
+    purchasedOn: input.purchasedOn,
+    expiresOn: addDays(input.purchasedOn, pack.validityDays),
+    sessionsTotal: pack.sessionCount,
+    sessionsUsed: 0,
+    status: ENROLLMENT_STATUS.ACTIVE,
+  })
+  refreshStatus(enrollment)
+  if (enrollment.isModified()) await enrollment.save()
+  return enrollment.toSafeObject()
+}
+
+export async function listEnrollments(clinicId, query) {
+  const { page, limit, skip } = parsePagination(query)
+  const filter = { clinicId }
+  if (query.patientId) filter.patientId = query.patientId
+  if (query.status) filter.status = query.status
+  const [items, total] = await Promise.all([
+    PatientPackage.find(filter).sort({ purchasedOn: -1 }).skip(skip).limit(limit),
+    PatientPackage.countDocuments(filter),
+  ])
+  await saveRefreshed(items)
+  return {
+    items: items.map((item) => item.toSafeObject()),
+    meta: buildMeta({ page, limit, total }),
+  }
+}
+
+export async function consumeEnrollment(clinicId, enrollmentId, patientId, department) {
+  const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId, patientId })
+  if (!enrollment) throw new ApiError(400, 'Package does not belong to this patient')
+  refreshStatus(enrollment)
+  if (enrollment.status !== ENROLLMENT_STATUS.ACTIVE) {
+    await enrollment.save()
+    throw new ApiError(400, 'This package has no sessions left')
+  }
+  if (department) {
+    const pack = await SessionPackage.findOne({ _id: enrollment.packageId, clinicId })
+    if (!pack || pack.department !== department) {
+      throw new ApiError(400, 'This package cannot be used for this session')
+    }
+  }
+  const updated = await PatientPackage.findOneAndUpdate(
+    {
+      _id: enrollment._id,
+      clinicId,
+      patientId,
+      status: ENROLLMENT_STATUS.ACTIVE,
+      expiresOn: { $gte: todayIso() },
+      $expr: { $lt: ['$sessionsUsed', '$sessionsTotal'] },
+    },
+    { $inc: { sessionsUsed: 1 } },
+    { new: true },
+  )
+  if (!updated) throw new ApiError(400, 'This package has no sessions left')
+  if (updated.sessionsUsed >= updated.sessionsTotal) {
+    updated.status = ENROLLMENT_STATUS.COMPLETED
+    await updated.save()
+  }
+  return updated.toSafeObject()
+}
+
+export async function useEnrollment(clinicId, enrollmentId) {
+  const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
+  if (!enrollment) throw new ApiError(404, 'Package assignment not found')
+  return consumeEnrollment(clinicId, enrollmentId, enrollment.patientId.toString())
+}

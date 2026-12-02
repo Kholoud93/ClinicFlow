@@ -11,6 +11,8 @@ const tones: Record<string, BadgeTone> = {
   trial: 'warning',
   past_due: 'danger',
   invited: 'info',
+  paused: 'warning',
+  expired: 'warning',
   'on-leave': 'warning',
   unpaid: 'warning',
   inactive: 'neutral',

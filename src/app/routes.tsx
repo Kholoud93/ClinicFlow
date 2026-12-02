@@ -13,7 +13,10 @@ import { DoctorDetailsPage } from '../features/doctors/pages/DoctorDetailsPage.t
 import { DoctorsPage } from '../features/doctors/pages/DoctorsPage.tsx'
 import { RecordDetailsPage } from '../features/medical-records/pages/RecordDetailsPage.tsx'
 import { RecordsPage } from '../features/medical-records/pages/RecordsPage.tsx'
+import { PackagesPage } from '../features/packages/pages/PackagesPage.tsx'
 import { PrescriptionDetailsPage } from '../features/prescriptions/pages/PrescriptionDetailsPage.tsx'
+import { TreatmentPlanDetailsPage } from '../features/treatment-plans/pages/TreatmentPlanDetailsPage.tsx'
+import { TreatmentPlansPage } from '../features/treatment-plans/pages/TreatmentPlansPage.tsx'
 import { PrescriptionsPage } from '../features/prescriptions/pages/PrescriptionsPage.tsx'
 import { NotFoundPage } from '../features/not-found/NotFoundPage.tsx'
 import { PatientDetailsPage } from '../features/patients/pages/PatientDetailsPage.tsx'
@@ -80,7 +83,10 @@ export function AppRoutes() {
           <Route path="staff" element={<StaffPage />} />
           <Route path="records" element={<RecordsPage />} />
           <Route path="records/:recordId" element={<RecordDetailsPage />} />
+          <Route path="treatment-plans" element={<TreatmentPlansPage />} />
+          <Route path="treatment-plans/:planId" element={<TreatmentPlanDetailsPage />} />
           <Route path="prescriptions" element={<PrescriptionsPage />} />
+          <Route path="packages" element={<PackagesPage />} />
           <Route path="prescriptions/:prescriptionId" element={<PrescriptionDetailsPage />} />
           <Route path="billing" element={<BillingPage />} />
           <Route path="billing/:invoiceId" element={<InvoiceDetailsPage />} />

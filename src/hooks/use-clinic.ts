@@ -11,8 +11,10 @@ import type { WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
 import type { PatientFormValues } from '../types/patient.types.ts'
 import type { PlatformClinicFormValues } from '../types/platform.types.ts'
+import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { MedicalRecordFormValues } from '../types/record.types.ts'
+import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { StaffFormValues } from '../types/staff.types.ts'
 
 function saved<T>(work: () => Promise<T>) {
@@ -133,6 +135,50 @@ export function useSaveRecord() {
     mutationFn: ({ values, id }: { values: MedicalRecordFormValues; id?: string }) =>
       saved(() => clinicApi.saveRecord(values, id)),
   })
+}
+
+export function useTreatmentPlans(patientId?: string) {
+  return useQuery({
+    queryKey: ['treatment-plans', patientId ?? 'all'],
+    queryFn: () => clinicApi.treatmentPlans(patientId),
+  })
+}
+
+export function useTreatmentPlan(id: string) {
+  return useQuery({ queryKey: ['treatment-plans', 'detail', id], queryFn: () => clinicApi.treatmentPlan(id) })
+}
+
+export function useSaveTreatmentPlan() {
+  return useMutation({
+    mutationFn: ({ values, id }: { values: TreatmentPlanFormValues; id?: string }) =>
+      saved(() => clinicApi.saveTreatmentPlan(values, id)),
+  })
+}
+
+export function usePackages() {
+  return useQuery({ queryKey: ['packages'], queryFn: () => clinicApi.packages() })
+}
+
+export function useSavePackage() {
+  return useMutation({
+    mutationFn: ({ values, id }: { values: PackageFormValues; id?: string }) => saved(() => clinicApi.savePackage(values, id)),
+  })
+}
+
+export function usePatientPackages(patientId?: string) {
+  return useQuery({
+    queryKey: ['patient-packages', patientId ?? 'all'],
+    queryFn: () => clinicApi.patientPackages(patientId),
+    enabled: patientId !== '',
+  })
+}
+
+export function useAssignPackage() {
+  return useMutation({ mutationFn: (values: EnrollmentFormValues) => saved(() => clinicApi.assignPackage(values)) })
+}
+
+export function usePackageSession() {
+  return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.usePackageSession(id)) })
 }
 
 export function usePrescriptions(patientId?: string) {

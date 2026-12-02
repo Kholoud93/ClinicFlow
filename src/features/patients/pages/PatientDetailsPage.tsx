@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
-import { useAppointments, useDoctors, usePatient, useRecords } from '../../../hooks/use-clinic.ts'
+import { useAppointments, useDoctors, usePackages, usePatient, usePatientPackages, useRecords, useTreatmentPlans } from '../../../hooks/use-clinic.ts'
 import { PatientDetails } from '../components/PatientDetails.tsx'
 
 export function PatientDetailsPage() {
@@ -12,8 +12,11 @@ export function PatientDetailsPage() {
   const appointments = useAppointments()
   const records = useRecords()
   const doctors = useDoctors()
-  const isLoading = patient.isLoading || appointments.isLoading || records.isLoading || doctors.isLoading
-  const isError = patient.isError || appointments.isError || records.isError || doctors.isError
+  const plans = useTreatmentPlans(patientId)
+  const enrollments = usePatientPackages(patientId)
+  const packages = usePackages()
+  const isLoading = patient.isLoading || appointments.isLoading || records.isLoading || doctors.isLoading || enrollments.isLoading || packages.isLoading
+  const isError = patient.isError || appointments.isError || records.isError || doctors.isError || enrollments.isError || packages.isError
 
   return (
     <QueryState
@@ -32,6 +35,9 @@ export function PatientDetailsPage() {
           appointments={appointments.data ?? []}
           records={records.data ?? []}
           doctors={doctors.data ?? []}
+          plans={plans.isSuccess ? plans.data.filter((item) => item.patientId === patientId) : undefined}
+          enrollments={(enrollments.data ?? []).filter((item) => item.patientId === patientId)}
+          packages={packages.data ?? []}
         />
       ) : (
         <EmptyState title={t('patients.notFound')} description={t('patients.notFoundDescription')} />

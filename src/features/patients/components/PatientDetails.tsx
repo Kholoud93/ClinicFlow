@@ -8,8 +8,10 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
+import type { PatientPackage, SessionPackage } from '../../../types/package.types.ts'
 import type { MedicalRecord } from '../../../types/record.types.ts'
 import type { Patient } from '../../../types/patient.types.ts'
+import type { TreatmentPlan } from '../../../types/treatment-plan.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatDateTime } from '../../../utils/formatDate.ts'
@@ -23,9 +25,12 @@ type PatientDetailsProps = {
   appointments: Appointment[]
   records: MedicalRecord[]
   doctors: Doctor[]
+  plans?: TreatmentPlan[]
+  enrollments: PatientPackage[]
+  packages: SessionPackage[]
 }
 
-export function PatientDetails({ patient, appointments, records, doctors }: PatientDetailsProps) {
+export function PatientDetails({ patient, appointments, records, doctors, plans, enrollments, packages }: PatientDetailsProps) {
   const { t, i18n } = useTranslation()
   const [editing, setEditing] = useState(false)
   const visits = appointments.filter((item) => item.patientId === patient.id)
@@ -80,6 +85,49 @@ export function PatientDetails({ patient, appointments, records, doctors }: Pati
                 </Link>
               </li>
             ))}
+          </ul>
+        )}
+      </section>
+      {plans ? (
+        <section className={cn(cardClass, 'p-5')}>
+          <h2 className="mb-3 text-base font-semibold">{t('treatmentPlans.title')}</h2>
+          {plans.length === 0 ? (
+            <p className="text-sm text-slate-500">{t('treatmentPlans.noneForPatient')}</p>
+          ) : (
+            <ul className="space-y-2">
+              {plans.map((plan) => (
+                <li key={plan.id}>
+                  <Link to={`/app/treatment-plans/${plan.id}`} className="flex items-center justify-between gap-3 rounded-xl px-2 py-2 hover:bg-slate-50 dark:hover:bg-slate-800">
+                    <span>
+                      <span dir="auto" className="block text-sm font-medium">{plan.focus}</span>
+                      <span className="block text-xs text-slate-500">{plan.frequency} · {formatDate(plan.reviewDate, i18n.language)}</span>
+                    </span>
+                    <StatusBadge status={plan.status} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+      <section className={cn(cardClass, 'p-5')}>
+        <h2 className="mb-3 text-base font-semibold">{t('packages.enrollments')}</h2>
+        {enrollments.length === 0 ? (
+          <p className="text-sm text-slate-500">{t('packages.noneForPatient')}</p>
+        ) : (
+          <ul className="space-y-2">
+            {enrollments.map((item) => {
+              const pack = packages.find((entry) => entry.id === item.packageId)
+              return (
+                <li key={item.id} className="flex items-center justify-between gap-3 rounded-xl px-2 py-2">
+                  <span>
+                    <span className="block text-sm font-medium">{pack?.name}</span>
+                    <span className="block text-xs text-slate-500">{t('packages.usedOf', { used: item.sessionsUsed, total: item.sessionsTotal })}</span>
+                  </span>
+                  <StatusBadge status={item.status} />
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>
