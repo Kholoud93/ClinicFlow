@@ -13,6 +13,7 @@ import { Membership } from '../src/modules/memberships/membership.model.js'
 import { Patient } from '../src/modules/patients/patient.model.js'
 import { Prescription } from '../src/modules/prescriptions/prescription.model.js'
 import { AuditLog } from '../src/modules/audit-logs/audit-log.model.js'
+import { MeasureRequest, MeasureResponse } from '../src/modules/measures/measure.model.js'
 import { MedicalRecord } from '../src/modules/medical-records/medical-record.model.js'
 import { Service } from '../src/modules/services/service.model.js'
 import { Specialty } from '../src/modules/specialties/specialty.model.js'
@@ -51,6 +52,8 @@ test.before(async () => {
     Prescription.deleteMany({}),
     AuditLog.deleteMany({}),
     Invoice.deleteMany({}),
+    MeasureResponse.deleteMany({}),
+    MeasureRequest.deleteMany({}),
   ])
   server = app.listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
@@ -1053,4 +1056,146 @@ test('sessions: recurring series, online visits, session invoices and reminders'
   })
   assert.equal(manualInvoice.status, 201)
   assert.match(manualInvoice.json.data.number, /^INV-2027-0001$/)
+})
+
+test('questionnaires: PHQ-9 and GAD-7 scoring, care team access, patient links and the safety item', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Measures Owner', email: 'measures-owner@example.com', phone: '+201000000950', password: 'password123' },
+  })
+  const owner = { token: register.json.data.token }
+  const clinic = await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: {
+      name: 'Measures Clinic',
+      slug: 'measures-clinic',
+      type: 'mental-health',
+      phone: '+201000000951',
+      email: 'measures@clinic.test',
+      address: 'Street 11',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })
+  owner.clinicId = clinic.json.data.clinic.id
+  const therapyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'CBT', department: 'therapy' } })).json.data.id
+
+  async function member(fullName, email, role) {
+    await request('/staff', {
+      method: 'POST',
+      ...owner,
+      body: { fullName, email, phone: '+201000000952', role, status: 'active', password: 'password123' },
+    })
+    if (role === 'therapist') {
+      const [firstName, lastName] = fullName.split(' ')
+      await request('/doctors', {
+        method: 'POST',
+        ...owner,
+        body: { firstName, lastName, specialtyId: therapyId, email, phone: '+201000000952', serviceIds: [] },
+      })
+    }
+    const login = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
+    const session = { token: login.json.data.token, clinicId: owner.clinicId }
+    if (role !== 'therapist') return session
+    return { ...session, doctorId: (await request('/doctors/me', session)).json.data.id }
+  }
+  const nada = await member('Nada Kamal', 'nada@measures.test', 'therapist')
+  const outsider = await member('Tarek Fouad', 'tarek@measures.test', 'therapist')
+  const desk = await member('Front Desk', 'desk@measures.test', 'receptionist')
+
+  const patientId = (await request('/patients', {
+    method: 'POST',
+    ...owner,
+    body: { firstName: 'Mona', lastName: 'Ali', phone: '+201000000953', dateOfBirth: '1992-03-03', gender: 'female' },
+  })).json.data.id
+  await Appointment.create({
+    clinicId: owner.clinicId,
+    patientId,
+    doctorId: nada.doctorId,
+    specialtyId: therapyId,
+    serviceId: new mongoose.Types.ObjectId(),
+    department: 'therapy',
+    date: '2026-12-05',
+    startTime: '10:00',
+    endTime: '10:50',
+    startAt: new Date('2026-12-05T10:00:00.000Z'),
+    endAt: new Date('2026-12-05T10:50:00.000Z'),
+    status: 'confirmed',
+    source: 'reception',
+    bookingReference: 'MEAS-0001',
+  })
+
+  // Scoring and severity bands.
+  const phq = await request('/measures', {
+    method: 'POST',
+    ...nada,
+    body: { patientId, measure: 'phq9', answers: [2, 2, 2, 1, 1, 2, 1, 1, 0], takenOn: '2026-12-05' },
+  })
+  assert.equal(phq.status, 201)
+  assert.equal(phq.json.data.score, 12)
+  assert.equal(phq.json.data.severity, 'moderate')
+  assert.equal(phq.json.data.source, 'clinician')
+  const gad = await request('/measures', {
+    method: 'POST',
+    ...nada,
+    body: { patientId, measure: 'gad7', answers: [3, 3, 3, 3, 3, 3, 3], takenOn: '2026-12-05' },
+  })
+  assert.equal(gad.json.data.score, 21)
+  assert.equal(gad.json.data.severity, 'severe')
+  const wrongLength = await request('/measures', {
+    method: 'POST',
+    ...nada,
+    body: { patientId, measure: 'gad7', answers: [1, 1, 1], takenOn: '2026-12-05' },
+  })
+  assert.equal(wrongLength.status, 400)
+
+  // Clinical data: the care team and owners read it; others don't.
+  assert.equal((await request(`/measures?patientId=${patientId}`, nada)).json.data.length, 2)
+  assert.equal((await request(`/measures?patientId=${patientId}`, owner)).json.data.length, 2)
+  assert.equal((await request(`/measures?patientId=${patientId}`, outsider)).json.data.length, 0)
+  assert.equal((await request(`/measures/${phq.json.data.id}`, outsider)).status, 404)
+  assert.equal((await request(`/measures?patientId=${patientId}`, desk)).status, 403)
+  assert.equal((await request('/measures', { method: 'POST', ...outsider, body: { patientId, measure: 'gad7', answers: [0, 0, 0, 0, 0, 0, 0], takenOn: '2026-12-05' } })).status, 404)
+  assert.ok(await AuditLog.findOne({ clinicId: owner.clinicId, action: 'measure.list', patientId }))
+
+  // A link the patient fills in at home, once.
+  const link = await request('/measures/requests', { method: 'POST', ...nada, body: { patientId, measures: ['phq9', 'gad7'] } })
+  assert.equal(link.status, 201)
+  const token = link.json.data.token
+  assert.ok(token.length >= 30)
+  assert.equal((await request(`/measures/requests?patientId=${patientId}`, nada)).json.data[0].token, undefined)
+
+  const publicView = await request(`/public/measures/${token}`)
+  assert.equal(publicView.status, 200)
+  assert.deepEqual(publicView.json.data.measures, ['phq9', 'gad7'])
+  assert.equal(publicView.json.data.status, 'open')
+  assert.equal(publicView.json.data.clinic.name, 'Measures Clinic')
+  assert.equal(publicView.json.data.patientId, undefined)
+
+  const missing = await request(`/public/measures/${token}`, { method: 'POST', body: { answers: { phq9: [0, 0, 0, 0, 0, 0, 0, 0, 0] } } })
+  assert.equal(missing.status, 400)
+
+  // A positive answer on item 9 raises the risk flag for the care team.
+  const submitted = await request(`/public/measures/${token}`, {
+    method: 'POST',
+    body: { answers: { phq9: [1, 1, 1, 1, 1, 1, 1, 1, 2], gad7: [1, 1, 1, 1, 1, 1, 1] } },
+  })
+  assert.equal(submitted.status, 201)
+  assert.equal(submitted.json.data.safetyConcern, true)
+  const patient = await request(`/patients/${patientId}`, nada)
+  assert.equal(patient.json.data.riskFlag.level, 'moderate')
+  assert.equal(patient.json.data.riskFlag.source, 'measure')
+  const fromPatient = (await request(`/measures?patientId=${patientId}&measure=phq9`, nada)).json.data.find((item) => item.source === 'patient')
+  assert.equal(fromPatient.score, 10)
+  assert.equal(fromPatient.safetyAnswer, 2)
+
+  assert.equal((await request(`/public/measures/${token}`, { method: 'POST', body: { answers: { phq9: [0, 0, 0, 0, 0, 0, 0, 0, 0], gad7: [0, 0, 0, 0, 0, 0, 0] } } })).status, 410)
+  assert.equal((await request(`/public/measures/${token}`)).json.data.status, 'completed')
+  assert.equal((await request('/public/measures/not-a-real-token-at-all-000000')).status, 404)
+
+  // Cancelled links stop working.
+  const second = await request('/measures/requests', { method: 'POST', ...nada, body: { patientId, measures: ['gad7'] } })
+  await request(`/measures/requests/${second.json.data.id}/cancel`, { method: 'POST', ...nada })
+  assert.equal((await request(`/public/measures/${second.json.data.token}`)).json.data.status, 'cancelled')
 })

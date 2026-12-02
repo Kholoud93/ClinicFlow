@@ -41,9 +41,11 @@ export function RiskFlagPanel({ patient, canEdit }: RiskFlagPanelProps) {
   const flagged = flag.level === 'moderate' || flag.level === 'high'
   const source = flag.source === 'note'
     ? t('patients.risk.fromNote', { date: formatDate(flag.sourceDate, i18n.language) })
-    : flag.source === 'manual'
-      ? t('patients.risk.setBy', { name: flag.updatedByName || t('patients.risk.aClinician'), date: formatDate(flag.sourceDate, i18n.language) })
-      : t('patients.risk.notAssessed')
+    : flag.source === 'measure'
+      ? t('patients.risk.fromMeasure', { date: formatDate(flag.sourceDate, i18n.language) })
+      : flag.source === 'manual'
+        ? t('patients.risk.setBy', { name: flag.updatedByName || t('patients.risk.aClinician'), date: formatDate(flag.sourceDate, i18n.language) })
+        : t('patients.risk.notAssessed')
 
   function submit() {
     save.mutate(

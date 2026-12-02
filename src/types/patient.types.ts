@@ -28,7 +28,7 @@ export type PatientConsent = {
 
 export type RiskFlag = {
   level: RiskFlagLevel
-  source: '' | 'note' | 'manual'
+  source: '' | 'note' | 'manual' | 'measure'
   sourceDate: string
   updatedAt: string | null
   /** Only sent to clinical staff. */

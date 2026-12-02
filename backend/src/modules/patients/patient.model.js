@@ -31,7 +31,7 @@ const riskFlagSchema = new mongoose.Schema(
   {
     level: { type: String, enum: RISK_FLAG_LEVELS, default: 'none' },
     note: { type: String, default: '', trim: true },
-    source: { type: String, enum: ['', 'note', 'manual'], default: '' },
+    source: { type: String, enum: ['', 'note', 'manual', 'measure'], default: '' },
     sourceRecordId: { type: mongoose.Schema.Types.ObjectId, ref: 'MedicalRecord', default: null },
     sourceDate: { type: String, default: '' },
     updatedAt: { type: Date, default: null },

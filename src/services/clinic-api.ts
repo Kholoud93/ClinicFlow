@@ -10,6 +10,7 @@ import type { ConsentType, PatientFormValues, RiskFlagLevel } from '../types/pat
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
+import type { MeasureFormValues, MeasureId, PublicMeasureRequest } from '../types/measure.types.ts'
 import { psychiatricRecordTypes, type MedicalRecordFormValues } from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
@@ -31,6 +32,8 @@ import {
   mapService,
   mapTreatmentPlan,
   mapUnbilledSession,
+  mapMeasureRequest,
+  mapMeasureResponse,
   mapSpecialty,
   mapStaff,
   toApiStaffRole,
@@ -497,6 +500,32 @@ export const clinicApi = {
     return listResource('/payments', mapPayment)
   },
 
+  async measures(patientId: string) {
+    return unwrapList(await api.get<ApiEnvelope<Record<string, unknown>[]>>('/measures', { params: { patientId } })).map((item) => mapMeasureResponse(item))
+  },
+
+  async recordMeasure(values: MeasureFormValues) {
+    return mapMeasureResponse(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/measures', {
+      patientId: values.patientId,
+      measure: values.measure,
+      answers: values.answers,
+      takenOn: values.takenOn,
+      ...(values.notes.trim() ? { notes: values.notes.trim() } : {}),
+    })))
+  },
+
+  async measureRequests(patientId: string) {
+    return unwrapList(await api.get<ApiEnvelope<Record<string, unknown>[]>>('/measures/requests', { params: { patientId } })).map((item) => mapMeasureRequest(item))
+  },
+
+  async createMeasureRequest(patientId: string, measures: MeasureId[]) {
+    return mapMeasureRequest(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/measures/requests', { patientId, measures })))
+  },
+
+  async cancelMeasureRequest(id: string) {
+    return mapMeasureRequest(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/measures/requests/${id}/cancel`)))
+  },
+
   async appointmentInvoices(appointmentId: string) {
     return listResource('/invoices', mapInvoice, { appointmentId })
   },
@@ -643,5 +672,18 @@ export const bookingApi = {
       specialtyId: input.specialtyId,
       reference: raw.reference,
     }
+  },
+}
+
+/** The questionnaire link a patient opens without signing in. */
+export const publicMeasureApi = {
+  async load(token: string) {
+    return unwrapData(await api.get<ApiEnvelope<PublicMeasureRequest>>(`/public/measures/${token}`))
+  },
+
+  async submit(token: string, answers: Partial<Record<MeasureId, number[]>>) {
+    return unwrapData(
+      await api.post<ApiEnvelope<{ safetyConcern: boolean; clinic: PublicMeasureRequest['clinic'] }>>(`/public/measures/${token}`, { answers }),
+    )
   },
 }

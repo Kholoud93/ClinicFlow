@@ -13,6 +13,8 @@ import { Appointment } from '../modules/appointments/appointment.model.js'
 import { Clinic } from '../modules/clinics/clinic.model.js'
 import { Doctor } from '../modules/doctors/doctor.model.js'
 import { Membership } from '../modules/memberships/membership.model.js'
+import { scoreMeasure } from '../modules/measures/measure-definitions.js'
+import { MeasureRequest, MeasureResponse } from '../modules/measures/measure.model.js'
 import { MedicalRecord } from '../modules/medical-records/medical-record.model.js'
 import { PatientPackage, SessionPackage } from '../modules/packages/package.model.js'
 import { Patient } from '../modules/patients/patient.model.js'
@@ -40,6 +42,8 @@ async function seed() {
     TreatmentPlan.deleteMany({}),
     SessionPackage.deleteMany({}),
     PatientPackage.deleteMany({}),
+    MeasureResponse.deleteMany({}),
+    MeasureRequest.deleteMany({}),
   ])
 
   const password = await hashPassword('clinicflow')
@@ -385,6 +389,27 @@ async function seed() {
     status: 'active',
     notes: 'Coordinate with psychiatry if mood drops or risk changes.',
   })
+
+  // PHQ-9 and GAD-7 over the first weeks of care, easing as treatment starts.
+  const measure = (name, takenOn, answers, by, source = 'clinician') => ({
+    clinicId: clinic._id,
+    patientId: amina._id,
+    measure: name,
+    answers,
+    ...scoreMeasure(name, answers),
+    takenOn,
+    source,
+    recordedByUserId: by?._id ?? null,
+    recordedByName: by?.fullName ?? '',
+  })
+  await MeasureResponse.create([
+    measure('phq9', '2026-11-20', [2, 2, 3, 2, 1, 2, 2, 1, 1], psychiatristUser),
+    measure('gad7', '2026-11-20', [2, 2, 2, 1, 1, 2, 2], psychiatristUser),
+    measure('phq9', '2026-11-27', [2, 2, 2, 2, 1, 2, 1, 1, 0], therapistUser),
+    measure('gad7', '2026-11-27', [2, 1, 2, 1, 1, 2, 1], therapistUser),
+    measure('phq9', '2026-12-01', [1, 2, 2, 1, 1, 1, 1, 1, 0], null, 'patient'),
+    measure('gad7', '2026-12-01', [1, 1, 2, 1, 1, 1, 1], null, 'patient'),
+  ])
 
   const secondTherapy = await Specialty.create({
     clinicId: second._id,

@@ -206,6 +206,31 @@ export async function syncRiskFlagFromRecord(clinicId, record, user) {
   await patient.save()
 }
 
+/**
+ * Raises (never lowers) the flag after a positive answer on a questionnaire's
+ * self-harm item, so the care team reviews it. A clinician can lower it later.
+ */
+export async function raiseRiskFlagFromMeasure(clinicId, patientId, { level, date, byName }) {
+  const patient = await Patient.findOne({ _id: patientId, clinicId })
+  if (!patient) {
+    return
+  }
+  const current = patient.riskFlag?.level || 'none'
+  if (RISK_FLAG_LEVELS.indexOf(level) <= RISK_FLAG_LEVELS.indexOf(current)) {
+    return
+  }
+  patient.riskFlag = {
+    level,
+    note: '',
+    source: 'measure',
+    sourceRecordId: null,
+    sourceDate: date,
+    updatedAt: new Date(),
+    updatedByName: byName,
+  }
+  await patient.save()
+}
+
 export async function findOrCreateOnlinePatient(clinicId, input) {
   const phoneDigits = digits(input.phone)
   let patient = await Patient.findOne({ clinicId, phoneDigits })
