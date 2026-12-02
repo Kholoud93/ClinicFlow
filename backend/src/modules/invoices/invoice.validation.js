@@ -10,7 +10,9 @@ const item = z.object({
 export const createInvoiceSchema = z.object({
   body: z.object({
     patientId: z.string().min(1),
-    number: z.string().trim().min(2).max(40),
+    appointmentId: z.string().min(1).optional(),
+    // Generated (INV-<year>-0001) when left out.
+    number: z.string().trim().min(2).max(40).optional(),
     issuedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     status: z.enum(Object.values(INVOICE_STATUS)).optional(),
@@ -36,6 +38,11 @@ export const listInvoicesSchema = z.object({
     page: z.string().optional(),
     limit: z.string().optional(),
     patientId: z.string().optional(),
+    appointmentId: z.string().optional(),
     status: z.string().optional(),
   }),
+})
+
+export const invoiceFromAppointmentSchema = z.object({
+  body: z.object({ appointmentId: z.string().min(1) }),
 })

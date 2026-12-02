@@ -59,6 +59,10 @@ const clinicSchema = new mongoose.Schema(
       type: [workingHourSchema],
       default: () => defaultWorkingHours(),
     },
+    reminders: {
+      enabled: { type: Boolean, default: true },
+      hoursBefore: { type: Number, default: 24, min: 1, max: 72 },
+    },
   },
   { timestamps: true },
 )
@@ -91,6 +95,10 @@ clinicSchema.methods.toSafeObject = function toSafeObject() {
     subscriptionStartsAt: this.subscriptionStartsAt,
     subscriptionEndsAt: this.subscriptionEndsAt,
     workingHours: this.workingHours,
+    reminders: {
+      enabled: this.reminders?.enabled !== false,
+      hoursBefore: this.reminders?.hoursBefore ?? 24,
+    },
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   }

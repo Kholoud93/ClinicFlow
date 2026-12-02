@@ -7,16 +7,17 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
-import { useSaveAppointment } from '../../../hooks/use-clinic.ts'
-import type { Appointment, AppointmentFormValues } from '../../../types/appointment.types.ts'
+import { useCreateSeries, useSaveAppointment } from '../../../hooks/use-clinic.ts'
+import { getApiErrorMessage } from '../../../lib/api.ts'
+import { appointmentModes, repeatOptions, type Appointment, type AppointmentFormValues } from '../../../types/appointment.types.ts'
 import type { ClinicService } from '../../../types/catalog.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
-import type { Patient } from '../../../types/patient.types.ts'
+import { activeConsent, type Patient } from '../../../types/patient.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { fullName } from '../../../utils/people.ts'
 import { buildSlots } from '../../../utils/slots.ts'
-import { formatTime } from '../../../utils/formatDate.ts'
+import { formatDate, formatTime } from '../../../utils/formatDate.ts'
 
 const schema = z.object({
   patientId: z.string().min(1, 'required'),
@@ -27,6 +28,10 @@ const schema = z.object({
   status: z.enum(['pending', 'confirmed', 'completed', 'cancelled', 'no-show']),
   source: z.enum(['reception', 'online']),
   reason: z.string().trim().min(2, 'min'),
+  mode: z.enum(appointmentModes),
+  meetingUrl: z.string().trim().refine((value) => value === '' || /^https?:\/\/\S+$/i.test(value), 'url'),
+  repeatEvery: z.enum(repeatOptions),
+  repeatCount: z.number().int().min(2, 'repeatCount').max(12, 'repeatCount'),
 })
 
 type AppointmentFormProps = {
@@ -50,6 +55,7 @@ export function AppointmentForm({
 }: AppointmentFormProps) {
   const { t, i18n } = useTranslation()
   const save = useSaveAppointment()
+  const createSeries = useCreateSeries()
   const form = useForm<AppointmentFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -61,16 +67,44 @@ export function AppointmentForm({
       status: appointment?.status ?? 'confirmed',
       source: appointment?.source ?? 'reception',
       reason: appointment ? contentText(t, appointment.reasonKey, appointment.reason) : '',
+      mode: appointment?.mode ?? 'in-person',
+      meetingUrl: appointment?.meetingUrl ?? '',
+      repeatEvery: '',
+      repeatCount: 6,
     },
   })
+  const patientId = useWatch({ control: form.control, name: 'patientId' })
   const doctorId = useWatch({ control: form.control, name: 'doctorId' })
   const date = useWatch({ control: form.control, name: 'date' })
   const time = useWatch({ control: form.control, name: 'time' })
+  const mode = useWatch({ control: form.control, name: 'mode' })
+  const repeatEvery = useWatch({ control: form.control, name: 'repeatEvery' })
   const doctor = doctors.find((item) => item.id === doctorId)
+  const patient = patients.find((item) => item.id === patientId)
   const doctorServices = services.filter((service) => doctor?.serviceIds.includes(service.id))
   const slots = doctor && date ? buildSlots(doctor.workingHours, appointments, doctor.id, date, appointment?.id) : []
+  const missingTelehealthConsent = mode === 'online' && patient ? !activeConsent(patient, 'telehealth') : false
+  const pending = save.isPending || createSeries.isPending
 
   function onSubmit(values: AppointmentFormValues) {
+    if (!appointment && values.repeatEvery) {
+      createSeries.mutate(values, {
+        onSuccess: (result) => {
+          toast.success(t('appointments.seriesBooked', { count: result.created.length }))
+          if (result.skipped.length > 0) {
+            toast.warning(
+              t('appointments.seriesSkipped', {
+                dates: result.skipped.map((item) => formatDate(item.date, i18n.language)).join('، '),
+              }),
+              { duration: 10_000 },
+            )
+          }
+          onSaved()
+        },
+        onError: (error) => toast.error(getApiErrorMessage(error, t('appointments.noSlots'))),
+      })
+      return
+    }
     save.mutate(
       { values, id: appointment?.id },
       {
@@ -78,14 +112,14 @@ export function AppointmentForm({
           toast.success(t('appointments.saved'))
           onSaved()
         },
-        onError: () => toast.error(t('appointments.noSlots')),
+        onError: (error) => toast.error(getApiErrorMessage(error, t('appointments.noSlots'))),
       },
     )
   }
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Select label={t('common.patient')} options={patients.map((patient) => ({ value: patient.id, label: fullName(patient) }))} error={fieldError(t, form.formState.errors.patientId?.message)} {...form.register('patientId')} />
+      <Select label={t('common.patient')} options={patients.map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.patientId?.message)} {...form.register('patientId')} />
       <Select label={t('common.doctor')} options={doctors.map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.doctorId?.message)} {...form.register('doctorId')} />
       <Select label={t('common.service')} options={doctorServices.map((service) => ({ value: service.id, label: contentText(t, service.nameKey, service.name) }))} error={fieldError(t, form.formState.errors.serviceId?.message)} {...form.register('serviceId')} />
       <Input label={t('common.date')} type="date" error={fieldError(t, form.formState.errors.date?.message)} {...form.register('date')} />
@@ -109,6 +143,54 @@ export function AppointmentForm({
         )}
         {form.formState.errors.time ? <p className="mt-2 text-xs text-rose-600">{fieldError(t, form.formState.errors.time.message)}</p> : null}
       </div>
+
+      <Select
+        label={t('appointments.mode')}
+        options={appointmentModes.map((item) => ({ value: item, label: t(`appointments.modes.${item}`) }))}
+        {...form.register('mode')}
+      />
+      {mode === 'online' ? (
+        <Input
+          label={t('appointments.meetingUrl')}
+          dir="ltr"
+          type="url"
+          placeholder="https://"
+          hint={t('appointments.meetingUrlHint')}
+          error={fieldError(t, form.formState.errors.meetingUrl?.message)}
+          {...form.register('meetingUrl')}
+        />
+      ) : (
+        <div className="hidden sm:block" />
+      )}
+      {missingTelehealthConsent ? (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:col-span-2 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          {t('appointments.noTelehealthConsent')}
+        </p>
+      ) : null}
+
+      {!appointment ? (
+        <>
+          <Select
+            label={t('appointments.repeat')}
+            options={repeatOptions.map((item) => ({ value: item, label: t(`appointments.repeatOptions.${item || 'none'}`) }))}
+            {...form.register('repeatEvery')}
+          />
+          {repeatEvery ? (
+            <Input
+              label={t('appointments.repeatCount')}
+              type="number"
+              min={2}
+              max={12}
+              hint={t('appointments.repeatCountHint')}
+              error={fieldError(t, form.formState.errors.repeatCount?.message)}
+              {...form.register('repeatCount', { valueAsNumber: true })}
+            />
+          ) : (
+            <div className="hidden sm:block" />
+          )}
+        </>
+      ) : null}
+
       <Select
         label={t('common.status')}
         options={['pending', 'confirmed', 'completed', 'cancelled', 'no-show'].map((status) => ({ value: status, label: t(`status.${status}`) }))}
@@ -124,7 +206,7 @@ export function AppointmentForm({
       </div>
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button variant="secondary" onClick={onCancel}>{t('common.cancel')}</Button>
-        <Button type="submit" disabled={save.isPending}>{save.isPending ? t('common.saving') : t('common.save')}</Button>
+        <Button type="submit" disabled={pending}>{pending ? t('common.saving') : t('common.save')}</Button>
       </div>
     </form>
   )

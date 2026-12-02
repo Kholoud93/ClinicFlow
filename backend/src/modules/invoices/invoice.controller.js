@@ -20,3 +20,13 @@ export async function update(req, res) {
   const data = await invoiceService.updateInvoice(req.clinicId, req.params.invoiceId, req.body)
   return sendSuccess(res, { message: 'Invoice updated successfully', data })
 }
+
+export async function createFromAppointment(req, res) {
+  const data = await invoiceService.createInvoiceForAppointment(req.clinic, req.body.appointmentId)
+  return sendSuccess(res, { status: 201, message: 'Invoice created successfully', data })
+}
+
+export async function unbilled(req, res) {
+  const data = await invoiceService.listUnbilled(req.clinicId)
+  return sendSuccess(res, { message: 'Sessions waiting to be invoiced', data })
+}

@@ -13,6 +13,7 @@ export type Invoice = {
   id: string
   clinicId: string
   patientId: string
+  appointmentId: string | null
   number: string
   issuedOn: string
   dueOn: string
@@ -40,4 +41,16 @@ export type PaymentFormValues = {
   amount: number
   method: PaymentMethod
   paidOn: string
+}
+
+/** A completed session that is neither invoiced nor covered by a package. */
+export type UnbilledSession = {
+  appointmentId: string
+  patientId: string
+  doctorId: string
+  serviceId: string
+  serviceName: string
+  price: number
+  date: string
+  time: string
 }

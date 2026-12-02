@@ -1,6 +1,6 @@
 import type { AuditAction, AuditEntry } from '../types/audit.types.ts'
 import type { Appointment, AppointmentFormValues } from '../types/appointment.types.ts'
-import type { Invoice, InvoiceStatus, Payment } from '../types/billing.types.ts'
+import type { Invoice, InvoiceStatus, Payment, UnbilledSession } from '../types/billing.types.ts'
 import type { ClinicService, Specialty } from '../types/catalog.types.ts'
 import { isClinicType } from '../types/clinic-type.ts'
 import type { Clinic } from '../types/clinic.types.ts'
@@ -62,6 +62,10 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
     description: String(raw.description ?? ''),
     timezone: String(raw.timezone ?? 'Africa/Cairo'),
     workingHours: (raw.workingHours as Clinic['workingHours']) ?? [],
+    reminders: {
+      enabled: (raw.reminders as Record<string, unknown> | undefined)?.enabled !== false,
+      hoursBefore: Number((raw.reminders as Record<string, unknown> | undefined)?.hoursBefore ?? 24),
+    },
     ...(typeof raw.myRole === 'string' ? { myRole: raw.myRole } : {}),
   }
 }
@@ -130,6 +134,23 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     reasonKey: '',
     reason: String(raw.notes ?? raw.reason ?? ''),
     patientPackageId: raw.patientPackageId ? String(raw.patientPackageId) : null,
+    mode: raw.mode === 'online' ? 'online' : 'in-person',
+    meetingUrl: String(raw.meetingUrl ?? ''),
+    seriesId: raw.seriesId ? String(raw.seriesId) : null,
+    reminderSentAt: raw.reminderSentAt ? String(raw.reminderSentAt) : null,
+  }
+}
+
+export function mapUnbilledSession(raw: Record<string, unknown>): UnbilledSession {
+  return {
+    appointmentId: String(raw.appointmentId),
+    patientId: String(raw.patientId),
+    doctorId: String(raw.doctorId),
+    serviceId: String(raw.serviceId),
+    serviceName: String(raw.serviceName ?? ''),
+    price: Number(raw.price ?? 0),
+    date: String(raw.date ?? ''),
+    time: String(raw.startTime ?? ''),
   }
 }
 
@@ -320,11 +341,12 @@ export function mapInvoiceStatus(raw: Record<string, unknown>): InvoiceStatus {
   return status === 'open' ? 'unpaid' : 'unpaid'
 }
 
-export function mapInvoice(raw: Record<string, unknown>): Invoice & { status?: InvoiceStatus; total?: number } {
+export function mapInvoice(raw: Record<string, unknown>): Invoice & { status?: InvoiceStatus; total?: number; voided?: boolean } {
   return {
     id: String(raw.id),
     clinicId: String(raw.clinicId),
     patientId: String(raw.patientId),
+    appointmentId: raw.appointmentId ? String(raw.appointmentId) : null,
     number: String(raw.number ?? ''),
     issuedOn: dateOnly(raw.issuedOn),
     dueOn: dateOnly(raw.dueOn),
@@ -340,6 +362,7 @@ export function mapInvoice(raw: Record<string, unknown>): Invoice & { status?: I
         })
       : [],
     status: mapInvoiceStatus(raw),
+    voided: raw.status === 'void',
     total: Number(raw.total ?? 0),
   }
 }
@@ -390,5 +413,7 @@ export function appointmentPayload(values: AppointmentFormValues, specialtyId: s
     notes: values.reason,
     status: values.status,
     source: values.source,
+    mode: values.mode,
+    meetingUrl: values.mode === 'online' ? values.meetingUrl.trim() : '',
   }
 }

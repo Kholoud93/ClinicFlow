@@ -37,6 +37,12 @@ export const updateClinicSchema = z.object({
     timezone: z.string().trim().min(2).max(80).optional(),
     logo: z.string().trim().max(500).optional(),
     workingHours: z.array(workingHour).length(7).optional(),
+    reminders: z
+      .object({
+        enabled: z.boolean(),
+        hoursBefore: z.number().int().min(1).max(72),
+      })
+      .optional(),
   }),
 })
 

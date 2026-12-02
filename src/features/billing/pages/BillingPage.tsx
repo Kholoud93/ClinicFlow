@@ -25,6 +25,7 @@ import { todayIso, formatDate, formatMoney } from '../../../utils/formatDate.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { invoiceBalance, invoiceStatus, invoiceTotal } from '../../../utils/invoice.ts'
 import { findName, fullName } from '../../../utils/people.ts'
+import { UnbilledSessions } from '../components/UnbilledSessions.tsx'
 
 const invoiceSchema = z.object({
   patientId: z.string().min(1, 'required'),
@@ -220,6 +221,7 @@ export function BillingPage() {
         onValueChange={setTab}
         tabs={[
           { id: 'invoices', label: t('billing.invoices') },
+          { id: 'unbilled', label: t('billing.unbilled') },
           { id: 'payments', label: t('billing.payments') },
         ]}
       >
@@ -251,6 +253,9 @@ export function BillingPage() {
               <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
             </>
           )}
+        </TabPanel>
+        <TabPanel value="unbilled">
+          <UnbilledSessions />
         </TabPanel>
         <TabPanel value="payments">
           {(payments.data ?? []).length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('billing.emptyPayments')} /> : (

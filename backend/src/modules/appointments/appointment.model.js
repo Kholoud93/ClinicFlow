@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { APPOINTMENT_STATUS, BOOKING_SOURCE, DEPARTMENTS } from '../../constants/roles.js'
+import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, DEPARTMENTS } from '../../constants/roles.js'
 
 const appointmentSchema = new mongoose.Schema(
   {
@@ -25,6 +25,11 @@ const appointmentSchema = new mongoose.Schema(
       required: true,
     },
     notes: { type: String, default: '' },
+    mode: { type: String, enum: Object.values(APPOINTMENT_MODE), default: APPOINTMENT_MODE.IN_PERSON },
+    meetingUrl: { type: String, default: '', trim: true },
+    // Appointments booked together as a recurring series share this id.
+    seriesId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
+    reminderSentAt: { type: Date, default: null },
     patientPackageId: { type: mongoose.Schema.Types.ObjectId, ref: 'PatientPackage', default: null },
     bookingReference: { type: String, required: true, unique: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
@@ -36,6 +41,7 @@ appointmentSchema.index({ clinicId: 1, doctorId: 1, startAt: 1, endAt: 1 })
 appointmentSchema.index({ clinicId: 1, date: 1, status: 1 })
 appointmentSchema.index({ clinicId: 1, department: 1, date: 1 })
 appointmentSchema.index({ clinicId: 1, patientId: 1, createdAt: -1 })
+appointmentSchema.index({ clinicId: 1, status: 1, reminderSentAt: 1, startAt: 1 })
 
 appointmentSchema.methods.toSafeObject = function toSafeObject() {
   return {
@@ -54,6 +60,10 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     status: this.status,
     source: this.source,
     notes: this.notes,
+    mode: this.mode,
+    meetingUrl: this.meetingUrl,
+    seriesId: this.seriesId ? this.seriesId.toString() : null,
+    reminderSentAt: this.reminderSentAt,
     patientPackageId: this.patientPackageId ? this.patientPackageId.toString() : null,
     bookingReference: this.bookingReference,
     createdBy: this.createdBy ? this.createdBy.toString() : null,

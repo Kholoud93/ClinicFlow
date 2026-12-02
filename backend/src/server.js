@@ -3,6 +3,7 @@ import { connectDatabase } from './config/database.js'
 import { env } from './config/env.js'
 import { CLINIC_TYPE } from './constants/clinic-types.js'
 import { Clinic } from './modules/clinics/clinic.model.js'
+import { startReminderScheduler } from './modules/reminders/reminder.service.js'
 
 const app = createApp()
 
@@ -15,6 +16,9 @@ connectDatabase(env.mongodbUri)
     app.listen(env.port, () => {
       console.log(`ClinicFlow API listening on port ${env.port}`)
     })
+    if (env.remindersEnabled) {
+      startReminderScheduler()
+    }
   })
   .catch((error) => {
     console.error('MongoDB connection failed:', error.message)
