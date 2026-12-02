@@ -31,9 +31,12 @@ GET http://localhost:5000/api/v1/health
 
 After `npm run seed`:
 
-- Clinic owner: `nora.saleh@alnoor.clinic` / `clinicflow`
+- Clinic owner: `nora.saleh@sakina.clinic` / `clinicflow`
+- Psychiatrist: `ahmed.samir@sakina.clinic` / `clinicflow`
+- Therapist: `mariam.adel@sakina.clinic` / `clinicflow`
+- Receptionist: `reception@sakina.clinic` / `clinicflow`
 - Platform admin: `khloudayman96@gmail.com` / `clinicflow`
-- Clinics: `al-noor`, `smile-clinic`
+- Clinics: `sakina`, `hadaa`
 
 ## Authentication
 
@@ -42,7 +45,16 @@ After `npm run seed`:
 3. Send `X-Clinic-Id: <clinicObjectId>` for clinic-scoped routes
 4. `POST /api/v1/auth/select-clinic` verifies membership before activating a clinic
 
-Clinic membership roles: `owner`, `admin`, `doctor`, `receptionist`, `accountant`.
+Clinic membership roles: `owner`, `admin`, `psychiatrist`, `therapist`, `receptionist`, `accountant`.
+
+## Departments
+
+ClinicFlow is built for mental health clinics with two fixed departments: `psychiatry` and `therapy`.
+
+- Every specialty has a `department`. Services, clinicians (`/doctors`) and appointments copy the department from their specialty.
+- A clinician can only offer services from their own department.
+- A specialty or service that is in use cannot be moved to the other department.
+- `GET /doctors`, `/specialties` and `/services` accept `?department=psychiatry|therapy`.
 
 Platform admin is a separate `isPlatformAdmin` flag on the user, not a clinic membership role.
 

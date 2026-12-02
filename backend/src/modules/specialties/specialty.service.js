@@ -6,6 +6,7 @@ import { Specialty } from './specialty.model.js'
 export async function createSpecialty(clinicId, input) {
   const specialty = await Specialty.create({
     clinicId,
+    department: input.department,
     name: input.name,
     description: input.description || '',
     active: input.active ?? true,
@@ -13,8 +14,11 @@ export async function createSpecialty(clinicId, input) {
   return specialty.toSafeObject()
 }
 
-export async function listSpecialties(clinicId, { activeOnly = false } = {}) {
+export async function listSpecialties(clinicId, { activeOnly = false, department } = {}) {
   const filter = { clinicId }
+  if (department) {
+    filter.department = department
+  }
   if (activeOnly) {
     filter.active = true
   }
@@ -26,6 +30,15 @@ export async function updateSpecialty(clinicId, specialtyId, input) {
   const specialty = await Specialty.findOne({ _id: specialtyId, clinicId })
   if (!specialty) {
     throw new ApiError(404, 'Specialty not found')
+  }
+  if (input.department && input.department !== specialty.department) {
+    const [doctorCount, serviceCount] = await Promise.all([
+      Doctor.countDocuments({ clinicId, specialtyId }),
+      Service.countDocuments({ clinicId, specialtyId }),
+    ])
+    if (doctorCount > 0 || serviceCount > 0) {
+      throw new ApiError(409, 'Cannot move a specialty that is in use to another department')
+    }
   }
   Object.assign(specialty, input)
   await specialty.save()

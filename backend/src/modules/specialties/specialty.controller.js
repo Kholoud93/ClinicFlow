@@ -1,3 +1,4 @@
+import { DEPARTMENTS } from '../../constants/roles.js'
 import { sendSuccess } from '../../utils/response.js'
 import * as specialtyService from './specialty.service.js'
 
@@ -7,7 +8,7 @@ export async function create(req, res) {
 }
 
 export async function list(req, res) {
-  const data = await specialtyService.listSpecialties(req.clinicId)
+  const data = await specialtyService.listSpecialties(req.clinicId, { department: departmentFilter(req.query.department) })
   return sendSuccess(res, { message: 'Specialties retrieved', data })
 }
 
@@ -19,4 +20,8 @@ export async function update(req, res) {
 export async function remove(req, res) {
   const data = await specialtyService.deleteSpecialty(req.clinicId, req.params.specialtyId)
   return sendSuccess(res, { message: 'Specialty deleted successfully', data })
+}
+
+function departmentFilter(value) {
+  return DEPARTMENTS.includes(value) ? value : undefined
 }

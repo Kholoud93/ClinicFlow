@@ -203,6 +203,7 @@ export const clinicApi = {
 
   async saveSpecialty(values: SpecialtyFormValues, id?: string) {
     const payload = {
+      department: values.department,
       name: values.name,
       description: values.description,
       active: values.active,

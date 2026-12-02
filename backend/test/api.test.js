@@ -173,7 +173,7 @@ test('appointment validation prevents double booking', async () => {
     method: 'POST',
     token,
     clinicId,
-    body: { name: 'Family medicine', description: 'General care' },
+    body: { name: 'Individual Therapy', department: 'therapy', description: 'Psychotherapy' },
   })
   const specialtyId = specialty.json.data.id
 
@@ -204,6 +204,28 @@ test('appointment validation prevents double booking', async () => {
     },
   })
   const doctorId = doctor.json.data.id
+  assert.equal(doctor.json.data.department, 'therapy')
+
+  const psychiatry = await request('/specialties', {
+    method: 'POST',
+    token,
+    clinicId,
+    body: { name: 'Adult Psychiatry', department: 'psychiatry' },
+  })
+  const crossDepartment = await request('/doctors', {
+    method: 'POST',
+    token,
+    clinicId,
+    body: {
+      firstName: 'Hany',
+      lastName: 'Lotfy',
+      specialtyId: psychiatry.json.data.id,
+      email: 'hany@booking.clinic',
+      phone: '+966554444445',
+      serviceIds: [serviceId],
+    },
+  })
+  assert.equal(crossDepartment.status, 400)
 
   const patient = await request('/patients', {
     method: 'POST',
@@ -235,6 +257,7 @@ test('appointment validation prevents double booking', async () => {
     },
   })
   assert.equal(first.status, 201)
+  assert.equal(first.json.data.department, 'therapy')
 
   const conflict = await request('/appointments', {
     method: 'POST',
@@ -284,7 +307,10 @@ test('platform admin can create a clinic with owner and specialties', async () =
     address: 'King Fahd Road',
     buildingNumber: '12',
     mapsUrl: '',
-    specialties: ['Dentistry', 'Orthodontics'],
+    specialties: [
+      { name: 'Adult Psychiatry', department: 'psychiatry' },
+      { name: 'Individual Therapy', department: 'therapy' },
+    ],
     owner: {
       fullName: 'Sara Owner',
       email: 'sara.owner@smile.test',
@@ -343,7 +369,7 @@ test('platform admin can create a clinic with owner and specialties', async () =
       country: 'Egypt',
       city: 'Jeddah',
       address: 'Palestine Street',
-      specialties: ['Pediatrics'],
+      specialties: [{ name: 'Child Psychiatry', department: 'psychiatry' }],
       owner: {
         fullName: 'Sara Owner',
         email: 'sara.owner@smile.test',
@@ -365,7 +391,7 @@ test('platform admin can create a clinic with owner and specialties', async () =
       country: 'Egypt',
       city: 'Jeddah',
       address: 'Palestine Street',
-      specialties: ['Pediatrics'],
+      specialties: [{ name: 'Child Psychiatry', department: 'psychiatry' }],
       owner: {
         email: 'sara.owner@smile.test',
         reuseExisting: true,
@@ -386,7 +412,7 @@ test('platform admin can create a clinic with owner and specialties', async () =
       country: 'Egypt',
       city: 'Riyadh',
       address: 'Street',
-      specialties: ['Cardiology'],
+      specialties: [{ name: 'Adult Psychiatry', department: 'psychiatry' }],
       owner: {
         fullName: 'Nope',
         email: 'nope@smile.test',

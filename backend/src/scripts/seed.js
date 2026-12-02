@@ -5,6 +5,7 @@ import {
   ACCOUNT_STATUS,
   CLINIC_ROLE,
   CLINIC_STATUS,
+  DEPARTMENT,
   MEMBERSHIP_STATUS,
 } from '../constants/roles.js'
 import { Appointment } from '../modules/appointments/appointment.model.js'
@@ -31,13 +32,19 @@ async function seed() {
     Appointment.deleteMany({}),
   ])
 
-  const owner = await User.create({
-    fullName: 'Nora Saleh',
-    email: 'nora.saleh@alnoor.clinic',
-    phone: '+966551001001',
-    passwordHash: await hashPassword('clinicflow'),
+  const password = await hashPassword('clinicflow')
+  const createUser = (fullName, email, phone) => User.create({
+    fullName,
+    email,
+    phone,
+    passwordHash: password,
     accountStatus: ACCOUNT_STATUS.ACTIVE,
   })
+
+  const owner = await createUser('Nora Saleh', 'nora.saleh@sakina.clinic', '+201001001001')
+  const psychiatristUser = await createUser('Ahmed Samir', 'ahmed.samir@sakina.clinic', '+201001001002')
+  const therapistUser = await createUser('Mariam Adel', 'mariam.adel@sakina.clinic', '+201001001003')
+  const receptionistUser = await createUser('Salma Fathy', 'reception@sakina.clinic', '+201001001004')
 
   const platformAdmin = await User.create({
     fullName: 'Khloud Ayman',
@@ -49,12 +56,12 @@ async function seed() {
   })
 
   const clinic = await Clinic.create({
-    name: 'Al Noor Medical Center',
-    slug: 'al-noor',
-    description: 'Multi-specialty clinic in Cairo for everyday care and specialist visits.',
+    name: 'Sakina Mental Health Center',
+    slug: 'sakina',
+    description: 'Mental health clinic in Cairo with psychiatry and psychotherapy departments.',
     phone: '+20225552200',
-    email: 'hello@alnoor.clinic',
-    website: 'https://alnoor.clinic',
+    email: 'hello@sakina.clinic',
+    website: 'https://sakina.clinic',
     address: 'Nile Corniche',
     area: 'Maadi',
     city: 'Cairo',
@@ -64,72 +71,150 @@ async function seed() {
     plan: 'growth',
     monthlyFee: 1490,
     subscriptionStatus: 'active',
-    workingHours: defaultWorkingHours(),
+    workingHours: defaultWorkingHours('12:00', '21:00'),
   })
 
-  const smile = await Clinic.create({
-    name: 'Smile Clinic',
-    slug: 'smile-clinic',
-    description: 'Modern dental clinic in Cairo for cleaning, whitening, and orthodontics.',
-    phone: '+20224883300',
-    email: 'hello@smile.clinic',
-    website: 'https://smile.clinic',
-    address: 'Tahrir Street',
+  const second = await Clinic.create({
+    name: 'Hadaa Psychotherapy Center',
+    slug: 'hadaa',
+    description: 'Psychotherapy and psychiatric follow-up center in Alexandria.',
+    phone: '+2034883300',
+    email: 'hello@hadaa.clinic',
+    website: 'https://hadaa.clinic',
+    address: 'Fouad Street',
     area: 'Downtown',
-    city: 'Cairo',
+    city: 'Alexandria',
     country: 'Egypt',
     timezone: 'Africa/Cairo',
     status: CLINIC_STATUS.ACTIVE,
-    plan: 'growth',
+    plan: 'starter',
     monthlyFee: 990,
     subscriptionStatus: 'active',
     workingHours: defaultWorkingHours('10:00', '18:00'),
   })
 
+  const member = (user, clinicId, role) => ({
+    userId: user._id,
+    clinicId,
+    role,
+    status: MEMBERSHIP_STATUS.ACTIVE,
+  })
   await Membership.create([
+    member(owner, clinic._id, CLINIC_ROLE.OWNER),
+    member(psychiatristUser, clinic._id, CLINIC_ROLE.PSYCHIATRIST),
+    member(therapistUser, clinic._id, CLINIC_ROLE.THERAPIST),
+    member(receptionistUser, clinic._id, CLINIC_ROLE.RECEPTIONIST),
+    member(owner, second._id, CLINIC_ROLE.ADMIN),
+  ])
+
+  const [adultPsychiatry, childPsychiatry, individualTherapy, familyTherapy] = await Specialty.create([
     {
-      userId: owner._id,
       clinicId: clinic._id,
-      role: CLINIC_ROLE.OWNER,
-      status: MEMBERSHIP_STATUS.ACTIVE,
+      department: DEPARTMENT.PSYCHIATRY,
+      name: 'Adult Psychiatry',
+      description: 'Diagnosis and medication management for adults.',
+      active: true,
     },
     {
-      userId: owner._id,
-      clinicId: smile._id,
-      role: CLINIC_ROLE.ADMIN,
-      status: MEMBERSHIP_STATUS.ACTIVE,
+      clinicId: clinic._id,
+      department: DEPARTMENT.PSYCHIATRY,
+      name: 'Child & Adolescent Psychiatry',
+      description: 'Psychiatric care for children and teenagers.',
+      active: true,
+    },
+    {
+      clinicId: clinic._id,
+      department: DEPARTMENT.THERAPY,
+      name: 'Individual Therapy',
+      description: 'One-to-one psychotherapy (CBT, DBT, psychodynamic).',
+      active: true,
+    },
+    {
+      clinicId: clinic._id,
+      department: DEPARTMENT.THERAPY,
+      name: 'Family & Couples Therapy',
+      description: 'Sessions for couples and families.',
+      active: true,
     },
   ])
 
-  const cardio = await Specialty.create({
+  const service = (specialty, name, durationMinutes, price) => ({
     clinicId: clinic._id,
-    name: 'Cardiology',
-    description: 'Heart and blood pressure visits.',
+    specialtyId: specialty._id,
+    department: specialty.department,
+    name,
+    durationMinutes,
+    price,
     active: true,
   })
+  const [assessment, followUp, childAssessment, therapySession, familySession] = await Service.create([
+    service(adultPsychiatry, 'Psychiatric assessment', 45, 800),
+    service(adultPsychiatry, 'Medication follow-up', 20, 400),
+    service(childPsychiatry, 'Child psychiatric assessment', 60, 900),
+    service(individualTherapy, 'Individual therapy session', 50, 600),
+    service(familyTherapy, 'Family therapy session', 60, 900),
+  ])
 
-  const consult = await Service.create({
-    clinicId: clinic._id,
-    specialtyId: cardio._id,
-    name: 'Consultation',
-    durationMinutes: 30,
-    price: 150,
-    active: true,
-  })
-
-  await Doctor.create({
-    clinicId: clinic._id,
-    firstName: 'Noura',
-    lastName: 'Al-Harbi',
-    specialtyId: cardio._id,
-    email: 'noura.alharbi@alnoor.clinic',
-    phone: '+966554102201',
-    status: 'active',
-    yearsExperience: 12,
-    bio: 'Consultant cardiologist focused on prevention and follow-up.',
-    serviceIds: [consult._id],
-    workingHours: defaultWorkingHours(),
-  })
+  await Doctor.create([
+    {
+      clinicId: clinic._id,
+      userId: psychiatristUser._id,
+      firstName: 'Ahmed',
+      lastName: 'Samir',
+      specialtyId: adultPsychiatry._id,
+      department: DEPARTMENT.PSYCHIATRY,
+      email: psychiatristUser.email,
+      phone: psychiatristUser.phone,
+      status: 'active',
+      yearsExperience: 14,
+      bio: 'Consultant psychiatrist focused on mood and anxiety disorders.',
+      serviceIds: [assessment._id, followUp._id],
+      workingHours: defaultWorkingHours('12:00', '20:00'),
+    },
+    {
+      clinicId: clinic._id,
+      firstName: 'Hala',
+      lastName: 'Mostafa',
+      specialtyId: childPsychiatry._id,
+      department: DEPARTMENT.PSYCHIATRY,
+      email: 'hala.mostafa@sakina.clinic',
+      phone: '+201001001005',
+      status: 'active',
+      yearsExperience: 9,
+      bio: 'Child and adolescent psychiatrist.',
+      serviceIds: [childAssessment._id],
+      workingHours: defaultWorkingHours('14:00', '20:00'),
+    },
+    {
+      clinicId: clinic._id,
+      userId: therapistUser._id,
+      firstName: 'Mariam',
+      lastName: 'Adel',
+      specialtyId: individualTherapy._id,
+      department: DEPARTMENT.THERAPY,
+      email: therapistUser.email,
+      phone: therapistUser.phone,
+      status: 'active',
+      yearsExperience: 7,
+      bio: 'Clinical psychologist offering CBT for anxiety and depression.',
+      serviceIds: [therapySession._id],
+      workingHours: defaultWorkingHours('12:00', '21:00'),
+    },
+    {
+      clinicId: clinic._id,
+      firstName: 'Youssef',
+      lastName: 'Kamal',
+      specialtyId: familyTherapy._id,
+      department: DEPARTMENT.THERAPY,
+      email: 'youssef.kamal@sakina.clinic',
+      phone: '+201001001006',
+      status: 'active',
+      yearsExperience: 11,
+      bio: 'Family and couples therapist.',
+      serviceIds: [familySession._id],
+      workingHours: defaultWorkingHours('15:00', '21:00'),
+    },
+  ])
 
   await Patient.create([
     {
@@ -137,8 +222,8 @@ async function seed() {
       firstName: 'Amina',
       lastName: 'Hassan',
       email: 'amina@example.com',
-      phone: '+966551111111',
-      phoneDigits: '966551111111',
+      phone: '+201111111111',
+      phoneDigits: '201111111111',
       dateOfBirth: '1992-04-12',
       gender: 'female',
       status: 'active',
@@ -149,8 +234,8 @@ async function seed() {
       firstName: 'Omar',
       lastName: 'Faris',
       email: 'omar@example.com',
-      phone: '+966552222222',
-      phoneDigits: '966552222222',
+      phone: '+201222222222',
+      phoneDigits: '201222222222',
       dateOfBirth: '1988-09-03',
       gender: 'male',
       status: 'active',
@@ -158,40 +243,46 @@ async function seed() {
     },
   ])
 
-  const dentistry = await Specialty.create({
-    clinicId: smile._id,
-    name: 'Dentistry',
-    description: 'Dental checks and hygiene visits.',
+  const secondTherapy = await Specialty.create({
+    clinicId: second._id,
+    department: DEPARTMENT.THERAPY,
+    name: 'Individual Therapy',
+    description: 'One-to-one psychotherapy.',
     active: true,
   })
 
-  const cleaning = await Service.create({
-    clinicId: smile._id,
-    specialtyId: dentistry._id,
-    name: 'Dental cleaning',
-    durationMinutes: 45,
-    price: 250,
+  const secondSession = await Service.create({
+    clinicId: second._id,
+    specialtyId: secondTherapy._id,
+    department: DEPARTMENT.THERAPY,
+    name: 'Therapy session',
+    durationMinutes: 50,
+    price: 500,
     active: true,
   })
 
   await Doctor.create({
-    clinicId: smile._id,
+    clinicId: second._id,
     firstName: 'Rania',
-    lastName: 'Al-Mutairi',
-    specialtyId: dentistry._id,
-    email: 'rania@smile.clinic',
-    phone: '+966557001101',
+    lastName: 'Mahmoud',
+    specialtyId: secondTherapy._id,
+    department: DEPARTMENT.THERAPY,
+    email: 'rania@hadaa.clinic',
+    phone: '+201001002001',
     status: 'active',
     yearsExperience: 10,
-    bio: 'General dentist focused on hygiene and whitening visits.',
-    serviceIds: [cleaning._id],
+    bio: 'Psychotherapist for anxiety, grief and life transitions.',
+    serviceIds: [secondSession._id],
     workingHours: defaultWorkingHours('10:00', '18:00'),
   })
 
   console.log('Seed complete')
   console.log('Clinic owner:', owner.email, '/ clinicflow')
+  console.log('Psychiatrist:', psychiatristUser.email, '/ clinicflow')
+  console.log('Therapist:', therapistUser.email, '/ clinicflow')
+  console.log('Receptionist:', receptionistUser.email, '/ clinicflow')
   console.log('Platform admin:', platformAdmin.email, '/ clinicflow')
-  console.log('Clinics:', clinic.slug, smile.slug)
+  console.log('Clinics:', clinic.slug, second.slug)
   await mongoose.disconnect()
 }
 

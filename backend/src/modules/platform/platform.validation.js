@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CLINIC_STATUS } from '../../constants/roles.js'
+import { CLINIC_STATUS, DEPARTMENTS } from '../../constants/roles.js'
 import { SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
 
 const optionalUrl = z.preprocess((value) => {
@@ -32,13 +32,11 @@ const workingHour = z.object({
   end: clockTime,
 })
 
-const specialtyInput = z.union([
-  z.string().trim().min(2).max(120),
-  z.object({
-    name: z.string().trim().min(2).max(120),
-    description: z.string().trim().max(500).optional(),
-  }),
-])
+const specialtyInput = z.object({
+  name: z.string().trim().min(2).max(120),
+  department: z.enum(DEPARTMENTS),
+  description: z.string().trim().max(500).optional(),
+})
 
 const ownerInput = z.object({
   fullName: z.string().trim().min(2).max(160).optional(),

@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { SearchInput } from '../../../components/common/SearchInput.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { DepartmentBadge } from '../../../components/shared/DepartmentBadge.tsx'
+import { DepartmentFilter, type DepartmentFilterValue } from '../../../components/shared/DepartmentFilter.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
@@ -21,15 +23,19 @@ export function DoctorsPage() {
   const specialties = useSpecialties()
   const services = useServices()
   const [search, setSearch] = useState('')
+  const [department, setDepartment] = useState<DepartmentFilterValue>('all')
   const [editing, setEditing] = useState<Doctor | null>(null)
   const [creating, setCreating] = useState(false)
-  const filtered = (doctors.data ?? []).filter((doctor) => fullName(doctor).toLowerCase().includes(search.trim().toLowerCase()))
+  const filtered = (doctors.data ?? []).filter((doctor) => department === 'all' || doctor.department === department).filter((doctor) => fullName(doctor).toLowerCase().includes(search.trim().toLowerCase()))
 
   return (
     <QueryState isLoading={doctors.isLoading || specialties.isLoading || services.isLoading} isError={doctors.isError || specialties.isError || services.isError} onRetry={() => void doctors.refetch()}>
       <PageHeader title={t('doctors.title')} description={t('doctors.description')} actions={<Button onClick={() => setCreating(true)}>{t('doctors.add')}</Button>} />
-      <div className="mb-4 max-w-md">
-        <SearchInput label={t('doctors.search')} value={search} onChange={setSearch} />
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="w-full max-w-md">
+          <SearchInput label={t('doctors.search')} value={search} onChange={setSearch} />
+        </div>
+        <DepartmentFilter value={department} onChange={setDepartment} />
       </div>
       {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('doctors.empty')} /> : (
         <>
@@ -37,6 +43,7 @@ export function DoctorsPage() {
             <THead>
               <tr>
                 <Th>{t('common.name')}</Th>
+                <Th>{t('departments.label')}</Th>
                 <Th>{t('common.specialty')}</Th>
                 <Th>{t('common.phone')}</Th>
                 <Th>{t('common.status')}</Th>
@@ -49,6 +56,7 @@ export function DoctorsPage() {
                 return (
                   <tr key={doctor.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                     <Td className="font-medium text-slate-900 dark:text-slate-50">{fullName(doctor)}</Td>
+                    <Td><DepartmentBadge department={doctor.department} /></Td>
                     <Td>{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</Td>
                     <Td>{doctor.phone}</Td>
                     <Td><StatusBadge status={doctor.status} /></Td>
@@ -68,7 +76,7 @@ export function DoctorsPage() {
               <RecordCard
                 key={doctor.id}
                 title={fullName(doctor)}
-                meta={<StatusBadge status={doctor.status} />}
+                meta={<div className="flex flex-wrap gap-2"><DepartmentBadge department={doctor.department} /><StatusBadge status={doctor.status} /></div>}
                 action={<Link className="text-sm font-medium text-teal-700" to={`/app/doctors/${doctor.id}`}>{t('common.view')}</Link>}
               />
             ))}

@@ -1,3 +1,5 @@
+import type { Department } from './department.types.ts'
+
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
 export type WorkingHours = {
@@ -15,6 +17,7 @@ export type Doctor = {
   firstName: string
   lastName: string
   specialtyId: string
+  department: Department
   email: string
   phone: string
   status: DoctorStatus

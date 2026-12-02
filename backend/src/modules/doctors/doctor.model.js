@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { DEPARTMENTS } from '../../constants/roles.js'
 import { defaultWorkingHours } from '../../utils/hours.js'
 
 const workingHourSchema = new mongoose.Schema(
@@ -18,6 +19,8 @@ const doctorSchema = new mongoose.Schema(
     firstName: { type: String, required: true, trim: true },
     lastName: { type: String, required: true, trim: true },
     specialtyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Specialty', required: true },
+    // Copied from the specialty so clinicians can be filtered by department.
+    department: { type: String, enum: DEPARTMENTS, required: true, index: true },
     email: { type: String, required: true, lowercase: true, trim: true },
     phone: { type: String, required: true, trim: true },
     status: { type: String, enum: ['active', 'on-leave'], default: 'active' },
@@ -33,6 +36,7 @@ const doctorSchema = new mongoose.Schema(
 )
 
 doctorSchema.index({ clinicId: 1, specialtyId: 1, status: 1 })
+doctorSchema.index({ clinicId: 1, department: 1, status: 1 })
 doctorSchema.index({ clinicId: 1, email: 1 }, { unique: true })
 
 doctorSchema.methods.toSafeObject = function toSafeObject() {
@@ -43,6 +47,7 @@ doctorSchema.methods.toSafeObject = function toSafeObject() {
     firstName: this.firstName,
     lastName: this.lastName,
     specialtyId: this.specialtyId.toString(),
+    department: this.department,
     email: this.email,
     phone: this.phone,
     status: this.status,
@@ -61,6 +66,7 @@ doctorSchema.methods.toPublicObject = function toPublicObject() {
     firstName: this.firstName,
     lastName: this.lastName,
     specialtyId: this.specialtyId.toString(),
+    department: this.department,
     status: this.status,
     yearsExperience: this.yearsExperience,
     bio: this.bio,

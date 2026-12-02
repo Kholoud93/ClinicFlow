@@ -12,15 +12,16 @@ import { Clinic, SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
 import { Membership } from '../memberships/membership.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
+import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { User } from '../users/user.model.js'
 
 function normalizeSpecialties(specialties) {
   const seen = new Set()
   return specialties
-    .map((item) => (typeof item === 'string' ? { name: item, description: '' } : item))
     .map((item) => ({
       name: item.name.trim(),
+      department: item.department,
       description: (item.description || '').trim(),
     }))
     .filter((item) => {
@@ -110,6 +111,7 @@ async function resolveOwner(ownerInput, session) {
 async function createSpecialties(clinicId, specialties, session) {
   const docs = normalizeSpecialties(specialties).map((item) => ({
     clinicId,
+    department: item.department,
     name: item.name,
     description: item.description,
     active: true,
@@ -131,6 +133,14 @@ async function syncSpecialties(clinicId, specialties, session) {
   for (const item of desired) {
     const current = existingByName.get(item.name.toLowerCase())
     if (current) {
+      if (current.department !== item.department) {
+        const inUse = await Doctor.exists({ clinicId, specialtyId: current._id }).session(session)
+          || await Service.exists({ clinicId, specialtyId: current._id }).session(session)
+        if (inUse) {
+          throw new ApiError(409, `Specialty "${current.name}" is in use and cannot change department`)
+        }
+        current.department = item.department
+      }
       current.description = item.description
       current.active = true
       await current.save(session ? { session } : undefined)
@@ -139,6 +149,7 @@ async function syncSpecialties(clinicId, specialties, session) {
     } else {
       const [created] = await Specialty.create([{
         clinicId,
+        department: item.department,
         name: item.name,
         description: item.description,
         active: true,

@@ -1,19 +1,42 @@
-import { demoClinicId } from '../../data/seed.ts'
 import type { SessionUser } from '../../types/common.types.ts'
 
 export type DemoAccount = SessionUser & {
   password: string
-  labelKey: 'auth.clinicDemo' | 'auth.platformDemo'
+  labelKey: 'auth.clinicDemo' | 'auth.psychiatristDemo' | 'auth.therapistDemo' | 'auth.receptionDemo' | 'auth.platformDemo'
 }
 
 export const demoAccounts: DemoAccount[] = [
   {
     name: 'Nora Saleh',
-    email: 'nora.saleh@alnoor.clinic',
+    email: 'nora.saleh@sakina.clinic',
     password: 'clinicflow',
     role: 'clinic',
-    clinicId: demoClinicId,
+    clinicId: null,
     labelKey: 'auth.clinicDemo',
+  },
+  {
+    name: 'Ahmed Samir',
+    email: 'ahmed.samir@sakina.clinic',
+    password: 'clinicflow',
+    role: 'clinic',
+    clinicId: null,
+    labelKey: 'auth.psychiatristDemo',
+  },
+  {
+    name: 'Mariam Adel',
+    email: 'mariam.adel@sakina.clinic',
+    password: 'clinicflow',
+    role: 'clinic',
+    clinicId: null,
+    labelKey: 'auth.therapistDemo',
+  },
+  {
+    name: 'Salma Fathy',
+    email: 'reception@sakina.clinic',
+    password: 'clinicflow',
+    role: 'clinic',
+    clinicId: null,
+    labelKey: 'auth.receptionDemo',
   },
   {
     name: 'Khloud Ayman',

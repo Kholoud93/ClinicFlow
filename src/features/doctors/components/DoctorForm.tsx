@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { TFunction } from 'i18next'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -13,6 +13,7 @@ import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { useSaveDoctor } from '../../../hooks/use-clinic.ts'
 import type { ClinicService, Specialty } from '../../../types/catalog.types.ts'
+import { departments, type Department } from '../../../types/department.types.ts'
 import type { Doctor, DoctorFormValues } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
@@ -64,6 +65,12 @@ export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }:
     resolver: zodResolver(schema) as never,
     defaultValues: defaults(doctor, t),
   })
+  // The department is not sent to the server: it follows from the chosen
+  // specialty. Picking it first narrows the specialty list.
+  const [department, setDepartment] = useState<Department>(
+    doctor?.department ?? specialties[0]?.department ?? 'psychiatry',
+  )
+  const departmentSpecialties = specialties.filter((item) => item.department === department)
   const selected = useWatch({ control: form.control, name: 'serviceIds' }) ?? []
   const specialtyId = useWatch({ control: form.control, name: 'specialtyId' })
   const hours = useWatch({ control: form.control, name: 'workingHours' })
@@ -79,6 +86,14 @@ export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }:
       form.setValue('serviceIds', next, { shouldValidate: true })
     }
   }, [form, selected, services, specialtyId])
+
+  function changeDepartment(next: Department) {
+    setDepartment(next)
+    const current = specialties.find((item) => item.id === form.getValues('specialtyId'))
+    if (current?.department !== next) {
+      form.setValue('specialtyId', specialties.find((item) => item.department === next)?.id ?? '', { shouldValidate: true })
+    }
+  }
 
   function toggleService(id: string) {
     const next = selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id]
@@ -104,7 +119,8 @@ export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }:
       <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} {...form.register('lastName')} />
       <Input label={t('common.email')} type="email" autoComplete="off" error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
       <Input label={t('common.phone')} autoComplete="off" error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
-      <Select label={t('common.specialty')} options={specialties.map((item) => ({ value: item.id, label: contentText(t, item.nameKey, item.name) }))} {...form.register('specialtyId')} />
+      <Select label={t('departments.label')} value={department} onChange={(event) => changeDepartment(event.target.value as Department)} options={departments.map((value) => ({ value, label: t(`departments.${value}`) }))} />
+      <Select label={t('common.specialty')} error={fieldError(t, form.formState.errors.specialtyId?.message)} options={[{ value: '', label: t('doctors.chooseSpecialty') }, ...departmentSpecialties.map((item) => ({ value: item.id, label: contentText(t, item.nameKey, item.name) }))]} {...form.register('specialtyId')} />
       <Select label={t('common.status')} options={[{ value: 'active', label: t('status.active') }, { value: 'on-leave', label: t('status.on-leave') }]} {...form.register('status')} />
       <div className="sm:col-span-2">
         <p className="text-sm font-medium">{t('doctors.services')}</p>

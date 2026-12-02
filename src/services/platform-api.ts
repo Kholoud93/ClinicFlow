@@ -5,6 +5,7 @@ import type {
   PlatformClinicDetails,
   PlatformClinicFormValues,
   PlatformClinicsResponse,
+  PlatformSpecialtyInput,
   PlatformStats,
 } from '../types/platform.types.ts'
 
@@ -24,8 +25,8 @@ function normalizeOptionalUrl(value: string) {
 function mapFormToPayload(values: PlatformClinicFormValues, includeOwner: boolean) {
   const specialties = [...values.specialties]
   const custom = values.customSpecialty.trim()
-  if (custom && !specialties.includes(custom)) {
-    specialties.push(custom)
+  if (custom && !specialties.some((item) => item.name.toLowerCase() === custom.toLowerCase())) {
+    specialties.push({ name: custom, department: values.customSpecialtyDepartment })
   }
 
   const payload: Record<string, unknown> = {
@@ -171,18 +172,17 @@ export function suggestClinicSlug(name: string) {
   return `clinic-${Date.now().toString().slice(-6)}`
 }
 
-export const SPECIALTY_PRESETS = [
-  'Dentistry',
-  'Dermatology',
-  'Pediatrics',
-  'Cardiology',
-  'Internal Medicine',
-  'Orthopedics',
-  'Ophthalmology',
-  'Gynecology',
-  'Psychiatry',
-  'Neurology',
-] as const
+export const SPECIALTY_PRESETS: PlatformSpecialtyInput[] = [
+  { name: 'Adult Psychiatry', department: 'psychiatry' },
+  { name: 'Child & Adolescent Psychiatry', department: 'psychiatry' },
+  { name: 'Addiction Psychiatry', department: 'psychiatry' },
+  { name: 'Geriatric Psychiatry', department: 'psychiatry' },
+  { name: 'Individual Therapy', department: 'therapy' },
+  { name: 'Family & Couples Therapy', department: 'therapy' },
+  { name: 'Child Therapy', department: 'therapy' },
+  { name: 'Group Therapy', department: 'therapy' },
+  { name: 'Psychological Assessment', department: 'therapy' },
+]
 
 export function defaultClinicWorkingHours() {
   return Array.from({ length: 7 }, (_, day) => ({
