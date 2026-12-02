@@ -1,7 +1,7 @@
-import { useTranslation } from 'react-i18next'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatTime } from '../../../utils/formatDate.ts'
+import { useBookingCopy } from '../hooks/use-booking-copy.ts'
 
 type BookingSummaryProps = {
   clinicName: string
@@ -22,12 +22,12 @@ export function BookingSummary({
   patientName,
   phone,
 }: BookingSummaryProps) {
-  const { t, i18n } = useTranslation()
+  const { t, bt, i18n } = useBookingCopy()
 
   const rows = [
     { label: t('booking.clinicLabel'), value: clinicName },
-    { label: t('booking.stepSpecialty'), value: specialtyName },
-    { label: t('booking.stepDoctor'), value: doctorName },
+    { label: bt('stepSpecialty'), value: specialtyName },
+    { label: bt('stepDoctor'), value: doctorName },
     { label: t('common.date'), value: formatDate(date, i18n.language) },
     { label: t('common.time'), value: formatTime(time, i18n.language) },
   ]

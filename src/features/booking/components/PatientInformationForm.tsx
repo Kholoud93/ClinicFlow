@@ -7,6 +7,7 @@ import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { fieldError } from '../../../utils/forms.ts'
+import { useBookingCopy } from '../hooks/use-booking-copy.ts'
 import type { BookingPatientValues } from '../types/booking.types.ts'
 
 const schema = z.object({
@@ -30,6 +31,7 @@ type PatientInformationFormProps = {
 
 export function PatientInformationForm({ pending, onBack, onSubmit }: PatientInformationFormProps) {
   const { t } = useTranslation()
+  const { bt, isMentalHealth } = useBookingCopy()
   const form = useForm<BookingPatientValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -82,7 +84,10 @@ export function PatientInformationForm({ pending, onBack, onSubmit }: PatientInf
         {...form.register('dateOfBirth')}
       />
       <div className="sm:col-span-2">
-        <Textarea label={t('booking.reasonOptional')} {...form.register('reason')} />
+        <Textarea label={bt('reasonOptional')} {...form.register('reason')} />
+        {isMentalHealth ? (
+          <p className="mt-1.5 text-xs text-slate-500">{t('booking.mentalHealth.reasonHint')}</p>
+        ) : null}
       </div>
       <div className="flex justify-between gap-2 sm:col-span-2">
         <Button type="button" variant="secondary" onClick={onBack}>

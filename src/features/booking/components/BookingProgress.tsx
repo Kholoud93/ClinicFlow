@@ -1,22 +1,22 @@
-import { useTranslation } from 'react-i18next'
 import { cn } from '../../../utils/cn.ts'
+import { useBookingCopy } from '../hooks/use-booking-copy.ts'
 import type { BookingStep } from '../types/booking.types.ts'
 
 const flowSteps = ['specialty', 'doctor', 'schedule', 'details', 'done'] as const
 
 export function BookingProgress({ step }: { step: BookingStep }) {
-  const { t } = useTranslation()
+  const { bt } = useBookingCopy()
   if (step === 'landing') {
     return null
   }
 
   const activeIndex = flowSteps.indexOf(step)
   const labels = {
-    specialty: t('booking.stepSpecialty'),
-    doctor: t('booking.stepDoctor'),
-    schedule: t('booking.stepSchedule'),
-    details: t('booking.stepDetails'),
-    done: t('booking.stepDone'),
+    specialty: bt('stepSpecialty'),
+    doctor: bt('stepDoctor'),
+    schedule: bt('stepSchedule'),
+    details: bt('stepDetails'),
+    done: bt('stepDone'),
   }
 
   return (

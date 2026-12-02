@@ -1,8 +1,8 @@
 import { CheckCircle2 } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/ui/Button.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { cn } from '../../../utils/cn.ts'
+import { useBookingCopy } from '../hooks/use-booking-copy.ts'
 import { BookingSummary } from './BookingSummary.tsx'
 
 type BookingConfirmationProps = {
@@ -30,7 +30,7 @@ export function BookingConfirmation({
   onRestart,
   onBackToClinic,
 }: BookingConfirmationProps) {
-  const { t } = useTranslation()
+  const { t, bt } = useBookingCopy()
 
   return (
     <div className="space-y-6">
@@ -38,7 +38,7 @@ export function BookingConfirmation({
         <CheckCircle2 className="mx-auto h-12 w-12 text-teal-700" />
         <h2 className="mt-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('booking.successTitle')}</h2>
         <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600 dark:text-slate-300">
-          {t('booking.successDescription')}
+          {bt('successDescription')}
         </p>
         <p className="mt-4 text-sm">
           <span className="text-slate-500">{t('booking.reference')}: </span>
