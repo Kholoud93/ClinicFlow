@@ -6,6 +6,7 @@ import { Patient } from '../patients/patient.model.js'
 import { DEPARTMENT } from '../../constants/roles.js'
 import { assertClinicRecordType } from '../clinics/clinic-type.js'
 import { consumeEnrollment } from '../packages/package.service.js'
+import { syncRiskFlagFromRecord } from '../patients/patient.service.js'
 import { assertCanReadPatient, scopeFilter } from '../clinical-access/clinical-access.js'
 import { MedicalRecord, PSYCHIATRIC_RECORD_TYPES, RECORD_STATUS, RECORD_TYPE } from './medical-record.model.js'
 
@@ -140,6 +141,9 @@ export async function createRecord(ctx, input) {
   }
   // Writing a note puts the patient on this clinician's care team.
   ctx.scope.patientIds?.add(record.patientId.toString())
+  if (record.type !== RECORD_TYPE.GENERAL) {
+    await syncRiskFlagFromRecord(ctx.clinicId, record, ctx.user)
+  }
   return present(record, ctx)
 }
 
@@ -201,6 +205,9 @@ export async function updateRecord(ctx, recordId, input) {
   if (!record.authorUserId) record.authorUserId = ctx.user._id
   await record.save()
   ctx.scope.patientIds?.add(record.patientId.toString())
+  if (record.type !== RECORD_TYPE.GENERAL && (risk || input.date)) {
+    await syncRiskFlagFromRecord(ctx.clinicId, record, ctx.user)
+  }
   return present(record, ctx)
 }
 

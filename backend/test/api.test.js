@@ -771,3 +771,136 @@ test('password reset by emailed link signs out old sessions', async () => {
   assert.equal(fresh.status, 200)
   assert.equal((await request('/auth/me', { token: fresh.json.data.token })).status, 200)
 })
+
+test('patient file: emergency contact, consents and risk flag', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'File Owner', email: 'file-owner@example.com', phone: '+201000000040', password: 'password123' },
+  })
+  const ownerToken = register.json.data.token
+  const clinicId = (await request('/clinics', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      name: 'File Clinic',
+      slug: 'file-clinic',
+      type: 'mental-health',
+      phone: '+201000000041',
+      email: 'file@clinic.test',
+      address: 'Street 11',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })).json.data.clinic.id
+  const owner = { token: ownerToken, clinicId }
+  const psychiatryId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Adult Psychiatry', department: 'psychiatry' } })).json.data.id
+
+  async function member(fullName, email, role, specialtyId) {
+    await request('/staff', {
+      method: 'POST',
+      ...owner,
+      body: { fullName, email, phone: '+201000000096', role, status: 'active', password: 'password123' },
+    })
+    if (specialtyId) {
+      const [firstName, lastName] = fullName.split(' ')
+      await request('/doctors', {
+        method: 'POST',
+        ...owner,
+        body: { firstName, lastName, specialtyId, email, phone: '+201000000096', serviceIds: [] },
+      })
+    }
+    const login = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
+    return { token: login.json.data.token, clinicId }
+  }
+  const doctor = await member('Ahmed Samir', 'ahmed@file.test', 'psychiatrist', psychiatryId)
+  const outsider = await member('Karim Nabil', 'karim@file.test', 'psychiatrist', psychiatryId)
+  const desk = await member('Front Desk', 'desk@file.test', 'receptionist')
+
+  const created = await request('/patients', {
+    method: 'POST',
+    ...desk,
+    body: {
+      firstName: 'Laila',
+      lastName: 'Mostafa',
+      phone: '+201444444444',
+      dateOfBirth: '1990-02-02',
+      gender: 'female',
+      address: '5 Nile St, Giza',
+      emergencyContact: { name: 'Mona Mostafa', relationship: 'Mother', phone: '+201455555555' },
+      referralSource: 'family',
+    },
+  })
+  assert.equal(created.status, 201)
+  const patientId = created.json.data.id
+  assert.equal(created.json.data.emergencyContact.relationship, 'Mother')
+  assert.equal(created.json.data.referralSource, 'family')
+  assert.equal(created.json.data.riskFlag.level, 'none')
+
+  // Search input is treated as text, not as a regular expression.
+  assert.equal((await request('/patients?search=(', desk)).status, 200)
+
+  // Reception records the signed treatment consent; it can be withdrawn but stays in history.
+  const future = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10)
+  assert.equal((await request(`/patients/${patientId}/consents`, { method: 'POST', ...desk, body: { type: 'treatment', givenOn: future } })).status, 400)
+  const consent = await request(`/patients/${patientId}/consents`, { method: 'POST', ...desk, body: { type: 'treatment', givenOn: '2026-11-30' } })
+  assert.equal(consent.status, 201)
+  assert.equal(consent.json.data.consents.length, 1)
+  assert.equal(consent.json.data.consents[0].recordedByName, 'Front Desk')
+  const consentId = consent.json.data.consents[0].id
+  const withdrawn = await request(`/patients/${patientId}/consents/${consentId}/withdraw`, { method: 'POST', ...desk })
+  assert.equal(withdrawn.status, 200)
+  assert.ok(withdrawn.json.data.consents[0].withdrawnAt)
+  assert.equal((await request(`/patients/${patientId}/consents/${consentId}/withdraw`, { method: 'POST', ...desk })).status, 409)
+
+  // A psychiatric assessment with high suicide risk flags the patient.
+  const assessment = await request('/medical-records', {
+    method: 'POST',
+    ...doctor,
+    body: {
+      patientId,
+      type: 'psychiatric-assessment',
+      date: '2026-12-01',
+      reason: 'Low mood',
+      risk: { suicide: 'high', notes: 'Active ideation; safety plan made with mother.' },
+      diagnosis: 'Major depressive disorder',
+    },
+  })
+  assert.equal(assessment.status, 201)
+
+  const doctorView = await request(`/patients/${patientId}`, doctor)
+  assert.equal(doctorView.json.data.riskFlag.level, 'high')
+  assert.equal(doctorView.json.data.riskFlag.source, 'note')
+  assert.equal(doctorView.json.data.riskFlag.note, 'Active ideation; safety plan made with mother.')
+  assert.equal(doctorView.json.data.riskFlag.sourceRecordId, assessment.json.data.id)
+
+  // Reception sees the level (to alert the clinician) but not the clinical reason.
+  const deskView = await request(`/patients/${patientId}`, desk)
+  assert.equal(deskView.json.data.riskFlag.level, 'high')
+  assert.equal(deskView.json.data.riskFlag.note, undefined)
+  const flagged = await request('/patients?risk=flagged', desk)
+  assert.deepEqual(flagged.json.data.map((item) => item.id), [patientId])
+
+  // An older note does not override the newer assessment.
+  await request('/medical-records', {
+    method: 'POST',
+    ...doctor,
+    body: { patientId, type: 'psychiatric-follow-up', date: '2026-11-15', risk: { suicide: 'none' }, diagnosis: 'Major depressive disorder' },
+  })
+  assert.equal((await request(`/patients/${patientId}`, doctor)).json.data.riskFlag.level, 'high')
+
+  // Only a clinician on the care team can set the flag by hand.
+  const body = { level: 'moderate', note: 'Called today, feeling safer; keep weekly check-ins.' }
+  assert.equal((await request(`/patients/${patientId}/risk-flag`, { method: 'PUT', ...desk, body })).status, 403)
+  assert.equal((await request(`/patients/${patientId}/risk-flag`, { method: 'PUT', ...owner, body })).status, 403)
+  assert.equal((await request(`/patients/${patientId}/risk-flag`, { method: 'PUT', ...outsider, body })).status, 403)
+  const manual = await request(`/patients/${patientId}/risk-flag`, { method: 'PUT', ...doctor, body })
+  assert.equal(manual.status, 200)
+  assert.equal(manual.json.data.riskFlag.level, 'moderate')
+  assert.equal(manual.json.data.riskFlag.source, 'manual')
+  assert.equal(manual.json.data.riskFlag.updatedByName, 'Ahmed Samir')
+
+  const log = await request(`/audit-logs?patientId=${patientId}`, owner)
+  const actions = log.json.data.map((entry) => entry.action)
+  assert.ok(actions.includes('patient.consent'))
+  assert.ok(actions.includes('patient.risk-flag'))
+})

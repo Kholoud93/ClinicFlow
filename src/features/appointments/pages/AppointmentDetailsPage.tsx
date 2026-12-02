@@ -15,6 +15,7 @@ import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDateTime, formatMoney } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
+import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
 import { RecordForm } from '../../medical-records/components/RecordForm.tsx'
 import { AppointmentForm } from '../components/AppointmentForm.tsx'
 
@@ -73,7 +74,10 @@ export function AppointmentDetailsPage() {
           <Breadcrumbs items={[{ label: t('nav.appointments'), to: '/app/appointments' }, { label: findName(patients.data, current.patientId) }]} />
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <h1 className="text-2xl font-semibold">{findName(patients.data, current.patientId)}</h1>
+              <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold">
+                {findName(patients.data, current.patientId)}
+                <RiskFlagBadge level={patients.data?.find((item) => item.id === current.patientId)?.riskFlag.level ?? 'none'} />
+              </h1>
               <p className="mt-1 text-sm text-slate-500">{formatDateTime(current.date, current.time, i18n.language)}</p>
             </div>
             <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>

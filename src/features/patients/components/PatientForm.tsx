@@ -9,19 +9,27 @@ import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { useSavePatient } from '../../../hooks/use-clinic.ts'
-import type { Patient, PatientFormValues } from '../../../types/patient.types.ts'
+import { referralSources, type Patient, type PatientFormValues } from '../../../types/patient.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 
 const schema = z.object({
   firstName: z.string().trim().min(2, 'min'),
   lastName: z.string().trim().min(2, 'min'),
-  email: z.string().trim().email('email'),
+  email: z.string().trim().email('email').or(z.literal('')),
   phone: z.string().trim().min(8, 'phone'),
   dateOfBirth: z.string().min(1, 'required'),
   gender: z.enum(['female', 'male']),
   status: z.enum(['active', 'inactive']),
   notes: z.string(),
+  address: z.string().trim().max(300),
+  nationalId: z.string().trim().max(30),
+  emergencyContact: z.object({
+    name: z.string().trim().max(120),
+    relationship: z.string().trim().max(60),
+    phone: z.string().trim().max(30).refine((value) => value === '' || value.replace(/\D/g, '').length >= 8, 'phone'),
+  }),
+  referralSource: z.enum(['', ...referralSources]),
 })
 
 function defaults(patient: Patient | undefined, translate: TFunction): PatientFormValues {
@@ -34,6 +42,10 @@ function defaults(patient: Patient | undefined, translate: TFunction): PatientFo
     gender: patient?.gender ?? 'female',
     status: patient?.status ?? 'active',
     notes: patient ? contentText(translate, patient.notesKey, patient.notes) : '',
+    address: patient?.address ?? '',
+    nationalId: patient?.nationalId ?? '',
+    emergencyContact: patient?.emergencyContact ?? { name: '', relationship: '', phone: '' },
+    referralSource: patient?.referralSource ?? '',
   }
 }
 
@@ -87,6 +99,28 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
         ]}
         {...form.register('status')}
       />
+      <Input label={t('patients.nationalId')} {...form.register('nationalId')} />
+      <Select
+        label={t('patients.referralSource')}
+        options={[
+          { value: '', label: t('patients.referralUnknown') },
+          ...referralSources.map((value) => ({ value, label: t(`patients.referral.${value}`) })),
+        ]}
+        {...form.register('referralSource')}
+      />
+      <div className="sm:col-span-2">
+        <Input label={t('patients.address')} {...form.register('address')} />
+      </div>
+      <fieldset className="grid gap-3 rounded-xl border border-slate-200 p-4 sm:col-span-2 sm:grid-cols-3 dark:border-slate-700">
+        <legend className="px-1 text-sm font-semibold">{t('patients.emergencyContact')}</legend>
+        <Input label={t('patients.contactName')} {...form.register('emergencyContact.name')} />
+        <Input label={t('patients.relationship')} placeholder={t('patients.relationshipHint')} {...form.register('emergencyContact.relationship')} />
+        <Input
+          label={t('common.phone')}
+          error={fieldError(t, form.formState.errors.emergencyContact?.phone?.message)}
+          {...form.register('emergencyContact.phone')}
+        />
+      </fieldset>
       <div className="sm:col-span-2">
         <Textarea label={t('common.notes')} {...form.register('notes')} />
       </div>

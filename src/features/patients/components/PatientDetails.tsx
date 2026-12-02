@@ -17,7 +17,10 @@ import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatDateTime } from '../../../utils/formatDate.ts'
 import { formatPhone } from '../../../utils/formatPhone.ts'
 import { findName, fullName } from '../../../utils/people.ts'
+import { useMyClinicianProfile, useMyClinicRole } from '../../../hooks/use-clinic.ts'
+import { ConsentsCard } from './ConsentsCard.tsx'
 import { PatientForm } from './PatientForm.tsx'
+import { RiskFlagPanel } from './RiskFlagPanel.tsx'
 import { SummaryGrid } from './PatientSummary.tsx'
 
 type PatientDetailsProps = {
@@ -35,6 +38,17 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
   const [editing, setEditing] = useState(false)
   const visits = appointments.filter((item) => item.patientId === patient.id)
   const history = records.filter((item) => item.patientId === patient.id)
+  const me = useMyClinicianProfile()
+  const role = useMyClinicRole()
+  // Mirrors the API rule: a clinician on the care team (or a clinician who
+  // also manages the clinic) may change the risk flag.
+  const canEditRisk = Boolean(me.data) && (
+    role === 'owner'
+    || role === 'admin'
+    || visits.some((item) => item.doctorId === me.data?.id && item.status !== 'cancelled')
+    || history.some((item) => item.doctorId === me.data?.id)
+  )
+  const contact = patient.emergencyContact
 
   return (
     <div className="space-y-6">
@@ -55,13 +69,35 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
         </div>
         <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
       </div>
+      <RiskFlagPanel patient={patient} canEdit={canEditRisk} />
       <SummaryGrid
         items={[
-          { label: t('common.email'), value: patient.email },
+          { label: t('common.email'), value: patient.email || '—' },
           { label: t('patients.dateOfBirth'), value: formatDate(patient.dateOfBirth, i18n.language) },
           { label: t('patients.registered'), value: formatDate(patient.createdAt, i18n.language) },
+          { label: t('patients.nationalId'), value: patient.nationalId || '—' },
+          { label: t('patients.referralSource'), value: patient.referralSource ? t(`patients.referral.${patient.referralSource}`) : '—' },
+          { label: t('patients.address'), value: patient.address || '—' },
         ]}
       />
+      <section className={cn(cardClass, 'p-5')}>
+        <h2 className="text-base font-semibold">{t('patients.emergencyContact')}</h2>
+        {contact.name || contact.phone ? (
+          <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
+            <span className="font-medium">{contact.name || '—'}</span>
+            {contact.relationship ? <span className="text-slate-500"> ({contact.relationship})</span> : null}
+            {contact.phone ? (
+              <>
+                {' · '}
+                <a className="text-teal-700 hover:underline" href={`tel:${contact.phone}`} dir="ltr">{formatPhone(contact.phone)}</a>
+              </>
+            ) : null}
+          </p>
+        ) : (
+          <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{t('patients.noEmergencyContact')}</p>
+        )}
+      </section>
+      <ConsentsCard patient={patient} />
       <section className={cn(cardClass, 'p-5')}>
         <h2 className="text-base font-semibold">{t('common.notes')}</h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">

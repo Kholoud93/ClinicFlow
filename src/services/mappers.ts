@@ -6,7 +6,15 @@ import { isClinicType } from '../types/clinic-type.ts'
 import type { Clinic } from '../types/clinic.types.ts'
 import type { Doctor } from '../types/doctor.types.ts'
 import { isDepartment, type Department } from '../types/department.types.ts'
-import type { Patient } from '../types/patient.types.ts'
+import {
+  consentTypes,
+  referralSources,
+  riskFlagLevels,
+  type ConsentType,
+  type Patient,
+  type ReferralSource,
+  type RiskFlagLevel,
+} from '../types/patient.types.ts'
 import type { PatientPackage, SessionPackage } from '../types/package.types.ts'
 import {
   emptyMentalStatus,
@@ -59,6 +67,8 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
 }
 
 export function mapPatient(raw: Record<string, unknown>): Patient {
+  const contact = (raw.emergencyContact ?? {}) as Record<string, unknown>
+  const flag = (raw.riskFlag ?? {}) as Record<string, unknown>
   return {
     id: String(raw.id),
     clinicId: String(raw.clinicId),
@@ -71,6 +81,36 @@ export function mapPatient(raw: Record<string, unknown>): Patient {
     status: (raw.status as Patient['status']) ?? 'active',
     notesKey: '',
     notes: String(raw.notes ?? ''),
+    address: String(raw.address ?? ''),
+    nationalId: String(raw.nationalId ?? ''),
+    emergencyContact: {
+      name: String(contact.name ?? ''),
+      relationship: String(contact.relationship ?? ''),
+      phone: String(contact.phone ?? ''),
+    },
+    referralSource: (referralSources as readonly string[]).includes(String(raw.referralSource))
+      ? (raw.referralSource as ReferralSource)
+      : '',
+    consents: Array.isArray(raw.consents)
+      ? (raw.consents as Record<string, unknown>[]).map((item) => ({
+          id: String(item.id),
+          type: (consentTypes as readonly string[]).includes(String(item.type)) ? (item.type as ConsentType) : 'treatment',
+          givenOn: dateOnly(item.givenOn),
+          recordedByName: String(item.recordedByName ?? ''),
+          recordedAt: String(item.recordedAt ?? ''),
+          withdrawnAt: item.withdrawnAt ? String(item.withdrawnAt) : null,
+          withdrawnByName: String(item.withdrawnByName ?? ''),
+        }))
+      : [],
+    riskFlag: {
+      level: (riskFlagLevels as readonly string[]).includes(String(flag.level)) ? (flag.level as RiskFlagLevel) : 'none',
+      source: flag.source === 'note' || flag.source === 'manual' ? flag.source : '',
+      sourceDate: String(flag.sourceDate ?? ''),
+      updatedAt: flag.updatedAt ? String(flag.updatedAt) : null,
+      ...(typeof flag.note === 'string' ? { note: flag.note } : {}),
+      ...(typeof flag.updatedByName === 'string' ? { updatedByName: flag.updatedByName } : {}),
+      ...(flag.sourceRecordId ? { sourceRecordId: String(flag.sourceRecordId) } : {}),
+    },
     createdAt: dateOnly(raw.createdAt),
   }
 }

@@ -10,7 +10,7 @@ import type { ClinicProfileValues, ClinicStatus } from '../types/clinic.types.ts
 import type { DoctorFormValues } from '../types/doctor.types.ts'
 import type { WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
-import type { PatientFormValues } from '../types/patient.types.ts'
+import type { ConsentType, PatientFormValues, RiskFlagLevel } from '../types/patient.types.ts'
 import type { PlatformClinicFormValues } from '../types/platform.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
@@ -124,8 +124,22 @@ export function useSaveStaff() {
   })
 }
 
+// Roles that can open clinical notes (the API refuses everyone else).
+const clinicalRoles = ['owner', 'admin', 'doctor', 'psychiatrist', 'therapist']
+
+/** The signed-in member's role in the current clinic, once loaded. */
+export function useMyClinicRole() {
+  return useCurrentClinic().data?.myRole
+}
+
+export function useIsClinicalRole() {
+  const role = useMyClinicRole()
+  return role ? clinicalRoles.includes(role) : false
+}
+
 export function useRecords() {
-  return useQuery({ queryKey: ['records'], queryFn: () => clinicApi.records() })
+  const clinical = useIsClinicalRole()
+  return useQuery({ queryKey: ['records'], queryFn: () => clinicApi.records(), enabled: clinical })
 }
 
 export function useRecord(id: string) {
@@ -136,6 +150,27 @@ export function useSaveRecord() {
   return useMutation({
     mutationFn: ({ values, id, appointmentId }: { values: MedicalRecordFormValues; id?: string; appointmentId?: string }) =>
       saved(() => clinicApi.saveRecord(values, id, appointmentId)),
+  })
+}
+
+export function useAddConsent() {
+  return useMutation({
+    mutationFn: ({ patientId, type, givenOn }: { patientId: string; type: ConsentType; givenOn: string }) =>
+      saved(() => clinicApi.addConsent(patientId, type, givenOn)),
+  })
+}
+
+export function useWithdrawConsent() {
+  return useMutation({
+    mutationFn: ({ patientId, consentId }: { patientId: string; consentId: string }) =>
+      saved(() => clinicApi.withdrawConsent(patientId, consentId)),
+  })
+}
+
+export function useSetRiskFlag() {
+  return useMutation({
+    mutationFn: ({ patientId, level, note }: { patientId: string; level: RiskFlagLevel; note: string }) =>
+      saved(() => clinicApi.setRiskFlag(patientId, level, note)),
   })
 }
 

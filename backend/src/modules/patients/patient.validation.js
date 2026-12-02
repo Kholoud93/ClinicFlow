@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { CONSENT_TYPES, REFERRAL_SOURCES, RISK_FLAG_LEVELS } from './patient.model.js'
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
 export const createPatientSchema = z.object({
   body: z.object({
@@ -10,6 +13,16 @@ export const createPatientSchema = z.object({
     gender: z.enum(['female', 'male']),
     status: z.enum(['active', 'inactive']).optional(),
     notes: z.string().trim().max(2000).optional(),
+    address: z.string().trim().max(300).optional(),
+    nationalId: z.string().trim().max(30).optional(),
+    emergencyContact: z
+      .object({
+        name: z.string().trim().max(120).optional(),
+        relationship: z.string().trim().max(60).optional(),
+        phone: z.string().trim().max(30).optional(),
+      })
+      .optional(),
+    referralSource: z.enum(REFERRAL_SOURCES).optional(),
   }),
 })
 
@@ -28,5 +41,27 @@ export const listPatientsSchema = z.object({
     limit: z.string().optional(),
     search: z.string().optional(),
     status: z.enum(['active', 'inactive', 'all']).optional(),
+    // 'flagged' = moderate or high risk.
+    risk: z.enum(['flagged', ...RISK_FLAG_LEVELS]).optional(),
   }),
+})
+
+export const riskFlagSchema = z.object({
+  params: z.object({ patientId: z.string().min(1) }),
+  body: z.object({
+    level: z.enum(RISK_FLAG_LEVELS),
+    note: z.string().trim().max(1000).optional(),
+  }),
+})
+
+export const addConsentSchema = z.object({
+  params: z.object({ patientId: z.string().min(1) }),
+  body: z.object({
+    type: z.enum(CONSENT_TYPES),
+    givenOn: day,
+  }),
+})
+
+export const withdrawConsentSchema = z.object({
+  params: z.object({ patientId: z.string().min(1), consentId: z.string().min(1) }),
 })

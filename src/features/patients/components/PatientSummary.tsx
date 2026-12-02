@@ -6,7 +6,7 @@ export function PatientSummary({ label, value }: { label: string; value: string 
   return (
     <article className={cn(cardClass, 'p-4')}>
       <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-slate-50">{value}</p>
+      <p dir="auto" className="mt-2 text-lg font-semibold text-slate-900 dark:text-slate-50 rtl:text-right">{value}</p>
     </article>
   )
 }
