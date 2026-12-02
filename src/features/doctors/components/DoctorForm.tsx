@@ -1,0 +1,140 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import type { TFunction } from 'i18next'
+import { useEffect } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
+import { z } from 'zod'
+import { WorkingHoursEditor } from '../../../components/shared/WorkingHoursEditor.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
+import { Input } from '../../../components/ui/Input.tsx'
+import { Select } from '../../../components/ui/Select.tsx'
+import { Textarea } from '../../../components/ui/Textarea.tsx'
+import { useSaveDoctor } from '../../../hooks/use-clinic.ts'
+import type { ClinicService, Specialty } from '../../../types/catalog.types.ts'
+import type { Doctor, DoctorFormValues } from '../../../types/doctor.types.ts'
+import { contentText } from '../../../utils/content.ts'
+import { fieldError } from '../../../utils/forms.ts'
+import { defaultWorkingHours } from '../../../utils/hours.ts'
+
+const schema = z.object({
+  firstName: z.string().trim().min(2, 'min'),
+  lastName: z.string().trim().min(2, 'min'),
+  specialtyId: z.string().min(1, 'required'),
+  email: z.string().trim().email('email'),
+  phone: z.string().trim().min(8, 'phone'),
+  status: z.enum(['active', 'on-leave']),
+  bio: z.string(),
+  serviceIds: z.array(z.string()),
+  workingHours: z.array(z.object({
+    day: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
+    enabled: z.boolean(),
+    start: z.string(),
+    end: z.string(),
+  })),
+})
+
+function defaults(doctor: Doctor | undefined, translate: TFunction): DoctorFormValues {
+  return {
+    firstName: doctor?.firstName ?? '',
+    lastName: doctor?.lastName ?? '',
+    specialtyId: doctor?.specialtyId ?? '',
+    email: doctor?.email ?? '',
+    phone: doctor?.phone ?? '',
+    status: doctor?.status ?? 'active',
+    bio: doctor ? contentText(translate, doctor.bioKey, doctor.bio) : '',
+    serviceIds: doctor?.serviceIds ?? [],
+    workingHours: doctor?.workingHours ?? defaultWorkingHours(),
+  }
+}
+
+type DoctorFormProps = {
+  doctor?: Doctor
+  specialties: Specialty[]
+  services: ClinicService[]
+  onSaved: () => void
+  onCancel: () => void
+}
+
+export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }: DoctorFormProps) {
+  const { t } = useTranslation()
+  const save = useSaveDoctor()
+  const form = useForm<DoctorFormValues>({
+    resolver: zodResolver(schema) as never,
+    defaultValues: defaults(doctor, t),
+  })
+  const selected = useWatch({ control: form.control, name: 'serviceIds' }) ?? []
+  const specialtyId = useWatch({ control: form.control, name: 'specialtyId' })
+  const hours = useWatch({ control: form.control, name: 'workingHours' })
+  const specialtyServices = services.filter((item) => item.active && (!specialtyId || item.specialtyId === specialtyId))
+
+  useEffect(() => {
+    if (!specialtyId) {
+      return
+    }
+    const allowed = new Set(services.filter((item) => item.specialtyId === specialtyId).map((item) => item.id))
+    const next = selected.filter((id) => allowed.has(id))
+    if (next.length !== selected.length) {
+      form.setValue('serviceIds', next, { shouldValidate: true })
+    }
+  }, [form, selected, services, specialtyId])
+
+  function toggleService(id: string) {
+    const next = selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id]
+    form.setValue('serviceIds', next, { shouldValidate: true })
+  }
+
+  function onSubmit(values: DoctorFormValues) {
+    save.mutate(
+      { values, id: doctor?.id },
+      {
+        onSuccess: () => {
+          toast.success(t('doctors.saved'))
+          onSaved()
+        },
+        onError: () => toast.error(t('common.errorMessage')),
+      },
+    )
+  }
+
+  return (
+    <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <Input label={t('patients.firstName')} error={fieldError(t, form.formState.errors.firstName?.message)} {...form.register('firstName')} />
+      <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} {...form.register('lastName')} />
+      <Input label={t('common.email')} type="email" autoComplete="off" error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
+      <Input label={t('common.phone')} autoComplete="off" error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
+      <Select label={t('common.specialty')} options={specialties.map((item) => ({ value: item.id, label: contentText(t, item.nameKey, item.name) }))} {...form.register('specialtyId')} />
+      <Select label={t('common.status')} options={[{ value: 'active', label: t('status.active') }, { value: 'on-leave', label: t('status.on-leave') }]} {...form.register('status')} />
+      <div className="sm:col-span-2">
+        <p className="text-sm font-medium">{t('doctors.services')}</p>
+        {specialtyServices.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">
+            {t('doctors.noServicesHint')}{' '}
+            <Link className="font-medium text-teal-700" to="/app/services">{t('nav.services')}</Link>
+          </p>
+        ) : (
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {specialtyServices.map((service) => (
+              <label key={service.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={selected.includes(service.id)} onChange={() => toggleService(service.id)} />
+                {contentText(t, service.nameKey, service.name)}
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="sm:col-span-2">
+        <Textarea label={t('doctors.bio')} {...form.register('bio')} />
+      </div>
+      <div className="sm:col-span-2">
+        <p className="mb-2 text-sm font-medium">{t('common.hours')}</p>
+        <WorkingHoursEditor value={hours} onChange={(value) => form.setValue('workingHours', value)} />
+      </div>
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        <Button variant="secondary" onClick={onCancel}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={save.isPending}>{save.isPending ? t('common.saving') : t('common.save')}</Button>
+      </div>
+    </form>
+  )
+}

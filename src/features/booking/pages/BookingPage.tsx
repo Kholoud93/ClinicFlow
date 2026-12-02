@@ -1,0 +1,287 @@
+import { addDays, getDay, parseISO } from 'date-fns'
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useParams } from 'react-router-dom'
+import { toast } from 'sonner'
+import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
+import { EmptyState } from '../../../components/ui/EmptyState.tsx'
+import { cardClass } from '../../../components/ui/styles.ts'
+import { contentText } from '../../../utils/content.ts'
+import { cn } from '../../../utils/cn.ts'
+import { isoDate } from '../../../utils/formatDate.ts'
+import { fullName } from '../../../utils/people.ts'
+import { BookingConfirmation } from '../components/BookingConfirmation.tsx'
+import { BookingProgress } from '../components/BookingProgress.tsx'
+import { BookingSummary } from '../components/BookingSummary.tsx'
+import { ClinicHeader } from '../components/ClinicHeader.tsx'
+import { ClinicHero } from '../components/ClinicHero.tsx'
+import { DateSelector } from '../components/DateSelector.tsx'
+import { DoctorCard } from '../components/DoctorCard.tsx'
+import { PatientInformationForm } from '../components/PatientInformationForm.tsx'
+import { SpecialtyCard } from '../components/SpecialtyCard.tsx'
+import { TimeSlotSelector } from '../components/TimeSlotSelector.tsx'
+import { WorkingHoursList } from '../components/WorkingHoursList.tsx'
+import { useBookingPortal, useBookingSlots, useSubmitBooking } from '../hooks/use-booking-portal.ts'
+import type { BookingPatientValues, BookingStep } from '../types/booking.types.ts'
+
+export function BookingPage() {
+  const { t } = useTranslation()
+  const { clinicSlug = '' } = useParams()
+  const query = useBookingPortal(clinicSlug)
+  const create = useSubmitBooking()
+  const [step, setStep] = useState<BookingStep>('landing')
+  const [specialtyId, setSpecialtyId] = useState('')
+  const [doctorId, setDoctorId] = useState('')
+  const [date, setDate] = useState('')
+  const [time, setTime] = useState('')
+  const [reference, setReference] = useState('')
+  const [patient, setPatient] = useState<BookingPatientValues | null>(null)
+  const data = query.data
+
+  const doctors = useMemo(
+    () => (data?.doctors ?? []).filter((doctor) => doctor.specialtyId === specialtyId),
+    [data?.doctors, specialtyId],
+  )
+  const specialty = data?.specialties.find((item) => item.id === specialtyId)
+  const doctor = data?.doctors.find((item) => item.id === doctorId)
+  const serviceId = useMemo(() => {
+    if (!data || !doctor) {
+      return undefined
+    }
+    const matched = data.services.filter(
+      (item) => item.active && doctor.serviceIds.includes(item.id),
+    )
+    return (matched.find((item) => item.specialtyId === specialtyId) ?? matched[0])?.id
+  }, [data, doctor, specialtyId])
+
+  const days = useMemo(() => {
+    if (!doctor) {
+      return []
+    }
+    return Array.from({ length: 21 }, (_, index) => isoDate(addDays(new Date(), index + 1))).filter((value) => {
+      const day = getDay(parseISO(value))
+      return doctor.workingHours.find((item) => item.day === day)?.enabled
+    })
+  }, [doctor])
+
+  const slotsQuery = useBookingSlots(clinicSlug, doctorId, date, serviceId)
+  const slots = (slotsQuery.data ?? []).map((item) => ({
+    time: item.time,
+    available: item.available,
+  }))
+
+  function resetFlow() {
+    setStep('landing')
+    setSpecialtyId('')
+    setDoctorId('')
+    setDate('')
+    setTime('')
+    setReference('')
+    setPatient(null)
+  }
+
+  function startSpecialty(id: string) {
+    setSpecialtyId(id)
+    setDoctorId('')
+    setDate('')
+    setTime('')
+    setStep('doctor')
+  }
+
+  function startDoctor(nextDoctorId: string, nextSpecialtyId: string) {
+    setSpecialtyId(nextSpecialtyId)
+    setDoctorId(nextDoctorId)
+    setDate('')
+    setTime('')
+    setStep('schedule')
+  }
+
+  function submit(values: BookingPatientValues) {
+    if (!data || !doctor) {
+      return
+    }
+    create.mutate(
+      {
+        slug: clinicSlug,
+        clinicId: data.clinic.id,
+        specialtyId,
+        doctorId: doctor.id,
+        date,
+        time,
+        ...values,
+      },
+      {
+        onSuccess: (result) => {
+          setPatient(values)
+          setReference(result.reference || result.appointment.id)
+          setStep('done')
+          toast.success(t('booking.saved'))
+        },
+        onError: () => toast.error(t('booking.noSlots')),
+      },
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-[linear-gradient(180deg,#f8fafc_0%,#eef7f5_45%,#f8fafc_100%)] dark:bg-slate-950">
+      <ClinicHeader clinicName={data?.clinic.name} />
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+        <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>
+          {!data ? (
+            <EmptyState title={t('booking.clinicNotFound')} description={t('booking.clinicNotFoundDescription')} />
+          ) : data.clinic.status === 'suspended' ? (
+            <EmptyState title={t('booking.suspended')} description={t('booking.suspendedDescription')} />
+          ) : (
+            <div className="space-y-6">
+              <BookingProgress step={step} />
+              {step === 'landing' ? (
+                <ClinicHero
+                  clinic={data.clinic}
+                  specialties={data.specialties}
+                  doctors={data.doctors}
+                  services={data.services}
+                  onBook={() => setStep('specialty')}
+                  onSpecialty={startSpecialty}
+                  onDoctor={startDoctor}
+                />
+              ) : null}
+
+              {step === 'specialty' ? (
+                <section className="space-y-4">
+                  <div>
+                    <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('booking.selectSpecialty')}</h1>
+                    <p className="mt-1 text-sm text-slate-500">{data.clinic.name}</p>
+                  </div>
+                  {data.specialties.length === 0 ? (
+                    <EmptyState title={t('booking.noSpecialties')} description={t('booking.suspendedDescription')} />
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {data.specialties.map((item) => (
+                        <SpecialtyCard
+                          key={item.id}
+                          specialty={item}
+                          doctorCount={data.doctors.filter((doctorItem) => doctorItem.specialtyId === item.id).length}
+                          selected={specialtyId === item.id}
+                          onSelect={() => startSpecialty(item.id)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                  <Button variant="secondary" onClick={() => setStep('landing')}>{t('common.back')}</Button>
+                </section>
+              ) : null}
+
+              {step === 'doctor' ? (
+                <section className="space-y-4">
+                  <div>
+                    <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('booking.selectDoctor')}</h1>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}
+                    </p>
+                  </div>
+                  {doctors.length === 0 ? (
+                    <EmptyState title={t('booking.noDoctors')} description={t('booking.description')} />
+                  ) : (
+                    <div className="grid gap-3">
+                      {doctors.map((item) => (
+                        <DoctorCard
+                          key={item.id}
+                          doctor={item}
+                          specialty={specialty}
+                          fee={data.services.find((service) => item.serviceIds.includes(service.id) && service.specialtyId === specialtyId)
+                            ?? data.services.find((service) => item.serviceIds.includes(service.id))}
+                          selected={doctorId === item.id}
+                          onSelect={() => startDoctor(item.id, specialtyId)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                  <Button variant="secondary" onClick={() => setStep('specialty')}>{t('common.back')}</Button>
+                </section>
+              ) : null}
+
+              {step === 'schedule' && doctor ? (
+                <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+                  <div className={cn(cardClass, 'space-y-5 p-5')}>
+                    <div>
+                      <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('booking.stepSchedule')}</h1>
+                      <p className="mt-1 text-sm text-slate-500">{fullName(doctor)}</p>
+                    </div>
+                    <DateSelector
+                      dates={days}
+                      value={date}
+                      onChange={(next) => {
+                        setDate(next)
+                        setTime('')
+                      }}
+                    />
+                    <TimeSlotSelector slots={slots} value={time} onChange={setTime} />
+                    <div className="flex justify-between gap-2">
+                      <Button variant="secondary" onClick={() => setStep('doctor')}>{t('common.back')}</Button>
+                      <Button disabled={!date || !time} onClick={() => setStep('details')}>{t('booking.continue')}</Button>
+                    </div>
+                  </div>
+                  <div className="space-y-4">
+                    <div className={cn(cardClass, 'p-5')}>
+                      <h2 className="text-base font-semibold">{t('booking.doctorHours')}</h2>
+                      <div className="mt-4">
+                        <WorkingHoursList hours={doctor.workingHours} />
+                      </div>
+                    </div>
+                    {specialty && date && time ? (
+                      <BookingSummary
+                        clinicName={data.clinic.name}
+                        specialtyName={contentText(t, specialty.nameKey, specialty.name)}
+                        doctorName={fullName(doctor)}
+                        date={date}
+                        time={time}
+                      />
+                    ) : null}
+                  </div>
+                </section>
+              ) : null}
+
+              {step === 'details' && doctor && specialty ? (
+                <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+                  <div className={cn(cardClass, 'p-5')}>
+                    <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">
+                      {t('booking.patientDetails')}
+                    </h1>
+                    <PatientInformationForm
+                      pending={create.isPending}
+                      onBack={() => setStep('schedule')}
+                      onSubmit={submit}
+                    />
+                  </div>
+                  <BookingSummary
+                    clinicName={data.clinic.name}
+                    specialtyName={contentText(t, specialty.nameKey, specialty.name)}
+                    doctorName={fullName(doctor)}
+                    date={date}
+                    time={time}
+                  />
+                </section>
+              ) : null}
+
+              {step === 'done' && doctor && specialty && patient ? (
+                <BookingConfirmation
+                  clinicName={data.clinic.name}
+                  specialtyName={contentText(t, specialty.nameKey, specialty.name)}
+                  doctorName={fullName(doctor)}
+                  date={date}
+                  time={time}
+                  patientName={`${patient.firstName} ${patient.lastName}`.trim()}
+                  phone={patient.phone}
+                  reference={reference}
+                  onRestart={resetFlow}
+                  onBackToClinic={resetFlow}
+                />
+              ) : null}
+            </div>
+          )}
+        </QueryState>
+      </main>
+    </div>
+  )
+}

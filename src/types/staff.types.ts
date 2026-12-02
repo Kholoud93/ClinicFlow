@@ -1,0 +1,28 @@
+export type StaffRole =
+  | 'clinic-admin'
+  | 'doctor'
+  | 'receptionist'
+  | 'nurse'
+  | 'accountant'
+
+export type StaffStatus = 'active' | 'invited'
+
+export type StaffMember = {
+  id: string
+  clinicId: string
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  role: StaffRole
+  status: StaffStatus
+}
+
+export type StaffFormValues = {
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  role: StaffRole
+  status: StaffStatus
+}

@@ -1,0 +1,122 @@
+import {
+  ACCOUNT_STATUS,
+  CLINIC_ROLE,
+  MEMBERSHIP_STATUS,
+} from '../../constants/roles.js'
+import { ApiError } from '../../utils/api-error.js'
+import { hashPassword } from '../../utils/password.js'
+import { Membership } from '../memberships/membership.model.js'
+import { User } from '../users/user.model.js'
+
+function splitName(fullName) {
+  const parts = String(fullName || '').trim().split(/\s+/)
+  const firstName = parts[0] || ''
+  const lastName = parts.slice(1).join(' ') || firstName
+  return { firstName, lastName }
+}
+
+function toStaffMember(membership, user) {
+  const { firstName, lastName } = splitName(user.fullName)
+  return {
+    id: membership._id.toString(),
+    clinicId: membership.clinicId.toString(),
+    userId: user._id.toString(),
+    firstName,
+    lastName,
+    email: user.email,
+    phone: user.phone,
+    role: membership.role,
+    status: membership.status === MEMBERSHIP_STATUS.INVITED ? 'invited' : membership.status,
+    fullName: user.fullName,
+  }
+}
+
+export async function listStaff(clinicId, { search } = {}) {
+  const memberships = await Membership.find({ clinicId }).sort({ createdAt: -1 })
+  const users = await User.find({ _id: { $in: memberships.map((item) => item.userId) } })
+  const userMap = new Map(users.map((user) => [user._id.toString(), user]))
+
+  let items = memberships
+    .map((membership) => {
+      const user = userMap.get(membership.userId.toString())
+      if (!user) {
+        return null
+      }
+      return toStaffMember(membership, user)
+    })
+    .filter(Boolean)
+
+  if (search) {
+    const term = search.toLowerCase()
+    items = items.filter((item) =>
+      `${item.fullName} ${item.email} ${item.phone}`.toLowerCase().includes(term))
+  }
+
+  return items
+}
+
+export async function createStaff(clinicId, input) {
+  const email = input.email.toLowerCase().trim()
+  let user = await User.findOne({ email })
+  if (!user) {
+    user = await User.create({
+      fullName: input.fullName,
+      email,
+      phone: input.phone,
+      passwordHash: await hashPassword(input.password || 'ChangeMe123!'),
+      accountStatus: ACCOUNT_STATUS.ACTIVE,
+      isPlatformAdmin: false,
+    })
+  } else if (user.accountStatus !== ACCOUNT_STATUS.ACTIVE) {
+    throw new ApiError(400, 'User account is disabled')
+  }
+
+  const existing = await Membership.findOne({ userId: user._id, clinicId })
+  if (existing) {
+    throw new ApiError(409, 'User is already a member of this clinic')
+  }
+
+  const membership = await Membership.create({
+    userId: user._id,
+    clinicId,
+    role: input.role,
+    status: input.status || MEMBERSHIP_STATUS.INVITED,
+  })
+
+  return toStaffMember(membership, user)
+}
+
+export async function updateStaff(clinicId, membershipId, input) {
+  const membership = await Membership.findOne({ _id: membershipId, clinicId })
+  if (!membership) {
+    throw new ApiError(404, 'Staff member not found')
+  }
+
+  const user = await User.findById(membership.userId)
+  if (!user) {
+    throw new ApiError(404, 'User not found')
+  }
+
+  if (input.fullName) {
+    user.fullName = input.fullName
+  }
+  if (input.phone) {
+    user.phone = input.phone
+  }
+  await user.save()
+
+  if (input.role) {
+    if (membership.role === CLINIC_ROLE.OWNER && input.role !== CLINIC_ROLE.OWNER) {
+      throw new ApiError(400, 'Cannot change the clinic owner role')
+    }
+    if (input.role !== CLINIC_ROLE.OWNER) {
+      membership.role = input.role
+    }
+  }
+  if (input.status) {
+    membership.status = input.status
+  }
+  await membership.save()
+
+  return toStaffMember(membership, user)
+}

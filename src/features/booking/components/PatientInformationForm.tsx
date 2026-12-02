@@ -1,0 +1,97 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { z } from 'zod'
+import { Button } from '../../../components/ui/Button.tsx'
+import { Input } from '../../../components/ui/Input.tsx'
+import { Select } from '../../../components/ui/Select.tsx'
+import { Textarea } from '../../../components/ui/Textarea.tsx'
+import { fieldError } from '../../../utils/forms.ts'
+import type { BookingPatientValues } from '../types/booking.types.ts'
+
+const schema = z.object({
+  firstName: z.string().trim().min(2, 'min'),
+  lastName: z.string().trim().min(2, 'min'),
+  phone: z.string().trim().min(8, 'phone'),
+  email: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), 'email'),
+  gender: z.enum(['female', 'male']),
+  dateOfBirth: z.string().min(1, 'required'),
+  reason: z.string().trim(),
+})
+
+type PatientInformationFormProps = {
+  pending: boolean
+  onBack: () => void
+  onSubmit: (values: BookingPatientValues) => void
+}
+
+export function PatientInformationForm({ pending, onBack, onSubmit }: PatientInformationFormProps) {
+  const { t } = useTranslation()
+  const form = useForm<BookingPatientValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      firstName: '',
+      lastName: '',
+      phone: '',
+      email: '',
+      gender: 'female',
+      dateOfBirth: '',
+      reason: '',
+    },
+  })
+
+  return (
+    <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <p className="text-sm text-slate-500 sm:col-span-2">{t('booking.sourceNote')}</p>
+      <Input
+        label={t('patients.firstName')}
+        error={fieldError(t, form.formState.errors.firstName?.message)}
+        {...form.register('firstName')}
+      />
+      <Input
+        label={t('patients.lastName')}
+        error={fieldError(t, form.formState.errors.lastName?.message)}
+        {...form.register('lastName')}
+      />
+      <Input
+        label={t('common.phone')}
+        error={fieldError(t, form.formState.errors.phone?.message)}
+        {...form.register('phone')}
+      />
+      <Input
+        label={t('booking.emailOptional')}
+        type="email"
+        error={fieldError(t, form.formState.errors.email?.message)}
+        {...form.register('email')}
+      />
+      <Select
+        label={t('common.gender')}
+        options={[
+          { value: 'female', label: t('common.female') },
+          { value: 'male', label: t('common.male') },
+        ]}
+        {...form.register('gender')}
+      />
+      <Input
+        label={t('patients.dateOfBirth')}
+        type="date"
+        error={fieldError(t, form.formState.errors.dateOfBirth?.message)}
+        {...form.register('dateOfBirth')}
+      />
+      <div className="sm:col-span-2">
+        <Textarea label={t('booking.reasonOptional')} {...form.register('reason')} />
+      </div>
+      <div className="flex justify-between gap-2 sm:col-span-2">
+        <Button type="button" variant="secondary" onClick={onBack}>
+          {t('common.back')}
+        </Button>
+        <Button type="submit" disabled={pending}>
+          {pending ? t('common.saving') : t('booking.confirm')}
+        </Button>
+      </div>
+    </form>
+  )
+}

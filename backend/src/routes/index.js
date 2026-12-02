@@ -1,0 +1,32 @@
+import { Router } from 'express'
+import { appointmentRouter } from '../modules/appointments/appointment.routes.js'
+import { authRouter } from '../modules/auth/auth.routes.js'
+import { clinicRouter } from '../modules/clinics/clinic.routes.js'
+import { doctorRouter } from '../modules/doctors/doctor.routes.js'
+import { healthRouter } from '../modules/health/health.routes.js'
+import { invoiceRouter } from '../modules/invoices/invoice.routes.js'
+import { medicalRecordRouter } from '../modules/medical-records/medical-record.routes.js'
+import { patientRouter } from '../modules/patients/patient.routes.js'
+import { paymentRouter } from '../modules/payments/payment.routes.js'
+import { platformRouter } from '../modules/platform/platform.routes.js'
+import { publicBookingRouter } from '../modules/public-booking/public-booking.routes.js'
+import { serviceRouter } from '../modules/services/service.routes.js'
+import { specialtyRouter } from '../modules/specialties/specialty.routes.js'
+import { staffRouter } from '../modules/staff/staff.routes.js'
+
+export const apiRouter = Router()
+
+apiRouter.use(healthRouter)
+apiRouter.use('/auth', authRouter)
+apiRouter.use('/clinics', clinicRouter)
+apiRouter.use('/patients', patientRouter)
+apiRouter.use('/doctors', doctorRouter)
+apiRouter.use('/specialties', specialtyRouter)
+apiRouter.use('/services', serviceRouter)
+apiRouter.use('/staff', staffRouter)
+apiRouter.use('/appointments', appointmentRouter)
+apiRouter.use('/medical-records', medicalRecordRouter)
+apiRouter.use('/invoices', invoiceRouter)
+apiRouter.use('/payments', paymentRouter)
+apiRouter.use('/platform', platformRouter)
+apiRouter.use('/public', publicBookingRouter)

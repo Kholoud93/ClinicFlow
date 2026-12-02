@@ -1,0 +1,121 @@
+import { z } from 'zod'
+import { CLINIC_STATUS } from '../../constants/roles.js'
+import { SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
+
+const optionalUrl = z.preprocess((value) => {
+  if (value == null) {
+    return ''
+  }
+  const trimmed = String(value).trim()
+  if (!trimmed) {
+    return ''
+  }
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return `https://${trimmed}`
+  }
+  return trimmed
+}, z.union([z.literal(''), z.string().url()]))
+
+const clockTime = z.preprocess((value) => {
+  const raw = String(value ?? '').trim()
+  const match = raw.match(/^(\d{1,2}):(\d{2})/)
+  if (!match) {
+    return raw
+  }
+  return `${String(Number(match[1])).padStart(2, '0')}:${match[2]}`
+}, z.string().regex(/^\d{2}:\d{2}$/))
+
+const workingHour = z.object({
+  day: z.number().int().min(0).max(6),
+  enabled: z.boolean(),
+  start: clockTime,
+  end: clockTime,
+})
+
+const specialtyInput = z.union([
+  z.string().trim().min(2).max(120),
+  z.object({
+    name: z.string().trim().min(2).max(120),
+    description: z.string().trim().max(500).optional(),
+  }),
+])
+
+const ownerInput = z.object({
+  fullName: z.string().trim().min(2).max(160).optional(),
+  email: z.string().trim().email().optional(),
+  phone: z.string().trim().min(8).max(30).optional(),
+  password: z.string().min(8).max(128).optional(),
+  existingUserId: z.string().min(1).optional(),
+  reuseExisting: z.boolean().optional(),
+}).superRefine((value, ctx) => {
+  if (value.existingUserId) {
+    return
+  }
+  if (!value.email) {
+    ctx.addIssue({ code: 'custom', message: 'Owner email is required', path: ['email'] })
+  }
+  if (value.reuseExisting) {
+    return
+  }
+  if (!value.fullName) {
+    ctx.addIssue({ code: 'custom', message: 'Owner full name is required', path: ['fullName'] })
+  }
+  if (!value.password) {
+    ctx.addIssue({ code: 'custom', message: 'Owner password is required', path: ['password'] })
+  }
+  if (!value.phone) {
+    ctx.addIssue({ code: 'custom', message: 'Owner phone is required', path: ['phone'] })
+  }
+})
+
+const clinicBody = z.object({
+  name: z.string().trim().min(2).max(160),
+  slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  description: z.string().trim().max(2000).optional(),
+  phone: z.string().trim().min(8).max(30),
+  email: z.string().trim().email(),
+  website: optionalUrl.optional(),
+  country: z.literal('Egypt'),
+  city: z.string().trim().min(2).max(100),
+  area: z.string().trim().max(120).optional(),
+  address: z.string().trim().min(3).max(200),
+  buildingNumber: z.string().trim().max(40).optional(),
+  mapsUrl: optionalUrl.optional(),
+  logo: z.preprocess((value) => {
+    if (value == null) return ''
+    return String(value).trim()
+  }, z.string().max(500)).optional(),
+  timezone: z.string().trim().min(2).max(80).optional(),
+  specialties: z.array(specialtyInput).min(1).max(40),
+  owner: ownerInput,
+  workingHours: z.array(workingHour).length(7).optional(),
+  plan: z.enum(['starter', 'growth', 'enterprise']).optional(),
+  monthlyFee: z.number().min(0).optional(),
+  subscriptionStatus: z.enum(Object.values(SUBSCRIPTION_STATUS)).optional(),
+  subscriptionStartsAt: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
+  subscriptionEndsAt: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).or(z.literal('')).nullable().optional(),
+  status: z.enum([CLINIC_STATUS.ACTIVE, CLINIC_STATUS.SUSPENDED, CLINIC_STATUS.TRIAL]).optional(),
+})
+
+export const createPlatformClinicSchema = z.object({
+  body: clinicBody,
+})
+
+export const updatePlatformClinicSchema = z.object({
+  params: z.object({
+    clinicId: z.string().min(1),
+  }),
+  body: clinicBody.omit({ owner: true }).partial().refine((value) => Object.keys(value).length > 0, {
+    message: 'At least one field is required',
+  }),
+})
+
+export const listPlatformClinicsSchema = z.object({
+  query: z.object({
+    page: z.string().optional(),
+    limit: z.string().optional(),
+    search: z.string().optional(),
+    status: z.enum(Object.values(CLINIC_STATUS)).optional(),
+    subscriptionStatus: z.enum(Object.values(SUBSCRIPTION_STATUS)).optional(),
+  }).passthrough(),
+})

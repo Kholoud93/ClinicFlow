@@ -1,0 +1,219 @@
+import type { Appointment, AppointmentFormValues } from '../types/appointment.types.ts'
+import type { Invoice, InvoiceStatus, Payment } from '../types/billing.types.ts'
+import type { ClinicService, Specialty } from '../types/catalog.types.ts'
+import type { Clinic } from '../types/clinic.types.ts'
+import type { Doctor } from '../types/doctor.types.ts'
+import type { Patient } from '../types/patient.types.ts'
+import type { MedicalRecord } from '../types/record.types.ts'
+import type { StaffMember, StaffRole, StaffStatus } from '../types/staff.types.ts'
+
+function dateOnly(value: unknown) {
+  if (!value) {
+    return ''
+  }
+  return String(value).slice(0, 10)
+}
+
+export function mapClinic(raw: Record<string, unknown>): Clinic {
+  return {
+    id: String(raw.id),
+    slug: String(raw.slug ?? ''),
+    name: String(raw.name ?? ''),
+    city: String(raw.city ?? ''),
+    country: String(raw.country ?? ''),
+    phone: String(raw.phone ?? ''),
+    email: String(raw.email ?? ''),
+    address: String(raw.address ?? ''),
+    status: (raw.status as Clinic['status']) ?? 'active',
+    plan: (raw.plan as Clinic['plan']) ?? 'starter',
+    monthlyFee: Number(raw.monthlyFee ?? 0),
+    renewalDate: dateOnly(raw.subscriptionEndsAt || raw.renewalDate) || dateOnly(raw.subscriptionStartsAt),
+    createdAt: dateOnly(raw.createdAt),
+    descriptionKey: '',
+    description: String(raw.description ?? ''),
+    timezone: String(raw.timezone ?? 'Africa/Cairo'),
+    workingHours: (raw.workingHours as Clinic['workingHours']) ?? [],
+  }
+}
+
+export function mapPatient(raw: Record<string, unknown>): Patient {
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    firstName: String(raw.firstName ?? ''),
+    lastName: String(raw.lastName ?? ''),
+    email: String(raw.email ?? ''),
+    phone: String(raw.phone ?? ''),
+    dateOfBirth: dateOnly(raw.dateOfBirth),
+    gender: (raw.gender as Patient['gender']) ?? 'female',
+    status: (raw.status as Patient['status']) ?? 'active',
+    notesKey: '',
+    notes: String(raw.notes ?? ''),
+    createdAt: dateOnly(raw.createdAt),
+  }
+}
+
+export function mapAppointment(raw: Record<string, unknown>): Appointment {
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    patientId: String(raw.patientId),
+    doctorId: String(raw.doctorId),
+    serviceId: String(raw.serviceId),
+    date: String(raw.date ?? ''),
+    time: String(raw.startTime ?? raw.time ?? ''),
+    status: (raw.status as Appointment['status']) ?? 'pending',
+    source: (raw.source as Appointment['source']) ?? 'reception',
+    reasonKey: '',
+    reason: String(raw.notes ?? raw.reason ?? ''),
+  }
+}
+
+export function mapDoctor(raw: Record<string, unknown>): Doctor {
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    firstName: String(raw.firstName ?? ''),
+    lastName: String(raw.lastName ?? ''),
+    specialtyId: String(raw.specialtyId ?? ''),
+    email: String(raw.email ?? ''),
+    phone: String(raw.phone ?? ''),
+    status: (raw.status as Doctor['status']) ?? 'active',
+    yearsExperience: Number(raw.yearsExperience ?? 0),
+    bioKey: '',
+    bio: String(raw.bio ?? ''),
+    serviceIds: Array.isArray(raw.serviceIds) ? raw.serviceIds.map(String) : [],
+    workingHours: (raw.workingHours as Doctor['workingHours']) ?? [],
+  }
+}
+
+export function mapSpecialty(raw: Record<string, unknown>): Specialty {
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    nameKey: '',
+    name: String(raw.name ?? ''),
+    descriptionKey: '',
+    description: String(raw.description ?? ''),
+    active: Boolean(raw.active ?? true),
+  }
+}
+
+export function mapService(raw: Record<string, unknown>): ClinicService {
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    specialtyId: String(raw.specialtyId),
+    nameKey: '',
+    name: String(raw.name ?? ''),
+    durationMinutes: Number(raw.durationMinutes ?? 30),
+    price: Number(raw.price ?? 0),
+    active: Boolean(raw.active ?? true),
+  }
+}
+
+export function mapRecord(raw: Record<string, unknown>): MedicalRecord {
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    patientId: String(raw.patientId),
+    doctorId: String(raw.doctorId),
+    date: dateOnly(raw.date),
+    reasonKey: '',
+    reason: String(raw.reason ?? ''),
+    diagnosisKey: '',
+    diagnosis: String(raw.diagnosis ?? ''),
+    notesKey: '',
+    notes: String(raw.notes ?? ''),
+    treatment: String(raw.treatment ?? ''),
+    bloodPressure: String(raw.bloodPressure ?? ''),
+    heartRate: Number(raw.heartRate ?? 0),
+    temperature: Number(raw.temperature ?? 0),
+  }
+}
+
+export function mapInvoiceStatus(raw: Record<string, unknown>): InvoiceStatus {
+  const status = String(raw.status ?? '')
+  if (status === 'paid') return 'paid'
+  if (status === 'partial') return 'partial'
+  if (status === 'void' || status === 'draft') return 'unpaid'
+  const dueOn = dateOnly(raw.dueOn)
+  if (dueOn && dueOn < new Date().toISOString().slice(0, 10) && status === 'open') {
+    return 'overdue'
+  }
+  return status === 'open' ? 'unpaid' : 'unpaid'
+}
+
+export function mapInvoice(raw: Record<string, unknown>): Invoice & { status?: InvoiceStatus; total?: number } {
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    patientId: String(raw.patientId),
+    number: String(raw.number ?? ''),
+    issuedOn: dateOnly(raw.issuedOn),
+    dueOn: dateOnly(raw.dueOn),
+    items: Array.isArray(raw.items)
+      ? raw.items.map((item) => {
+          const row = item as Record<string, unknown>
+          return {
+            descriptionKey: '',
+            description: String(row.description ?? ''),
+            quantity: Number(row.quantity ?? 1),
+            unitPrice: Number(row.unitPrice ?? 0),
+          }
+        })
+      : [],
+    status: mapInvoiceStatus(raw),
+    total: Number(raw.total ?? 0),
+  }
+}
+
+export function mapPayment(raw: Record<string, unknown>): Payment {
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    invoiceId: String(raw.invoiceId),
+    amount: Number(raw.amount ?? 0),
+    method: (raw.method as Payment['method']) ?? 'cash',
+    paidOn: dateOnly(raw.paidOn),
+  }
+}
+
+export function toApiStaffRole(role: StaffRole): string {
+  if (role === 'clinic-admin') return 'admin'
+  if (role === 'nurse') return 'receptionist'
+  return role
+}
+
+export function fromApiStaffRole(role: string): StaffRole {
+  if (role === 'owner' || role === 'admin') return 'clinic-admin'
+  if (role === 'doctor' || role === 'receptionist' || role === 'accountant') return role
+  return 'receptionist'
+}
+
+export function mapStaff(raw: Record<string, unknown>): StaffMember {
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    firstName: String(raw.firstName ?? ''),
+    lastName: String(raw.lastName ?? ''),
+    email: String(raw.email ?? ''),
+    phone: String(raw.phone ?? ''),
+    role: fromApiStaffRole(String(raw.role ?? 'receptionist')),
+    status: (String(raw.status) === 'invited' ? 'invited' : 'active') as StaffStatus,
+  }
+}
+
+export function appointmentPayload(values: AppointmentFormValues, specialtyId: string) {
+  return {
+    patientId: values.patientId,
+    doctorId: values.doctorId,
+    specialtyId,
+    serviceId: values.serviceId,
+    date: values.date,
+    startTime: values.time,
+    notes: values.reason,
+    status: values.status,
+    source: values.source,
+  }
+}

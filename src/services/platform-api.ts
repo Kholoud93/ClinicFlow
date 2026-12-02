@@ -1,0 +1,194 @@
+import { api } from '../lib/axios.ts'
+import { getApiErrorMessage, type ApiEnvelope } from '../lib/api.ts'
+import type { ClinicStatus } from '../types/clinic.types.ts'
+import type {
+  PlatformClinicDetails,
+  PlatformClinicFormValues,
+  PlatformClinicsResponse,
+  PlatformStats,
+} from '../types/platform.types.ts'
+
+export { getApiErrorMessage }
+
+function normalizeOptionalUrl(value: string) {
+  const trimmed = value.trim()
+  if (!trimmed) {
+    return ''
+  }
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return `https://${trimmed}`
+  }
+  return trimmed
+}
+
+function mapFormToPayload(values: PlatformClinicFormValues, includeOwner: boolean) {
+  const specialties = [...values.specialties]
+  const custom = values.customSpecialty.trim()
+  if (custom && !specialties.includes(custom)) {
+    specialties.push(custom)
+  }
+
+  const payload: Record<string, unknown> = {
+    name: values.name.trim(),
+    slug: values.slug.trim().toLowerCase(),
+    description: values.description.trim(),
+    logo: values.logo.trim(),
+    phone: values.phone.trim(),
+    email: values.email.trim().toLowerCase(),
+    website: normalizeOptionalUrl(values.website),
+    country: 'Egypt',
+    timezone: 'Africa/Cairo',
+    city: values.city.trim(),
+    area: values.area.trim(),
+    address: values.address.trim(),
+    buildingNumber: values.buildingNumber.trim(),
+    mapsUrl: normalizeOptionalUrl(values.mapsUrl),
+    specialties,
+    workingHours: values.workingHours.map((item) => ({
+      ...item,
+      start: item.start.slice(0, 5),
+      end: item.end.slice(0, 5),
+    })),
+    plan: values.plan,
+    monthlyFee: Number(values.monthlyFee) || 0,
+    subscriptionStatus: values.subscriptionStatus,
+    subscriptionStartsAt: values.subscriptionStartsAt || undefined,
+    subscriptionEndsAt: values.subscriptionEndsAt || null,
+    status: values.status,
+  }
+
+  if (includeOwner) {
+    payload.owner = values.reuseExistingOwner
+      ? {
+          email: values.ownerEmail.trim().toLowerCase(),
+          reuseExisting: true,
+        }
+      : {
+          fullName: values.ownerFullName.trim(),
+          email: values.ownerEmail.trim().toLowerCase(),
+          phone: values.ownerPhone.trim(),
+          password: values.ownerPassword,
+        }
+  }
+
+  return payload
+}
+
+export const platformApi = {
+  async login(email: string, password: string) {
+    const { data } = await api.post<ApiEnvelope<{
+      token: string
+      user: {
+        id: string
+        fullName: string
+        email: string
+        phone: string
+        isPlatformAdmin: boolean
+      }
+      memberships: Array<{ clinic: { id: string } }>
+    }>>('/auth/login', { email, password })
+    return data.data
+  },
+
+  async stats() {
+    const { data } = await api.get<ApiEnvelope<PlatformStats>>('/platform/stats')
+    return data.data
+  },
+
+  async listClinics(params: {
+    page?: number
+    limit?: number
+    search?: string
+    status?: string
+    subscriptionStatus?: string
+  }) {
+    const { data } = await api.get<ApiEnvelope<PlatformClinicsResponse['items']>>('/platform/clinics', {
+      params: {
+        page: params.page ?? 1,
+        limit: params.limit ?? 10,
+        search: params.search || undefined,
+        status: params.status && params.status !== 'all' ? params.status : undefined,
+        subscriptionStatus:
+          params.subscriptionStatus && params.subscriptionStatus !== 'all'
+            ? params.subscriptionStatus
+            : undefined,
+      },
+    })
+    return {
+      items: data.data,
+      page: data.meta?.page ?? 1,
+      limit: data.meta?.limit ?? 10,
+      total: data.meta?.total ?? data.data.length,
+      totalPages: data.meta?.totalPages ?? 1,
+    } satisfies PlatformClinicsResponse
+  },
+
+  async getClinic(id: string) {
+    const { data } = await api.get<ApiEnvelope<PlatformClinicDetails>>(`/platform/clinics/${id}`)
+    return data.data
+  },
+
+  async createClinic(values: PlatformClinicFormValues) {
+    const { data } = await api.post<ApiEnvelope<PlatformClinicDetails>>('/platform/clinics', mapFormToPayload(values, true))
+    return data.data
+  },
+
+  async updateClinic(id: string, values: PlatformClinicFormValues) {
+    const { data } = await api.patch<ApiEnvelope<PlatformClinicDetails>>(
+      `/platform/clinics/${id}`,
+      mapFormToPayload(values, false),
+    )
+    return data.data
+  },
+
+  async setStatus(id: string, status: ClinicStatus) {
+    const { data } = await api.patch<ApiEnvelope<PlatformClinicDetails>>(`/platform/clinics/${id}/status`, { status })
+    return data.data
+  },
+}
+
+const arabicToLatin: Record<string, string> = {
+  ا: 'a', أ: 'a', إ: 'i', آ: 'a', ب: 'b', ت: 't', ث: 'th', ج: 'j', ح: 'h', خ: 'kh',
+  د: 'd', ذ: 'z', ر: 'r', ز: 'z', س: 's', ش: 'sh', ص: 's', ض: 'd', ط: 't', ظ: 'z',
+  ع: 'a', غ: 'gh', ف: 'f', ق: 'q', ك: 'k', ل: 'l', م: 'm', ن: 'n', ه: 'h', و: 'w',
+  ي: 'y', ى: 'a', ة: 'a', ئ: 'y', ؤ: 'w', ء: '',
+}
+
+export function suggestClinicSlug(name: string) {
+  const transliterated = name
+    .trim()
+    .toLowerCase()
+    .split('')
+    .map((char) => arabicToLatin[char] ?? char)
+    .join('')
+  const slug = transliterated
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+  if (slug.length >= 2) {
+    return slug
+  }
+  return `clinic-${Date.now().toString().slice(-6)}`
+}
+
+export const SPECIALTY_PRESETS = [
+  'Dentistry',
+  'Dermatology',
+  'Pediatrics',
+  'Cardiology',
+  'Internal Medicine',
+  'Orthopedics',
+  'Ophthalmology',
+  'Gynecology',
+  'Psychiatry',
+  'Neurology',
+] as const
+
+export function defaultClinicWorkingHours() {
+  return Array.from({ length: 7 }, (_, day) => ({
+    day: day as 0 | 1 | 2 | 3 | 4 | 5 | 6,
+    enabled: day >= 0 && day <= 4,
+    start: '09:00',
+    end: '17:00',
+  }))
+}

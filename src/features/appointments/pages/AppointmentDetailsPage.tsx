@@ -1,0 +1,100 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useParams } from 'react-router-dom'
+import { toast } from 'sonner'
+import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
+import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
+import { EmptyState } from '../../../components/ui/EmptyState.tsx'
+import { Modal } from '../../../components/ui/Modal.tsx'
+import { cardClass } from '../../../components/ui/styles.ts'
+import { useAppointment, useAppointmentStatus, useAppointments, useDoctors, usePatients, useServices } from '../../../hooks/use-clinic.ts'
+import type { AppointmentStatus } from '../../../types/appointment.types.ts'
+import { contentText } from '../../../utils/content.ts'
+import { cn } from '../../../utils/cn.ts'
+import { formatDateTime, formatMoney } from '../../../utils/formatDate.ts'
+import { findName } from '../../../utils/people.ts'
+import { AppointmentForm } from '../components/AppointmentForm.tsx'
+
+const actions: Array<{ status: AppointmentStatus; label: string }> = [
+  { status: 'pending', label: 'appointments.markPending' },
+  { status: 'confirmed', label: 'appointments.markConfirmed' },
+  { status: 'completed', label: 'appointments.markCompleted' },
+  { status: 'cancelled', label: 'appointments.markCancelled' },
+  { status: 'no-show', label: 'appointments.markNoShow' },
+]
+
+export function AppointmentDetailsPage() {
+  const { t, i18n } = useTranslation()
+  const { appointmentId = '' } = useParams()
+  const appointment = useAppointment(appointmentId)
+  const appointments = useAppointments()
+  const patients = usePatients()
+  const doctors = useDoctors()
+  const services = useServices()
+  const updateStatus = useAppointmentStatus()
+  const [editing, setEditing] = useState(false)
+  const isLoading = appointment.isLoading || patients.isLoading || doctors.isLoading || services.isLoading || appointments.isLoading
+  const isError = appointment.isError || patients.isError || doctors.isError || services.isError || appointments.isError
+  const current = appointment.data
+  const service = services.data?.find((item) => item.id === current?.serviceId)
+
+  function changeStatus(status: AppointmentStatus) {
+    if (!current) return
+    updateStatus.mutate(
+      { id: current.id, status },
+      {
+        onSuccess: () => toast.success(t('appointments.statusUpdated')),
+        onError: () => toast.error(t('common.errorMessage')),
+      },
+    )
+  }
+
+  return (
+    <QueryState isLoading={isLoading} isError={isError} onRetry={() => void appointment.refetch()}>
+      {current ? (
+        <div className="space-y-6">
+          <Breadcrumbs items={[{ label: t('nav.appointments'), to: '/app/appointments' }, { label: findName(patients.data, current.patientId) }]} />
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h1 className="text-2xl font-semibold">{findName(patients.data, current.patientId)}</h1>
+              <p className="mt-1 text-sm text-slate-500">{formatDateTime(current.date, current.time, i18n.language)}</p>
+            </div>
+            <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+          </div>
+          <section className={cn(cardClass, 'grid gap-4 p-5 sm:grid-cols-2')}>
+            <p><span className="block text-xs text-slate-500">{t('common.doctor')}</span>{findName(doctors.data, current.doctorId)}</p>
+            <p><span className="block text-xs text-slate-500">{t('common.service')}</span>{service ? contentText(t, service.nameKey, service.name) : ''}</p>
+            <p><span className="block text-xs text-slate-500">{t('common.price')}</span>{service ? formatMoney(service.price, i18n.language) : ''}</p>
+            <p className="flex flex-col gap-2"><span className="text-xs text-slate-500">{t('common.status')}</span><span><StatusBadge status={current.status} /></span></p>
+            <p className="flex flex-col gap-2"><span className="text-xs text-slate-500">{t('common.source')}</span><span><StatusBadge status={current.source} /></span></p>
+            <p className="sm:col-span-2"><span className="block text-xs text-slate-500">{t('appointments.reason')}</span>{contentText(t, current.reasonKey, current.reason)}</p>
+          </section>
+          <div className="flex flex-wrap gap-2">
+            {actions.filter((action) => action.status !== current.status).map((action) => (
+              <Button key={action.status} variant="secondary" disabled={updateStatus.isPending} onClick={() => changeStatus(action.status)}>
+                {t(action.label)}
+              </Button>
+            ))}
+          </div>
+          <Modal wide open={editing} title={t('appointments.edit')} onClose={() => setEditing(false)}>
+            {editing ? (
+              <AppointmentForm
+                appointment={current}
+                patients={patients.data ?? []}
+                doctors={doctors.data ?? []}
+                services={services.data ?? []}
+                appointments={appointments.data ?? []}
+                onCancel={() => setEditing(false)}
+                onSaved={() => setEditing(false)}
+              />
+            ) : null}
+          </Modal>
+        </div>
+      ) : (
+        <EmptyState title={t('appointments.notFound')} description={t('appointments.notFoundDescription')} />
+      )}
+    </QueryState>
+  )
+}

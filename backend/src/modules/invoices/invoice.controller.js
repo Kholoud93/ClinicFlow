@@ -1,0 +1,22 @@
+import { sendSuccess } from '../../utils/response.js'
+import * as invoiceService from './invoice.service.js'
+
+export async function create(req, res) {
+  const data = await invoiceService.createInvoice(req.clinicId, req.body)
+  return sendSuccess(res, { status: 201, message: 'Invoice created successfully', data })
+}
+
+export async function list(req, res) {
+  const result = await invoiceService.listInvoices(req.clinicId, req.query)
+  return sendSuccess(res, { message: 'Invoices retrieved', data: result.items, meta: result.meta })
+}
+
+export async function getById(req, res) {
+  const data = await invoiceService.getInvoice(req.clinicId, req.params.invoiceId)
+  return sendSuccess(res, { message: 'Invoice details', data })
+}
+
+export async function update(req, res) {
+  const data = await invoiceService.updateInvoice(req.clinicId, req.params.invoiceId, req.body)
+  return sendSuccess(res, { message: 'Invoice updated successfully', data })
+}

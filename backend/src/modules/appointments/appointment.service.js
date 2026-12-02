@@ -1,0 +1,257 @@
+import crypto from 'node:crypto'
+import mongoose from 'mongoose'
+import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
+import { ApiError } from '../../utils/api-error.js'
+import { buildSlots, combineDateTime, fromMinutes, isWithinWorkingHours, toMinutes } from '../../utils/hours.js'
+import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { Doctor } from '../doctors/doctor.model.js'
+import { Patient } from '../patients/patient.model.js'
+import { Service } from '../services/service.model.js'
+import { Specialty } from '../specialties/specialty.model.js'
+import { Appointment } from './appointment.model.js'
+
+function bookingReference() {
+  return `CF-${crypto.randomBytes(4).toString('hex').toUpperCase()}`
+}
+
+async function loadScopedEntities(clinicId, input) {
+  const [patient, doctor, specialty, service] = await Promise.all([
+    Patient.findOne({ _id: input.patientId, clinicId }),
+    Doctor.findOne({ _id: input.doctorId, clinicId }),
+    Specialty.findOne({ _id: input.specialtyId, clinicId, active: true }),
+    Service.findOne({ _id: input.serviceId, clinicId, active: true }),
+  ])
+
+  if (!patient) throw new ApiError(400, 'Patient does not belong to this clinic')
+  if (!doctor || doctor.status !== 'active') throw new ApiError(400, 'Doctor is not available')
+  if (!specialty) throw new ApiError(400, 'Specialty does not belong to this clinic')
+  if (!service) throw new ApiError(400, 'Service does not belong to this clinic')
+  if (doctor.specialtyId.toString() !== specialty._id.toString()) {
+    throw new ApiError(400, 'Doctor does not belong to the selected specialty')
+  }
+  if (service.specialtyId.toString() !== specialty._id.toString()) {
+    throw new ApiError(400, 'Service does not belong to the selected specialty')
+  }
+  if (!doctor.serviceIds.some((id) => id.toString() === service._id.toString())) {
+    throw new ApiError(400, 'Service is not offered by this doctor')
+  }
+
+  return { patient, doctor, specialty, service }
+}
+
+function computeEndTime(startTime, durationMinutes) {
+  return fromMinutes(toMinutes(startTime) + durationMinutes)
+}
+
+async function assertNoOverlap({
+  clinicId,
+  doctorId,
+  startAt,
+  endAt,
+  ignoreId,
+  session,
+}) {
+  const filter = {
+    clinicId,
+    doctorId,
+    status: { $ne: APPOINTMENT_STATUS.CANCELLED },
+    startAt: { $lt: endAt },
+    endAt: { $gt: startAt },
+  }
+  if (ignoreId) {
+    filter._id = { $ne: ignoreId }
+  }
+
+  const query = Appointment.findOne(filter).select('_id')
+  if (session) {
+    query.session(session)
+  }
+  const conflict = await query
+  if (conflict) {
+    throw new ApiError(409, 'Doctor already has an appointment in this time range')
+  }
+}
+
+export async function getAvailability(clinicId, { doctorId, date, serviceId }) {
+  const doctor = await Doctor.findOne({ _id: doctorId, clinicId, status: 'active' })
+  if (!doctor) {
+    throw new ApiError(404, 'Doctor not found')
+  }
+
+  let durationMinutes = 30
+  if (serviceId) {
+    const service = await Service.findOne({ _id: serviceId, clinicId, active: true })
+    if (!service) {
+      throw new ApiError(400, 'Service does not belong to this clinic')
+    }
+    durationMinutes = service.durationMinutes
+  }
+
+  const appointments = await Appointment.find({
+    clinicId,
+    doctorId,
+    date,
+    status: { $ne: APPOINTMENT_STATUS.CANCELLED },
+  }).select('startTime endTime')
+
+  const busyRanges = appointments.map((item) => ({
+    start: item.startTime,
+    end: item.endTime,
+  }))
+
+  return buildSlots(doctor.workingHours, date, durationMinutes, busyRanges)
+}
+
+export async function createAppointment(clinicId, input, { createdBy = null, source } = {}) {
+  const { doctor, specialty, service } = await loadScopedEntities(clinicId, input)
+  const endTime = computeEndTime(input.startTime, service.durationMinutes)
+
+  if (!isWithinWorkingHours(doctor.workingHours, input.date, input.startTime, endTime)) {
+    throw new ApiError(400, 'Selected time is outside the doctor working hours')
+  }
+
+  const startAt = combineDateTime(input.date, input.startTime)
+  const endAt = combineDateTime(input.date, endTime)
+
+  const payload = {
+    clinicId,
+    patientId: input.patientId,
+    doctorId: doctor._id,
+    specialtyId: specialty._id,
+    serviceId: service._id,
+    date: input.date,
+    startTime: input.startTime,
+    endTime,
+    startAt,
+    endAt,
+    status: input.status || APPOINTMENT_STATUS.PENDING,
+    source: source || input.source || BOOKING_SOURCE.RECEPTION,
+    notes: input.notes || '',
+    bookingReference: bookingReference(),
+    createdBy,
+  }
+
+  const session = await mongoose.startSession()
+  try {
+    session.startTransaction()
+    await assertNoOverlap({
+      clinicId,
+      doctorId: doctor._id,
+      startAt,
+      endAt,
+      session,
+    })
+    const [appointment] = await Appointment.create([payload], { session })
+    await session.commitTransaction()
+    return appointment.toSafeObject()
+  } catch (error) {
+    await session.abortTransaction()
+    if (error.message?.includes('Transaction numbers are only allowed') || error.codeName === 'IllegalOperation') {
+      await assertNoOverlap({
+        clinicId,
+        doctorId: doctor._id,
+        startAt,
+        endAt,
+      })
+      const appointment = await Appointment.create(payload)
+      return appointment.toSafeObject()
+    }
+    throw error
+  } finally {
+    session.endSession()
+  }
+}
+
+export async function listAppointments(clinicId, query) {
+  const { page, limit, skip } = parsePagination(query)
+  const filter = { clinicId }
+  if (query.doctorId) filter.doctorId = query.doctorId
+  if (query.patientId) filter.patientId = query.patientId
+  if (query.date) filter.date = query.date
+  if (query.source) filter.source = query.source
+  if (query.status) filter.status = query.status
+
+  const [items, total] = await Promise.all([
+    Appointment.find(filter).sort({ startAt: 1 }).skip(skip).limit(limit),
+    Appointment.countDocuments(filter),
+  ])
+
+  return {
+    items: items.map((item) => item.toSafeObject()),
+    meta: buildMeta({ page, limit, total }),
+  }
+}
+
+export async function getAppointment(clinicId, appointmentId) {
+  const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
+  if (!appointment) {
+    throw new ApiError(404, 'Appointment not found')
+  }
+  return appointment.toSafeObject()
+}
+
+export async function updateAppointment(clinicId, appointmentId, input) {
+  const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
+  if (!appointment) {
+    throw new ApiError(404, 'Appointment not found')
+  }
+
+  const next = {
+    patientId: input.patientId || appointment.patientId.toString(),
+    doctorId: input.doctorId || appointment.doctorId.toString(),
+    specialtyId: input.specialtyId || appointment.specialtyId.toString(),
+    serviceId: input.serviceId || appointment.serviceId.toString(),
+    date: input.date || appointment.date,
+    startTime: input.startTime || appointment.startTime,
+    notes: input.notes !== undefined ? input.notes : appointment.notes,
+    status: input.status || appointment.status,
+  }
+
+  const { doctor, specialty, service } = await loadScopedEntities(clinicId, next)
+  const endTime = computeEndTime(next.startTime, service.durationMinutes)
+  if (!isWithinWorkingHours(doctor.workingHours, next.date, next.startTime, endTime)) {
+    throw new ApiError(400, 'Selected time is outside the doctor working hours')
+  }
+
+  const startAt = combineDateTime(next.date, next.startTime)
+  const endAt = combineDateTime(next.date, endTime)
+  await assertNoOverlap({
+    clinicId,
+    doctorId: doctor._id,
+    startAt,
+    endAt,
+    ignoreId: appointment._id,
+  })
+
+  appointment.patientId = next.patientId
+  appointment.doctorId = doctor._id
+  appointment.specialtyId = specialty._id
+  appointment.serviceId = service._id
+  appointment.date = next.date
+  appointment.startTime = next.startTime
+  appointment.endTime = endTime
+  appointment.startAt = startAt
+  appointment.endAt = endAt
+  appointment.notes = next.notes
+  appointment.status = next.status
+  await appointment.save()
+  return appointment.toSafeObject()
+}
+
+export async function changeAppointmentStatus(clinicId, appointmentId, status) {
+  const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
+  if (!appointment) {
+    throw new ApiError(404, 'Appointment not found')
+  }
+  appointment.status = status
+  await appointment.save()
+  return appointment.toSafeObject()
+}
+
+export async function getBookingByReference(reference) {
+  const appointment = await Appointment.findOne({ bookingReference: reference })
+  if (!appointment) {
+    throw new ApiError(404, 'Booking not found')
+  }
+  return appointment
+}

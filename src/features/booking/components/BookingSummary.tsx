@@ -1,0 +1,55 @@
+import { useTranslation } from 'react-i18next'
+import { cardClass } from '../../../components/ui/styles.ts'
+import { cn } from '../../../utils/cn.ts'
+import { formatDate, formatTime } from '../../../utils/formatDate.ts'
+
+type BookingSummaryProps = {
+  clinicName: string
+  specialtyName: string
+  doctorName: string
+  date: string
+  time: string
+  patientName?: string
+  phone?: string
+}
+
+export function BookingSummary({
+  clinicName,
+  specialtyName,
+  doctorName,
+  date,
+  time,
+  patientName,
+  phone,
+}: BookingSummaryProps) {
+  const { t, i18n } = useTranslation()
+
+  const rows = [
+    { label: t('booking.clinicLabel'), value: clinicName },
+    { label: t('booking.stepSpecialty'), value: specialtyName },
+    { label: t('booking.stepDoctor'), value: doctorName },
+    { label: t('common.date'), value: formatDate(date, i18n.language) },
+    { label: t('common.time'), value: formatTime(time, i18n.language) },
+  ]
+
+  if (patientName) {
+    rows.push({ label: t('booking.fullName'), value: patientName })
+  }
+  if (phone) {
+    rows.push({ label: t('common.phone'), value: phone })
+  }
+
+  return (
+    <aside className={cn(cardClass, 'p-5')}>
+      <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{t('booking.summary')}</h2>
+      <dl className="mt-4 space-y-3">
+        {rows.map((row) => (
+          <div key={row.label} className="flex items-start justify-between gap-3 text-sm">
+            <dt className="text-slate-500">{row.label}</dt>
+            <dd className="text-end font-medium text-slate-900 dark:text-slate-50">{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </aside>
+  )
+}

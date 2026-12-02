@@ -1,0 +1,122 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { z } from 'zod'
+import { PageHeader } from '../../../components/common/PageHeader.tsx'
+import { SearchInput } from '../../../components/common/SearchInput.tsx'
+import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
+import { EmptyState } from '../../../components/ui/EmptyState.tsx'
+import { Input } from '../../../components/ui/Input.tsx'
+import { Modal } from '../../../components/ui/Modal.tsx'
+import { Select } from '../../../components/ui/Select.tsx'
+import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
+import { useSaveService, useServices, useSpecialties } from '../../../hooks/use-clinic.ts'
+import type { ClinicService, ServiceFormValues } from '../../../types/catalog.types.ts'
+import { contentText } from '../../../utils/content.ts'
+import { fieldError } from '../../../utils/forms.ts'
+import { formatMoney } from '../../../utils/formatDate.ts'
+
+const schema = z.object({
+  specialtyId: z.string().min(1, 'required'),
+  name: z.string().trim().min(2, 'min'),
+  durationMinutes: z.number().min(10, 'required'),
+  price: z.number().min(1, 'required'),
+  active: z.boolean(),
+})
+
+function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () => void }) {
+  const { t } = useTranslation()
+  const specialties = useSpecialties()
+  const save = useSaveService()
+  const form = useForm<ServiceFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      specialtyId: service?.specialtyId ?? specialties.data?.[0]?.id ?? '',
+      name: service ? contentText(t, service.nameKey, service.name) : '',
+      durationMinutes: service?.durationMinutes ?? 30,
+      price: service?.price ?? 150,
+      active: service?.active ?? true,
+    },
+  })
+
+  return (
+    <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: service?.id }, { onSuccess: () => { toast.success(t('services.saved')); onDone() } }))} noValidate>
+      <div className="sm:col-span-2">
+        <Select label={t('common.specialty')} options={(specialties.data ?? []).map((item) => ({ value: item.id, label: contentText(t, item.nameKey, item.name) }))} {...form.register('specialtyId')} />
+      </div>
+      <div className="sm:col-span-2">
+        <Input label={t('services.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
+      </div>
+      <Input label={t('common.duration')} type="number" min={10} error={fieldError(t, form.formState.errors.durationMinutes?.message)} {...form.register('durationMinutes', { valueAsNumber: true })} />
+      <Input label={t('common.price')} type="number" min={1} error={fieldError(t, form.formState.errors.price?.message)} {...form.register('price', { valueAsNumber: true })} />
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" {...form.register('active')} />
+        {t('common.active')}
+      </label>
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
+      </div>
+    </form>
+  )
+}
+
+export function ServicesPage() {
+  const { t, i18n } = useTranslation()
+  const services = useServices()
+  const specialties = useSpecialties()
+  const [search, setSearch] = useState('')
+  const [editing, setEditing] = useState<ClinicService | null>(null)
+  const [creating, setCreating] = useState(false)
+  const filtered = (services.data ?? []).filter((item) => contentText(t, item.nameKey, item.name).toLowerCase().includes(search.trim().toLowerCase()))
+
+  return (
+    <QueryState isLoading={services.isLoading || specialties.isLoading} isError={services.isError} onRetry={() => void services.refetch()}>
+      <PageHeader title={t('services.title')} description={t('services.description')} actions={<Button onClick={() => setCreating(true)}>{t('services.add')}</Button>} />
+      <div className="mb-4 max-w-md"><SearchInput label={t('services.search')} value={search} onChange={setSearch} /></div>
+      {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('services.empty')} /> : (
+        <>
+          <DataTable>
+            <THead>
+              <tr>
+                <Th>{t('common.name')}</Th>
+                <Th>{t('common.specialty')}</Th>
+                <Th>{t('common.duration')}</Th>
+                <Th>{t('common.price')}</Th>
+                <Th>{t('common.status')}</Th>
+                <Th>{t('common.actions')}</Th>
+              </tr>
+            </THead>
+            <tbody>
+              {filtered.map((item) => {
+                const specialty = specialties.data?.find((entry) => entry.id === item.specialtyId)
+                return (
+                  <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                    <Td className="font-medium">{contentText(t, item.nameKey, item.name)}</Td>
+                    <Td>{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</Td>
+                    <Td>{t('common.minutes', { count: item.durationMinutes })}</Td>
+                    <Td>{formatMoney(item.price, i18n.language)}</Td>
+                    <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
+                    <Td><Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button></Td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </DataTable>
+          <MobileCards>
+            {filtered.map((item) => (
+              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<p>{formatMoney(item.price, i18n.language)}</p>} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
+            ))}
+          </MobileCards>
+        </>
+      )}
+      <Modal open={creating || Boolean(editing)} title={editing ? t('services.edit') : t('services.add')} onClose={() => { setCreating(false); setEditing(null) }}>
+        {creating || editing ? <ServiceForm key={editing?.id ?? 'new'} service={editing ?? undefined} onDone={() => { setCreating(false); setEditing(null) }} /> : null}
+      </Modal>
+    </QueryState>
+  )
+}

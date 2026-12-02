@@ -1,0 +1,116 @@
+import mongoose from 'mongoose'
+import { CLINIC_STATUS } from '../../constants/roles.js'
+import { defaultWorkingHours } from '../../utils/hours.js'
+
+export const SUBSCRIPTION_STATUS = {
+  ACTIVE: 'active',
+  TRIAL: 'trial',
+  PAST_DUE: 'past_due',
+  CANCELLED: 'cancelled',
+}
+
+const workingHourSchema = new mongoose.Schema(
+  {
+    day: { type: Number, min: 0, max: 6, required: true },
+    enabled: { type: Boolean, default: true },
+    start: { type: String, required: true },
+    end: { type: String, required: true },
+  },
+  { _id: false },
+)
+
+const clinicSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    description: { type: String, default: '', trim: true },
+    logo: { type: String, default: '' },
+    phone: { type: String, required: true, trim: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    website: { type: String, default: '', trim: true },
+    address: { type: String, required: true, trim: true },
+    area: { type: String, default: '', trim: true },
+    buildingNumber: { type: String, default: '', trim: true },
+    mapsUrl: { type: String, default: '', trim: true },
+    city: { type: String, required: true, trim: true },
+    country: { type: String, required: true, trim: true },
+    timezone: { type: String, default: 'Africa/Cairo' },
+    status: {
+      type: String,
+      enum: Object.values(CLINIC_STATUS),
+      default: CLINIC_STATUS.ACTIVE,
+    },
+    plan: {
+      type: String,
+      enum: ['starter', 'growth', 'enterprise'],
+      default: 'starter',
+    },
+    monthlyFee: { type: Number, default: 0, min: 0 },
+    subscriptionStatus: {
+      type: String,
+      enum: Object.values(SUBSCRIPTION_STATUS),
+      default: SUBSCRIPTION_STATUS.TRIAL,
+    },
+    subscriptionStartsAt: { type: Date, default: Date.now },
+    subscriptionEndsAt: { type: Date, default: null },
+    workingHours: {
+      type: [workingHourSchema],
+      default: () => defaultWorkingHours(),
+    },
+  },
+  { timestamps: true },
+)
+
+clinicSchema.index({ status: 1 })
+clinicSchema.index({ subscriptionStatus: 1 })
+
+clinicSchema.methods.toSafeObject = function toSafeObject() {
+  return {
+    id: this._id.toString(),
+    name: this.name,
+    slug: this.slug,
+    description: this.description,
+    logo: this.logo,
+    phone: this.phone,
+    email: this.email,
+    website: this.website,
+    address: this.address,
+    area: this.area,
+    buildingNumber: this.buildingNumber,
+    mapsUrl: this.mapsUrl,
+    city: this.city,
+    country: this.country,
+    timezone: this.timezone,
+    status: this.status,
+    plan: this.plan,
+    monthlyFee: this.monthlyFee,
+    subscriptionStatus: this.subscriptionStatus,
+    subscriptionStartsAt: this.subscriptionStartsAt,
+    subscriptionEndsAt: this.subscriptionEndsAt,
+    workingHours: this.workingHours,
+    createdAt: this.createdAt,
+    updatedAt: this.updatedAt,
+  }
+}
+
+clinicSchema.methods.toPublicObject = function toPublicObject() {
+  return {
+    id: this._id.toString(),
+    name: this.name,
+    slug: this.slug,
+    description: this.description,
+    logo: this.logo,
+    phone: this.phone,
+    email: this.email,
+    website: this.website,
+    address: this.address,
+    area: this.area,
+    city: this.city,
+    country: this.country,
+    timezone: this.timezone,
+    status: this.status,
+    workingHours: this.workingHours,
+  }
+}
+
+export const Clinic = mongoose.model('Clinic', clinicSchema)

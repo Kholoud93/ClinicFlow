@@ -1,0 +1,41 @@
+import { z } from 'zod'
+import { INVOICE_STATUS } from '../../constants/roles.js'
+
+const item = z.object({
+  description: z.string().trim().min(1).max(200),
+  quantity: z.number().int().min(1),
+  unitPrice: z.number().min(0),
+})
+
+export const createInvoiceSchema = z.object({
+  body: z.object({
+    patientId: z.string().min(1),
+    number: z.string().trim().min(2).max(40),
+    issuedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    status: z.enum(Object.values(INVOICE_STATUS)).optional(),
+    items: z.array(item).min(1),
+  }),
+})
+
+export const updateInvoiceSchema = z.object({
+  params: z.object({ invoiceId: z.string().min(1) }),
+  body: z.object({
+    status: z.enum(Object.values(INVOICE_STATUS)).optional(),
+    dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    items: z.array(item).min(1).optional(),
+  }),
+})
+
+export const invoiceIdSchema = z.object({
+  params: z.object({ invoiceId: z.string().min(1) }),
+})
+
+export const listInvoicesSchema = z.object({
+  query: z.object({
+    page: z.string().optional(),
+    limit: z.string().optional(),
+    patientId: z.string().optional(),
+    status: z.string().optional(),
+  }),
+})

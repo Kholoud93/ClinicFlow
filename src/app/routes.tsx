@@ -1,0 +1,100 @@
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { useAuth } from '../features/auth/use-auth.ts'
+import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage.tsx'
+import { LoginPage } from '../features/auth/pages/LoginPage.tsx'
+import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage.tsx'
+import { BookingPage } from '../features/booking/pages/BookingPage.tsx'
+import { AppointmentDetailsPage } from '../features/appointments/pages/AppointmentDetailsPage.tsx'
+import { AppointmentsPage } from '../features/appointments/pages/AppointmentsPage.tsx'
+import { InvoiceDetailsPage } from '../features/billing/pages/InvoiceDetailsPage.tsx'
+import { BillingPage } from '../features/billing/pages/BillingPage.tsx'
+import { DashboardPage } from '../features/dashboard/pages/DashboardPage.tsx'
+import { DoctorDetailsPage } from '../features/doctors/pages/DoctorDetailsPage.tsx'
+import { DoctorsPage } from '../features/doctors/pages/DoctorsPage.tsx'
+import { RecordDetailsPage } from '../features/medical-records/pages/RecordDetailsPage.tsx'
+import { RecordsPage } from '../features/medical-records/pages/RecordsPage.tsx'
+import { NotFoundPage } from '../features/not-found/NotFoundPage.tsx'
+import { PatientDetailsPage } from '../features/patients/pages/PatientDetailsPage.tsx'
+import { PatientsPage } from '../features/patients/pages/PatientsPage.tsx'
+import { AdminOverviewPage } from '../features/platform-admin/pages/AdminOverviewPage.tsx'
+import { ClinicDetailsPage } from '../features/platform-admin/pages/ClinicDetailsPage.tsx'
+import { ClinicCreatePage, ClinicEditPage } from '../features/platform-admin/pages/ClinicFormPage.tsx'
+import { ClinicsPage } from '../features/platform-admin/pages/ClinicsPage.tsx'
+import { SubscriptionsPage } from '../features/platform-admin/pages/SubscriptionsPage.tsx'
+import { ReportsPage } from '../features/reports/pages/ReportsPage.tsx'
+import { ServicesPage } from '../features/services/pages/ServicesPage.tsx'
+import { SettingsPage } from '../features/settings/pages/SettingsPage.tsx'
+import { SpecialtiesPage } from '../features/specialties/pages/SpecialtiesPage.tsx'
+import { StaffPage } from '../features/staff/pages/StaffPage.tsx'
+import { AdminLayout } from '../layouts/AdminLayout.tsx'
+import { AuthLayout } from '../layouts/AuthLayout.tsx'
+import { DashboardLayout } from '../layouts/DashboardLayout.tsx'
+import type { SessionRole } from '../types/common.types.ts'
+
+function HomeRedirect() {
+  const { session } = useAuth()
+  if (!session) {
+    return <Navigate to="/login" replace />
+  }
+  return <Navigate to={session.role === 'platform' ? '/admin' : '/app'} replace />
+}
+
+function RequireAuth({ role }: { role: SessionRole }) {
+  const { session } = useAuth()
+  const location = useLocation()
+
+  if (!session) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  }
+
+  if (session.role !== role) {
+    return <Navigate to={session.role === 'platform' ? '/admin' : '/app'} replace />
+  }
+
+  return <Outlet />
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<HomeRedirect />} />
+      <Route element={<AuthLayout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+      </Route>
+      <Route path="/book/:clinicSlug" element={<BookingPage />} />
+      <Route element={<RequireAuth role="clinic" />}>
+        <Route path="/app" element={<DashboardLayout />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="patients" element={<PatientsPage />} />
+          <Route path="patients/:patientId" element={<PatientDetailsPage />} />
+          <Route path="appointments" element={<AppointmentsPage />} />
+          <Route path="appointments/:appointmentId" element={<AppointmentDetailsPage />} />
+          <Route path="doctors" element={<DoctorsPage />} />
+          <Route path="doctors/:doctorId" element={<DoctorDetailsPage />} />
+          <Route path="specialties" element={<SpecialtiesPage />} />
+          <Route path="services" element={<ServicesPage />} />
+          <Route path="staff" element={<StaffPage />} />
+          <Route path="records" element={<RecordsPage />} />
+          <Route path="records/:recordId" element={<RecordDetailsPage />} />
+          <Route path="billing" element={<BillingPage />} />
+          <Route path="billing/:invoiceId" element={<InvoiceDetailsPage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+        </Route>
+      </Route>
+      <Route element={<RequireAuth role="platform" />}>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminOverviewPage />} />
+          <Route path="clinics" element={<ClinicsPage />} />
+          <Route path="clinics/new" element={<ClinicCreatePage />} />
+          <Route path="clinics/:clinicId" element={<ClinicDetailsPage />} />
+          <Route path="clinics/:clinicId/edit" element={<ClinicEditPage />} />
+          <Route path="subscriptions" element={<SubscriptionsPage />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  )
+}

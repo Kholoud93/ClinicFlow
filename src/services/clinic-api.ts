@@ -1,0 +1,443 @@
+import { api } from '../lib/axios.ts'
+import { fetchAllPages, unwrapData, unwrapList, type ApiEnvelope } from '../lib/api.ts'
+import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
+import type { InvoiceFormValues, PaymentFormValues } from '../types/billing.types.ts'
+import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
+import type { ClinicProfileValues } from '../types/clinic.types.ts'
+import type { DoctorFormValues, WorkingHours } from '../types/doctor.types.ts'
+import type { ReportRange } from '../types/dashboard.types.ts'
+import type { PatientFormValues } from '../types/patient.types.ts'
+import type { MedicalRecordFormValues } from '../types/record.types.ts'
+import type { AppNotification } from '../types/common.types.ts'
+import type { StaffFormValues } from '../types/staff.types.ts'
+import { buildDashboard, buildReport } from './metrics.ts'
+import {
+  appointmentPayload,
+  mapAppointment,
+  mapClinic,
+  mapDoctor,
+  mapInvoice,
+  mapPatient,
+  mapPayment,
+  mapRecord,
+  mapService,
+  mapSpecialty,
+  mapStaff,
+  toApiStaffRole,
+} from './mappers.ts'
+
+async function listResource<T>(
+  path: string,
+  mapItem: (raw: Record<string, unknown>) => T,
+  params: Record<string, string | number | undefined> = {},
+) {
+  return fetchAllPages(async (page, limit) => {
+    const { data } = await api.get<ApiEnvelope<Record<string, unknown>[]>>(path, {
+      params: { ...params, page, limit },
+    })
+    return {
+      items: (data.data ?? []).map((item) => mapItem(item)),
+      totalPages: data.meta?.totalPages ?? 1,
+    }
+  })
+}
+
+async function snapshot() {
+  const [clinic, patients, doctors, appointments, payments, services] = await Promise.all([
+    clinicApi.currentClinic(),
+    clinicApi.patients(),
+    clinicApi.doctors(),
+    clinicApi.appointments(),
+    clinicApi.payments(),
+    clinicApi.services(),
+  ])
+  return { clinic, patients, doctors, appointments, payments, services }
+}
+
+export const clinicApi = {
+  async dashboard() {
+    const data = await snapshot()
+    return buildDashboard({
+      clinic: data.clinic,
+      patients: data.patients,
+      doctors: data.doctors,
+      appointments: data.appointments,
+      payments: data.payments,
+      services: data.services,
+      activities: [],
+    })
+  },
+
+  async report(range: ReportRange) {
+    const data = await snapshot()
+    return buildReport({
+      clinic: data.clinic,
+      patients: data.patients,
+      doctors: data.doctors,
+      appointments: data.appointments,
+      payments: data.payments,
+      services: data.services,
+      activities: [],
+    }, range)
+  },
+
+  async notifications(): Promise<AppNotification[]> {
+    return []
+  },
+
+  async markNotificationsRead(): Promise<AppNotification[]> {
+    return []
+  },
+
+  async currentClinic() {
+    const raw = unwrapData(await api.get<ApiEnvelope<Record<string, unknown>>>('/clinics/current'))
+    return mapClinic(raw)
+  },
+
+  async patients() {
+    return listResource('/patients', mapPatient)
+  },
+
+  async patient(id: string) {
+    try {
+      const raw = unwrapData(await api.get<ApiEnvelope<Record<string, unknown>>>(`/patients/${id}`))
+      return mapPatient(raw)
+    } catch {
+      return null
+    }
+  },
+
+  async savePatient(values: PatientFormValues, id?: string) {
+    const payload = {
+      firstName: values.firstName,
+      lastName: values.lastName,
+      email: values.email,
+      phone: values.phone,
+      dateOfBirth: values.dateOfBirth,
+      gender: values.gender,
+      status: values.status,
+      notes: values.notes,
+    }
+    const raw = id
+      ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/patients/${id}`, payload))
+      : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/patients', payload))
+    return mapPatient(raw)
+  },
+
+  async appointments() {
+    return listResource('/appointments', mapAppointment)
+  },
+
+  async appointment(id: string) {
+    try {
+      const raw = unwrapData(await api.get<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}`))
+      return mapAppointment(raw)
+    } catch {
+      return null
+    }
+  },
+
+  async saveAppointment(values: AppointmentFormValues, id?: string) {
+    const doctors = await this.doctors()
+    const services = await this.services()
+    const doctor = doctors.find((item) => item.id === values.doctorId)
+    const service = services.find((item) => item.id === values.serviceId)
+    const specialtyId = doctor?.specialtyId || service?.specialtyId
+    if (!specialtyId) {
+      throw new Error('slot')
+    }
+    const payload = appointmentPayload(values, specialtyId)
+    const raw = id
+      ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}`, payload))
+      : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/appointments', payload))
+    return mapAppointment(raw)
+  },
+
+  async setAppointmentStatus(id: string, status: AppointmentStatus) {
+    const raw = unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/status`, { status }))
+    return mapAppointment(raw)
+  },
+
+  async availability(doctorId: string, date: string, serviceId?: string) {
+    const raw = unwrapList(await api.get<ApiEnvelope<Array<{ time: string; available: boolean }>>>('/appointments/availability', {
+      params: { doctorId, date, serviceId },
+    }))
+    return raw.filter((item) => item.available).map((item) => item.time)
+  },
+
+  async doctors() {
+    return listResource('/doctors', mapDoctor)
+  },
+
+  async doctor(id: string) {
+    try {
+      const raw = unwrapData(await api.get<ApiEnvelope<Record<string, unknown>>>(`/doctors/${id}`))
+      return mapDoctor(raw)
+    } catch {
+      return null
+    }
+  },
+
+  async saveDoctor(values: DoctorFormValues, id?: string) {
+    const payload = {
+      firstName: values.firstName,
+      lastName: values.lastName,
+      specialtyId: values.specialtyId,
+      email: values.email,
+      phone: values.phone,
+      status: values.status,
+      bio: values.bio,
+      serviceIds: values.serviceIds,
+      workingHours: values.workingHours,
+    }
+    const raw = id
+      ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/doctors/${id}`, payload))
+      : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/doctors', payload))
+    return mapDoctor(raw)
+  },
+
+  async specialties() {
+    const raw = unwrapList(await api.get<ApiEnvelope<Record<string, unknown>[]>>('/specialties'))
+    return raw.map(mapSpecialty)
+  },
+
+  async saveSpecialty(values: SpecialtyFormValues, id?: string) {
+    const payload = {
+      name: values.name,
+      description: values.description,
+      active: values.active,
+    }
+    const raw = id
+      ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/specialties/${id}`, payload))
+      : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/specialties', payload))
+    return mapSpecialty(raw)
+  },
+
+  async services() {
+    const raw = unwrapList(await api.get<ApiEnvelope<Record<string, unknown>[]>>('/services'))
+    return raw.map(mapService)
+  },
+
+  async saveService(values: ServiceFormValues, id?: string) {
+    const payload = {
+      specialtyId: values.specialtyId,
+      name: values.name,
+      durationMinutes: values.durationMinutes,
+      price: values.price,
+      active: values.active,
+    }
+    const raw = id
+      ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/services/${id}`, payload))
+      : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/services', payload))
+    return mapService(raw)
+  },
+
+  async staff() {
+    const raw = unwrapList(await api.get<ApiEnvelope<Record<string, unknown>[]>>('/staff'))
+    return raw.map(mapStaff)
+  },
+
+  async saveStaff(values: StaffFormValues, id?: string) {
+    if (id) {
+      const raw = unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/staff/${id}`, {
+        fullName: `${values.firstName} ${values.lastName}`.trim(),
+        phone: values.phone,
+        role: toApiStaffRole(values.role),
+        status: values.status,
+      }))
+      return mapStaff(raw)
+    }
+    const raw = unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/staff', {
+      fullName: `${values.firstName} ${values.lastName}`.trim(),
+      email: values.email,
+      phone: values.phone,
+      role: toApiStaffRole(values.role),
+      status: values.status,
+      password: 'ChangeMe123!',
+    }))
+    return mapStaff(raw)
+  },
+
+  async records() {
+    return listResource('/medical-records', mapRecord)
+  },
+
+  async record(id: string) {
+    try {
+      const raw = unwrapData(await api.get<ApiEnvelope<Record<string, unknown>>>(`/medical-records/${id}`))
+      return mapRecord(raw)
+    } catch {
+      return null
+    }
+  },
+
+  async saveRecord(values: MedicalRecordFormValues, id?: string) {
+    const payload = {
+      patientId: values.patientId,
+      doctorId: values.doctorId,
+      date: values.date,
+      reason: values.reason,
+      diagnosis: values.diagnosis,
+      notes: values.notes,
+      treatment: values.treatment,
+      bloodPressure: values.bloodPressure || '',
+      heartRate: values.heartRate > 0 ? values.heartRate : null,
+      temperature: values.temperature,
+    }
+    const raw = id
+      ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/medical-records/${id}`, payload))
+      : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/medical-records', payload))
+    return mapRecord(raw)
+  },
+
+  async invoices() {
+    return listResource('/invoices', mapInvoice)
+  },
+
+  async invoice(id: string) {
+    try {
+      const raw = unwrapData(await api.get<ApiEnvelope<Record<string, unknown>>>(`/invoices/${id}`))
+      return mapInvoice(raw)
+    } catch {
+      return null
+    }
+  },
+
+  async payments() {
+    return listResource('/payments', mapPayment)
+  },
+
+  async saveInvoice(values: InvoiceFormValues) {
+    const number = `INV-${Date.now().toString().slice(-6)}`
+    const raw = unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/invoices', {
+      patientId: values.patientId,
+      number,
+      issuedOn: values.issuedOn,
+      dueOn: values.dueOn,
+      status: 'open',
+      items: values.items.map((item) => ({
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      })),
+    }))
+    return mapInvoice(raw)
+  },
+
+  async savePayment(values: PaymentFormValues) {
+    const raw = unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/payments', {
+      invoiceId: values.invoiceId,
+      amount: values.amount,
+      method: values.method,
+      paidOn: values.paidOn,
+    }))
+    return mapPayment(raw)
+  },
+
+  async saveClinicProfile(values: ClinicProfileValues) {
+    const raw = unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>('/clinics/current', values))
+    return mapClinic(raw)
+  },
+
+  async saveClinicHours(workingHours: WorkingHours[]) {
+    const raw = unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>('/clinics/current', { workingHours }))
+    return mapClinic(raw)
+  },
+}
+
+export const bookingApi = {
+  async load(slug: string) {
+    try {
+      const [clinicRaw, specialtiesRaw, doctorsRaw, servicesRaw] = await Promise.all([
+        unwrapData(await api.get<ApiEnvelope<Record<string, unknown>>>(`/public/clinics/${slug}`)),
+        unwrapList(await api.get<ApiEnvelope<Record<string, unknown>[]>>(`/public/clinics/${slug}/specialties`)),
+        unwrapList(await api.get<ApiEnvelope<Record<string, unknown>[]>>(`/public/clinics/${slug}/doctors`)),
+        unwrapList(await api.get<ApiEnvelope<Record<string, unknown>[]>>(`/public/clinics/${slug}/services`)),
+      ])
+      const clinicId = String(clinicRaw.id)
+      return {
+        clinic: mapClinic({
+          ...clinicRaw,
+          plan: 'starter',
+          monthlyFee: 0,
+          renewalDate: '',
+          createdAt: '',
+          descriptionKey: '',
+        }),
+        specialties: specialtiesRaw.map((item) => mapSpecialty({ ...item, clinicId })),
+        doctors: doctorsRaw.map((item) => mapDoctor({ ...item, clinicId })),
+        services: servicesRaw.map((item) => mapService({ ...item, clinicId })),
+        appointments: [],
+      }
+    } catch {
+      return null
+    }
+  },
+
+  resolveService(clinicId: string, specialtyId: string, doctorId: string, services?: ReturnType<typeof mapService>[], doctors?: ReturnType<typeof mapDoctor>[]) {
+    const doctor = (doctors ?? []).find((item) => item.id === doctorId && item.clinicId === clinicId)
+    if (!doctor) {
+      return null
+    }
+    const matched = (services ?? []).filter(
+      (item) => item.clinicId === clinicId && item.active && doctor.serviceIds.includes(item.id),
+    )
+    return matched.find((item) => item.specialtyId === specialtyId) ?? matched[0] ?? null
+  },
+
+  async slots(slug: string, doctorId: string, date: string, serviceId?: string) {
+    return unwrapList(await api.get<ApiEnvelope<Array<{ time: string; end?: string; available: boolean }>>>(`/public/clinics/${slug}/slots`, {
+      params: { doctorId, date, serviceId },
+    }))
+  },
+
+  async create(input: {
+    slug: string
+    specialtyId: string
+    doctorId: string
+    serviceId: string
+    date: string
+    time: string
+    firstName: string
+    lastName: string
+    phone: string
+    email: string
+    gender: 'female' | 'male'
+    dateOfBirth: string
+    reason: string
+  }) {
+    const raw = unwrapData(await api.post<ApiEnvelope<{
+      reference: string
+      appointment: Record<string, unknown>
+      patient: Record<string, unknown>
+    }>>(`/public/clinics/${input.slug}/bookings`, {
+      specialtyId: input.specialtyId,
+      doctorId: input.doctorId,
+      serviceId: input.serviceId,
+      date: input.date,
+      startTime: input.time,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      phone: input.phone,
+      email: input.email,
+      gender: input.gender,
+      dateOfBirth: input.dateOfBirth,
+      reason: input.reason,
+    }))
+    return {
+      appointment: mapAppointment(raw.appointment),
+      patient: mapPatient({
+        ...raw.patient,
+        id: String(raw.appointment.patientId ?? ''),
+        clinicId: String(raw.appointment.clinicId ?? ''),
+        dateOfBirth: input.dateOfBirth,
+        gender: input.gender,
+        status: 'active',
+        notes: '',
+        createdAt: new Date().toISOString(),
+      }),
+      specialtyId: input.specialtyId,
+      reference: raw.reference,
+    }
+  },
+}

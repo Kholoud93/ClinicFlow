@@ -1,0 +1,28 @@
+import dotenv from 'dotenv'
+
+dotenv.config()
+
+function required(name) {
+  const value = process.env[name]
+  if (!value) {
+    throw new Error(`Missing environment variable ${name}`)
+  }
+  return value
+}
+
+const nodeEnv = process.env.NODE_ENV || 'development'
+const port = Number(process.env.PORT || 5000)
+
+if (!Number.isInteger(port) || port <= 0) {
+  throw new Error('PORT must be a positive integer')
+}
+
+export const env = {
+  nodeEnv,
+  port,
+  mongodbUri: required('MONGODB_URI'),
+  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  jwtSecret: required('JWT_SECRET'),
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  isProduction: nodeEnv === 'production',
+}

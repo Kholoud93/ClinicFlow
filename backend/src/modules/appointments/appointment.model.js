@@ -1,0 +1,60 @@
+import mongoose from 'mongoose'
+import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
+
+const appointmentSchema = new mongoose.Schema(
+  {
+    clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
+    patientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', required: true },
+    doctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', required: true },
+    specialtyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Specialty', required: true },
+    serviceId: { type: mongoose.Schema.Types.ObjectId, ref: 'Service', required: true },
+    date: { type: String, required: true },
+    startTime: { type: String, required: true },
+    endTime: { type: String, required: true },
+    startAt: { type: Date, required: true },
+    endAt: { type: Date, required: true },
+    status: {
+      type: String,
+      enum: Object.values(APPOINTMENT_STATUS),
+      default: APPOINTMENT_STATUS.PENDING,
+    },
+    source: {
+      type: String,
+      enum: Object.values(BOOKING_SOURCE),
+      required: true,
+    },
+    notes: { type: String, default: '' },
+    bookingReference: { type: String, required: true, unique: true },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  },
+  { timestamps: true },
+)
+
+appointmentSchema.index({ clinicId: 1, doctorId: 1, startAt: 1, endAt: 1 })
+appointmentSchema.index({ clinicId: 1, date: 1, status: 1 })
+appointmentSchema.index({ clinicId: 1, patientId: 1, createdAt: -1 })
+
+appointmentSchema.methods.toSafeObject = function toSafeObject() {
+  return {
+    id: this._id.toString(),
+    clinicId: this.clinicId.toString(),
+    patientId: this.patientId.toString(),
+    doctorId: this.doctorId.toString(),
+    specialtyId: this.specialtyId.toString(),
+    serviceId: this.serviceId.toString(),
+    date: this.date,
+    startTime: this.startTime,
+    endTime: this.endTime,
+    startAt: this.startAt,
+    endAt: this.endAt,
+    status: this.status,
+    source: this.source,
+    notes: this.notes,
+    bookingReference: this.bookingReference,
+    createdBy: this.createdBy ? this.createdBy.toString() : null,
+    createdAt: this.createdAt,
+    updatedAt: this.updatedAt,
+  }
+}
+
+export const Appointment = mongoose.model('Appointment', appointmentSchema)

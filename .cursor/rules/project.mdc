@@ -1,0 +1,69 @@
+---
+description: Core product requirements, architecture boundaries, and working agreements for ClinicFlow.
+alwaysApply: true
+---
+
+# ClinicFlow — Project Rules
+
+## Product
+ClinicFlow is a multi-tenant SaaS clinic management platform for multi-specialty clinics. It supports clinic staff workflows, patient self-booking, Arabic/English, a Platform Admin area, and separate clinic dashboards.
+
+## Confirmed stack
+- Frontend: React 19, TypeScript, Vite, Tailwind CSS 4.
+- Backend: Node.js, Express 5, MongoDB, Mongoose, JavaScript ES Modules.
+- Separate applications: `/frontend` and `/backend`.
+- Do not introduce SQL, PostgreSQL, Prisma, or Sequelize.
+
+## Product areas
+1. Platform Admin: clinic directory, clinic status, subscription overview.
+2. Clinic Dashboard: overview, patients, appointments, doctors, specialties, services, staff, medical records, billing, reports, settings.
+3. Patient Booking Portal: clinic-specific public booking flow.
+
+## Multi-tenant security — mandatory
+- Every clinic-owned record must have a `clinicId`.
+- Never trust a browser-provided `clinicId` as proof of access.
+- Derive active clinic context from authenticated identity and verified membership on the server.
+- Every tenant-owned read, update, and delete query must include authorized clinic scope.
+- Check membership and permissions on the backend for every protected operation.
+- Hiding a frontend button is not authorization.
+- Users may belong to multiple clinics; use Membership rather than a single global clinic role.
+- Never expose one clinic's patients, appointments, invoices, or medical records to another clinic.
+- Never log passwords, tokens, OTP values, or sensitive medical details.
+
+## Medical data
+- Treat patient and medical information as sensitive.
+- Collect only fields required by the approved MVP.
+- Restrict medical-record access by role and permission.
+- Keep audit events for important sensitive actions.
+- Do not claim legal compliance or production security without separate review.
+
+## Architecture and quality
+- Inspect the existing repository before creating or changing files.
+- Preserve working code and existing conventions unless they conflict with these rules.
+- Prefer simple, readable, feature-based code over premature abstractions.
+- Use TypeScript in frontend and JavaScript ES Modules in backend.
+- Avoid duplicate components, utilities, types, and dependencies.
+- Do not add features outside the agreed MVP without asking.
+- Do not change the confirmed stack silently.
+- Never hardcode secrets, credentials, clinic IDs, or production URLs.
+
+## Workflow
+Before implementation:
+1. Inspect repository tree and package files.
+2. Identify existing work and missing pieces.
+3. Present a short plan and proposed file changes.
+4. Install only required dependencies that are missing.
+5. Implement in small, verifiable stages.
+
+After implementation:
+- Run available build, type-check, lint, or test scripts.
+- Fix errors caused by the changes.
+- Summarize files changed, packages installed, and checks run.
+- Never claim a command succeeded unless it was actually run.
+
+## Initial scaffold scope
+- Build the complete responsive frontend MVP UI using realistic mock data.
+- Keep frontend API/service boundaries ready for future backend integration.
+- Prepare backend structure, configuration, health endpoint, and foundational middleware only.
+- Do not invent complete backend business logic or connect screens to imaginary endpoints.
+- Do not implement all CRUD/API modules until feature requirements are approved.

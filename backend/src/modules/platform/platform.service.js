@@ -1,0 +1,476 @@
+import mongoose from 'mongoose'
+import {
+  ACCOUNT_STATUS,
+  CLINIC_ROLE,
+  CLINIC_STATUS,
+  MEMBERSHIP_STATUS,
+} from '../../constants/roles.js'
+import { ApiError } from '../../utils/api-error.js'
+import { defaultWorkingHours } from '../../utils/hours.js'
+import { hashPassword } from '../../utils/password.js'
+import { Clinic, SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
+import { Membership } from '../memberships/membership.model.js'
+import { Patient } from '../patients/patient.model.js'
+import { Doctor } from '../doctors/doctor.model.js'
+import { Specialty } from '../specialties/specialty.model.js'
+import { User } from '../users/user.model.js'
+
+function normalizeSpecialties(specialties) {
+  const seen = new Set()
+  return specialties
+    .map((item) => (typeof item === 'string' ? { name: item, description: '' } : item))
+    .map((item) => ({
+      name: item.name.trim(),
+      description: (item.description || '').trim(),
+    }))
+    .filter((item) => {
+      const key = item.name.toLowerCase()
+      if (seen.has(key)) {
+        return false
+      }
+      seen.add(key)
+      return true
+    })
+}
+
+function parseOptionalDate(value) {
+  if (value === undefined || value === null || value === '') {
+    return null
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(`${value}T00:00:00.000Z`)
+  }
+  return new Date(value)
+}
+
+async function runInTransaction(work) {
+  const session = await mongoose.startSession()
+  try {
+    session.startTransaction()
+    const result = await work(session)
+    await session.commitTransaction()
+    return result
+  } catch (error) {
+    if (session.inTransaction()) {
+      await session.abortTransaction()
+    }
+    const message = String(error.message || '')
+    if (
+      error.codeName === 'IllegalOperation'
+      || message.includes('Transaction numbers are only allowed')
+      || message.includes('replica set')
+    ) {
+      return work(null)
+    }
+    throw error
+  } finally {
+    session.endSession()
+  }
+}
+
+async function resolveOwner(ownerInput, session) {
+  if (ownerInput.existingUserId) {
+    const user = await User.findById(ownerInput.existingUserId).session(session)
+    if (!user) {
+      throw new ApiError(404, 'Owner user not found')
+    }
+    if (user.accountStatus !== ACCOUNT_STATUS.ACTIVE) {
+      throw new ApiError(400, 'Owner account is disabled')
+    }
+    return { user, created: false }
+  }
+
+  const email = ownerInput.email.toLowerCase().trim()
+  const existing = await User.findOne({ email }).session(session)
+
+  if (existing) {
+    if (!ownerInput.reuseExisting) {
+      throw new ApiError(409, 'Owner email is already registered', [
+        { path: 'owner.email', message: 'Email already exists. Enable reuse or choose another email.' },
+      ])
+    }
+    if (existing.accountStatus !== ACCOUNT_STATUS.ACTIVE) {
+      throw new ApiError(400, 'Owner account is disabled')
+    }
+    return { user: existing, created: false }
+  }
+
+  const [user] = await User.create([{
+    fullName: ownerInput.fullName,
+    email,
+    phone: ownerInput.phone,
+    passwordHash: await hashPassword(ownerInput.password),
+    accountStatus: ACCOUNT_STATUS.ACTIVE,
+    isPlatformAdmin: false,
+  }], session ? { session } : undefined)
+
+  return { user, created: true }
+}
+
+async function createSpecialties(clinicId, specialties, session) {
+  const docs = normalizeSpecialties(specialties).map((item) => ({
+    clinicId,
+    name: item.name,
+    description: item.description,
+    active: true,
+  }))
+  if (docs.length === 0) {
+    return []
+  }
+  const created = await Specialty.create(docs, session ? { session } : undefined)
+  return created.map((item) => item.toSafeObject())
+}
+
+async function syncSpecialties(clinicId, specialties, session) {
+  const desired = normalizeSpecialties(specialties)
+  const existing = await Specialty.find({ clinicId }).session(session)
+  const existingByName = new Map(existing.map((item) => [item.name.toLowerCase(), item]))
+  const keptIds = new Set()
+  const result = []
+
+  for (const item of desired) {
+    const current = existingByName.get(item.name.toLowerCase())
+    if (current) {
+      current.description = item.description
+      current.active = true
+      await current.save(session ? { session } : undefined)
+      keptIds.add(current._id.toString())
+      result.push(current.toSafeObject())
+    } else {
+      const [created] = await Specialty.create([{
+        clinicId,
+        name: item.name,
+        description: item.description,
+        active: true,
+      }], session ? { session } : undefined)
+      keptIds.add(created._id.toString())
+      result.push(created.toSafeObject())
+    }
+  }
+
+  for (const item of existing) {
+    if (!keptIds.has(item._id.toString())) {
+      item.active = false
+      await item.save(session ? { session } : undefined)
+    }
+  }
+
+  return result
+}
+
+function clinicPayloadFromInput(input) {
+  return {
+    name: input.name,
+    slug: input.slug?.toLowerCase().trim(),
+    description: input.description || '',
+    logo: input.logo || '',
+    phone: input.phone,
+    email: input.email.toLowerCase(),
+    website: input.website || '',
+    address: input.address,
+    area: input.area || '',
+    buildingNumber: input.buildingNumber || '',
+    mapsUrl: input.mapsUrl || '',
+    city: input.city,
+    country: 'Egypt',
+    timezone: input.timezone || 'Africa/Cairo',
+    status: input.status || CLINIC_STATUS.ACTIVE,
+    plan: input.plan || 'starter',
+    monthlyFee: input.monthlyFee ?? 0,
+    subscriptionStatus: input.subscriptionStatus || SUBSCRIPTION_STATUS.TRIAL,
+    subscriptionStartsAt: parseOptionalDate(input.subscriptionStartsAt) || new Date(),
+    subscriptionEndsAt: parseOptionalDate(input.subscriptionEndsAt),
+    workingHours: input.workingHours || defaultWorkingHours(),
+  }
+}
+
+async function enrichClinic(clinic) {
+  const [ownerMembership, specialties, patients, doctors] = await Promise.all([
+    Membership.findOne({ clinicId: clinic._id, role: CLINIC_ROLE.OWNER, status: MEMBERSHIP_STATUS.ACTIVE }),
+    Specialty.find({ clinicId: clinic._id, active: true }).sort({ name: 1 }),
+    Patient.countDocuments({ clinicId: clinic._id }),
+    Doctor.find({ clinicId: clinic._id }).select('firstName lastName status specialtyId'),
+  ])
+
+  let owner = null
+  if (ownerMembership) {
+    const user = await User.findById(ownerMembership.userId)
+    if (user) {
+      owner = {
+        ...user.toSafeObject(),
+        membership: ownerMembership.toSafeObject(),
+      }
+    }
+  }
+
+  return {
+    clinic: clinic.toSafeObject(),
+    owner,
+    specialties: specialties.map((item) => item.toSafeObject()),
+    patients,
+    doctors: doctors.map((doctor) => ({
+      id: doctor._id.toString(),
+      firstName: doctor.firstName,
+      lastName: doctor.lastName,
+      status: doctor.status,
+      specialtyId: doctor.specialtyId?.toString(),
+    })),
+  }
+}
+
+async function listOwnersByClinicIds(clinicIds) {
+  const memberships = await Membership.find({
+    clinicId: { $in: clinicIds },
+    role: CLINIC_ROLE.OWNER,
+    status: MEMBERSHIP_STATUS.ACTIVE,
+  })
+  const users = await User.find({ _id: { $in: memberships.map((item) => item.userId) } })
+  const userMap = new Map(users.map((user) => [user._id.toString(), user]))
+  const map = new Map()
+  for (const membership of memberships) {
+    const user = userMap.get(membership.userId.toString())
+    if (user) {
+      map.set(membership.clinicId.toString(), {
+        id: user._id.toString(),
+        fullName: user.fullName,
+        email: user.email,
+        phone: user.phone,
+      })
+    }
+  }
+  return map
+}
+
+export async function platformStats() {
+  const [totalClinics, activeClinics, trialClinics, suspendedClinics, clinics] = await Promise.all([
+    Clinic.countDocuments(),
+    Clinic.countDocuments({ status: CLINIC_STATUS.ACTIVE }),
+    Clinic.countDocuments({ status: CLINIC_STATUS.TRIAL }),
+    Clinic.countDocuments({ status: CLINIC_STATUS.SUSPENDED }),
+    Clinic.find().sort({ createdAt: -1 }).limit(8),
+  ])
+
+  const mrr = await Clinic.aggregate([
+    { $match: { status: CLINIC_STATUS.ACTIVE } },
+    { $group: { _id: null, total: { $sum: '$monthlyFee' } } },
+  ])
+
+  return {
+    totalClinics,
+    activeClinics,
+    trialClinics,
+    suspendedClinics,
+    mrr: mrr[0]?.total || 0,
+    clinics: clinics.map((item) => item.toSafeObject()),
+  }
+}
+
+export async function listPlatformClinics({ page, limit, skip, search, status, subscriptionStatus }) {
+  const filter = {}
+  if (status) {
+    filter.status = status
+  }
+  if (subscriptionStatus) {
+    filter.subscriptionStatus = subscriptionStatus
+  }
+  if (search) {
+    filter.$or = [
+      { name: new RegExp(search, 'i') },
+      { slug: new RegExp(search, 'i') },
+      { email: new RegExp(search, 'i') },
+      { city: new RegExp(search, 'i') },
+    ]
+  }
+
+  const [items, total] = await Promise.all([
+    Clinic.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+    Clinic.countDocuments(filter),
+  ])
+
+  const owners = await listOwnersByClinicIds(items.map((item) => item._id))
+  const specialtyGroups = await Specialty.aggregate([
+    { $match: { clinicId: { $in: items.map((item) => item._id) }, active: true } },
+    { $group: { _id: '$clinicId', names: { $push: '$name' } } },
+  ])
+  const specialtyMap = new Map(specialtyGroups.map((item) => [item._id.toString(), item.names]))
+
+  return {
+    items: items.map((clinic) => ({
+      ...clinic.toSafeObject(),
+      owner: owners.get(clinic._id.toString()) || null,
+      specialties: specialtyMap.get(clinic._id.toString()) || [],
+    })),
+    total,
+    page,
+    limit,
+  }
+}
+
+export async function getPlatformClinic(clinicId) {
+  const clinic = await Clinic.findById(clinicId)
+  if (!clinic) {
+    throw new ApiError(404, 'Clinic not found')
+  }
+  return enrichClinic(clinic)
+}
+
+export async function createPlatformClinic(input) {
+  const slug = input.slug.toLowerCase().trim()
+  const existingSlug = await Clinic.findOne({ slug })
+  if (existingSlug) {
+    throw new ApiError(409, 'Clinic slug is already taken')
+  }
+
+  let createdUserId = null
+  let createdClinicId = null
+  let createdMembershipId = null
+  let createdSpecialtyIds = []
+
+  try {
+    return await runInTransaction(async (session) => {
+      const { user, created } = await resolveOwner(input.owner, session)
+      if (created) {
+        createdUserId = user._id.toString()
+      }
+
+      const [clinic] = await Clinic.create(
+        [clinicPayloadFromInput({ ...input, slug })],
+        session ? { session } : undefined,
+      )
+      createdClinicId = clinic._id.toString()
+
+      const duplicateMembership = await Membership.findOne({
+        userId: user._id,
+        clinicId: clinic._id,
+      }).session(session)
+
+      if (duplicateMembership) {
+        throw new ApiError(409, 'Owner membership already exists for this clinic')
+      }
+
+      const [membership] = await Membership.create([{
+        userId: user._id,
+        clinicId: clinic._id,
+        role: CLINIC_ROLE.OWNER,
+        status: MEMBERSHIP_STATUS.ACTIVE,
+      }], session ? { session } : undefined)
+      createdMembershipId = membership._id.toString()
+
+      const specialties = await createSpecialties(clinic._id, input.specialties, session)
+      createdSpecialtyIds = specialties.map((item) => item.id)
+
+      return {
+        clinic: clinic.toSafeObject(),
+        owner: {
+          ...user.toSafeObject(),
+          membership: membership.toSafeObject(),
+        },
+        specialties,
+      }
+    })
+  } catch (error) {
+    await cleanupPartialCreate({
+      createdUserId,
+      createdClinicId,
+      createdMembershipId,
+      createdSpecialtyIds,
+    })
+    throw error
+  }
+}
+
+async function cleanupPartialCreate({
+  createdUserId,
+  createdClinicId,
+  createdMembershipId,
+  createdSpecialtyIds,
+}) {
+  if (createdSpecialtyIds.length > 0) {
+    await Specialty.deleteMany({ _id: { $in: createdSpecialtyIds } })
+  }
+  if (createdMembershipId) {
+    await Membership.findByIdAndDelete(createdMembershipId)
+  }
+  if (createdClinicId) {
+    await Clinic.findByIdAndDelete(createdClinicId)
+  }
+  if (createdUserId) {
+    await User.findByIdAndDelete(createdUserId)
+  }
+}
+
+export async function updatePlatformClinic(clinicId, input) {
+  const clinic = await Clinic.findById(clinicId)
+  if (!clinic) {
+    throw new ApiError(404, 'Clinic not found')
+  }
+
+  if (input.slug) {
+    const slug = input.slug.toLowerCase().trim()
+    const conflict = await Clinic.findOne({ slug, _id: { $ne: clinicId } })
+    if (conflict) {
+      throw new ApiError(409, 'Clinic slug is already taken')
+    }
+    clinic.slug = slug
+  }
+
+  const assignable = [
+    'name',
+    'description',
+    'logo',
+    'phone',
+    'email',
+    'website',
+    'address',
+    'area',
+    'buildingNumber',
+    'mapsUrl',
+    'city',
+    'country',
+    'timezone',
+    'status',
+    'plan',
+    'monthlyFee',
+    'subscriptionStatus',
+    'workingHours',
+  ]
+
+  for (const key of assignable) {
+    if (input[key] !== undefined) {
+      clinic[key] = key === 'email' ? String(input[key]).toLowerCase() : input[key]
+    }
+  }
+
+  if (input.subscriptionStartsAt !== undefined) {
+    clinic.subscriptionStartsAt = parseOptionalDate(input.subscriptionStartsAt) || clinic.subscriptionStartsAt
+  }
+  if (input.subscriptionEndsAt !== undefined) {
+    clinic.subscriptionEndsAt = parseOptionalDate(input.subscriptionEndsAt)
+  }
+
+  await clinic.save()
+
+  let specialties
+  if (input.specialties) {
+    specialties = await syncSpecialties(clinic._id, input.specialties, null)
+  } else {
+    specialties = await Specialty.find({ clinicId: clinic._id, active: true }).sort({ name: 1 })
+    specialties = specialties.map((item) => item.toSafeObject())
+  }
+
+  const details = await enrichClinic(clinic)
+  return {
+    ...details,
+    specialties,
+  }
+}
+
+export async function updatePlatformClinicStatus(clinicId, status) {
+  const clinic = await Clinic.findById(clinicId)
+  if (!clinic) {
+    throw new ApiError(404, 'Clinic not found')
+  }
+  clinic.status = status
+  await clinic.save()
+  return enrichClinic(clinic)
+}

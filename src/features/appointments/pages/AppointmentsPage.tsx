@@ -1,0 +1,122 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { PageHeader } from '../../../components/common/PageHeader.tsx'
+import { Pagination } from '../../../components/shared/Pagination.tsx'
+import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
+import { EmptyState } from '../../../components/ui/EmptyState.tsx'
+import { Modal } from '../../../components/ui/Modal.tsx'
+import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
+import { cardClass } from '../../../components/ui/styles.ts'
+import { useAppointments, useDoctors, usePatients, useServices } from '../../../hooks/use-clinic.ts'
+import { usePagedItems } from '../../../hooks/use-paged-items.ts'
+import type { Appointment } from '../../../types/appointment.types.ts'
+import { cn } from '../../../utils/cn.ts'
+import { AppointmentCalendar } from '../components/AppointmentCalendar.tsx'
+import { AppointmentFilters } from '../components/AppointmentFilters.tsx'
+import { AppointmentForm } from '../components/AppointmentForm.tsx'
+import { AppointmentsTable } from '../components/AppointmentsTable.tsx'
+
+export function AppointmentsPage() {
+  const { t } = useTranslation()
+  const appointments = useAppointments()
+  const patients = usePatients()
+  const doctors = useDoctors()
+  const services = useServices()
+  const [tab, setTab] = useState('list')
+  const [status, setStatus] = useState('all')
+  const [doctorId, setDoctorId] = useState('all')
+  const [date, setDate] = useState('')
+  const [editing, setEditing] = useState<Appointment | null>(null)
+  const [creating, setCreating] = useState(false)
+  const isLoading = appointments.isLoading || patients.isLoading || doctors.isLoading || services.isLoading
+  const isError = appointments.isError || patients.isError || doctors.isError || services.isError
+  const filtered = (appointments.data ?? []).filter((item) => {
+    const matchesStatus = status === 'all' || item.status === status
+    const matchesDoctor = doctorId === 'all' || item.doctorId === doctorId
+    const matchesDate = !date || item.date === date
+    return matchesStatus && matchesDoctor && matchesDate
+  })
+  const page = usePagedItems(filtered, `${status}:${doctorId}:${date}`)
+
+  return (
+    <QueryState
+      isLoading={isLoading}
+      isError={isError}
+      onRetry={() => {
+        void appointments.refetch()
+        void patients.refetch()
+        void doctors.refetch()
+        void services.refetch()
+      }}
+    >
+      <PageHeader
+        title={t('appointments.title')}
+        description={t('appointments.description')}
+        actions={<Button onClick={() => setCreating(true)}>{t('appointments.add')}</Button>}
+      />
+      <Tabs
+        label={t('appointments.title')}
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          { id: 'list', label: t('appointments.list') },
+          { id: 'calendar', label: t('appointments.calendar') },
+        ]}
+      >
+        <TabPanel value="list">
+          <AppointmentFilters
+            status={status}
+            doctorId={doctorId}
+            date={date}
+            doctors={doctors.data ?? []}
+            onStatus={setStatus}
+            onDoctor={setDoctorId}
+            onDate={setDate}
+          />
+          {filtered.length === 0 ? (
+            <EmptyState title={t('common.emptyTitle')} description={t('appointments.empty')} />
+          ) : (
+            <>
+              <AppointmentsTable
+                appointments={page.items}
+                patients={patients.data ?? []}
+                doctors={doctors.data ?? []}
+                services={services.data ?? []}
+                onEdit={setEditing}
+              />
+              <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
+            </>
+          )}
+        </TabPanel>
+        <TabPanel value="calendar">
+          <section className={cn(cardClass, 'p-4')}>
+            <AppointmentCalendar
+              appointments={appointments.data ?? []}
+              patients={patients.data ?? []}
+              selected={date}
+              onSelect={(value) => {
+                setDate(value)
+                setTab('list')
+              }}
+            />
+          </section>
+        </TabPanel>
+      </Tabs>
+      <Modal wide open={creating || Boolean(editing)} title={editing ? t('appointments.edit') : t('appointments.add')} onClose={() => { setCreating(false); setEditing(null) }}>
+        {creating || editing ? (
+          <AppointmentForm
+            key={editing?.id ?? 'new'}
+            appointment={editing ?? undefined}
+            patients={patients.data ?? []}
+            doctors={doctors.data ?? []}
+            services={services.data ?? []}
+            appointments={appointments.data ?? []}
+            onCancel={() => { setCreating(false); setEditing(null) }}
+            onSaved={() => { setCreating(false); setEditing(null) }}
+          />
+        ) : null}
+      </Modal>
+    </QueryState>
+  )
+}

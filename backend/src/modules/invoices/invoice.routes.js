@@ -1,0 +1,22 @@
+import { Router } from 'express'
+import { BILLING_ROLES } from '../../constants/roles.js'
+import { authenticate } from '../../middleware/authenticate.js'
+import { requireClinicContext, requireClinicRoles } from '../../middleware/clinic-context.js'
+import { validate } from '../../middleware/validate.js'
+import { asyncHandler } from '../../utils/async-handler.js'
+import * as invoiceController from './invoice.controller.js'
+import {
+  createInvoiceSchema,
+  invoiceIdSchema,
+  listInvoicesSchema,
+  updateInvoiceSchema,
+} from './invoice.validation.js'
+
+export const invoiceRouter = Router()
+
+invoiceRouter.use(authenticate, requireClinicContext, requireClinicRoles(...BILLING_ROLES))
+
+invoiceRouter.get('/', validate(listInvoicesSchema), asyncHandler(invoiceController.list))
+invoiceRouter.post('/', validate(createInvoiceSchema), asyncHandler(invoiceController.create))
+invoiceRouter.get('/:invoiceId', validate(invoiceIdSchema), asyncHandler(invoiceController.getById))
+invoiceRouter.patch('/:invoiceId', validate(updateInvoiceSchema), asyncHandler(invoiceController.update))

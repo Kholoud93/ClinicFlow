@@ -1,0 +1,22 @@
+import { sendSuccess } from '../../utils/response.js'
+import * as specialtyService from './specialty.service.js'
+
+export async function create(req, res) {
+  const data = await specialtyService.createSpecialty(req.clinicId, req.body)
+  return sendSuccess(res, { status: 201, message: 'Specialty created successfully', data })
+}
+
+export async function list(req, res) {
+  const data = await specialtyService.listSpecialties(req.clinicId)
+  return sendSuccess(res, { message: 'Specialties retrieved', data })
+}
+
+export async function update(req, res) {
+  const data = await specialtyService.updateSpecialty(req.clinicId, req.params.specialtyId, req.body)
+  return sendSuccess(res, { message: 'Specialty updated successfully', data })
+}
+
+export async function remove(req, res) {
+  const data = await specialtyService.deleteSpecialty(req.clinicId, req.params.specialtyId)
+  return sendSuccess(res, { message: 'Specialty deleted successfully', data })
+}

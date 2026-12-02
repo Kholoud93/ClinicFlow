@@ -1,0 +1,43 @@
+import { z } from 'zod'
+
+export const slugSchema = z.object({
+  params: z.object({ slug: z.string().min(1) }),
+})
+
+export const publicDoctorsSchema = z.object({
+  params: z.object({ slug: z.string().min(1) }),
+  query: z.object({
+    specialtyId: z.string().optional(),
+  }),
+})
+
+export const publicSlotsSchema = z.object({
+  params: z.object({ slug: z.string().min(1) }),
+  query: z.object({
+    doctorId: z.string().min(1),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    serviceId: z.string().optional(),
+  }),
+})
+
+export const publicBookSchema = z.object({
+  params: z.object({ slug: z.string().min(1) }),
+  body: z.object({
+    specialtyId: z.string().min(1),
+    doctorId: z.string().min(1),
+    serviceId: z.string().min(1),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    startTime: z.string().regex(/^\d{2}:\d{2}$/),
+    firstName: z.string().trim().min(2).max(80),
+    lastName: z.string().trim().min(2).max(80),
+    phone: z.string().trim().min(8).max(30),
+    email: z.string().trim().email().or(z.literal('')).optional(),
+    dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    gender: z.enum(['female', 'male']),
+    reason: z.string().trim().max(2000).optional(),
+  }),
+})
+
+export const referenceSchema = z.object({
+  params: z.object({ reference: z.string().min(1) }),
+})

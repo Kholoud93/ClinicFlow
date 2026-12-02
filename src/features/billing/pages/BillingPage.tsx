@@ -1,0 +1,292 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
+import { useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
+import { z } from 'zod'
+import { PageHeader } from '../../../components/common/PageHeader.tsx'
+import { SearchInput } from '../../../components/common/SearchInput.tsx'
+import { Pagination } from '../../../components/shared/Pagination.tsx'
+import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
+import { EmptyState } from '../../../components/ui/EmptyState.tsx'
+import { Input } from '../../../components/ui/Input.tsx'
+import { Modal } from '../../../components/ui/Modal.tsx'
+import { Select } from '../../../components/ui/Select.tsx'
+import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
+import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
+import { useInvoices, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
+import { usePagedItems } from '../../../hooks/use-paged-items.ts'
+import type { InvoiceFormValues, PaymentFormValues } from '../../../types/billing.types.ts'
+import { contentText } from '../../../utils/content.ts'
+import { todayIso, formatDate, formatMoney } from '../../../utils/formatDate.ts'
+import { fieldError } from '../../../utils/forms.ts'
+import { invoiceBalance, invoiceStatus, invoiceTotal } from '../../../utils/invoice.ts'
+import { findName, fullName } from '../../../utils/people.ts'
+
+const invoiceSchema = z.object({
+  patientId: z.string().min(1, 'required'),
+  issuedOn: z.string().min(1, 'required'),
+  dueOn: z.string().min(1, 'required'),
+  items: z.array(z.object({
+    descriptionKey: z.string(),
+    description: z.string().min(1, 'required'),
+    quantity: z.number().min(1, 'required'),
+    unitPrice: z.number().min(1, 'required'),
+  })).min(1, 'items'),
+})
+
+const paymentSchema = z.object({
+  invoiceId: z.string().min(1, 'required'),
+  amount: z.number().positive('required'),
+  method: z.enum(['cash', 'card', 'transfer']),
+  paidOn: z.string().min(1, 'required'),
+})
+
+function InvoiceForm({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation()
+  const patients = usePatients()
+  const services = useServices()
+  const save = useSaveInvoice()
+  const [serviceId, setServiceId] = useState('')
+  const form = useForm<InvoiceFormValues>({
+    resolver: zodResolver(invoiceSchema),
+    defaultValues: {
+      patientId: patients.data?.[0]?.id ?? '',
+      issuedOn: todayIso(),
+      dueOn: todayIso(),
+      items: [],
+    },
+  })
+  const lines = useFieldArray({ control: form.control, name: 'items' })
+
+  function addLine() {
+    const service = services.data?.find((item) => item.id === serviceId)
+    if (service) {
+      lines.append({
+        descriptionKey: service.nameKey,
+        description: contentText(t, service.nameKey, service.name),
+        quantity: 1,
+        unitPrice: service.price,
+      })
+      setServiceId('')
+      return
+    }
+    lines.append({
+      descriptionKey: '',
+      description: '',
+      quantity: 1,
+      unitPrice: 1,
+    })
+  }
+
+  return (
+    <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate(values, { onSuccess: () => { toast.success(t('billing.savedInvoice')); onDone() }, onError: () => toast.error(t('common.errorMessage')) }))} noValidate>
+      <Select label={t('common.patient')} options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} {...form.register('patientId')} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Input label={t('billing.issued')} type="date" {...form.register('issuedOn')} />
+        <Input label={t('common.due')} type="date" {...form.register('dueOn')} />
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <div className="flex-1">
+          <Select label={t('common.service')} value={serviceId} options={[{ value: '', label: t('common.select') }, ...(services.data ?? []).map((service) => ({ value: service.id, label: contentText(t, service.nameKey, service.name) }))]} onChange={(event) => setServiceId(event.target.value)} />
+        </div>
+        <Button variant="secondary" onClick={addLine}>{t('billing.addLine')}</Button>
+      </div>
+      {form.formState.errors.items ? <p className="text-xs text-rose-600">{fieldError(t, form.formState.errors.items.message ?? 'items')}</p> : null}
+      <ul className="space-y-2">
+        {lines.fields.map((line, index) => (
+          <li key={line.id} className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1fr_90px_120px_auto] dark:border-slate-700">
+            <Input label={t('common.description')} {...form.register(`items.${index}.description`)} />
+            <Input label={t('billing.quantity')} type="number" min={1} {...form.register(`items.${index}.quantity`, { valueAsNumber: true })} />
+            <Input label={t('billing.unitPrice')} type="number" min={1} {...form.register(`items.${index}.unitPrice`, { valueAsNumber: true })} />
+            <Button variant="ghost" onClick={() => lines.remove(index)}>{t('billing.remove')}</Button>
+          </li>
+        ))}
+      </ul>
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
+      </div>
+    </form>
+  )
+}
+
+function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreateInvoice: () => void }) {
+  const { t, i18n } = useTranslation()
+  const invoices = useInvoices()
+  const payments = usePayments()
+  const patients = usePatients()
+  const save = useSavePayment()
+  const form = useForm<PaymentFormValues>({
+    resolver: zodResolver(paymentSchema),
+    defaultValues: { invoiceId: '', amount: 0, method: 'cash', paidOn: todayIso() },
+  })
+  const openInvoices = (invoices.data ?? []).filter((invoice) => invoiceBalance(invoice, payments.data ?? []) > 0)
+  const selectedInvoiceId = useWatch({ control: form.control, name: 'invoiceId' })
+  const selectedInvoice = openInvoices.find((invoice) => invoice.id === selectedInvoiceId)
+  const selectedBalance = selectedInvoice ? invoiceBalance(selectedInvoice, payments.data ?? []) : 0
+
+  if (openInvoices.length === 0) {
+    return (
+      <div className="space-y-4">
+        <EmptyState title={t('billing.noOpenInvoices')} description={t('billing.noOpenInvoicesHint')} />
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
+          <Button onClick={onCreateInvoice}>{t('billing.addInvoice')}</Button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={form.handleSubmit((values) => save.mutate(values, {
+        onSuccess: () => { toast.success(t('billing.savedPayment')); onDone() },
+        onError: () => toast.error(t('billing.overpaid')),
+      }))}
+      noValidate
+    >
+      <Select
+        label={t('billing.number')}
+        options={[
+          { value: '', label: t('common.select') },
+          ...openInvoices.map((invoice) => ({
+            value: invoice.id,
+            label: `${invoice.number} · ${findName(patients.data, invoice.patientId)} · ${formatMoney(invoiceBalance(invoice, payments.data ?? []), i18n.language)}`,
+          })),
+        ]}
+        error={fieldError(t, form.formState.errors.invoiceId?.message)}
+        {...form.register('invoiceId', {
+          onChange: (event) => {
+            const invoice = openInvoices.find((item) => item.id === event.target.value)
+            if (invoice) {
+              form.setValue('amount', invoiceBalance(invoice, payments.data ?? []), { shouldValidate: true })
+            }
+          },
+        })}
+      />
+      <Input
+        label={t('common.amount')}
+        type="number"
+        min={1}
+        max={selectedBalance || undefined}
+        error={fieldError(t, form.formState.errors.amount?.message)}
+        {...form.register('amount', { valueAsNumber: true })}
+      />
+      <Select label={t('common.method')} options={['cash', 'card', 'transfer'].map((method) => ({ value: method, label: t(`methods.${method}`) }))} {...form.register('method')} />
+      <Input label={t('common.date')} type="date" {...form.register('paidOn')} />
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
+      </div>
+    </form>
+  )
+}
+
+export function BillingPage() {
+  const { t, i18n } = useTranslation()
+  const invoices = useInvoices()
+  const payments = usePayments()
+  const patients = usePatients()
+  const [tab, setTab] = useState('invoices')
+  const [search, setSearch] = useState('')
+  const [creatingInvoice, setCreatingInvoice] = useState(false)
+  const [creatingPayment, setCreatingPayment] = useState(false)
+  const filteredInvoices = (invoices.data ?? []).filter((invoice) => {
+    const label = `${invoice.number} ${findName(patients.data, invoice.patientId)}`.toLowerCase()
+    return label.includes(search.trim().toLowerCase())
+  })
+  const page = usePagedItems(filteredInvoices, search)
+
+  return (
+    <QueryState isLoading={invoices.isLoading || payments.isLoading || patients.isLoading} isError={invoices.isError || payments.isError} onRetry={() => void invoices.refetch()}>
+      <PageHeader
+        title={t('billing.title')}
+        description={t('billing.description')}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setCreatingPayment(true)}>{t('billing.addPayment')}</Button>
+            <Button onClick={() => setCreatingInvoice(true)}>{t('billing.addInvoice')}</Button>
+          </>
+        }
+      />
+      <Tabs
+        label={t('billing.title')}
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          { id: 'invoices', label: t('billing.invoices') },
+          { id: 'payments', label: t('billing.payments') },
+        ]}
+      >
+        <TabPanel value="invoices">
+          <div className="mb-4 max-w-md"><SearchInput label={t('billing.search')} value={search} onChange={setSearch} /></div>
+          {filteredInvoices.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('billing.emptyInvoices')} /> : (
+            <>
+              <DataTable>
+                <THead><tr><Th>{t('billing.number')}</Th><Th>{t('common.patient')}</Th><Th>{t('billing.issued')}</Th><Th>{t('common.total')}</Th><Th>{t('common.balance')}</Th><Th>{t('common.status')}</Th><Th>{t('common.actions')}</Th></tr></THead>
+                <tbody>
+                  {page.items.map((invoice) => (
+                    <tr key={invoice.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                      <Td className="font-medium">{invoice.number}</Td>
+                      <Td>{findName(patients.data, invoice.patientId)}</Td>
+                      <Td>{formatDate(invoice.issuedOn, i18n.language)}</Td>
+                      <Td>{formatMoney(invoiceTotal(invoice), i18n.language)}</Td>
+                      <Td>{formatMoney(invoiceBalance(invoice, payments.data ?? []), i18n.language)}</Td>
+                      <Td><StatusBadge status={invoiceStatus(invoice, payments.data ?? [])} /></Td>
+                      <Td><Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link></Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </DataTable>
+              <MobileCards>
+                {page.items.map((invoice) => (
+                  <RecordCard key={invoice.id} title={invoice.number} meta={<p>{findName(patients.data, invoice.patientId)}</p>} action={<Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link>} />
+                ))}
+              </MobileCards>
+              <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
+            </>
+          )}
+        </TabPanel>
+        <TabPanel value="payments">
+          {(payments.data ?? []).length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('billing.emptyPayments')} /> : (
+            <DataTable>
+              <THead><tr><Th>{t('common.date')}</Th><Th>{t('billing.number')}</Th><Th>{t('common.method')}</Th><Th>{t('common.amount')}</Th></tr></THead>
+              <tbody>
+                {(payments.data ?? []).map((payment) => {
+                  const invoice = invoices.data?.find((item) => item.id === payment.invoiceId)
+                  return (
+                    <tr key={payment.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                      <Td>{formatDate(payment.paidOn, i18n.language)}</Td>
+                      <Td>{invoice?.number}</Td>
+                      <Td>{t(`methods.${payment.method}`)}</Td>
+                      <Td>{formatMoney(payment.amount, i18n.language)}</Td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </DataTable>
+          )}
+        </TabPanel>
+      </Tabs>
+      <Modal wide open={creatingInvoice} title={t('billing.addInvoice')} onClose={() => setCreatingInvoice(false)}>
+        {creatingInvoice ? <InvoiceForm onDone={() => setCreatingInvoice(false)} /> : null}
+      </Modal>
+      <Modal open={creatingPayment} title={t('billing.addPayment')} onClose={() => setCreatingPayment(false)}>
+        {creatingPayment ? (
+          <PaymentForm
+            onDone={() => setCreatingPayment(false)}
+            onCreateInvoice={() => {
+              setCreatingPayment(false)
+              setCreatingInvoice(true)
+            }}
+          />
+        ) : null}
+      </Modal>
+    </QueryState>
+  )
+}

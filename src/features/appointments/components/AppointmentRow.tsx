@@ -1,0 +1,66 @@
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { Button } from '../../../components/ui/Button.tsx'
+import { RecordCard, Td } from '../../../components/ui/Table.tsx'
+import type { Appointment } from '../../../types/appointment.types.ts'
+import type { ClinicService } from '../../../types/catalog.types.ts'
+import type { Doctor } from '../../../types/doctor.types.ts'
+import type { Patient } from '../../../types/patient.types.ts'
+import { contentText } from '../../../utils/content.ts'
+import { formatDateTime } from '../../../utils/formatDate.ts'
+import { findName } from '../../../utils/people.ts'
+import { AppointmentStatusBadge } from './AppointmentStatusBadge.tsx'
+
+type AppointmentRowProps = {
+  appointment: Appointment
+  patients: Patient[]
+  doctors: Doctor[]
+  services: ClinicService[]
+  onEdit: (appointment: Appointment) => void
+}
+
+export function AppointmentRow({ appointment, patients, doctors, services, onEdit }: AppointmentRowProps) {
+  const { t, i18n } = useTranslation()
+  const service = services.find((item) => item.id === appointment.serviceId)
+
+  return (
+    <tr className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+      <Td className="font-medium text-slate-900 dark:text-slate-50">{findName(patients, appointment.patientId)}</Td>
+      <Td>{findName(doctors, appointment.doctorId)}</Td>
+      <Td>{service ? contentText(t, service.nameKey, service.name) : ''}</Td>
+      <Td>{formatDateTime(appointment.date, appointment.time, i18n.language)}</Td>
+      <Td><AppointmentStatusBadge status={appointment.status} /></Td>
+      <Td><AppointmentStatusBadge status={appointment.source} /></Td>
+      <Td>
+        <div className="flex gap-2">
+          <Link to={`/app/appointments/${appointment.id}`} className="text-sm font-medium text-teal-700">{t('common.view')}</Link>
+          <Button variant="ghost" size="sm" onClick={() => onEdit(appointment)}>{t('common.edit')}</Button>
+        </div>
+      </Td>
+    </tr>
+  )
+}
+
+export function AppointmentCard(props: AppointmentRowProps) {
+  const { t, i18n } = useTranslation()
+  const { appointment, patients, doctors, onEdit } = props
+
+  return (
+    <RecordCard
+      title={findName(patients, appointment.patientId)}
+      meta={
+        <>
+          <p>{findName(doctors, appointment.doctorId)}</p>
+          <p>{formatDateTime(appointment.date, appointment.time, i18n.language)}</p>
+          <AppointmentStatusBadge status={appointment.status} />
+        </>
+      }
+      action={
+        <div className="flex flex-col items-end gap-2">
+          <Link to={`/app/appointments/${appointment.id}`} className="text-sm font-medium text-teal-700">{t('common.view')}</Link>
+          <Button variant="ghost" size="sm" onClick={() => onEdit(appointment)}>{t('common.edit')}</Button>
+        </div>
+      }
+    />
+  )
+}

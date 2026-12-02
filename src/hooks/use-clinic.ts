@@ -1,0 +1,247 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { refreshClinicData } from '../lib/query-client.ts'
+import { bookingApi, clinicApi } from '../services/clinic-api.ts'
+import { platformApi } from '../services/platform-api.ts'
+import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
+import type { InvoiceFormValues, PaymentFormValues } from '../types/billing.types.ts'
+import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
+import type { ClinicProfileValues, ClinicStatus } from '../types/clinic.types.ts'
+import type { DoctorFormValues } from '../types/doctor.types.ts'
+import type { WorkingHours } from '../types/doctor.types.ts'
+import type { ReportRange } from '../types/dashboard.types.ts'
+import type { PatientFormValues } from '../types/patient.types.ts'
+import type { PlatformClinicFormValues } from '../types/platform.types.ts'
+import type { MedicalRecordFormValues } from '../types/record.types.ts'
+import type { StaffFormValues } from '../types/staff.types.ts'
+
+function saved<T>(work: () => Promise<T>) {
+  return work().then((result) => refreshClinicData().then(() => result))
+}
+
+export function useDashboard() {
+  return useQuery({ queryKey: ['dashboard'], queryFn: () => clinicApi.dashboard() })
+}
+
+export function useReport(range: ReportRange) {
+  return useQuery({ queryKey: ['reports', range], queryFn: () => clinicApi.report(range) })
+}
+
+export function useNotifications() {
+  return useQuery({ queryKey: ['notifications'], queryFn: () => clinicApi.notifications() })
+}
+
+export function useMarkNotificationsRead() {
+  return useMutation({ mutationFn: () => saved(() => clinicApi.markNotificationsRead()) })
+}
+
+export function useCurrentClinic() {
+  return useQuery({ queryKey: ['clinic'], queryFn: () => clinicApi.currentClinic() })
+}
+
+export function usePatients() {
+  return useQuery({ queryKey: ['patients'], queryFn: () => clinicApi.patients() })
+}
+
+export function usePatient(id: string) {
+  return useQuery({ queryKey: ['patients', id], queryFn: () => clinicApi.patient(id) })
+}
+
+export function useSavePatient() {
+  return useMutation({
+    mutationFn: ({ values, id }: { values: PatientFormValues; id?: string }) => saved(() => clinicApi.savePatient(values, id)),
+  })
+}
+
+export function useAppointments() {
+  return useQuery({ queryKey: ['appointments'], queryFn: () => clinicApi.appointments() })
+}
+
+export function useAppointment(id: string) {
+  return useQuery({ queryKey: ['appointments', id], queryFn: () => clinicApi.appointment(id) })
+}
+
+export function useSaveAppointment() {
+  return useMutation({
+    mutationFn: ({ values, id }: { values: AppointmentFormValues; id?: string }) =>
+      saved(() => clinicApi.saveAppointment(values, id)),
+  })
+}
+
+export function useAppointmentStatus() {
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: AppointmentStatus }) =>
+      saved(() => clinicApi.setAppointmentStatus(id, status)),
+  })
+}
+
+export function useDoctors() {
+  return useQuery({ queryKey: ['doctors'], queryFn: () => clinicApi.doctors() })
+}
+
+export function useDoctor(id: string) {
+  return useQuery({ queryKey: ['doctors', id], queryFn: () => clinicApi.doctor(id) })
+}
+
+export function useSaveDoctor() {
+  return useMutation({
+    mutationFn: ({ values, id }: { values: DoctorFormValues; id?: string }) => saved(() => clinicApi.saveDoctor(values, id)),
+  })
+}
+
+export function useSpecialties() {
+  return useQuery({ queryKey: ['specialties'], queryFn: () => clinicApi.specialties() })
+}
+
+export function useSaveSpecialty() {
+  return useMutation({
+    mutationFn: ({ values, id }: { values: SpecialtyFormValues; id?: string }) =>
+      saved(() => clinicApi.saveSpecialty(values, id)),
+  })
+}
+
+export function useServices() {
+  return useQuery({ queryKey: ['services'], queryFn: () => clinicApi.services() })
+}
+
+export function useSaveService() {
+  return useMutation({
+    mutationFn: ({ values, id }: { values: ServiceFormValues; id?: string }) => saved(() => clinicApi.saveService(values, id)),
+  })
+}
+
+export function useStaff() {
+  return useQuery({ queryKey: ['staff'], queryFn: () => clinicApi.staff() })
+}
+
+export function useSaveStaff() {
+  return useMutation({
+    mutationFn: ({ values, id }: { values: StaffFormValues; id?: string }) => saved(() => clinicApi.saveStaff(values, id)),
+  })
+}
+
+export function useRecords() {
+  return useQuery({ queryKey: ['records'], queryFn: () => clinicApi.records() })
+}
+
+export function useRecord(id: string) {
+  return useQuery({ queryKey: ['records', id], queryFn: () => clinicApi.record(id) })
+}
+
+export function useSaveRecord() {
+  return useMutation({
+    mutationFn: ({ values, id }: { values: MedicalRecordFormValues; id?: string }) =>
+      saved(() => clinicApi.saveRecord(values, id)),
+  })
+}
+
+export function useInvoices() {
+  return useQuery({ queryKey: ['invoices'], queryFn: () => clinicApi.invoices() })
+}
+
+export function useInvoice(id: string) {
+  return useQuery({ queryKey: ['invoices', id], queryFn: () => clinicApi.invoice(id) })
+}
+
+export function usePayments() {
+  return useQuery({ queryKey: ['payments'], queryFn: () => clinicApi.payments() })
+}
+
+export function useSaveInvoice() {
+  return useMutation({ mutationFn: (values: InvoiceFormValues) => saved(() => clinicApi.saveInvoice(values)) })
+}
+
+export function useSavePayment() {
+  return useMutation({ mutationFn: (values: PaymentFormValues) => saved(() => clinicApi.savePayment(values)) })
+}
+
+export function useSaveClinicProfile() {
+  return useMutation({ mutationFn: (values: ClinicProfileValues) => saved(() => clinicApi.saveClinicProfile(values)) })
+}
+
+export function useSaveClinicHours() {
+  return useMutation({ mutationFn: (values: WorkingHours[]) => saved(() => clinicApi.saveClinicHours(values)) })
+}
+
+export function useAdminOverview() {
+  return useQuery({
+    queryKey: ['admin'],
+    queryFn: async () => {
+      const data = await platformApi.stats()
+      return {
+        clinics: data.clinics ?? [],
+        total: data.totalClinics ?? 0,
+        active: data.activeClinics ?? 0,
+        trial: data.trialClinics ?? 0,
+        mrr: data.mrr ?? 0,
+      }
+    },
+  })
+}
+
+export function useAdminClinics(filters: {
+  page: number
+  search: string
+  status: string
+  subscriptionStatus: string
+}) {
+  return useQuery({
+    queryKey: ['admin', 'clinics', filters],
+    queryFn: () => platformApi.listClinics({
+      page: filters.page,
+      limit: 10,
+      search: filters.search,
+      status: filters.status,
+      subscriptionStatus: filters.subscriptionStatus,
+    }),
+  })
+}
+
+export function useAdminClinic(id: string) {
+  return useQuery({
+    queryKey: ['admin', 'clinics', id],
+    queryFn: () => platformApi.getClinic(id),
+    enabled: Boolean(id),
+  })
+}
+
+export function useClinicStatus() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: ClinicStatus }) => platformApi.setStatus(id, status),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin'] })
+    },
+  })
+}
+
+export function useCreatePlatformClinic() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (values: PlatformClinicFormValues) => platformApi.createClinic(values),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin'] })
+    },
+  })
+}
+
+export function useUpdatePlatformClinic() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, values }: { id: string; values: PlatformClinicFormValues }) =>
+      platformApi.updateClinic(id, values),
+    onSuccess: async (_data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: ['admin'] })
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'clinics', variables.id] })
+    },
+  })
+}
+
+export function useBooking(slug: string) {
+  return useQuery({ queryKey: ['booking', slug], queryFn: () => bookingApi.load(slug) })
+}
+
+export function useCreateBooking() {
+  return useMutation({
+    mutationFn: (input: Parameters<typeof bookingApi.create>[0]) => saved(() => bookingApi.create(input)),
+  })
+}

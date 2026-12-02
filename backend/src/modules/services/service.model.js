@@ -1,0 +1,31 @@
+import mongoose from 'mongoose'
+
+const serviceSchema = new mongoose.Schema(
+  {
+    clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
+    specialtyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Specialty', required: true },
+    name: { type: String, required: true, trim: true },
+    durationMinutes: { type: Number, required: true, min: 5 },
+    price: { type: Number, required: true, min: 0 },
+    active: { type: Boolean, default: true },
+  },
+  { timestamps: true },
+)
+
+serviceSchema.index({ clinicId: 1, specialtyId: 1, name: 1 })
+
+serviceSchema.methods.toSafeObject = function toSafeObject() {
+  return {
+    id: this._id.toString(),
+    clinicId: this.clinicId.toString(),
+    specialtyId: this.specialtyId.toString(),
+    name: this.name,
+    durationMinutes: this.durationMinutes,
+    price: this.price,
+    active: this.active,
+    createdAt: this.createdAt,
+    updatedAt: this.updatedAt,
+  }
+}
+
+export const Service = mongoose.model('Service', serviceSchema)

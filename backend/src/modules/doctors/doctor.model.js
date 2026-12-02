@@ -1,0 +1,72 @@
+import mongoose from 'mongoose'
+import { defaultWorkingHours } from '../../utils/hours.js'
+
+const workingHourSchema = new mongoose.Schema(
+  {
+    day: { type: Number, min: 0, max: 6, required: true },
+    enabled: { type: Boolean, default: true },
+    start: { type: String, required: true },
+    end: { type: String, required: true },
+  },
+  { _id: false },
+)
+
+const doctorSchema = new mongoose.Schema(
+  {
+    clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    firstName: { type: String, required: true, trim: true },
+    lastName: { type: String, required: true, trim: true },
+    specialtyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Specialty', required: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    phone: { type: String, required: true, trim: true },
+    status: { type: String, enum: ['active', 'on-leave'], default: 'active' },
+    yearsExperience: { type: Number, default: 0, min: 0 },
+    bio: { type: String, default: '' },
+    serviceIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Service' }],
+    workingHours: {
+      type: [workingHourSchema],
+      default: () => defaultWorkingHours(),
+    },
+  },
+  { timestamps: true },
+)
+
+doctorSchema.index({ clinicId: 1, specialtyId: 1, status: 1 })
+doctorSchema.index({ clinicId: 1, email: 1 }, { unique: true })
+
+doctorSchema.methods.toSafeObject = function toSafeObject() {
+  return {
+    id: this._id.toString(),
+    clinicId: this.clinicId.toString(),
+    userId: this.userId ? this.userId.toString() : null,
+    firstName: this.firstName,
+    lastName: this.lastName,
+    specialtyId: this.specialtyId.toString(),
+    email: this.email,
+    phone: this.phone,
+    status: this.status,
+    yearsExperience: this.yearsExperience,
+    bio: this.bio,
+    serviceIds: this.serviceIds.map((id) => id.toString()),
+    workingHours: this.workingHours,
+    createdAt: this.createdAt,
+    updatedAt: this.updatedAt,
+  }
+}
+
+doctorSchema.methods.toPublicObject = function toPublicObject() {
+  return {
+    id: this._id.toString(),
+    firstName: this.firstName,
+    lastName: this.lastName,
+    specialtyId: this.specialtyId.toString(),
+    status: this.status,
+    yearsExperience: this.yearsExperience,
+    bio: this.bio,
+    serviceIds: this.serviceIds.map((id) => id.toString()),
+    workingHours: this.workingHours,
+  }
+}
+
+export const Doctor = mongoose.model('Doctor', doctorSchema)

@@ -1,0 +1,126 @@
+---
+description: Frontend architecture, React UI, routing, design system, localization, and dependencies for ClinicFlow.
+globs: frontend/**/*
+alwaysApply: false
+---
+
+# ClinicFlow Frontend Rules
+
+## Stack and dependencies
+Use React 19 + TypeScript + Vite, Tailwind CSS 4, React Router, shadcn/ui (Radix UI primitives), Lucide React, TanStack Query, Axios, React Hook Form, Zod, `@hookform/resolvers`, Recharts, `i18next`, `react-i18next`, `date-fns`, and Sonner.
+
+Inspect `package.json` and existing setup first. Install only missing packages required for the current stage. Do not add duplicate libraries or unnecessary dependencies. Use versions compatible with the existing project.
+
+## UI scope
+Build a polished, complete, responsive MVP interface for:
+1. Clinic Dashboard.
+2. Platform Admin Dashboard.
+3. Patient Booking Portal.
+
+Use realistic mock data for the first UI pass. Keep mock data in clearly named modules and separate from components. Never present mock data as live API data.
+
+## Suggested structure
+Adapt to existing files; do not duplicate existing structure.
+
+frontend/src/
+- app/providers/
+- app/router/
+- assets/
+- components/ui/
+- components/shared/
+- layouts/auth/
+- layouts/dashboard/
+- layouts/public/
+- features/auth/
+- features/dashboard/
+- features/patients/
+- features/appointments/
+- features/doctors/
+- features/specialties/
+- features/services/
+- features/staff/
+- features/medical-records/
+- features/billing/
+- features/reports/
+- features/settings/
+- features/booking/
+- features/platform-admin/
+- hooks/
+- lib/
+- locales/ar/
+- locales/en/
+- services/
+- types/
+- utils/
+
+Feature folders should contain only files needed by that feature. Do not create empty folders for every possible future idea.
+
+## Layouts and routing
+- Separate authenticated clinic routes, Platform Admin routes, auth routes, and public booking routes.
+- Use a shared clinic dashboard layout with sidebar, header, page title/breadcrumbs, and content area.
+- Use distinct layouts for patient booking and Platform Admin.
+- Add loading, empty, error, and not-found states where relevant.
+- Frontend route protection is for user experience only; backend authorization is the security boundary.
+
+## Required clinic screens
+- Dashboard: KPI cards, appointment summary, charts, upcoming appointments, date filters.
+- Patients: list, search, filters, add/edit, profile, visit history.
+- Appointments: list, calendar, create/edit, details, status actions.
+- Doctors: list, profile, add/edit, specialties, services, working hours.
+- Specialties and Services management.
+- Staff: members, invite/add member UI, roles and permissions UI.
+- Medical Records: patient visit history, visit details, create visit UI.
+- Billing: invoices, invoice details, create invoice, payments and statuses.
+- Reports: basic operational and revenue reports.
+- Settings: clinic profile, working hours, language, preferences.
+- Auth: login, registration, forgot password.
+- Patient Booking: clinic entry, specialty, doctor, available slots, patient details, confirmation.
+- Platform Admin: overview, clinics list/details, clinic status, subscription overview.
+
+Do not add online payment gateway integration, WhatsApp automation, lab/pharmacy integrations, insurance claims, or mobile apps to the initial MVP.
+
+## Booking UI
+- Support reception-created bookings and patient self-booking.
+- Show source (`Reception` or `Online`) in relevant screens.
+- Show only available slots in mock flows.
+- Appointment statuses: Pending, Confirmed, Completed, Cancelled, No Show.
+- Do not imply frontend checks guarantee slot availability; backend must validate conflicts.
+
+## Design system
+- Create reusable tokens for colors, typography, spacing, borders, shadows, and radii.
+- Use a calm, clear, trustworthy healthcare SaaS visual language.
+- Build reusable buttons, inputs, selects, dialogs, dropdowns, badges, tables, cards, tabs, pagination, skeletons, and empty states.
+- Ensure keyboard navigation, visible focus, semantic HTML, accessible labels, and sufficient contrast.
+- Prefer responsive tables or card/list alternatives on small screens.
+- Avoid excessive gradients/shadows, emoji icons, and inconsistent radii.
+- Use Lucide consistently; do not mix icon libraries.
+
+## Arabic and English
+- Support Arabic and English from the beginning.
+- Arabic uses RTL; English uses LTR.
+- Direction must affect layout behavior, not just text alignment.
+- Check sidebar placement, directional icons, breadcrumbs, menus, forms, tables, and calendar navigation in both directions.
+- Put user-facing strings in translation files; avoid scattered hardcoded labels.
+- Use locale-aware date and number formatting.
+
+## State, services, and forms
+- Use TanStack Query for server state and local React state for small UI state.
+- Keep API calls in service modules, not page components.
+- Keep shared Axios configuration in one place.
+- Define TypeScript request/response types.
+- Keep mock data behind a clear mock/service boundary for later replacement.
+- Use React Hook Form + Zod; keep schemas near their feature.
+- Never put secrets or privileged authorization decisions in frontend code.
+
+## Maintainability
+- Prefer small components with clear responsibilities; avoid giant page components.
+- Avoid unnecessary global state libraries and premature abstractions.
+- Do not use `any` unless unavoidable and documented.
+- Reuse design tokens instead of arbitrary one-off values.
+
+## Completion checklist
+- Check desktop, tablet, and mobile.
+- Check Arabic RTL and English LTR.
+- Check loading, empty, error, and success states.
+- Run frontend build and type check if scripts exist.
+- Report what is implemented and what still uses mock data.

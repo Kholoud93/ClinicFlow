@@ -1,0 +1,61 @@
+import { format } from 'date-fns'
+import { ar, enUS } from 'date-fns/locale'
+
+export function parseDateOnly(value: string): Date {
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number)
+  return new Date(year, (month ?? 1) - 1, day ?? 1)
+}
+
+export function isoDate(date: Date): string {
+  return format(date, 'yyyy-MM-dd')
+}
+
+export function todayIso(): string {
+  return isoDate(new Date())
+}
+
+function dateLocale(language: string) {
+  return language.startsWith('ar') ? ar : enUS
+}
+
+export function formatDate(value: string, language = 'en'): string {
+  const date = parseDateOnly(value)
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
+
+  return format(date, 'd MMM yyyy', { locale: dateLocale(language) })
+}
+
+export function formatDay(value: string, language = 'en'): string {
+  return format(parseDateOnly(value), 'd MMM', { locale: dateLocale(language) })
+}
+
+export function formatMonth(value: string, language = 'en'): string {
+  return format(parseDateOnly(`${value.slice(0, 7)}-01`), 'MMM yyyy', {
+    locale: dateLocale(language),
+  })
+}
+
+export function formatTime(value: string, language = 'en'): string {
+  const [hours, minutes] = value.split(':').map(Number)
+  const date = new Date()
+  date.setHours(hours ?? 0, minutes ?? 0, 0, 0)
+  return format(date, 'p', { locale: dateLocale(language) })
+}
+
+export function formatDateTime(date: string, time: string, language = 'en'): string {
+  return `${formatDate(date, language)}, ${formatTime(time, language)}`
+}
+
+export function formatMoney(amount: number, language = 'en'): string {
+  return new Intl.NumberFormat(language.startsWith('ar') ? 'ar-EG' : 'en-EG', {
+    style: 'currency',
+    currency: 'EGP',
+    maximumFractionDigits: 0,
+  }).format(amount)
+}
+
+export function formatNumber(amount: number, language = 'en'): string {
+  return new Intl.NumberFormat(language.startsWith('ar') ? 'ar' : 'en').format(amount)
+}

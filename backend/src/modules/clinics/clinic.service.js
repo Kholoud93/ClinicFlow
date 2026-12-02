@@ -1,0 +1,30 @@
+import { CLINIC_STATUS } from '../../constants/roles.js'
+import { ApiError } from '../../utils/api-error.js'
+import { createClinicWithOwner } from '../auth/auth.service.js'
+import { Clinic } from './clinic.model.js'
+
+export async function createClinic(user, input) {
+  return createClinicWithOwner(user, input)
+}
+
+export async function getClinic(clinic) {
+  return clinic.toSafeObject()
+}
+
+export async function updateClinic(clinic, input) {
+  Object.assign(clinic, input)
+  await clinic.save()
+  return clinic.toSafeObject()
+}
+
+export async function getPublicClinicBySlug(slug) {
+  const clinic = await Clinic.findOne({ slug: slug.toLowerCase() })
+  if (!clinic) {
+    throw new ApiError(404, 'Clinic not found')
+  }
+  if (clinic.status === CLINIC_STATUS.SUSPENDED) {
+    throw new ApiError(403, 'Online booking is paused for this clinic')
+  }
+  return clinic
+}
+

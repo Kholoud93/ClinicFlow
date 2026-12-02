@@ -1,0 +1,145 @@
+# ClinicFlow Backend
+
+Multi-tenant API for ClinicFlow clinic dashboards, platform admin, and public patient booking.
+
+## Stack
+
+- Node.js (ES Modules)
+- Express 5
+- MongoDB + Mongoose
+- Zod validation
+- JWT authentication
+- bcryptjs password hashing
+
+## Setup
+
+```bash
+cd backend
+cp .env.example .env
+npm install
+npm run seed
+npm run dev
+```
+
+Health check:
+
+```bash
+GET http://localhost:5000/api/v1/health
+```
+
+## Seed accounts
+
+After `npm run seed`:
+
+- Clinic owner: `nora.saleh@alnoor.clinic` / `clinicflow`
+- Platform admin: `khloudayman96@gmail.com` / `clinicflow`
+- Clinics: `al-noor`, `smile-clinic`
+
+## Authentication
+
+1. `POST /api/v1/auth/register` or `POST /api/v1/auth/login`
+2. Send `Authorization: Bearer <token>` on protected routes
+3. Send `X-Clinic-Id: <clinicObjectId>` for clinic-scoped routes
+4. `POST /api/v1/auth/select-clinic` verifies membership before activating a clinic
+
+Clinic membership roles: `owner`, `admin`, `doctor`, `receptionist`, `accountant`.
+
+Platform admin is a separate `isPlatformAdmin` flag on the user, not a clinic membership role.
+
+## Tenant isolation
+
+- Clinic-owned collections always store `clinicId`
+- Active clinic is resolved from the authenticated user + active membership
+- Browser-provided clinic IDs are never trusted without membership verification
+- Public booking resolves clinics by slug only
+
+## API overview
+
+### Auth
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `GET /api/v1/auth/me`
+- `GET /api/v1/auth/memberships`
+- `POST /api/v1/auth/select-clinic`
+- `POST /api/v1/auth/logout`
+
+### Clinics
+- `POST /api/v1/clinics`
+- `GET /api/v1/clinics/current`
+- `GET /api/v1/clinics/current/settings`
+- `PATCH /api/v1/clinics/current`
+
+### Clinic resources
+- `/api/v1/patients`
+- `/api/v1/doctors`
+- `/api/v1/specialties`
+- `/api/v1/services`
+- `/api/v1/appointments`
+- `/api/v1/appointments/availability`
+- `/api/v1/medical-records`
+- `/api/v1/invoices`
+- `/api/v1/payments`
+
+### Public booking
+- `GET /api/v1/public/clinics/:slug`
+- `GET /api/v1/public/clinics/:slug/specialties`
+- `GET /api/v1/public/clinics/:slug/services`
+- `GET /api/v1/public/clinics/:slug/doctors`
+- `GET /api/v1/public/clinics/:slug/doctors/:doctorId`
+- `GET /api/v1/public/clinics/:slug/slots`
+- `POST /api/v1/public/clinics/:slug/bookings`
+- `GET /api/v1/public/bookings/:reference`
+
+Public bookings are created with `source: online` and `status: pending`.
+
+### Platform admin
+- `GET /api/v1/platform/stats`
+- `GET /api/v1/platform/clinics`
+- `POST /api/v1/platform/clinics`
+- `GET /api/v1/platform/clinics/:clinicId`
+- `PATCH /api/v1/platform/clinics/:clinicId`
+- `PATCH /api/v1/platform/clinics/:clinicId/status`
+
+`POST /api/v1/platform/clinics` creates the clinic, owner user (or reuses an existing user with `owner.reuseExisting`), owner membership, and clinic-scoped specialties. MongoDB transactions are used when available; on standalone MongoDB the service cleans up partially created records if a later step fails.
+
+## Appointment safety
+
+- Doctor, patient, specialty, and service must belong to the same clinic
+- Slot must fall inside doctor working hours
+- Overlapping non-cancelled appointments for the same doctor are rejected
+- The service prefers MongoDB transactions when available
+- On standalone MongoDB without replica-set transactions, the API falls back to a pre-insert overlap check and documents that race conditions are still possible under extreme concurrency
+
+## Tests
+
+```bash
+npm test
+```
+
+## Platform admin clinic creation
+
+1. Start MongoDB and `npm run seed` (or keep existing data).
+2. Start the API with `npm run dev`.
+3. Start the Vite app and sign in as `khloudayman96@gmail.com` / `clinicflow`.
+4. Open `/admin/clinics` → **Add New Clinic**.
+5. Public booking URL for a clinic is always `/book/:clinicSlug`.
+
+On standalone MongoDB (no replica set), clinic creation uses a cleanup strategy if a later step fails after earlier writes.
+
+## Frontend connection
+
+The Vite app talks to `/api/v1` (proxied to the backend in development).
+
+- Auth login stores the JWT and active `clinicId`
+- Clinic dashboard requests send `Authorization` + `X-Clinic-Id`
+- Public booking uses `/api/v1/public/...`
+- Platform admin uses `/api/v1/platform/...`
+
+## Known limitations
+
+- Notifications and activity feed are empty until a notifications module exists
+- Forgot/reset password UI is not backed by email delivery yet
+- Refresh tokens are not issued; clients discard the access token on logout
+- Online payment gateways are not integrated
+- Dashboard/report charts are aggregated on the client from list APIs
+- Break periods inside working hours are not modeled yet (day/start/end only)

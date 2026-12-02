@@ -1,0 +1,68 @@
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
+import { RecordCard, Td } from '../../../components/ui/Table.tsx'
+import type { Patient } from '../../../types/patient.types.ts'
+import { formatDate } from '../../../utils/formatDate.ts'
+import { formatPhone } from '../../../utils/formatPhone.ts'
+import { fullName } from '../../../utils/people.ts'
+
+type PatientRowProps = {
+  patient: Patient
+  onEdit: (patient: Patient) => void
+}
+
+export function PatientRow({ patient, onEdit }: PatientRowProps) {
+  const { t, i18n } = useTranslation()
+  const name = fullName(patient)
+
+  return (
+    <tr className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+      <Td className="font-medium text-slate-900 dark:text-slate-50">{name}</Td>
+      <Td>{formatPhone(patient.phone)}</Td>
+      <Td>{patient.email}</Td>
+      <Td>{formatDate(patient.dateOfBirth, i18n.language)}</Td>
+      <Td>
+        <StatusBadge status={patient.status} />
+      </Td>
+      <Td>
+        <div className="flex gap-2">
+          <Link to={`/app/patients/${patient.id}`} className="text-sm font-medium text-teal-700">
+            {t('common.view')}
+          </Link>
+          <Button variant="ghost" size="sm" onClick={() => onEdit(patient)}>
+            {t('common.edit')}
+          </Button>
+        </div>
+      </Td>
+    </tr>
+  )
+}
+
+export function PatientCard({ patient, onEdit }: PatientRowProps) {
+  const { t, i18n } = useTranslation()
+
+  return (
+    <RecordCard
+      title={fullName(patient)}
+      meta={
+        <>
+          <p>{formatPhone(patient.phone)}</p>
+          <p>{formatDate(patient.dateOfBirth, i18n.language)}</p>
+          <StatusBadge status={patient.status} />
+        </>
+      }
+      action={
+        <div className="flex flex-col items-end gap-2">
+          <Link to={`/app/patients/${patient.id}`} className="text-sm font-medium text-teal-700">
+            {t('common.view')}
+          </Link>
+          <Button variant="ghost" size="sm" onClick={() => onEdit(patient)}>
+            {t('common.edit')}
+          </Button>
+        </div>
+      }
+    />
+  )
+}

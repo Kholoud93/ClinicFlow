@@ -1,0 +1,35 @@
+import type { WorkingHours } from './doctor.types.ts'
+
+export type ClinicStatus = 'active' | 'suspended' | 'trial'
+export type ClinicPlan = 'starter' | 'growth' | 'enterprise'
+
+export type Clinic = {
+  id: string
+  slug: string
+  name: string
+  city: string
+  country: string
+  phone: string
+  email: string
+  address: string
+  status: ClinicStatus
+  plan: ClinicPlan
+  monthlyFee: number
+  renewalDate: string
+  createdAt: string
+  descriptionKey: string
+  description: string
+  timezone: string
+  workingHours: WorkingHours[]
+}
+
+export type ClinicProfileValues = {
+  name: string
+  phone: string
+  email: string
+  address: string
+  city: string
+  country: string
+  timezone: string
+  description: string
+}

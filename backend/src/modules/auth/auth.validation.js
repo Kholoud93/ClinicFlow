@@ -1,0 +1,26 @@
+import { z } from 'zod'
+
+const email = z.string().trim().email()
+const password = z.string().min(8).max(72)
+
+export const registerSchema = z.object({
+  body: z.object({
+    fullName: z.string().trim().min(2).max(120),
+    email,
+    phone: z.string().trim().min(8).max(30),
+    password,
+  }),
+})
+
+export const loginSchema = z.object({
+  body: z.object({
+    email,
+    password: z.string().min(1),
+  }),
+})
+
+export const selectClinicSchema = z.object({
+  body: z.object({
+    clinicId: z.string().min(1),
+  }),
+})

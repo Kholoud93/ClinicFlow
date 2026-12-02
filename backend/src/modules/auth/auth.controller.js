@@ -1,0 +1,31 @@
+import { sendSuccess } from '../../utils/response.js'
+import * as authService from './auth.service.js'
+
+export async function register(req, res) {
+  const data = await authService.registerUser(req.body)
+  return sendSuccess(res, { status: 201, message: 'Account created successfully', data })
+}
+
+export async function login(req, res) {
+  const data = await authService.loginUser(req.body)
+  return sendSuccess(res, { message: 'Login successful', data })
+}
+
+export async function me(req, res) {
+  const data = await authService.getCurrentUser(req.user)
+  return sendSuccess(res, { message: 'Current user', data })
+}
+
+export async function listMemberships(req, res) {
+  const data = await authService.getCurrentUser(req.user)
+  return sendSuccess(res, { message: 'Memberships retrieved', data: data.memberships })
+}
+
+export async function selectClinic(req, res) {
+  const data = await authService.selectActiveClinic(req.user, req.body.clinicId)
+  return sendSuccess(res, { message: 'Active clinic selected', data })
+}
+
+export async function logout(_req, res) {
+  return sendSuccess(res, { message: 'Logged out. Discard the access token on the client.' })
+}

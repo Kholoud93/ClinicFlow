@@ -1,0 +1,92 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { PageHeader } from '../../../components/common/PageHeader.tsx'
+import { SearchInput } from '../../../components/common/SearchInput.tsx'
+import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
+import { EmptyState } from '../../../components/ui/EmptyState.tsx'
+import { Modal } from '../../../components/ui/Modal.tsx'
+import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
+import { useDoctors, useServices, useSpecialties } from '../../../hooks/use-clinic.ts'
+import type { Doctor } from '../../../types/doctor.types.ts'
+import { contentText } from '../../../utils/content.ts'
+import { fullName } from '../../../utils/people.ts'
+import { DoctorForm } from '../components/DoctorForm.tsx'
+
+export function DoctorsPage() {
+  const { t } = useTranslation()
+  const doctors = useDoctors()
+  const specialties = useSpecialties()
+  const services = useServices()
+  const [search, setSearch] = useState('')
+  const [editing, setEditing] = useState<Doctor | null>(null)
+  const [creating, setCreating] = useState(false)
+  const filtered = (doctors.data ?? []).filter((doctor) => fullName(doctor).toLowerCase().includes(search.trim().toLowerCase()))
+
+  return (
+    <QueryState isLoading={doctors.isLoading || specialties.isLoading || services.isLoading} isError={doctors.isError || specialties.isError || services.isError} onRetry={() => void doctors.refetch()}>
+      <PageHeader title={t('doctors.title')} description={t('doctors.description')} actions={<Button onClick={() => setCreating(true)}>{t('doctors.add')}</Button>} />
+      <div className="mb-4 max-w-md">
+        <SearchInput label={t('doctors.search')} value={search} onChange={setSearch} />
+      </div>
+      {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('doctors.empty')} /> : (
+        <>
+          <DataTable>
+            <THead>
+              <tr>
+                <Th>{t('common.name')}</Th>
+                <Th>{t('common.specialty')}</Th>
+                <Th>{t('common.phone')}</Th>
+                <Th>{t('common.status')}</Th>
+                <Th>{t('common.actions')}</Th>
+              </tr>
+            </THead>
+            <tbody>
+              {filtered.map((doctor) => {
+                const specialty = specialties.data?.find((item) => item.id === doctor.specialtyId)
+                return (
+                  <tr key={doctor.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                    <Td className="font-medium text-slate-900 dark:text-slate-50">{fullName(doctor)}</Td>
+                    <Td>{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</Td>
+                    <Td>{doctor.phone}</Td>
+                    <Td><StatusBadge status={doctor.status} /></Td>
+                    <Td>
+                      <div className="flex gap-2">
+                        <Link className="text-sm font-medium text-teal-700" to={`/app/doctors/${doctor.id}`}>{t('common.view')}</Link>
+                        <Button variant="ghost" size="sm" onClick={() => setEditing(doctor)}>{t('common.edit')}</Button>
+                      </div>
+                    </Td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </DataTable>
+          <MobileCards>
+            {filtered.map((doctor) => (
+              <RecordCard
+                key={doctor.id}
+                title={fullName(doctor)}
+                meta={<StatusBadge status={doctor.status} />}
+                action={<Link className="text-sm font-medium text-teal-700" to={`/app/doctors/${doctor.id}`}>{t('common.view')}</Link>}
+              />
+            ))}
+          </MobileCards>
+        </>
+      )}
+      <Modal wide open={creating || Boolean(editing)} title={editing ? t('doctors.edit') : t('doctors.add')} onClose={() => { setCreating(false); setEditing(null) }}>
+        {creating || editing ? (
+          <DoctorForm
+            key={editing?.id ?? 'new'}
+            doctor={editing ?? undefined}
+            specialties={specialties.data ?? []}
+            services={services.data ?? []}
+            onCancel={() => { setCreating(false); setEditing(null) }}
+            onSaved={() => { setCreating(false); setEditing(null) }}
+          />
+        ) : null}
+      </Modal>
+    </QueryState>
+  )
+}

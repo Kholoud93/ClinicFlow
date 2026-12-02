@@ -1,0 +1,95 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { z } from 'zod'
+import { PageHeader } from '../../../components/common/PageHeader.tsx'
+import { SearchInput } from '../../../components/common/SearchInput.tsx'
+import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
+import { EmptyState } from '../../../components/ui/EmptyState.tsx'
+import { Input } from '../../../components/ui/Input.tsx'
+import { Modal } from '../../../components/ui/Modal.tsx'
+import { Textarea } from '../../../components/ui/Textarea.tsx'
+import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
+import { useSaveSpecialty, useSpecialties } from '../../../hooks/use-clinic.ts'
+import type { Specialty, SpecialtyFormValues } from '../../../types/catalog.types.ts'
+import { contentText } from '../../../utils/content.ts'
+import { fieldError } from '../../../utils/forms.ts'
+
+const schema = z.object({
+  name: z.string().trim().min(2, 'min'),
+  description: z.string().trim().min(2, 'min'),
+  active: z.boolean(),
+})
+
+function SpecialtyForm({ specialty, onDone }: { specialty?: Specialty; onDone: () => void }) {
+  const { t } = useTranslation()
+  const save = useSaveSpecialty()
+  const form = useForm<SpecialtyFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: specialty ? contentText(t, specialty.nameKey, specialty.name) : '',
+      description: specialty ? contentText(t, specialty.descriptionKey, specialty.description) : '',
+      active: specialty?.active ?? true,
+    },
+  })
+
+  return (
+    <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: specialty?.id }, { onSuccess: () => { toast.success(t('specialties.saved')); onDone() } }))} noValidate>
+      <Input label={t('specialties.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
+      <Textarea label={t('common.description')} error={fieldError(t, form.formState.errors.description?.message)} {...form.register('description')} />
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" {...form.register('active')} />
+        {t('common.active')}
+      </label>
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
+      </div>
+    </form>
+  )
+}
+
+export function SpecialtiesPage() {
+  const { t } = useTranslation()
+  const query = useSpecialties()
+  const [search, setSearch] = useState('')
+  const [editing, setEditing] = useState<Specialty | null>(null)
+  const [creating, setCreating] = useState(false)
+  const filtered = (query.data ?? []).filter((item) => contentText(t, item.nameKey, item.name).toLowerCase().includes(search.trim().toLowerCase()))
+
+  return (
+    <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>
+      <PageHeader title={t('specialties.title')} description={t('specialties.description')} actions={<Button onClick={() => setCreating(true)}>{t('specialties.add')}</Button>} />
+      <div className="mb-4 max-w-md"><SearchInput label={t('specialties.search')} value={search} onChange={setSearch} /></div>
+      {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('specialties.empty')} /> : (
+        <>
+          <DataTable>
+            <THead><tr><Th>{t('common.name')}</Th><Th>{t('common.description')}</Th><Th>{t('common.status')}</Th><Th>{t('common.actions')}</Th></tr></THead>
+            <tbody>
+              {filtered.map((item) => (
+                <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                  <Td className="font-medium">{contentText(t, item.nameKey, item.name)}</Td>
+                  <Td>{contentText(t, item.descriptionKey, item.description)}</Td>
+                  <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
+                  <Td><Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button></Td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+          <MobileCards>
+            {filtered.map((item) => (
+              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<StatusBadge status={item.active ? 'active' : 'inactive'} />} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
+            ))}
+          </MobileCards>
+        </>
+      )}
+      <Modal open={creating || Boolean(editing)} title={editing ? t('specialties.edit') : t('specialties.add')} onClose={() => { setCreating(false); setEditing(null) }}>
+        {creating || editing ? <SpecialtyForm key={editing?.id ?? 'new'} specialty={editing ?? undefined} onDone={() => { setCreating(false); setEditing(null) }} /> : null}
+      </Modal>
+    </QueryState>
+  )
+}

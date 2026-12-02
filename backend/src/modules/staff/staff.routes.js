@@ -1,0 +1,20 @@
+import { Router } from 'express'
+import { STAFF_MANAGE_ROLES } from '../../constants/roles.js'
+import { authenticate } from '../../middleware/authenticate.js'
+import { requireClinicContext, requireClinicRoles } from '../../middleware/clinic-context.js'
+import { validate } from '../../middleware/validate.js'
+import { asyncHandler } from '../../utils/async-handler.js'
+import * as staffController from './staff.controller.js'
+import {
+  createStaffSchema,
+  listStaffSchema,
+  updateStaffSchema,
+} from './staff.validation.js'
+
+export const staffRouter = Router()
+
+staffRouter.use(authenticate, requireClinicContext, requireClinicRoles(...STAFF_MANAGE_ROLES))
+
+staffRouter.get('/', validate(listStaffSchema), asyncHandler(staffController.list))
+staffRouter.post('/', validate(createStaffSchema), asyncHandler(staffController.create))
+staffRouter.patch('/:membershipId', validate(updateStaffSchema), asyncHandler(staffController.update))

@@ -1,0 +1,121 @@
+---
+description: Backend architecture, Express API, MongoDB/Mongoose models, authentication, tenant isolation, validation, and dependencies for ClinicFlow.
+globs: backend/**/*
+alwaysApply: false
+---
+
+# ClinicFlow Backend Rules
+
+## Stack and dependencies
+Use Node.js, Express 5, JavaScript ES Modules, MongoDB, and Mongoose.
+Use `dotenv`, `cors`, `helmet`, `express-rate-limit`, `zod`, and one password hashing library (`bcrypt` or `bcryptjs`, not both). Use `jsonwebtoken` when implementing application JWT authentication. Add `cookie-parser` only if the chosen auth flow needs cookies. Add `nodemailer` only when email delivery is implemented.
+
+Inspect existing package files first. Install only missing packages needed for the current stage. Do not install all future dependencies in advance.
+
+## Suggested structure
+Adapt to existing files and conventions.
+
+backend/src/
+- app/controllers/
+- app/services/
+- app/repositories/
+- app/routes/
+- app/middlewares/
+- app/validators/
+- app/models/
+- config/
+- constants/
+- utils/
+- helpers/
+- app.js
+- server.js
+
+Keep `app.js` responsible for Express app/middleware configuration and `server.js` responsible for MongoDB connection and starting the server, unless the existing repository has a deliberate working convention.
+
+## Layer responsibilities
+- Routes: HTTP method/path, middleware, controller.
+- Controllers: read request data, call services, send HTTP responses.
+- Services: business rules and orchestration.
+- Repositories: Mongoose database operations.
+- Models: schemas and indexes.
+- Validators: validate params, query, and body with Zod.
+- Middlewares: authentication, clinic context, authorization, validation, error handling, not-found.
+- Config: database and environment configuration.
+- Utils/helpers: small reusable utilities.
+
+Do not put database queries in controllers or HTTP response handling in services.
+
+## Multi-tenant data isolation — mandatory
+- `User` is a login identity; do not store one global clinic role on User.
+- `Clinic` is a tenant.
+- `Membership` links User to Clinic and stores role/status within that clinic.
+- A user may have memberships in multiple clinics.
+- Every clinic-owned model must include a required `clinicId` reference to Clinic.
+- All repository methods for tenant-owned data must require authorized clinic scope.
+- Derive active clinic from authenticated identity plus verified membership. Never trust browser-provided clinicId alone.
+- Scope find/list/update/delete operations by authorized clinic.
+- Verify referenced patient, doctor, appointment, invoice, and other records belong to the same clinic before linking them.
+- Add compound indexes beginning with `clinicId` for common tenant-scoped queries.
+- Test that Clinic A cannot read or modify Clinic B records.
+
+## Planned MVP models
+Create models only when required by the approved implementation stage:
+User, Clinic, Membership, Patient, Doctor, Specialty, Service, Appointment, WorkingHours, MedicalRecord, Invoice, Payment. Notification and AuditLog can follow when their workflows are implemented.
+Do not create every model in one pass without confirming fields and relationships.
+
+## Authentication and authorization
+- Hash passwords; never store plaintext passwords.
+- Never return password hashes.
+- Verify JWTs on protected routes and validate claims.
+- Enforce roles and permissions on the backend.
+- Separate platform-level Super Admin permissions from clinic-level roles.
+- Support multiple clinic memberships.
+- Do not implement social login unless requested.
+- Keep secrets in environment variables and provide `.env.example` with placeholders only.
+- Never commit `.env` or real credentials.
+
+## Validation and errors
+- Validate request body, params, and query at API boundaries.
+- Use consistent error responses and HTTP status codes.
+- Add centralized not-found and error middleware.
+- Do not expose stack traces, database details, secrets, or sensitive data in production responses.
+- Do not silently swallow errors.
+- Return safe response objects rather than raw Mongoose documents when appropriate.
+
+## Appointments
+- Store appointment start/end as Date values and define a clinic timezone policy.
+- Validate doctor membership and availability.
+- Prevent overlapping appointments for the same doctor.
+- Consider concurrent booking attempts; frontend checks are not sufficient.
+- Booking source is `reception` or `online`.
+- Status values: Pending, Confirmed, Completed, Cancelled, No Show.
+- Do not assume a booking is confirmed unless the clinic's booking policy says so.
+
+## Medical records and audit
+- Restrict medical record operations by role and permission.
+- Avoid exposing medical data in logs.
+- Record important sensitive actions where appropriate.
+- Do not invent legal compliance claims.
+
+## API conventions
+- Use a consistent prefix such as `/api`.
+- Group routes by feature and use predictable REST naming.
+- Keep pagination, filtering, and sorting consistent.
+- Return predictable response shapes.
+- Document endpoints as implemented; do not invent endpoints to satisfy mock frontend screens.
+
+## Initial scaffold only
+- Prepare folder structure.
+- Configure Express and environment loading.
+- Configure MongoDB connection.
+- Add a simple health-check endpoint.
+- Add basic security, CORS, JSON parsing, not-found, and error middleware.
+- Add `.env.example`.
+- Do not implement all clinic CRUD, booking, billing, medical-record, or subscription APIs until requirements are approved.
+
+## Completion checklist
+- Run backend dev/start command and confirm health endpoint.
+- Confirm MongoDB connection behavior.
+- Check environment variables and `.gitignore`.
+- Report installed dependencies and created files.
+- Do not claim tenant isolation is complete until scoped queries and authorization tests exist.
