@@ -17,7 +17,8 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useSaveSpecialty, useSpecialties } from '../../../hooks/use-clinic.ts'
+import { useCurrentClinic, useSaveSpecialty, useSpecialties } from '../../../hooks/use-clinic.ts'
+import { clinicTypeProfile } from '../../../types/clinic-type.ts'
 import type { Specialty, SpecialtyFormValues } from '../../../types/catalog.types.ts'
 import { departments } from '../../../types/department.types.ts'
 import { contentText } from '../../../utils/content.ts'
@@ -33,10 +34,12 @@ const schema = z.object({
 function SpecialtyForm({ specialty, onDone }: { specialty?: Specialty; onDone: () => void }) {
   const { t } = useTranslation()
   const save = useSaveSpecialty()
+  const clinic = useCurrentClinic()
+  const departmentOptions = clinicTypeProfile(clinic.data?.type).departments
   const form = useForm<SpecialtyFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      department: specialty?.department ?? 'psychiatry',
+      department: specialty?.department ?? departmentOptions[0] ?? 'general',
       name: specialty ? contentText(t, specialty.nameKey, specialty.name) : '',
       description: specialty ? contentText(t, specialty.descriptionKey, specialty.description) : '',
       active: specialty?.active ?? true,
@@ -45,7 +48,9 @@ function SpecialtyForm({ specialty, onDone }: { specialty?: Specialty; onDone: (
 
   return (
     <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: specialty?.id }, { onSuccess: () => { toast.success(t('specialties.saved')); onDone() } }))} noValidate>
-      <Select label={t('departments.label')} options={departments.map((value) => ({ value, label: t(`departments.${value}`) }))} {...form.register('department')} />
+      {departmentOptions.length > 1 ? (
+        <Select label={t('departments.label')} options={departmentOptions.map((value) => ({ value, label: t(`departments.${value}`) }))} {...form.register('department')} />
+      ) : null}
       <Input label={t('specialties.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
       <Textarea label={t('common.description')} error={fieldError(t, form.formState.errors.description?.message)} {...form.register('description')} />
       <label className="flex items-center gap-2 text-sm">
@@ -62,6 +67,8 @@ function SpecialtyForm({ specialty, onDone }: { specialty?: Specialty; onDone: (
 
 export function SpecialtiesPage() {
   const { t } = useTranslation()
+  const clinic = useCurrentClinic()
+  const mentalHealth = clinicTypeProfile(clinic.data?.type).departments.includes('psychiatry')
   const query = useSpecialties()
   const [search, setSearch] = useState('')
   const [department, setDepartment] = useState<DepartmentFilterValue>('all')
@@ -71,7 +78,7 @@ export function SpecialtiesPage() {
 
   return (
     <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>
-      <PageHeader title={t('specialties.title')} description={t('specialties.description')} actions={<Button onClick={() => setCreating(true)}>{t('specialties.add')}</Button>} />
+      <PageHeader title={t('specialties.title')} description={t(mentalHealth ? 'specialties.description' : 'specialties.generalDescription')} actions={<Button onClick={() => setCreating(true)}>{t('specialties.add')}</Button>} />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full max-w-md"><SearchInput label={t('specialties.search')} value={search} onChange={setSearch} /></div>
         <DepartmentFilter value={department} onChange={setDepartment} />

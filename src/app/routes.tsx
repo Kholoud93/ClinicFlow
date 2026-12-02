@@ -1,4 +1,6 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { useCurrentClinic } from '../hooks/use-clinic.ts'
+import { clinicTypeProfile, type ClinicFeature } from '../types/clinic-type.ts'
 import { useAuth } from '../features/auth/use-auth.ts'
 import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage.tsx'
 import { LoginPage } from '../features/auth/pages/LoginPage.tsx'
@@ -44,6 +46,15 @@ function HomeRedirect() {
   return <Navigate to={session.role === 'platform' ? '/admin' : '/app'} replace />
 }
 
+function RequireFeature({ feature }: { feature: ClinicFeature }) {
+  const clinic = useCurrentClinic()
+  if (!clinic.data) return null
+  if (!clinicTypeProfile(clinic.data.type).features.includes(feature)) {
+    return <Navigate to="/app" replace />
+  }
+  return <Outlet />
+}
+
 function RequireAuth({ role }: { role: SessionRole }) {
   const { session } = useAuth()
   const location = useLocation()
@@ -83,11 +94,17 @@ export function AppRoutes() {
           <Route path="staff" element={<StaffPage />} />
           <Route path="records" element={<RecordsPage />} />
           <Route path="records/:recordId" element={<RecordDetailsPage />} />
-          <Route path="treatment-plans" element={<TreatmentPlansPage />} />
-          <Route path="treatment-plans/:planId" element={<TreatmentPlanDetailsPage />} />
-          <Route path="prescriptions" element={<PrescriptionsPage />} />
-          <Route path="packages" element={<PackagesPage />} />
-          <Route path="prescriptions/:prescriptionId" element={<PrescriptionDetailsPage />} />
+          <Route element={<RequireFeature feature="treatment-plans" />}>
+            <Route path="treatment-plans" element={<TreatmentPlansPage />} />
+            <Route path="treatment-plans/:planId" element={<TreatmentPlanDetailsPage />} />
+          </Route>
+          <Route element={<RequireFeature feature="prescriptions" />}>
+            <Route path="prescriptions" element={<PrescriptionsPage />} />
+            <Route path="prescriptions/:prescriptionId" element={<PrescriptionDetailsPage />} />
+          </Route>
+          <Route element={<RequireFeature feature="packages" />}>
+            <Route path="packages" element={<PackagesPage />} />
+          </Route>
           <Route path="billing" element={<BillingPage />} />
           <Route path="billing/:invoiceId" element={<InvoiceDetailsPage />} />
           <Route path="reports" element={<ReportsPage />} />

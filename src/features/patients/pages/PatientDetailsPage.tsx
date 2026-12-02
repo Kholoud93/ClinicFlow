@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
-import { useAppointments, useDoctors, usePackages, usePatient, usePatientPackages, useRecords, useTreatmentPlans } from '../../../hooks/use-clinic.ts'
+import { useAppointments, useClinicFeature, useDoctors, usePackages, usePatient, usePatientPackages, useRecords, useTreatmentPlans } from '../../../hooks/use-clinic.ts'
 import { PatientDetails } from '../components/PatientDetails.tsx'
 
 export function PatientDetailsPage() {
@@ -15,8 +15,9 @@ export function PatientDetailsPage() {
   const plans = useTreatmentPlans(patientId)
   const enrollments = usePatientPackages(patientId)
   const packages = usePackages()
-  const isLoading = patient.isLoading || appointments.isLoading || records.isLoading || doctors.isLoading || enrollments.isLoading || packages.isLoading
-  const isError = patient.isError || appointments.isError || records.isError || doctors.isError || enrollments.isError || packages.isError
+  const packageFeature = useClinicFeature('packages')
+  const isLoading = patient.isLoading || appointments.isLoading || records.isLoading || doctors.isLoading || (packageFeature && (enrollments.isLoading || packages.isLoading))
+  const isError = patient.isError || appointments.isError || records.isError || doctors.isError || (packageFeature && (enrollments.isError || packages.isError))
 
   return (
     <QueryState
@@ -36,7 +37,7 @@ export function PatientDetailsPage() {
           records={records.data ?? []}
           doctors={doctors.data ?? []}
           plans={plans.isSuccess ? plans.data.filter((item) => item.patientId === patientId) : undefined}
-          enrollments={(enrollments.data ?? []).filter((item) => item.patientId === patientId)}
+          enrollments={packageFeature ? (enrollments.data ?? []).filter((item) => item.patientId === patientId) : undefined}
           packages={packages.data ?? []}
         />
       ) : (

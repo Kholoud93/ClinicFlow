@@ -56,10 +56,14 @@ function today() {
 type RecordFormProps = {
   record?: MedicalRecord
   defaultPatientId?: string
+  defaultDoctorId?: string
+  defaultDate?: string
+  appointmentId?: string
+  packageAlreadyUsed?: boolean
   onDone: (saved?: MedicalRecord) => void
 }
 
-export function RecordForm({ record, defaultPatientId, onDone }: RecordFormProps) {
+export function RecordForm({ record, defaultPatientId, defaultDoctorId, defaultDate, appointmentId, packageAlreadyUsed, onDone }: RecordFormProps) {
   const { t } = useTranslation()
   const patients = usePatients()
   const doctors = useDoctors()
@@ -69,9 +73,9 @@ export function RecordForm({ record, defaultPatientId, onDone }: RecordFormProps
     resolver: zodResolver(schema) as never,
     defaultValues: {
       patientId: record?.patientId ?? defaultPatientId ?? patients.data?.[0]?.id ?? '',
-      doctorId: record?.doctorId ?? doctors.data?.[0]?.id ?? '',
-      type: record?.type ?? 'psychiatric-assessment',
-      date: record?.date ?? today(),
+      doctorId: record?.doctorId ?? defaultDoctorId ?? doctors.data?.[0]?.id ?? '',
+      type: record?.type ?? (defaultDoctorId ? 'therapy-session' : 'psychiatric-assessment'),
+      date: record?.date ?? defaultDate ?? today(),
       reason: record ? contentText(t, record.reasonKey, record.reason) : '',
       historyOfPresentIllness: record?.historyOfPresentIllness ?? '',
       mentalStatus: record?.mentalStatus ?? emptyMentalStatus(),
@@ -121,7 +125,7 @@ export function RecordForm({ record, defaultPatientId, onDone }: RecordFormProps
 
   function onSubmit(values: MedicalRecordFormValues) {
     save.mutate(
-      { values, id: record?.id },
+      { values, id: record?.id, appointmentId: record?.appointmentId ?? appointmentId },
       {
         onSuccess: (result) => {
           toast.success(t('records.saved'))
@@ -144,9 +148,10 @@ export function RecordForm({ record, defaultPatientId, onDone }: RecordFormProps
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Select label={t('common.patient')} options={(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))} {...form.register('patientId')} />
+      <Select label={t('common.patient')} disabled={Boolean(appointmentId)} options={(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))} {...form.register('patientId')} />
       <Select
         label={t('records.clinician')}
+        disabled={Boolean(appointmentId)}
         options={(doctors.data ?? []).map((item) => ({ value: item.id, label: `${fullName(item)} · ${t(`departments.${item.department}`)}` }))}
         {...form.register('doctorId')}
       />
@@ -184,7 +189,9 @@ export function RecordForm({ record, defaultPatientId, onDone }: RecordFormProps
           <Textarea label={t('records.interventions')} {...form.register('session.interventions')} />
           <Textarea label={t('records.response')} {...form.register('session.response')} />
           <Textarea label={t('records.homework')} rows={2} {...form.register('session.homework')} />
-          {record ? null : (
+          {record || packageAlreadyUsed ? (
+            packageAlreadyUsed ? <p className="text-sm text-slate-500">{t('records.packageAlreadyUsed')}</p> : null
+          ) : (
             <Select
               label={t('records.sessionPackage')}
               options={[

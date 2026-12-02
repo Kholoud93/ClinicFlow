@@ -14,6 +14,7 @@ import {
   defaultClinicWorkingHours,
   suggestClinicSlug,
 } from '../../../services/platform-api.ts'
+import { clinicTypeProfile, clinicTypes } from '../../../types/clinic-type.ts'
 import { departments } from '../../../types/department.types.ts'
 import type { PlatformClinicDetails, PlatformClinicFormValues, PlatformSpecialtyInput } from '../../../types/platform.types.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -22,6 +23,7 @@ import { fieldError } from '../../../utils/forms.ts'
 const schema = z.object({
   name: z.string().trim().min(2, 'min'),
   slug: z.string().trim().min(2, 'slug').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug'),
+  type: z.enum(clinicTypes),
   description: z.string().trim().max(2000).optional().or(z.literal('')),
   logo: z.string().trim().optional().or(z.literal('')),
   phone: z.string().trim().min(8, 'phone'),
@@ -65,6 +67,7 @@ function detailsToValues(details?: PlatformClinicDetails | null): PlatformClinic
   return {
     name: clinic?.name ?? '',
     slug: clinic?.slug ?? '',
+    type: clinic?.type ?? 'general',
     description: clinic?.description ?? '',
     logo: clinic?.logo ?? '',
     phone: clinic?.phone ?? '',
@@ -78,7 +81,7 @@ function detailsToValues(details?: PlatformClinicDetails | null): PlatformClinic
     mapsUrl: clinic?.mapsUrl ?? '',
     specialties: currentSpecialties,
     customSpecialty: '',
-    customSpecialtyDepartment: 'psychiatry',
+    customSpecialtyDepartment: clinic?.type === 'mental-health' ? 'psychiatry' : 'general',
     ownerFullName: '',
     ownerEmail: '',
     ownerPhone: '',
@@ -111,9 +114,22 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
     defaultValues: detailsToValues(initial),
   })
   const specialties = useWatch({ control: form.control, name: 'specialties' })
+  const clinicType = useWatch({ control: form.control, name: 'type' })
+  const typeDepartments = clinicTypeProfile(clinicType).departments
   const reuseExistingOwner = useWatch({ control: form.control, name: 'reuseExistingOwner' })
   const nameValue = useWatch({ control: form.control, name: 'name' })
   const hours = useWatch({ control: form.control, name: 'workingHours' })
+
+  useEffect(() => {
+    const allowed = new Set(clinicTypeProfile(clinicType).departments)
+    const current = form.getValues('specialties')
+    const next = current.filter((item) => allowed.has(item.department))
+    if (next.length !== current.length) form.setValue('specialties', next)
+    if (!allowed.has(form.getValues('customSpecialtyDepartment'))) {
+      const first = typeDepartments[0]
+      if (first) form.setValue('customSpecialtyDepartment', first)
+    }
+  }, [clinicType, form, typeDepartments])
 
   useEffect(() => {
     if (mode !== 'create') {
@@ -177,6 +193,15 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
       <section className={cn(cardClass, 'space-y-4 p-5')}>
         <h2 className="text-base font-semibold">{t('admin.sectionClinic')}</h2>
         <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <Select
+              label={t('clinicTypes.label')}
+              options={clinicTypes.map((value) => ({ value, label: t(`clinicTypes.${value}`) }))}
+              disabled={mode === 'edit'}
+              {...form.register('type')}
+            />
+            <p className="mt-1 text-xs text-slate-500">{t('clinicTypes.hint')}</p>
+          </div>
           <Input label={t('admin.clinicName')} autoComplete="organization" error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
           <div>
             <Input
@@ -217,7 +242,7 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
 
       <section className={cn(cardClass, 'space-y-4 p-5')}>
         <h2 className="text-base font-semibold">{t('admin.sectionSpecialties')}</h2>
-        {departments.map((department) => {
+        {typeDepartments.map((department) => {
           const presets = SPECIALTY_PRESETS.filter((item) => item.department === department)
           const custom = specialties.filter((item) => item.department === department && !presets.some((preset) => preset.name === item.name))
           return (
@@ -249,7 +274,9 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
         })}
         <div className="grid gap-4 md:grid-cols-2">
           <Input label={t('admin.customSpecialty')} {...form.register('customSpecialty')} />
-          <Select label={t('departments.label')} options={departments.map((value) => ({ value, label: t(`departments.${value}`) }))} {...form.register('customSpecialtyDepartment')} />
+          {typeDepartments.length > 1 ? (
+            <Select label={t('departments.label')} options={typeDepartments.map((value) => ({ value, label: t(`departments.${value}`) }))} {...form.register('customSpecialtyDepartment')} />
+          ) : null}
         </div>
         {form.formState.errors.specialties ? (
           <p className="text-sm text-rose-600">{fieldError(t, form.formState.errors.specialties.message)}</p>

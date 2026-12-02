@@ -11,9 +11,10 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
-import { useSaveDoctor } from '../../../hooks/use-clinic.ts'
+import { useCurrentClinic, useSaveDoctor } from '../../../hooks/use-clinic.ts'
+import { clinicTypeProfile } from '../../../types/clinic-type.ts'
 import type { ClinicService, Specialty } from '../../../types/catalog.types.ts'
-import { departments, type Department } from '../../../types/department.types.ts'
+import type { Department } from '../../../types/department.types.ts'
 import type { Doctor, DoctorFormValues } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
@@ -61,14 +62,14 @@ type DoctorFormProps = {
 export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }: DoctorFormProps) {
   const { t } = useTranslation()
   const save = useSaveDoctor()
+  const clinic = useCurrentClinic()
+  const departmentOptions = clinicTypeProfile(clinic.data?.type).departments
   const form = useForm<DoctorFormValues>({
     resolver: zodResolver(schema) as never,
     defaultValues: defaults(doctor, t),
   })
-  // The department is not sent to the server: it follows from the chosen
-  // specialty. Picking it first narrows the specialty list.
   const [department, setDepartment] = useState<Department>(
-    doctor?.department ?? specialties[0]?.department ?? 'psychiatry',
+    doctor?.department ?? specialties[0]?.department ?? departmentOptions[0] ?? 'general',
   )
   const departmentSpecialties = specialties.filter((item) => item.department === department)
   const selected = useWatch({ control: form.control, name: 'serviceIds' }) ?? []
@@ -119,7 +120,9 @@ export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }:
       <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} {...form.register('lastName')} />
       <Input label={t('common.email')} type="email" autoComplete="off" error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
       <Input label={t('common.phone')} autoComplete="off" error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
-      <Select label={t('departments.label')} value={department} onChange={(event) => changeDepartment(event.target.value as Department)} options={departments.map((value) => ({ value, label: t(`departments.${value}`) }))} />
+      {departmentOptions.length > 1 ? (
+        <Select label={t('departments.label')} value={department} onChange={(event) => changeDepartment(event.target.value as Department)} options={departmentOptions.map((value) => ({ value, label: t(`departments.${value}`) }))} />
+      ) : null}
       <Select label={t('common.specialty')} error={fieldError(t, form.formState.errors.specialtyId?.message)} options={[{ value: '', label: t('doctors.chooseSpecialty') }, ...departmentSpecialties.map((item) => ({ value: item.id, label: contentText(t, item.nameKey, item.name) }))]} {...form.register('specialtyId')} />
       <Select label={t('common.status')} options={[{ value: 'active', label: t('status.active') }, { value: 'on-leave', label: t('status.on-leave') }]} {...form.register('status')} />
       <div className="sm:col-span-2">

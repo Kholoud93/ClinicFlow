@@ -1,3 +1,4 @@
+import type { ClinicType } from './clinic-type.ts'
 import type { Department } from './department.types.ts'
 import type { ClinicPlan, ClinicStatus } from './clinic.types.ts'
 import type { WorkingHours } from './doctor.types.ts'
@@ -35,6 +36,7 @@ export type PlatformClinic = {
   id: string
   name: string
   slug: string
+  type: ClinicType
   description: string
   logo: string
   phone: string
@@ -77,6 +79,7 @@ export type PlatformClinicDetails = {
 export type PlatformClinicFormValues = {
   name: string
   slug: string
+  type: ClinicType
   description: string
   logo: string
   phone: string

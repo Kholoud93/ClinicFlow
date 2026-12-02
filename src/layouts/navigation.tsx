@@ -1,3 +1,4 @@
+import type { ClinicFeature } from '../types/clinic-type.ts'
 import {
   BriefcaseMedical,
   Building2,
@@ -23,6 +24,7 @@ export type NavItem = {
   icon: LucideIcon
   end?: boolean
   pinBottom?: boolean
+  feature?: ClinicFeature
 }
 
 export const clinicNav: NavItem[] = [
@@ -34,9 +36,9 @@ export const clinicNav: NavItem[] = [
   { to: '/app/services', labelKey: 'nav.services', icon: BriefcaseMedical },
   { to: '/app/staff', labelKey: 'nav.staff', icon: UserCog },
   { to: '/app/records', labelKey: 'nav.records', icon: ClipboardPlus },
-  { to: '/app/treatment-plans', labelKey: 'nav.treatmentPlans', icon: ClipboardList },
-  { to: '/app/prescriptions', labelKey: 'nav.prescriptions', icon: Pill },
-  { to: '/app/packages', labelKey: 'nav.packages', icon: Package },
+  { to: '/app/treatment-plans', labelKey: 'nav.treatmentPlans', icon: ClipboardList, feature: 'treatment-plans' },
+  { to: '/app/prescriptions', labelKey: 'nav.prescriptions', icon: Pill, feature: 'prescriptions' },
+  { to: '/app/packages', labelKey: 'nav.packages', icon: Package, feature: 'packages' },
   { to: '/app/billing', labelKey: 'nav.billing', icon: Receipt },
   { to: '/app/reports', labelKey: 'nav.reports', icon: ChartColumn },
   { to: '/app/settings', labelKey: 'nav.settings', icon: Settings },

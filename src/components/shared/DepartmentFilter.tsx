@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { departments, type Department } from '../../types/department.types.ts'
+import { useCurrentClinic } from '../../hooks/use-clinic.ts'
+import { clinicTypeProfile } from '../../types/clinic-type.ts'
+import type { Department } from '../../types/department.types.ts'
 import { cn } from '../../utils/cn.ts'
 
 export type DepartmentFilterValue = Department | 'all'
@@ -9,9 +11,11 @@ type DepartmentFilterProps = {
   onChange: (value: DepartmentFilterValue) => void
 }
 
-// Segmented control used on list pages to show one department at a time.
 export function DepartmentFilter({ value, onChange }: DepartmentFilterProps) {
   const { t } = useTranslation()
+  const clinic = useCurrentClinic()
+  const departments = clinicTypeProfile(clinic.data?.type).departments
+  if (departments.length < 2) return null
   const options: DepartmentFilterValue[] = ['all', ...departments]
 
   return (

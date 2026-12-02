@@ -26,7 +26,7 @@ type PatientDetailsProps = {
   records: MedicalRecord[]
   doctors: Doctor[]
   plans?: TreatmentPlan[]
-  enrollments: PatientPackage[]
+  enrollments?: PatientPackage[]
   packages: SessionPackage[]
 }
 
@@ -110,6 +110,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           )}
         </section>
       ) : null}
+      {enrollments ? (
       <section className={cn(cardClass, 'p-5')}>
         <h2 className="mb-3 text-base font-semibold">{t('packages.enrollments')}</h2>
         {enrollments.length === 0 ? (
@@ -124,13 +125,17 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
                     <span className="block text-sm font-medium">{pack?.name}</span>
                     <span className="block text-xs text-slate-500">{t('packages.usedOf', { used: item.sessionsUsed, total: item.sessionsTotal })}</span>
                   </span>
-                  <StatusBadge status={item.status} />
+                  <span className="flex items-center gap-3">
+                    {item.invoiceId ? <Link className="text-sm font-medium text-teal-700" to={`/app/billing/${item.invoiceId}`}>{t('packages.openInvoice')}</Link> : null}
+                    <StatusBadge status={item.status} />
+                  </span>
                 </li>
               )
             })}
           </ul>
         )}
       </section>
+      ) : null}
       <section className={cn(cardClass, 'p-5')}>
         <h2 className="mb-3 text-base font-semibold">{t('patients.history')}</h2>
         {history.length === 0 ? (

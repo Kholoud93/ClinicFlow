@@ -35,6 +35,7 @@ export type PatientPackage = {
   sessionsTotal: number
   sessionsUsed: number
   status: EnrollmentStatus
+  invoiceId: string | null
 }
 
 export type EnrollmentFormValues = {

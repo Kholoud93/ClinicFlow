@@ -56,6 +56,7 @@ function mapFormToPayload(values: PlatformClinicFormValues, includeOwner: boolea
     subscriptionStartsAt: values.subscriptionStartsAt || undefined,
     subscriptionEndsAt: values.subscriptionEndsAt || null,
     status: values.status,
+    type: values.type,
   }
 
   if (includeOwner) {

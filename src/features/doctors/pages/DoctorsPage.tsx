@@ -11,7 +11,8 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useDoctors, useServices, useSpecialties } from '../../../hooks/use-clinic.ts'
+import { useCurrentClinic, useDoctors, useServices, useSpecialties } from '../../../hooks/use-clinic.ts'
+import { clinicTypeProfile } from '../../../types/clinic-type.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fullName } from '../../../utils/people.ts'
@@ -19,6 +20,8 @@ import { DoctorForm } from '../components/DoctorForm.tsx'
 
 export function DoctorsPage() {
   const { t } = useTranslation()
+  const clinic = useCurrentClinic()
+  const mentalHealth = clinicTypeProfile(clinic.data?.type).departments.includes('psychiatry')
   const doctors = useDoctors()
   const specialties = useSpecialties()
   const services = useServices()
@@ -30,7 +33,7 @@ export function DoctorsPage() {
 
   return (
     <QueryState isLoading={doctors.isLoading || specialties.isLoading || services.isLoading} isError={doctors.isError || specialties.isError || services.isError} onRetry={() => void doctors.refetch()}>
-      <PageHeader title={t('doctors.title')} description={t('doctors.description')} actions={<Button onClick={() => setCreating(true)}>{t('doctors.add')}</Button>} />
+      <PageHeader title={t(mentalHealth ? 'doctors.title' : 'doctors.generalTitle')} description={t(mentalHealth ? 'doctors.description' : 'doctors.generalDescription')} actions={<Button onClick={() => setCreating(true)}>{t('doctors.add')}</Button>} />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full max-w-md">
           <SearchInput label={t('doctors.search')} value={search} onChange={setSearch} />

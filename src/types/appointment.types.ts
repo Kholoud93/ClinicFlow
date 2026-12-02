@@ -22,6 +22,7 @@ export type Appointment = {
   source: BookingSource
   reasonKey: string
   reason: string
+  patientPackageId: string | null
 }
 
 export type AppointmentFormValues = {

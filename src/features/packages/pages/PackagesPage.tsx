@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
@@ -16,7 +17,8 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useAssignPackage, usePackageSession, usePackages, usePatientPackages, usePatients, useSavePackage } from '../../../hooks/use-clinic.ts'
+import { useAssignPackage, useCurrentClinic, usePackageSession, usePackages, usePatientPackages, usePatients, useSavePackage } from '../../../hooks/use-clinic.ts'
+import { clinicTypeProfile } from '../../../types/clinic-type.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { departments } from '../../../types/department.types.ts'
 import type { EnrollmentFormValues, PackageFormValues, SessionPackage } from '../../../types/package.types.ts'
@@ -47,10 +49,12 @@ function today() {
 function PackageForm({ item, onDone }: { item?: SessionPackage; onDone: () => void }) {
   const { t } = useTranslation()
   const save = useSavePackage()
+  const clinic = useCurrentClinic()
+  const departmentOptions = clinicTypeProfile(clinic.data?.type).departments
   const form = useForm<PackageFormValues>({
     resolver: zodResolver(packageSchema),
     defaultValues: {
-      department: item?.department ?? 'therapy',
+      department: item?.department ?? departmentOptions[0] ?? 'therapy',
       name: item?.name ?? '',
       description: item?.description ?? '',
       sessionCount: item?.sessionCount ?? 8,
@@ -69,7 +73,9 @@ function PackageForm({ item, onDone }: { item?: SessionPackage; onDone: () => vo
       }))}
       noValidate
     >
-      <Select label={t('departments.label')} options={departments.map((value) => ({ value, label: t(`departments.${value}`) }))} {...form.register('department')} />
+      {departmentOptions.length > 1 ? (
+        <Select label={t('departments.label')} options={departmentOptions.map((value) => ({ value, label: t(`departments.${value}`) }))} {...form.register('department')} />
+      ) : null}
       <Input label={t('packages.sessions')} type="number" min={1} error={fieldError(t, form.formState.errors.sessionCount?.message)} {...form.register('sessionCount', { valueAsNumber: true })} />
       <div className="sm:col-span-2">
         <Input label={t('common.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
@@ -217,6 +223,7 @@ export function PackagesPage() {
                   <Td>{formatDate(item.expiresOn, i18n.language)}</Td>
                   <Td><StatusBadge status={item.status} /></Td>
                   <Td>
+                    {item.invoiceId ? <Link className="me-3 text-sm font-medium text-teal-700" to={`/app/billing/${item.invoiceId}`}>{t('packages.openInvoice')}</Link> : null}
                     {item.status === 'active' && left > 0 ? (
                       <Button
                         variant="ghost"
@@ -244,7 +251,7 @@ export function PackagesPage() {
               <RecordCard
                 key={item.id}
                 title={findName(patients.data, item.patientId)}
-                meta={<p>{pack?.name} · {t('packages.usedOf', { used: item.sessionsUsed, total: item.sessionsTotal })}</p>}
+                meta={<p>{pack?.name} · {t('packages.usedOf', { used: item.sessionsUsed, total: item.sessionsTotal })} {item.invoiceId ? <Link className="font-medium text-teal-700" to={`/app/billing/${item.invoiceId}`}>{t('packages.openInvoice')}</Link> : null}</p>}
                 action={item.status === 'active' && left > 0 ? (
                   <Button
                     variant="ghost"

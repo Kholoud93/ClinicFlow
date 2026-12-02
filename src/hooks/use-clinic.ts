@@ -5,6 +5,7 @@ import { platformApi } from '../services/platform-api.ts'
 import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
 import type { InvoiceFormValues, PaymentFormValues } from '../types/billing.types.ts'
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
+import { clinicTypeProfile, type ClinicFeature } from '../types/clinic-type.ts'
 import type { ClinicProfileValues, ClinicStatus } from '../types/clinic.types.ts'
 import type { DoctorFormValues } from '../types/doctor.types.ts'
 import type { WorkingHours } from '../types/doctor.types.ts'
@@ -132,15 +133,22 @@ export function useRecord(id: string) {
 
 export function useSaveRecord() {
   return useMutation({
-    mutationFn: ({ values, id }: { values: MedicalRecordFormValues; id?: string }) =>
-      saved(() => clinicApi.saveRecord(values, id)),
+    mutationFn: ({ values, id, appointmentId }: { values: MedicalRecordFormValues; id?: string; appointmentId?: string }) =>
+      saved(() => clinicApi.saveRecord(values, id, appointmentId)),
   })
 }
 
+export function useClinicFeature(feature: ClinicFeature) {
+  const clinic = useCurrentClinic()
+  return Boolean(clinic.data) && clinicTypeProfile(clinic.data?.type).features.includes(feature)
+}
+
 export function useTreatmentPlans(patientId?: string) {
+  const enabled = useClinicFeature('treatment-plans')
   return useQuery({
     queryKey: ['treatment-plans', patientId ?? 'all'],
     queryFn: () => clinicApi.treatmentPlans(patientId),
+    enabled,
   })
 }
 
@@ -156,7 +164,8 @@ export function useSaveTreatmentPlan() {
 }
 
 export function usePackages() {
-  return useQuery({ queryKey: ['packages'], queryFn: () => clinicApi.packages() })
+  const enabled = useClinicFeature('packages')
+  return useQuery({ queryKey: ['packages'], queryFn: () => clinicApi.packages(), enabled })
 }
 
 export function useSavePackage() {
@@ -166,10 +175,11 @@ export function useSavePackage() {
 }
 
 export function usePatientPackages(patientId?: string) {
+  const enabled = useClinicFeature('packages')
   return useQuery({
     queryKey: ['patient-packages', patientId ?? 'all'],
     queryFn: () => clinicApi.patientPackages(patientId),
-    enabled: patientId !== '',
+    enabled: enabled && patientId !== '',
   })
 }
 

@@ -4,5 +4,6 @@ import type { Department } from '../../types/department.types.ts'
 
 export function DepartmentBadge({ department }: { department: Department }) {
   const { t } = useTranslation()
-  return <Badge tone={department === 'psychiatry' ? 'info' : 'success'}>{t(`departments.${department}`)}</Badge>
+  const tone = department === 'psychiatry' ? 'info' : department === 'therapy' ? 'success' : 'neutral'
+  return <Badge tone={tone}>{t(`departments.${department}`)}</Badge>
 }

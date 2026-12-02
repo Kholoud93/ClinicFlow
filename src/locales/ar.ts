@@ -6,7 +6,13 @@ type DeepString<T> = {
 
 export const ar = {
   appName: 'ClinicFlow',
-  tagline: 'إدارة عيادات الصحة النفسية: الطب النفسي والعلاج النفسي.',
+  tagline: 'إدارة عدة عيادات. كل عيادة تحتفظ بتخصصاتها وطريقة عملها.',
+  clinicTypes: {
+    label: 'نوع العيادة',
+    hint: 'نوع العيادة يحدد الأقسام والملاحظات والأدوات الإضافية، ويبقى ثابتاً بعد إنشاء العيادة.',
+    general: 'عيادة عامة',
+    'mental-health': 'عيادة صحة نفسية',
+  },
   language: {
     switch: 'English',
   },
@@ -170,6 +176,10 @@ export const ar = {
       name: 'مدير العيادة',
       description: 'صلاحية كاملة لمساحة العيادة، بما في ذلك الموظفون والإعدادات.',
     },
+    doctor: {
+      name: 'طبيب',
+      description: 'الملاحظات الإكلينيكية والمواعيد في هذه العيادة.',
+    },
     psychiatrist: {
       name: 'طبيب نفسي',
       description: 'قسم الطب النفسي: الكشف والمتابعة والروشتات.',
@@ -283,10 +293,16 @@ export const ar = {
     markPending: 'إعادة إلى الانتظار',
     doctorFilter: 'الطبيب',
     dateFilter: 'التاريخ',
+    writeSessionNote: 'ملاحظة الجلسة',
+    openSessionNote: 'فتح ملاحظة الجلسة',
+    covered: 'الجلسة ضمن الباقة، بدون فاتورة منفصلة.',
+    willUsePackage: 'هذه الزيارة تخصم جلسة من {{name}}، بدون فاتورة منفصلة.',
   },
   doctors: {
     title: 'الأطباء والمعالجون',
     description: 'أطباء قسم الطب النفسي ومعالجو قسم العلاج النفسي، بتخصصاتهم ومواعيد عملهم.',
+    generalTitle: 'الأطباء',
+    generalDescription: 'الأطباء وتخصصاتهم ومواعيد عملهم.',
     add: 'إضافة طبيب أو معالج',
     edit: 'تعديل البيانات',
     saved: 'تم الحفظ.',
@@ -302,12 +318,14 @@ export const ar = {
   departments: {
     label: 'القسم',
     all: 'الكل',
+    general: 'عام',
     psychiatry: 'الطب النفسي',
     therapy: 'العلاج النفسي',
   },
   specialties: {
     title: 'التخصصات',
     description: 'التخصصات داخل قسمي الطب النفسي والعلاج النفسي.',
+    generalDescription: 'التخصصات التي تقدمها العيادة.',
     add: 'إضافة تخصص',
     edit: 'تعديل التخصص',
     saved: 'تم حفظ التخصص في هذه المعاينة.',
@@ -363,6 +381,7 @@ export const ar = {
     sessionNotes: 'ملاحظات الجلسة',
     sessionPackage: 'خصم من باقة',
     noPackage: 'بدون خصم من باقة',
+    packageAlreadyUsed: 'هذه الزيارة خصمت جلسة من الباقة بالفعل.',
     therapyPlanHint: 'محور الجلسة القادمة وما يلزم مراجعته.',
     historyOfPresentIllness: 'تاريخ المرض الحالي',
     mentalStatus: 'فحص الحالة العقلية',
@@ -485,6 +504,7 @@ export const ar = {
     expires: 'تنتهي',
     useSession: 'استخدام جلسة',
     sessionUsed: 'تم استخدام جلسة.',
+    openInvoice: 'الفاتورة',
   },
   billing: {
     title: 'الفوترة',
@@ -531,6 +551,7 @@ export const ar = {
     title: 'الإعدادات',
     description: 'ملف العيادة والساعات وحسابك.',
     clinic: 'معلومات العيادة',
+    clinicType: 'نوع العيادة',
     clinicSaved: 'تم حفظ معلومات العيادة في هذه المعاينة.',
     hours: 'ساعات العمل',
     hoursHint: 'الساعات الافتراضية للعيادة. يمكن لكل طبيب الاحتفاظ بجدول مختلف.',

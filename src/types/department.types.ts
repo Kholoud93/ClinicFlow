@@ -1,5 +1,4 @@
-// A mental health clinic has two fixed departments.
-export const departments = ['psychiatry', 'therapy'] as const
+export const departments = ['general', 'psychiatry', 'therapy'] as const
 
 export type Department = (typeof departments)[number]
 

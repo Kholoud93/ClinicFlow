@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
@@ -9,12 +9,13 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useAppointment, useAppointmentStatus, useAppointments, useDoctors, usePatients, useServices } from '../../../hooks/use-clinic.ts'
+import { useAppointment, useAppointmentStatus, useAppointments, useDoctors, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDateTime, formatMoney } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
+import { RecordForm } from '../../medical-records/components/RecordForm.tsx'
 import { AppointmentForm } from '../components/AppointmentForm.tsx'
 
 const actions: Array<{ status: AppointmentStatus; label: string }> = [
@@ -27,18 +28,31 @@ const actions: Array<{ status: AppointmentStatus; label: string }> = [
 
 export function AppointmentDetailsPage() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const { appointmentId = '' } = useParams()
   const appointment = useAppointment(appointmentId)
   const appointments = useAppointments()
   const patients = usePatients()
   const doctors = useDoctors()
   const services = useServices()
+  const records = useRecords()
+  const packages = usePackages()
   const updateStatus = useAppointmentStatus()
   const [editing, setEditing] = useState(false)
+  const [writing, setWriting] = useState(false)
   const isLoading = appointment.isLoading || patients.isLoading || doctors.isLoading || services.isLoading || appointments.isLoading
   const isError = appointment.isError || patients.isError || doctors.isError || services.isError || appointments.isError
   const current = appointment.data
+  const enrollments = usePatientPackages(current?.patientId)
   const service = services.data?.find((item) => item.id === current?.serviceId)
+  const linkedNote = records.isSuccess ? (records.data ?? []).find((item) => item.appointmentId === current?.id) : undefined
+  const coveredEnrollment = (enrollments.data ?? []).find((item) => {
+    if (current?.patientPackageId) return item.id === current.patientPackageId
+    if (!current || current.department !== 'therapy' || current.status === 'completed' || current.status === 'cancelled' || current.status === 'no-show') return false
+    const pack = packages.data?.find((entry) => entry.id === item.packageId)
+    return item.status === 'active' && item.sessionsUsed < item.sessionsTotal && pack?.department === 'therapy'
+  })
+  const coveredName = packages.data?.find((item) => item.id === coveredEnrollment?.packageId)?.name
 
   function changeStatus(status: AppointmentStatus) {
     if (!current) return
@@ -66,7 +80,10 @@ export function AppointmentDetailsPage() {
           <section className={cn(cardClass, 'grid gap-4 p-5 sm:grid-cols-2')}>
             <p><span className="block text-xs text-slate-500">{t('common.doctor')}</span>{findName(doctors.data, current.doctorId)}</p>
             <p><span className="block text-xs text-slate-500">{t('common.service')}</span>{service ? contentText(t, service.nameKey, service.name) : ''}</p>
-            <p><span className="block text-xs text-slate-500">{t('common.price')}</span>{service ? formatMoney(service.price, i18n.language) : ''}</p>
+            <p>
+              <span className="block text-xs text-slate-500">{t('common.price')}</span>
+              {current.patientPackageId ? t('appointments.covered') : coveredName ? t('appointments.willUsePackage', { name: coveredName }) : service ? formatMoney(service.price, i18n.language) : ''}
+            </p>
             <p className="flex flex-col gap-2"><span className="text-xs text-slate-500">{t('common.status')}</span><span><StatusBadge status={current.status} /></span></p>
             <p className="flex flex-col gap-2"><span className="text-xs text-slate-500">{t('common.source')}</span><span><StatusBadge status={current.source} /></span></p>
             <p className="sm:col-span-2"><span className="block text-xs text-slate-500">{t('appointments.reason')}</span>{contentText(t, current.reasonKey, current.reason)}</p>
@@ -77,7 +94,29 @@ export function AppointmentDetailsPage() {
                 {t(action.label)}
               </Button>
             ))}
+            {current.department === 'therapy' && current.status === 'completed' && records.isSuccess ? (
+              linkedNote ? (
+                <Link className="inline-flex items-center rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white" to={`/app/records/${linkedNote.id}`}>{t('appointments.openSessionNote')}</Link>
+              ) : (
+                <Button onClick={() => setWriting(true)}>{t('appointments.writeSessionNote')}</Button>
+              )
+            ) : null}
           </div>
+          <Modal wide open={writing} title={t('appointments.writeSessionNote')} onClose={() => setWriting(false)}>
+            {writing ? (
+              <RecordForm
+                defaultPatientId={current.patientId}
+                defaultDoctorId={current.doctorId}
+                defaultDate={current.date}
+                appointmentId={current.id}
+                packageAlreadyUsed={Boolean(current.patientPackageId)}
+                onDone={(saved) => {
+                  setWriting(false)
+                  if (saved) navigate(`/app/records/${saved.id}`)
+                }}
+              />
+            ) : null}
+          </Modal>
           <Modal wide open={editing} title={t('appointments.edit')} onClose={() => setEditing(false)}>
             {editing ? (
               <AppointmentForm

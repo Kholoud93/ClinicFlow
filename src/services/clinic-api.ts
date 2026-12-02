@@ -279,7 +279,7 @@ export const clinicApi = {
     }
   },
 
-  async saveRecord(values: MedicalRecordFormValues, id?: string) {
+  async saveRecord(values: MedicalRecordFormValues, id?: string, appointmentId?: string) {
     const psychiatric = psychiatricRecordTypes.includes(values.type)
     const therapy = values.type === 'therapy-session'
     const payload = {
@@ -293,6 +293,7 @@ export const clinicApi = {
       ...(psychiatric || therapy ? { risk: values.risk } : {}),
       ...(therapy ? { session: values.session } : {}),
       ...(therapy && !id && values.patientPackageId ? { patientPackageId: values.patientPackageId } : {}),
+      ...(appointmentId ? { appointmentId } : {}),
       diagnosis: values.diagnosis,
       diagnosisCode: values.diagnosisCode,
       notes: values.notes,

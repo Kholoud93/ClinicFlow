@@ -52,7 +52,7 @@ export function ClinicDetailsPage() {
               <div>
                 <h1 className="text-2xl font-semibold">{current.name}</h1>
                 <p className="mt-1 text-sm text-slate-500">{current.city}, {current.country}</p>
-                <p className="mt-1 text-xs text-slate-500">/{current.slug}</p>
+                <p className="mt-1 text-xs text-slate-500">/{current.slug} · {t(`clinicTypes.${current.type ?? 'mental-health'}`)}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">

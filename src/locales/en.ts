@@ -1,6 +1,12 @@
 export const en = {
   appName: 'ClinicFlow',
-  tagline: 'Mental health clinic management: psychiatry and therapy.',
+  tagline: 'Multi-clinic management. Each clinic keeps its own specialties and workflow.',
+  clinicTypes: {
+    label: 'Clinic type',
+    hint: 'The clinic type chooses departments, notes, and extra tools. It stays fixed after the clinic is created.',
+    general: 'General clinic',
+    'mental-health': 'Mental health clinic',
+  },
   language: {
     switch: 'العربية',
   },
@@ -164,6 +170,10 @@ export const en = {
       name: 'Clinic admin',
       description: 'Full clinic workspace, including staff and settings.',
     },
+    doctor: {
+      name: 'Doctor',
+      description: 'Clinical notes and appointments for this clinic.',
+    },
     psychiatrist: {
       name: 'Psychiatrist',
       description: 'Psychiatry department: assessments, follow-ups, and prescriptions.',
@@ -277,10 +287,16 @@ export const en = {
     markPending: 'Mark pending',
     doctorFilter: 'Doctor',
     dateFilter: 'Date',
+    writeSessionNote: 'Write session note',
+    openSessionNote: 'Open session note',
+    covered: 'Included in the package. No separate session charge.',
+    willUsePackage: 'This visit uses one session from {{name}}. No separate session charge.',
   },
   doctors: {
     title: 'Psychiatrists & therapists',
     description: 'Clinicians in the Psychiatry and Therapy departments, with their specialties and hours.',
+    generalTitle: 'Clinicians',
+    generalDescription: 'Clinicians, their specialties, and working hours.',
     add: 'Add clinician',
     edit: 'Edit clinician',
     saved: 'Clinician saved.',
@@ -296,12 +312,14 @@ export const en = {
   departments: {
     label: 'Department',
     all: 'All',
+    general: 'General',
     psychiatry: 'Psychiatry',
     therapy: 'Therapy',
   },
   specialties: {
     title: 'Specialties',
     description: 'Specialties inside the Psychiatry and Therapy departments.',
+    generalDescription: 'Specialties offered by this clinic.',
     add: 'Add specialty',
     edit: 'Edit specialty',
     saved: 'Specialty saved in this preview.',
@@ -357,6 +375,7 @@ export const en = {
     sessionNotes: 'Session notes',
     sessionPackage: 'Draw from package',
     noPackage: 'Do not use a package',
+    packageAlreadyUsed: 'This visit already used one session from the package.',
     therapyPlanHint: 'Next session focus and anything to review.',
     historyOfPresentIllness: 'History of present illness',
     mentalStatus: 'Mental status examination',
@@ -479,6 +498,7 @@ export const en = {
     expires: 'Expires',
     useSession: 'Use session',
     sessionUsed: 'Session used.',
+    openInvoice: 'Invoice',
   },
   billing: {
     title: 'Billing',
@@ -525,6 +545,7 @@ export const en = {
     title: 'Settings',
     description: 'Clinic profile, hours, and your account.',
     clinic: 'Clinic information',
+    clinicType: 'Clinic type',
     clinicSaved: 'Clinic information saved in this preview.',
     hours: 'Working hours',
     hoursHint: 'Default clinic hours. Each doctor can keep a different schedule.',

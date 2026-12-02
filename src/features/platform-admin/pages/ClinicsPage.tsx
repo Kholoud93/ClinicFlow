@@ -106,7 +106,7 @@ export function ClinicsPage() {
             <tbody>
               {items.map((clinic) => (
                 <tr key={clinic.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-                  <Td className="font-medium">{clinic.name}</Td>
+                  <Td className="font-medium">{clinic.name}<span className="block text-xs font-normal text-slate-500">{t(`clinicTypes.${clinic.type ?? 'mental-health'}`)}</span></Td>
                   <Td>{clinic.slug}</Td>
                   <Td>{clinic.owner?.fullName ?? '—'}</Td>
                   <Td>{clinic.email}</Td>

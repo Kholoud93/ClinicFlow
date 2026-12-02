@@ -15,25 +15,28 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useSaveStaff, useStaff } from '../../../hooks/use-clinic.ts'
+import { useCurrentClinic, useSaveStaff, useStaff } from '../../../hooks/use-clinic.ts'
+import { staffRolesFor } from '../../../types/clinic-type.ts'
 import type { StaffFormValues, StaffMember } from '../../../types/staff.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { fullName } from '../../../utils/people.ts'
-import { permissionKeys, rolePermissions, staffRoles } from '../permissions.ts'
+import { permissionKeys, rolePermissions } from '../permissions.ts'
 
 const schema = z.object({
   firstName: z.string().trim().min(2, 'min'),
   lastName: z.string().trim().min(2, 'min'),
   email: z.string().trim().email('email'),
   phone: z.string().trim().min(8, 'phone'),
-  role: z.enum(['clinic-admin', 'psychiatrist', 'therapist', 'receptionist', 'accountant']),
+  role: z.enum(['clinic-admin', 'doctor', 'psychiatrist', 'therapist', 'receptionist', 'accountant']),
   status: z.enum(['active', 'invited']),
 })
 
 function StaffForm({ member, onDone }: { member?: StaffMember; onDone: () => void }) {
   const { t } = useTranslation()
   const save = useSaveStaff()
+  const clinic = useCurrentClinic()
+  const roles = staffRolesFor(clinic.data?.type)
   const form = useForm<StaffFormValues>({
     resolver: zodResolver(schema),
     defaultValues: member ?? {
@@ -52,7 +55,7 @@ function StaffForm({ member, onDone }: { member?: StaffMember; onDone: () => voi
       <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} {...form.register('lastName')} />
       <Input label={t('common.email')} type="email" error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
       <Input label={t('common.phone')} error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
-      <Select label={t('common.role')} options={staffRoles.map((role) => ({ value: role, label: t(`roles.${role}.name`) }))} {...form.register('role')} />
+      <Select label={t('common.role')} options={roles.map((role) => ({ value: role, label: t(`roles.${role}.name`) }))} {...form.register('role')} />
       <Select label={t('common.status')} options={[{ value: 'active', label: t('status.active') }, { value: 'invited', label: t('status.invited') }]} {...form.register('status')} />
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
@@ -65,6 +68,8 @@ function StaffForm({ member, onDone }: { member?: StaffMember; onDone: () => voi
 export function StaffPage() {
   const { t } = useTranslation()
   const query = useStaff()
+  const clinic = useCurrentClinic()
+  const roles = staffRolesFor(clinic.data?.type)
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<StaffMember | null>(null)
   const [creating, setCreating] = useState(false)
@@ -101,7 +106,7 @@ export function StaffPage() {
         <h2 className="text-base font-semibold">{t('staff.roleInfo')}</h2>
         <p className="mt-1 text-sm text-slate-500">{t('staff.roleInfoDescription')}</p>
         <div className="mt-4 space-y-4">
-          {staffRoles.map((role) => (
+          {roles.map((role) => (
             <article key={role} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
               <h3 className="font-medium">{t(`roles.${role}.name`)}</h3>
               <p className="mt-1 text-sm text-slate-500">{t(`roles.${role}.description`)}</p>

@@ -1,6 +1,7 @@
 import type { Appointment, AppointmentFormValues } from '../types/appointment.types.ts'
 import type { Invoice, InvoiceStatus, Payment } from '../types/billing.types.ts'
 import type { ClinicService, Specialty } from '../types/catalog.types.ts'
+import { isClinicType } from '../types/clinic-type.ts'
 import type { Clinic } from '../types/clinic.types.ts'
 import type { Doctor } from '../types/doctor.types.ts'
 import { isDepartment, type Department } from '../types/department.types.ts'
@@ -36,6 +37,7 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
   return {
     id: String(raw.id),
     slug: String(raw.slug ?? ''),
+    type: isClinicType(raw.type) ? raw.type : 'mental-health',
     name: String(raw.name ?? ''),
     city: String(raw.city ?? ''),
     country: String(raw.country ?? ''),
@@ -85,6 +87,7 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     source: (raw.source as Appointment['source']) ?? 'reception',
     reasonKey: '',
     reason: String(raw.notes ?? raw.reason ?? ''),
+    patientPackageId: raw.patientPackageId ? String(raw.patientPackageId) : null,
   }
 }
 
@@ -144,6 +147,7 @@ export function mapRecord(raw: Record<string, unknown>): MedicalRecord {
     clinicId: String(raw.clinicId),
     patientId: String(raw.patientId),
     doctorId: String(raw.doctorId),
+    appointmentId: raw.appointmentId ? String(raw.appointmentId) : null,
     type,
     date: dateOnly(raw.date),
     reasonKey: '',
@@ -206,6 +210,7 @@ export function mapPatientPackage(raw: Record<string, unknown>): PatientPackage 
     sessionsTotal: Number(raw.sessionsTotal ?? 0),
     sessionsUsed: Number(raw.sessionsUsed ?? 0),
     status,
+    invoiceId: raw.invoiceId ? String(raw.invoiceId) : null,
   }
 }
 
@@ -281,7 +286,7 @@ export function toApiStaffRole(role: StaffRole): string {
 
 export function fromApiStaffRole(role: string): StaffRole {
   if (role === 'owner' || role === 'admin') return 'clinic-admin'
-  if (role === 'psychiatrist' || role === 'therapist' || role === 'receptionist' || role === 'accountant') return role
+  if (role === 'doctor' || role === 'psychiatrist' || role === 'therapist' || role === 'receptionist' || role === 'accountant') return role
   return 'receptionist'
 }
 

@@ -41,6 +41,7 @@ export type MedicalRecord = {
   clinicId: string
   patientId: string
   doctorId: string
+  appointmentId: string | null
   type: RecordType
   date: string
   reasonKey: string
