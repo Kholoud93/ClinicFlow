@@ -14,6 +14,7 @@ import type { PatientFormValues } from '../types/patient.types.ts'
 import type { PlatformClinicFormValues } from '../types/platform.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
+import type { AuditFilters } from '../types/audit.types.ts'
 import type { MedicalRecordFormValues } from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { StaffFormValues } from '../types/staff.types.ts'
@@ -136,6 +137,20 @@ export function useSaveRecord() {
     mutationFn: ({ values, id, appointmentId }: { values: MedicalRecordFormValues; id?: string; appointmentId?: string }) =>
       saved(() => clinicApi.saveRecord(values, id, appointmentId)),
   })
+}
+
+export function useSignRecord() {
+  return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.signRecord(id)) })
+}
+
+export function useAddRecordAddendum() {
+  return useMutation({
+    mutationFn: ({ id, text }: { id: string; text: string }) => saved(() => clinicApi.addRecordAddendum(id, text)),
+  })
+}
+
+export function useAuditLog(filters: AuditFilters) {
+  return useQuery({ queryKey: ['audit-log', filters], queryFn: () => clinicApi.auditLog(filters) })
 }
 
 export function useClinicFeature(feature: ClinicFeature) {

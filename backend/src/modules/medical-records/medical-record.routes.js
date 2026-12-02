@@ -6,6 +6,7 @@ import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as medicalRecordController from './medical-record.controller.js'
 import {
+  addendumSchema,
   createRecordSchema,
   listRecordsSchema,
   recordIdSchema,
@@ -20,3 +21,5 @@ medicalRecordRouter.get('/', validate(listRecordsSchema), asyncHandler(medicalRe
 medicalRecordRouter.post('/', validate(createRecordSchema), asyncHandler(medicalRecordController.create))
 medicalRecordRouter.get('/:recordId', validate(recordIdSchema), asyncHandler(medicalRecordController.getById))
 medicalRecordRouter.patch('/:recordId', validate(updateRecordSchema), asyncHandler(medicalRecordController.update))
+medicalRecordRouter.post('/:recordId/sign', validate(recordIdSchema), asyncHandler(medicalRecordController.sign))
+medicalRecordRouter.post('/:recordId/addenda', validate(addendumSchema), asyncHandler(medicalRecordController.addAddendum))

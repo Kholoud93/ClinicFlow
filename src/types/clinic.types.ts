@@ -23,6 +23,8 @@ export type Clinic = {
   description: string
   timezone: string
   workingHours: WorkingHours[]
+  /** The signed-in member's role in this clinic (current clinic only). */
+  myRole?: string
 }
 
 export type ClinicProfileValues = {

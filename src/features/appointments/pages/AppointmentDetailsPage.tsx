@@ -9,7 +9,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useAppointment, useAppointmentStatus, useAppointments, useDoctors, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
+import { useAppointment, useAppointmentStatus, useAppointments, useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -45,6 +45,7 @@ export function AppointmentDetailsPage() {
   const current = appointment.data
   const enrollments = usePatientPackages(current?.patientId)
   const service = services.data?.find((item) => item.id === current?.serviceId)
+  const me = useMyClinicianProfile()
   const linkedNote = records.isSuccess ? (records.data ?? []).find((item) => item.appointmentId === current?.id) : undefined
   const coveredEnrollment = (enrollments.data ?? []).find((item) => {
     if (current?.patientPackageId) return item.id === current.patientPackageId
@@ -97,16 +98,15 @@ export function AppointmentDetailsPage() {
             {current.department === 'therapy' && current.status === 'completed' && records.isSuccess ? (
               linkedNote ? (
                 <Link className="inline-flex items-center rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white" to={`/app/records/${linkedNote.id}`}>{t('appointments.openSessionNote')}</Link>
-              ) : (
+              ) : me.data?.id === current.doctorId ? (
                 <Button onClick={() => setWriting(true)}>{t('appointments.writeSessionNote')}</Button>
-              )
+              ) : null
             ) : null}
           </div>
           <Modal wide open={writing} title={t('appointments.writeSessionNote')} onClose={() => setWriting(false)}>
             {writing ? (
               <RecordForm
                 defaultPatientId={current.patientId}
-                defaultDoctorId={current.doctorId}
                 defaultDate={current.date}
                 appointmentId={current.id}
                 packageAlreadyUsed={Boolean(current.patientPackageId)}

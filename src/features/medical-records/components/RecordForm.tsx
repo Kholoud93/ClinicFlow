@@ -8,7 +8,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
-import { useDoctors, usePackages, usePatientPackages, usePatients, useSaveRecord } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useSaveRecord } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import {
   emptyMentalStatus,
@@ -46,6 +46,7 @@ const schema = z.object({
   diagnosis: z.string().trim().min(2, 'min'),
   diagnosisCode: z.string().trim().max(40),
   notes: z.string(),
+  privateNotes: z.string(),
   treatment: z.string(),
 })
 
@@ -56,25 +57,26 @@ function today() {
 type RecordFormProps = {
   record?: MedicalRecord
   defaultPatientId?: string
-  defaultDoctorId?: string
   defaultDate?: string
   appointmentId?: string
   packageAlreadyUsed?: boolean
   onDone: (saved?: MedicalRecord) => void
 }
 
-export function RecordForm({ record, defaultPatientId, defaultDoctorId, defaultDate, appointmentId, packageAlreadyUsed, onDone }: RecordFormProps) {
+export function RecordForm({ record, defaultPatientId, defaultDate, appointmentId, packageAlreadyUsed, onDone }: RecordFormProps) {
   const { t } = useTranslation()
   const patients = usePatients()
   const doctors = useDoctors()
+  const me = useMyClinicianProfile()
   const catalog = usePackages()
   const save = useSaveRecord()
   const form = useForm<MedicalRecordFormValues>({
     resolver: zodResolver(schema) as never,
     defaultValues: {
       patientId: record?.patientId ?? defaultPatientId ?? patients.data?.[0]?.id ?? '',
-      doctorId: record?.doctorId ?? defaultDoctorId ?? doctors.data?.[0]?.id ?? '',
-      type: record?.type ?? (defaultDoctorId ? 'therapy-session' : 'psychiatric-assessment'),
+      // The author is always the signed-in clinician; the server enforces it too.
+      doctorId: record?.doctorId ?? me.data?.id ?? '',
+      type: record?.type ?? (me.data?.department === 'therapy' ? 'therapy-session' : 'psychiatric-assessment'),
       date: record?.date ?? defaultDate ?? today(),
       reason: record ? contentText(t, record.reasonKey, record.reason) : '',
       historyOfPresentIllness: record?.historyOfPresentIllness ?? '',
@@ -85,6 +87,7 @@ export function RecordForm({ record, defaultPatientId, defaultDoctorId, defaultD
       diagnosis: record ? contentText(t, record.diagnosisKey, record.diagnosis) : '',
       diagnosisCode: record?.diagnosisCode ?? '',
       notes: record ? contentText(t, record.notesKey, record.notes) : '',
+      privateNotes: record?.privateNotes ?? '',
       treatment: record?.treatment ?? '',
     },
   })
@@ -117,6 +120,12 @@ export function RecordForm({ record, defaultPatientId, defaultDoctorId, defaultD
   }, [doctor, form, psychiatryClinician, record, therapyClinician])
 
   useEffect(() => {
+    if (!record && me.data && form.getValues('doctorId') !== me.data.id) {
+      form.setValue('doctorId', me.data.id)
+    }
+  }, [form, me.data, record])
+
+  useEffect(() => {
     const selected = form.getValues('patientPackageId')
     if (selected && !openPackages.some((item) => item.id === selected)) {
       form.setValue('patientPackageId', '')
@@ -146,14 +155,24 @@ export function RecordForm({ record, defaultPatientId, defaultDoctorId, defaultD
     ? [{ value: record.type, label: t(`records.types.${record.type}`) }, ...typeOptions]
     : typeOptions
 
+  if (!record && me.isSuccess && !me.data) {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-slate-600 dark:text-slate-300">{t('records.clinicianOnly')}</p>
+        <div className="flex justify-end">
+          <Button variant="secondary" onClick={() => onDone()}>{t('common.close')}</Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <Select label={t('common.patient')} disabled={Boolean(appointmentId)} options={(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))} {...form.register('patientId')} />
-      <Select
+      <Input
         label={t('records.clinician')}
-        disabled={Boolean(appointmentId)}
-        options={(doctors.data ?? []).map((item) => ({ value: item.id, label: `${fullName(item)} · ${t(`departments.${item.department}`)}` }))}
-        {...form.register('doctorId')}
+        readOnly
+        value={doctor ? `${fullName(doctor)} · ${t(`departments.${doctor.department}`)}` : ''}
       />
       <Select label={t('records.noteType')} options={options} {...form.register('type')} />
       <Input label={t('common.date')} type="date" error={fieldError(t, errors.date?.message)} {...form.register('date')} />
@@ -230,6 +249,12 @@ export function RecordForm({ record, defaultPatientId, defaultDoctorId, defaultD
       <div className="sm:col-span-2">
         <Textarea label={therapy ? t('records.sessionNotes') : t('records.clinicalNotes')} {...form.register('notes')} />
       </div>
+      {therapy ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:col-span-2 dark:border-amber-900 dark:bg-amber-950/30">
+          <Textarea label={t('records.privateNotes')} {...form.register('privateNotes')} />
+          <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">{t('records.privateNotesHint')}</p>
+        </div>
+      ) : null}
       <div className="sm:col-span-2">
         <Textarea
           label={t('records.plan')}

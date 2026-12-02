@@ -6,7 +6,8 @@ import { Patient } from '../patients/patient.model.js'
 import { DEPARTMENT } from '../../constants/roles.js'
 import { assertClinicRecordType } from '../clinics/clinic-type.js'
 import { consumeEnrollment } from '../packages/package.service.js'
-import { MedicalRecord, PSYCHIATRIC_RECORD_TYPES, RECORD_TYPE } from './medical-record.model.js'
+import { assertCanReadPatient, scopeFilter } from '../clinical-access/clinical-access.js'
+import { MedicalRecord, PSYCHIATRIC_RECORD_TYPES, RECORD_STATUS, RECORD_TYPE } from './medical-record.model.js'
 
 async function assertLinks(clinicId, input) {
   await assertClinicRecordType(clinicId, input.type)
@@ -35,7 +36,58 @@ async function assertLinks(clinicId, input) {
   }
 }
 
-export async function createRecord(clinicId, input) {
+// Every function here takes `ctx`: { clinicId, user, scope }, where scope is
+// the caller's clinical access (see clinical-access.js).
+
+function isAuthor(record, ctx) {
+  if (record.authorUserId) {
+    return record.authorUserId.toString() === ctx.user._id.toString()
+  }
+  // Notes written before authorship was stored belong to their clinician.
+  return Boolean(ctx.scope.doctor) && record.doctorId.toString() === ctx.scope.doctor._id.toString()
+}
+
+function present(record, ctx) {
+  const author = isAuthor(record, ctx)
+  const draft = (record.status || RECORD_STATUS.DRAFT) === RECORD_STATUS.DRAFT
+  return {
+    ...record.toSafeObject({ includePrivate: author }),
+    permissions: {
+      canEdit: draft && author,
+      canSign: draft && author,
+      canAddAddendum: !draft && Boolean(ctx.scope.doctor),
+    },
+  }
+}
+
+// The clinician writing a note is always the signed-in user.
+function requireClinician(ctx) {
+  const doctor = ctx.scope.doctor
+  if (!doctor) {
+    throw new ApiError(403, 'Only a clinician can write clinical notes')
+  }
+  if (doctor.status !== 'active') {
+    throw new ApiError(403, 'Your clinician profile is not active')
+  }
+  return doctor
+}
+
+async function findReadable(ctx, recordId) {
+  const record = await MedicalRecord.findOne({ _id: recordId, clinicId: ctx.clinicId })
+  if (!record) {
+    throw new ApiError(404, 'Medical record not found')
+  }
+  assertCanReadPatient(ctx.scope, record.patientId, 'Medical record not found')
+  return record
+}
+
+export async function createRecord(ctx, input) {
+  const { clinicId } = ctx
+  const doctor = requireClinician(ctx)
+  if (input.doctorId && input.doctorId !== doctor._id.toString()) {
+    throw new ApiError(403, 'You can only write notes under your own clinician profile')
+  }
+  input = { ...input, doctorId: doctor._id.toString() }
   await assertLinks(clinicId, input)
   const therapy = input.type === RECORD_TYPE.THERAPY_SESSION
   let packageId = therapy ? input.patientPackageId || null : null
@@ -67,7 +119,10 @@ export async function createRecord(clinicId, input) {
     diagnosis: input.diagnosis,
     diagnosisCode: input.diagnosisCode || '',
     notes: input.notes || '',
+    privateNotes: therapy ? input.privateNotes || '' : '',
     treatment: input.treatment || '',
+    authorUserId: ctx.user._id,
+    status: RECORD_STATUS.DRAFT,
     bloodPressure: input.bloodPressure || '',
     heartRate: input.heartRate ?? null,
     temperature: input.temperature ?? null,
@@ -83,54 +138,96 @@ export async function createRecord(clinicId, input) {
       throw error
     }
   }
-  return record.toSafeObject()
+  // Writing a note puts the patient on this clinician's care team.
+  ctx.scope.patientIds?.add(record.patientId.toString())
+  return present(record, ctx)
 }
 
-export async function listRecords(clinicId, query) {
+export async function listRecords(ctx, query) {
   const { page, limit, skip } = parsePagination(query)
-  const filter = { clinicId }
+  const filter = { clinicId: ctx.clinicId }
   if (query.patientId) filter.patientId = query.patientId
   if (query.doctorId) filter.doctorId = query.doctorId
   if (query.type) filter.type = query.type
+  if (query.status) filter.status = query.status
+
+  if (!scopeFilter(ctx.scope, filter)) {
+    return { items: [], meta: buildMeta({ page, limit, total: 0 }) }
+  }
 
   const [items, total] = await Promise.all([
-    MedicalRecord.find(filter).sort({ date: -1 }).skip(skip).limit(limit),
+    MedicalRecord.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(limit),
     MedicalRecord.countDocuments(filter),
   ])
 
   return {
-    items: items.map((item) => item.toSafeObject()),
+    items: items.map((item) => present(item, ctx)),
     meta: buildMeta({ page, limit, total }),
   }
 }
 
-export async function getRecord(clinicId, recordId) {
-  const record = await MedicalRecord.findOne({ _id: recordId, clinicId })
-  if (!record) {
-    throw new ApiError(404, 'Medical record not found')
-  }
-  return record.toSafeObject()
+export async function getRecord(ctx, recordId) {
+  const record = await findReadable(ctx, recordId)
+  return present(record, ctx)
 }
 
-export async function updateRecord(clinicId, recordId, input) {
-  const record = await MedicalRecord.findOne({ _id: recordId, clinicId })
-  if (!record) {
-    throw new ApiError(404, 'Medical record not found')
+export async function updateRecord(ctx, recordId, input) {
+  const record = await findReadable(ctx, recordId)
+  if (!isAuthor(record, ctx)) {
+    throw new ApiError(403, 'Only the clinician who wrote this note can edit it')
+  }
+  if (record.status === RECORD_STATUS.SIGNED) {
+    throw new ApiError(409, 'Signed notes cannot be edited. Add an addendum instead.')
+  }
+  if (input.doctorId && input.doctorId !== record.doctorId.toString()) {
+    throw new ApiError(403, 'A note cannot be moved to another clinician')
   }
 
   const next = {
     patientId: input.patientId || record.patientId.toString(),
-    doctorId: input.doctorId || record.doctorId.toString(),
+    doctorId: record.doctorId.toString(),
     appointmentId: input.appointmentId !== undefined ? input.appointmentId : record.appointmentId?.toString(),
     type: input.type || record.type,
   }
-  await assertLinks(clinicId, next)
-  const { mentalStatus, risk, session, ...rest } = input
-  delete rest.patientPackageId
+  await assertLinks(ctx.clinicId, next)
+  const { mentalStatus, risk, session, doctorId, patientPackageId, ...rest } = input
+  if (next.type !== RECORD_TYPE.THERAPY_SESSION) {
+    rest.privateNotes = ''
+  }
   Object.assign(record, rest)
   if (mentalStatus) record.mentalStatus = { ...record.toSafeObject().mentalStatus, ...mentalStatus }
   if (risk) record.risk = { ...record.toSafeObject().risk, ...risk }
   if (session) record.session = { ...record.toSafeObject().session, ...session }
+  if (!record.authorUserId) record.authorUserId = ctx.user._id
   await record.save()
-  return record.toSafeObject()
+  ctx.scope.patientIds?.add(record.patientId.toString())
+  return present(record, ctx)
+}
+
+// Signing locks the note. After this it can only gain addenda.
+export async function signRecord(ctx, recordId) {
+  const record = await findReadable(ctx, recordId)
+  if (!isAuthor(record, ctx)) {
+    throw new ApiError(403, 'Only the clinician who wrote this note can sign it')
+  }
+  if (record.status === RECORD_STATUS.SIGNED) {
+    throw new ApiError(409, 'This note is already signed')
+  }
+  record.status = RECORD_STATUS.SIGNED
+  record.signedAt = new Date()
+  record.signedByUserId = ctx.user._id
+  if (!record.authorUserId) record.authorUserId = ctx.user._id
+  await record.save()
+  return present(record, ctx)
+}
+
+export async function addAddendum(ctx, recordId, { text }) {
+  const record = await findReadable(ctx, recordId)
+  requireClinician(ctx)
+  if (record.status !== RECORD_STATUS.SIGNED) {
+    throw new ApiError(409, 'Edit the draft directly; addenda are for signed notes')
+  }
+  record.addenda.push({ text, authorUserId: ctx.user._id, authorName: ctx.user.fullName })
+  await record.save()
+  return present(record, ctx)
 }

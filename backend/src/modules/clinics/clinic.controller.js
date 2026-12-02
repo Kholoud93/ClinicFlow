@@ -7,7 +7,9 @@ export async function create(req, res) {
 }
 
 export async function getCurrent(req, res) {
-  const data = await clinicService.getClinic(req.clinic)
+  const clinic = await clinicService.getClinic(req.clinic)
+  // The signed-in member's role, so the app can show role-specific pages.
+  const data = { ...clinic, myRole: req.membership.role }
   return sendSuccess(res, { message: 'Clinic details', data })
 }
 

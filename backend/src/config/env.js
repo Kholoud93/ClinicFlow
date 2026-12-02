@@ -25,4 +25,14 @@ export const env = {
   jwtSecret: required('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   isProduction: nodeEnv === 'production',
+  // Public address of the web app, used in links sent by email.
+  appUrl: (process.env.APP_URL || process.env.CLIENT_ORIGIN || 'http://localhost:5173').replace(/\/$/, ''),
+  passwordResetMinutes: Number(process.env.PASSWORD_RESET_MINUTES || 30),
+  smtp: {
+    host: process.env.SMTP_HOST || '',
+    port: Number(process.env.SMTP_PORT || 587),
+    user: process.env.SMTP_USER || '',
+    password: process.env.SMTP_PASSWORD || '',
+    from: process.env.MAIL_FROM || 'ClinicFlow <no-reply@clinicflow.local>',
+  },
 }

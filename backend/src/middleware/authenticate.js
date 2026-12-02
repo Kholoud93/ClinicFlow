@@ -18,6 +18,11 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
     throw new ApiError(401, 'Authentication required')
   }
 
+  // A password change or reset signs the user out of every existing session.
+  if (user.passwordChangedAt && payload.iat * 1000 < user.passwordChangedAt.getTime() - 1000) {
+    throw new ApiError(401, 'Session expired, please sign in again')
+  }
+
   req.user = user
   next()
 })

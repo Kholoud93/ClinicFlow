@@ -6,6 +6,7 @@ import {
   ChartColumn,
   ClipboardList,
   ClipboardPlus,
+  ShieldCheck,
   Package,
   CreditCard,
   LayoutDashboard,
@@ -25,6 +26,8 @@ export type NavItem = {
   end?: boolean
   pinBottom?: boolean
   feature?: ClinicFeature
+  /** Only shown to these clinic roles. */
+  roles?: string[]
 }
 
 export const clinicNav: NavItem[] = [
@@ -41,6 +44,7 @@ export const clinicNav: NavItem[] = [
   { to: '/app/packages', labelKey: 'nav.packages', icon: Package, feature: 'packages' },
   { to: '/app/billing', labelKey: 'nav.billing', icon: Receipt },
   { to: '/app/reports', labelKey: 'nav.reports', icon: ChartColumn },
+  { to: '/app/audit-log', labelKey: 'nav.auditLog', icon: ShieldCheck, roles: ['owner', 'admin'] },
   { to: '/app/settings', labelKey: 'nav.settings', icon: Settings },
 ]
 

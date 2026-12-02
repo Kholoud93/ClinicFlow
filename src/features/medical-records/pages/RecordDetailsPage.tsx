@@ -8,14 +8,19 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, usePrescriptions, useRecord } from '../../../hooks/use-clinic.ts'
+import { toast } from 'sonner'
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
+import { useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, usePrescriptions, useRecord, useSignRecord } from '../../../hooks/use-clinic.ts'
+import { getApiErrorMessage } from '../../../lib/api.ts'
 import { mentalStatusFields, psychiatricRecordTypes } from '../../../types/record.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate } from '../../../utils/formatDate.ts'
+import { formatDate, formatTimestamp } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { PrescriptionForm } from '../../prescriptions/components/PrescriptionForm.tsx'
 import { RecordForm } from '../components/RecordForm.tsx'
+import { RecordAddenda } from '../components/RecordAddenda.tsx'
+import { RecordStatusBadge } from '../components/RecordStatusBadge.tsx'
 import { RiskBadge } from '../components/RiskBadge.tsx'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -43,6 +48,8 @@ export function RecordDetailsPage() {
   const prescriptions = usePrescriptions(current?.patientId)
   const [editing, setEditing] = useState(false)
   const [prescribing, setPrescribing] = useState(false)
+  const [signing, setSigning] = useState(false)
+  const sign = useSignRecord()
   const packages = usePackages()
   const enrollments = usePatientPackages(current?.patientId)
   const psychiatric = current ? psychiatricRecordTypes.includes(current.type) : false
@@ -61,6 +68,7 @@ export function RecordDetailsPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge>{t(`records.types.${current.type}`)}</Badge>
+                <RecordStatusBadge status={current.status} />
                 {psychiatric || therapy ? <RiskBadge risk={current.risk} /> : null}
               </div>
               <h1 className="mt-2 flex flex-wrap items-baseline gap-x-3 text-2xl font-semibold">
@@ -70,10 +78,18 @@ export function RecordDetailsPage() {
               <p className="mt-1 text-sm text-slate-500">
                 {findName(patients.data, current.patientId)} · {formatDate(current.date, i18n.language)} · {findName(doctors.data, current.doctorId)}
               </p>
+              {current.signedAt ? (
+                <p className="mt-1 text-xs text-slate-500">{t('records.signedOn', { date: formatTimestamp(current.signedAt, i18n.language) })}</p>
+              ) : null}
             </div>
             <div className="flex gap-2">
               {canPrescribe && psychiatric ? <Button variant="secondary" onClick={() => setPrescribing(true)}>{t('prescriptions.add')}</Button> : null}
-              <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+              {current.permissions.canEdit ? (
+                <Button variant="secondary" onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+              ) : null}
+              {current.permissions.canSign ? (
+                <Button onClick={() => setSigning(true)}>{t('records.sign')}</Button>
+              ) : null}
             </div>
           </div>
 
@@ -154,6 +170,19 @@ export function RecordDetailsPage() {
           <Section title={therapy ? t('records.sessionNotes') : t('records.clinicalNotes')}><Text value={contentText(t, current.notesKey, current.notes)} /></Section>
           <Section title={t('records.plan')}><Text value={current.treatment} /></Section>
 
+          {therapy && current.privateNotes !== null && current.privateNotes ? (
+            <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5 dark:border-amber-900 dark:bg-amber-950/30">
+              <h2 className="text-base font-semibold">{t('records.privateNotes')}</h2>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{t('records.privateNotesHint')}</p>
+              <div className="mt-3 text-sm text-slate-700 dark:text-slate-200"><Text value={current.privateNotes} /></div>
+            </section>
+          ) : null}
+          {therapy && current.privateNotes === null && current.hasPrivateNotes ? (
+            <p className="text-xs text-slate-500">{t('records.privateNotesHidden')}</p>
+          ) : null}
+
+          <RecordAddenda record={current} />
+
           {psychiatric ? (
             <Section title={t('prescriptions.title')}>
               {linked.length === 0 ? (
@@ -175,6 +204,26 @@ export function RecordDetailsPage() {
           <Modal wide open={editing} title={t('records.edit')} onClose={() => setEditing(false)}>
             {editing ? <RecordForm record={current} onDone={() => setEditing(false)} /> : null}
           </Modal>
+          <ConfirmDialog
+            open={signing}
+            title={t('records.signTitle')}
+            message={t('records.signMessage')}
+            confirmLabel={t('records.sign')}
+            cancelLabel={t('common.cancel')}
+            onCancel={() => setSigning(false)}
+            onConfirm={() =>
+              sign.mutate(current.id, {
+                onSuccess: () => {
+                  setSigning(false)
+                  toast.success(t('records.signed'))
+                },
+                onError: (error) => {
+                  setSigning(false)
+                  toast.error(getApiErrorMessage(error, t('common.errorMessage')))
+                },
+              })
+            }
+          />
           <Modal wide open={prescribing} title={t('prescriptions.add')} onClose={() => setPrescribing(false)}>
             {prescribing ? (
               <PrescriptionForm

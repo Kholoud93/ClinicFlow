@@ -13,7 +13,11 @@ export function DashboardLayout() {
   const [open, setOpen] = useState(false)
   const clinic = useCurrentClinic()
   const profile = clinicTypeProfile(clinic.data?.type)
-  const items = clinicNav.filter((item) => !item.feature || (clinic.data && profile.features.includes(item.feature)))
+  const items = clinicNav.filter(
+    (item) =>
+      (!item.feature || (clinic.data && profile.features.includes(item.feature)))
+      && (!item.roles || (clinic.data?.myRole && item.roles.includes(clinic.data.myRole))),
+  )
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">

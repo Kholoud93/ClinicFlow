@@ -9,6 +9,7 @@ import type { ReportRange } from '../types/dashboard.types.ts'
 import type { PatientFormValues } from '../types/patient.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
+import type { AuditFilters } from '../types/audit.types.ts'
 import { psychiatricRecordTypes, type MedicalRecordFormValues } from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
@@ -25,6 +26,7 @@ import {
   mapPackage,
   mapPatientPackage,
   mapPrescription,
+  mapAuditEntry,
   mapRecord,
   mapService,
   mapTreatmentPlan,
@@ -284,7 +286,6 @@ export const clinicApi = {
     const therapy = values.type === 'therapy-session'
     const payload = {
       patientId: values.patientId,
-      doctorId: values.doctorId,
       type: values.type,
       date: values.date,
       reason: values.reason,
@@ -297,12 +298,32 @@ export const clinicApi = {
       diagnosis: values.diagnosis,
       diagnosisCode: values.diagnosisCode,
       notes: values.notes,
+      ...(therapy ? { privateNotes: values.privateNotes } : {}),
       treatment: values.treatment,
     }
     const raw = id
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/medical-records/${id}`, payload))
       : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/medical-records', payload))
     return mapRecord(raw)
+  },
+
+  async signRecord(id: string) {
+    return mapRecord(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/medical-records/${id}/sign`)))
+  },
+
+  async addRecordAddendum(id: string, text: string) {
+    return mapRecord(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/medical-records/${id}/addenda`, { text })))
+  },
+
+  async auditLog(filters: AuditFilters) {
+    const { data } = await api.get<ApiEnvelope<Record<string, unknown>[]>>('/audit-logs', {
+      params: { ...filters, limit: 50 },
+    })
+    return {
+      items: (data.data ?? []).map((item) => mapAuditEntry(item)),
+      totalPages: data.meta?.totalPages ?? 1,
+      total: data.meta?.total ?? 0,
+    }
   },
 
   async treatmentPlans(patientId?: string) {

@@ -13,6 +13,11 @@ const userSchema = new mongoose.Schema(
       default: ACCOUNT_STATUS.ACTIVE,
     },
     isPlatformAdmin: { type: Boolean, default: false },
+    // Only a SHA-256 hash of the emailed reset token is stored.
+    passwordResetTokenHash: { type: String, default: null, select: false },
+    passwordResetExpiresAt: { type: Date, default: null, select: false },
+    // Tokens issued before this time are rejected (sign out everywhere).
+    passwordChangedAt: { type: Date, default: null },
   },
   { timestamps: true },
 )

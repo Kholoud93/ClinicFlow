@@ -1,0 +1,57 @@
+import mongoose from 'mongoose'
+
+export const AUDIT_ACTIONS = [
+  'patient.view',
+  'patient.create',
+  'patient.update',
+  'record.list',
+  'record.view',
+  'record.create',
+  'record.update',
+  'record.sign',
+  'record.addendum',
+  'plan.list',
+  'plan.view',
+  'plan.create',
+  'plan.update',
+  'prescription.list',
+  'prescription.view',
+  'prescription.create',
+  'prescription.cancel',
+]
+
+const auditLogSchema = new mongoose.Schema(
+  {
+    clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    userName: { type: String, default: '' },
+    role: { type: String, default: '' },
+    action: { type: String, enum: AUDIT_ACTIONS, required: true },
+    entityId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    patientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', default: null },
+    ip: { type: String, default: '' },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } },
+)
+
+auditLogSchema.index({ clinicId: 1, createdAt: -1 })
+auditLogSchema.index({ clinicId: 1, patientId: 1, createdAt: -1 })
+auditLogSchema.index({ clinicId: 1, userId: 1, createdAt: -1 })
+
+auditLogSchema.methods.toSafeObject = function toSafeObject() {
+  return {
+    id: this._id.toString(),
+    clinicId: this.clinicId.toString(),
+    userId: this.userId.toString(),
+    userName: this.userName,
+    role: this.role,
+    action: this.action,
+    entityId: this.entityId ? this.entityId.toString() : null,
+    patientId: this.patientId ? this.patientId.toString() : null,
+    ip: this.ip,
+    createdAt: this.createdAt,
+  }
+}
+
+// Entries are append-only: nothing in the API updates or deletes them.
+export const AuditLog = mongoose.model('AuditLog', auditLogSchema)

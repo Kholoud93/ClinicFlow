@@ -29,3 +29,13 @@ export async function selectClinic(req, res) {
 export async function logout(_req, res) {
   return sendSuccess(res, { message: 'Logged out. Discard the access token on the client.' })
 }
+
+export async function forgotPassword(req, res) {
+  await authService.requestPasswordReset(req.body)
+  return sendSuccess(res, { message: 'If that email has an account, a reset link is on its way.' })
+}
+
+export async function resetPassword(req, res) {
+  await authService.resetPassword(req.body)
+  return sendSuccess(res, { message: 'Password updated. Please sign in.' })
+}
