@@ -1,6 +1,5 @@
 import { addDays, getDay, parseISO } from 'date-fns'
 import { useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
@@ -16,21 +15,35 @@ import { BookingProgress } from '../components/BookingProgress.tsx'
 import { BookingSummary } from '../components/BookingSummary.tsx'
 import { ClinicHeader } from '../components/ClinicHeader.tsx'
 import { ClinicHero } from '../components/ClinicHero.tsx'
+import { DepartmentIcon } from '../components/DepartmentIcon.tsx'
+import { MentalHealthLanding } from '../components/MentalHealthLanding.tsx'
 import { DateSelector } from '../components/DateSelector.tsx'
 import { DoctorCard } from '../components/DoctorCard.tsx'
 import { PatientInformationForm } from '../components/PatientInformationForm.tsx'
 import { SpecialtyCard } from '../components/SpecialtyCard.tsx'
 import { TimeSlotSelector } from '../components/TimeSlotSelector.tsx'
 import { WorkingHoursList } from '../components/WorkingHoursList.tsx'
+import { BookingClinicTypeProvider, useBookingCopy } from '../hooks/use-booking-copy.ts'
 import { useBookingPortal, useBookingSlots, useSubmitBooking } from '../hooks/use-booking-portal.ts'
+import type { Department } from '../../../types/department.types.ts'
+import type { Specialty } from '../../../types/catalog.types.ts'
 import type { BookingPatientValues, BookingStep } from '../types/booking.types.ts'
 
 export function BookingPage() {
-  const { t } = useTranslation()
   const { clinicSlug = '' } = useParams()
   const query = useBookingPortal(clinicSlug)
+  return (
+    <BookingClinicTypeProvider value={query.data?.clinic.type ?? 'general'}>
+      <BookingFlow clinicSlug={clinicSlug} query={query} />
+    </BookingClinicTypeProvider>
+  )
+}
+
+function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnType<typeof useBookingPortal> }) {
+  const { t, bt, isMentalHealth } = useBookingCopy()
   const create = useSubmitBooking()
   const [step, setStep] = useState<BookingStep>('landing')
+  const [department, setDepartment] = useState<Department | ''>('')
   const [specialtyId, setSpecialtyId] = useState('')
   const [doctorId, setDoctorId] = useState('')
   const [date, setDate] = useState('')
@@ -71,8 +84,18 @@ export function BookingPage() {
     available: item.available,
   }))
 
+  const specialtyGroups = useMemo(() => {
+    const list = (data?.specialties ?? []).filter((item) => !department || item.department === department)
+    const groups = new Map<Department, Specialty[]>()
+    for (const item of list) {
+      groups.set(item.department, [...(groups.get(item.department) ?? []), item])
+    }
+    return [...groups.entries()]
+  }, [data?.specialties, department])
+
   function resetFlow() {
     setStep('landing')
+    setDepartment('')
     setSpecialtyId('')
     setDoctorId('')
     setDate('')
@@ -87,6 +110,21 @@ export function BookingPage() {
     setDate('')
     setTime('')
     setStep('doctor')
+  }
+
+  function startBooking() {
+    setDepartment('')
+    setStep('specialty')
+  }
+
+  function startDepartment(next: Department) {
+    const options = (data?.specialties ?? []).filter((item) => item.department === next)
+    setDepartment(next)
+    if (options.length === 1) {
+      startSpecialty(options[0].id)
+      return
+    }
+    setStep('specialty')
   }
 
   function startDoctor(nextDoctorId: string, nextSpecialtyId: string) {
@@ -116,7 +154,7 @@ export function BookingPage() {
           setPatient(values)
           setReference(result.reference || result.appointment.id)
           setStep('done')
-          toast.success(t('booking.saved'))
+          toast.success(bt('saved'))
         },
         onError: () => toast.error(t('booking.noSlots')),
       },
@@ -135,13 +173,24 @@ export function BookingPage() {
           ) : (
             <div className="space-y-6">
               <BookingProgress step={step} />
-              {step === 'landing' ? (
+              {step === 'landing' && isMentalHealth ? (
+                <MentalHealthLanding
+                  clinic={data.clinic}
+                  specialties={data.specialties}
+                  doctors={data.doctors}
+                  services={data.services}
+                  onBook={startBooking}
+                  onDepartment={startDepartment}
+                  onDoctor={startDoctor}
+                />
+              ) : null}
+              {step === 'landing' && !isMentalHealth ? (
                 <ClinicHero
                   clinic={data.clinic}
                   specialties={data.specialties}
                   doctors={data.doctors}
                   services={data.services}
-                  onBook={() => setStep('specialty')}
+                  onBook={startBooking}
                   onSpecialty={startSpecialty}
                   onDoctor={startDoctor}
                 />
@@ -150,23 +199,35 @@ export function BookingPage() {
               {step === 'specialty' ? (
                 <section className="space-y-4">
                   <div>
-                    <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('booking.selectSpecialty')}</h1>
-                    <p className="mt-1 text-sm text-slate-500">{data.clinic.name}</p>
+                    <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{bt('selectSpecialty')}</h1>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {department ? `${data.clinic.name} · ${t(`departments.${department}`)}` : data.clinic.name}
+                    </p>
                   </div>
-                  {data.specialties.length === 0 ? (
-                    <EmptyState title={t('booking.noSpecialties')} description={t('booking.suspendedDescription')} />
+                  {specialtyGroups.length === 0 ? (
+                    <EmptyState title={bt('noSpecialties')} description={t('booking.suspendedDescription')} />
                   ) : (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {data.specialties.map((item) => (
-                        <SpecialtyCard
-                          key={item.id}
-                          specialty={item}
-                          doctorCount={data.doctors.filter((doctorItem) => doctorItem.specialtyId === item.id).length}
-                          selected={specialtyId === item.id}
-                          onSelect={() => startSpecialty(item.id)}
-                        />
-                      ))}
-                    </div>
+                    specialtyGroups.map(([groupDepartment, items]) => (
+                      <div key={groupDepartment} className="space-y-3">
+                        {specialtyGroups.length > 1 ? (
+                          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            <DepartmentIcon department={groupDepartment} className="h-4 w-4 text-teal-700" />
+                            {t(`departments.${groupDepartment}`)}
+                          </h2>
+                        ) : null}
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {items.map((item) => (
+                            <SpecialtyCard
+                              key={item.id}
+                              specialty={item}
+                              doctorCount={data.doctors.filter((doctorItem) => doctorItem.specialtyId === item.id).length}
+                              selected={specialtyId === item.id}
+                              onSelect={() => startSpecialty(item.id)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ))
                   )}
                   <Button variant="secondary" onClick={() => setStep('landing')}>{t('common.back')}</Button>
                 </section>
@@ -175,13 +236,13 @@ export function BookingPage() {
               {step === 'doctor' ? (
                 <section className="space-y-4">
                   <div>
-                    <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('booking.selectDoctor')}</h1>
+                    <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{bt('selectDoctor')}</h1>
                     <p className="mt-1 text-sm text-slate-500">
                       {specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}
                     </p>
                   </div>
                   {doctors.length === 0 ? (
-                    <EmptyState title={t('booking.noDoctors')} description={t('booking.description')} />
+                    <EmptyState title={bt('noDoctors')} description={bt('description')} />
                   ) : (
                     <div className="grid gap-3">
                       {doctors.map((item) => (
@@ -197,7 +258,15 @@ export function BookingPage() {
                       ))}
                     </div>
                   )}
-                  <Button variant="secondary" onClick={() => setStep('specialty')}>{t('common.back')}</Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      const onlyOne = department && specialtyGroups.flatMap(([, items]) => items).length === 1
+                      setStep(onlyOne ? 'landing' : 'specialty')
+                    }}
+                  >
+                    {t('common.back')}
+                  </Button>
                 </section>
               ) : null}
 
@@ -224,7 +293,7 @@ export function BookingPage() {
                   </div>
                   <div className="space-y-4">
                     <div className={cn(cardClass, 'p-5')}>
-                      <h2 className="text-base font-semibold">{t('booking.doctorHours')}</h2>
+                      <h2 className="text-base font-semibold">{bt('doctorHours')}</h2>
                       <div className="mt-4">
                         <WorkingHoursList hours={doctor.workingHours} />
                       </div>
@@ -246,7 +315,7 @@ export function BookingPage() {
                 <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
                   <div className={cn(cardClass, 'p-5')}>
                     <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">
-                      {t('booking.patientDetails')}
+                      {bt('patientDetails')}
                     </h1>
                     <PatientInformationForm
                       pending={create.isPending}
