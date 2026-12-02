@@ -240,6 +240,13 @@ async function seed() {
       gender: 'female',
       status: 'active',
       notes: '',
+      address: '14 Road 233, Degla, Maadi, Cairo',
+      emergencyContact: { name: 'Hoda Hassan', relationship: 'Sister', phone: '+201155555555' },
+      referralSource: 'physician',
+      consents: [
+        { type: 'treatment', givenOn: '2026-11-20', recordedBy: receptionistUser._id, recordedByName: 'Salma Fathy' },
+        { type: 'privacy', givenOn: '2026-11-20', recordedBy: receptionistUser._id, recordedByName: 'Salma Fathy' },
+      ],
     },
     {
       clinicId: clinic._id,
@@ -319,6 +326,17 @@ async function seed() {
     validityDays: 120,
     active: true,
   })
+
+  // The newest risk assessment (the 27 Nov therapy session) sets the flag.
+  amina.riskFlag = {
+    level: 'low',
+    note: 'No plan or intent. Safety plan remains in place.',
+    source: 'note',
+    sourceDate: '2026-11-27',
+    updatedAt: new Date('2026-11-27T12:00:00.000Z'),
+    updatedByName: 'Mariam Adel',
+  }
+  await amina.save()
 
   const aminaPackage = await PatientPackage.create({
     clinicId: clinic._id,

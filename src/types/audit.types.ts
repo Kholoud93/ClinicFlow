@@ -2,6 +2,8 @@ export const auditActions = [
   'patient.view',
   'patient.create',
   'patient.update',
+  'patient.consent',
+  'patient.risk-flag',
   'record.list',
   'record.view',
   'record.create',

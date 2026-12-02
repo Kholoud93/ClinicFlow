@@ -6,7 +6,7 @@ import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.ty
 import type { ClinicProfileValues } from '../types/clinic.types.ts'
 import type { DoctorFormValues, WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
-import type { PatientFormValues } from '../types/patient.types.ts'
+import type { ConsentType, PatientFormValues, RiskFlagLevel } from '../types/patient.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
@@ -126,11 +126,29 @@ export const clinicApi = {
       gender: values.gender,
       status: values.status,
       notes: values.notes,
+      address: values.address,
+      nationalId: values.nationalId,
+      emergencyContact: values.emergencyContact,
+      referralSource: values.referralSource,
     }
     const raw = id
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/patients/${id}`, payload))
       : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/patients', payload))
     return mapPatient(raw)
+  },
+
+  async addConsent(patientId: string, type: ConsentType, givenOn: string) {
+    return mapPatient(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/patients/${patientId}/consents`, { type, givenOn })))
+  },
+
+  async withdrawConsent(patientId: string, consentId: string) {
+    return mapPatient(
+      unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/patients/${patientId}/consents/${consentId}/withdraw`)),
+    )
+  },
+
+  async setRiskFlag(patientId: string, level: RiskFlagLevel, note: string) {
+    return mapPatient(unwrapData(await api.put<ApiEnvelope<Record<string, unknown>>>(`/patients/${patientId}/risk-flag`, { level, note })))
   },
 
   async appointments() {

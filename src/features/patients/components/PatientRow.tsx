@@ -7,6 +7,7 @@ import type { Patient } from '../../../types/patient.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { formatPhone } from '../../../utils/formatPhone.ts'
 import { fullName } from '../../../utils/people.ts'
+import { RiskFlagBadge } from './RiskFlagBadge.tsx'
 
 type PatientRowProps = {
   patient: Patient
@@ -19,7 +20,12 @@ export function PatientRow({ patient, onEdit }: PatientRowProps) {
 
   return (
     <tr className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-      <Td className="font-medium text-slate-900 dark:text-slate-50">{name}</Td>
+      <Td className="font-medium text-slate-900 dark:text-slate-50">
+        <span className="flex flex-wrap items-center gap-2">
+          {name}
+          <RiskFlagBadge level={patient.riskFlag.level} compact />
+        </span>
+      </Td>
       <Td>{formatPhone(patient.phone)}</Td>
       <Td>{patient.email}</Td>
       <Td>{formatDate(patient.dateOfBirth, i18n.language)}</Td>
@@ -50,7 +56,10 @@ export function PatientCard({ patient, onEdit }: PatientRowProps) {
         <>
           <p>{formatPhone(patient.phone)}</p>
           <p>{formatDate(patient.dateOfBirth, i18n.language)}</p>
-          <StatusBadge status={patient.status} />
+          <span className="flex flex-wrap gap-2">
+            <StatusBadge status={patient.status} />
+            <RiskFlagBadge level={patient.riskFlag.level} compact />
+          </span>
         </>
       }
       action={

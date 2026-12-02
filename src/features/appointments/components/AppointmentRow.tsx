@@ -9,6 +9,7 @@ import type { Patient } from '../../../types/patient.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { formatDateTime } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
+import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
 import { AppointmentStatusBadge } from './AppointmentStatusBadge.tsx'
 
 type AppointmentRowProps = {
@@ -25,7 +26,12 @@ export function AppointmentRow({ appointment, patients, doctors, services, onEdi
 
   return (
     <tr className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-      <Td className="font-medium text-slate-900 dark:text-slate-50">{findName(patients, appointment.patientId)}</Td>
+      <Td className="font-medium text-slate-900 dark:text-slate-50">
+        <span className="flex flex-wrap items-center gap-2">
+          {findName(patients, appointment.patientId)}
+          <RiskFlagBadge level={patients.find((item) => item.id === appointment.patientId)?.riskFlag.level ?? 'none'} compact />
+        </span>
+      </Td>
       <Td>{findName(doctors, appointment.doctorId)}</Td>
       <Td>{service ? contentText(t, service.nameKey, service.name) : ''}</Td>
       <Td>{formatDateTime(appointment.date, appointment.time, i18n.language)}</Td>
