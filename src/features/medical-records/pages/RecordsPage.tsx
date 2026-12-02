@@ -9,11 +9,12 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useDoctors, usePatients, useRecords } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useMyClinicianProfile, usePatients, useRecords } from '../../../hooks/use-clinic.ts'
 import { contentText } from '../../../utils/content.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { RecordForm } from '../components/RecordForm.tsx'
+import { RecordStatusBadge } from '../components/RecordStatusBadge.tsx'
 import { RiskBadge } from '../components/RiskBadge.tsx'
 
 export function RecordsPage() {
@@ -21,6 +22,7 @@ export function RecordsPage() {
   const records = useRecords()
   const patients = usePatients()
   const doctors = useDoctors()
+  const me = useMyClinicianProfile()
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
   const filtered = (records.data ?? []).filter((record) => {
@@ -30,12 +32,12 @@ export function RecordsPage() {
 
   return (
     <QueryState isLoading={records.isLoading || patients.isLoading || doctors.isLoading} isError={records.isError} onRetry={() => void records.refetch()}>
-      <PageHeader title={t('records.title')} description={t('records.description')} actions={<Button onClick={() => setCreating(true)}>{t('records.add')}</Button>} />
+      <PageHeader title={t('records.title')} description={me.data ? t('records.descriptionClinician') : t('records.description')} actions={me.data ? <Button onClick={() => setCreating(true)}>{t('records.add')}</Button> : undefined} />
       <div className="mb-4 max-w-md"><SearchInput label={t('records.search')} value={search} onChange={setSearch} /></div>
       {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('records.empty')} /> : (
         <>
           <DataTable>
-            <THead><tr><Th>{t('common.patient')}</Th><Th>{t('common.date')}</Th><Th>{t('records.noteType')}</Th><Th>{t('records.diagnosis')}</Th><Th>{t('records.risk')}</Th><Th>{t('records.clinician')}</Th><Th>{t('common.actions')}</Th></tr></THead>
+            <THead><tr><Th>{t('common.patient')}</Th><Th>{t('common.date')}</Th><Th>{t('records.noteType')}</Th><Th>{t('records.diagnosis')}</Th><Th>{t('records.risk')}</Th><Th>{t('records.clinician')}</Th><Th>{t('common.status')}</Th><Th>{t('common.actions')}</Th></tr></THead>
             <tbody>
               {filtered.map((record) => (
                 <tr key={record.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
@@ -45,6 +47,7 @@ export function RecordsPage() {
                   <Td>{contentText(t, record.diagnosisKey, record.diagnosis)}{record.diagnosisCode ? <span className="ms-1 text-xs text-slate-500">({record.diagnosisCode})</span> : null}</Td>
                   <Td>{record.type === 'general' ? '—' : <RiskBadge risk={record.risk} />}</Td>
                   <Td>{findName(doctors.data, record.doctorId)}</Td>
+                  <Td><RecordStatusBadge status={record.status} /></Td>
                   <Td><Link className="text-sm font-medium text-teal-700" to={`/app/records/${record.id}`}>{t('common.view')}</Link></Td>
                 </tr>
               ))}

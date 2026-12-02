@@ -1,6 +1,9 @@
+import crypto from 'node:crypto'
+import { env } from '../../config/env.js'
 import { ACCOUNT_STATUS, CLINIC_ROLE, MEMBERSHIP_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { comparePassword, hashPassword } from '../../utils/password.js'
+import { sendMail } from '../../utils/mailer.js'
 import { signAccessToken } from '../../utils/tokens.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { Membership } from '../memberships/membership.model.js'
@@ -139,4 +142,51 @@ export async function createClinicWithOwner(user, input) {
     clinic: clinic.toSafeObject(),
     membership: membership.toSafeObject(),
   }
+}
+
+function hashResetToken(token) {
+  return crypto.createHash('sha256').update(token).digest('hex')
+}
+
+// Always succeeds, so the response does not reveal whether an email has an
+// account. Only the newest link works, and only for a limited time.
+export async function requestPasswordReset({ email }) {
+  const user = await User.findOne({ email: email.toLowerCase() })
+  if (!user || user.accountStatus !== ACCOUNT_STATUS.ACTIVE) {
+    return
+  }
+  const token = crypto.randomBytes(32).toString('hex')
+  user.passwordResetTokenHash = hashResetToken(token)
+  user.passwordResetExpiresAt = new Date(Date.now() + env.passwordResetMinutes * 60 * 1000)
+  await user.save()
+
+  const link = `${env.appUrl}/reset-password?token=${token}`
+  await sendMail({
+    to: user.email,
+    subject: 'Reset your ClinicFlow password',
+    text: [
+      `Hello ${user.fullName},`,
+      '',
+      'We received a request to reset your ClinicFlow password. Open this link to choose a new one:',
+      link,
+      '',
+      `The link works once and expires in ${env.passwordResetMinutes} minutes.`,
+      'If you did not ask for this, you can ignore this email; your password stays the same.',
+    ].join('\n'),
+  })
+}
+
+export async function resetPassword({ token, password }) {
+  const user = await User.findOne({
+    passwordResetTokenHash: hashResetToken(token),
+    passwordResetExpiresAt: { $gt: new Date() },
+  }).select('+passwordResetTokenHash +passwordResetExpiresAt')
+  if (!user || user.accountStatus !== ACCOUNT_STATUS.ACTIVE) {
+    throw new ApiError(400, 'This reset link is invalid or has expired')
+  }
+  user.passwordHash = await hashPassword(password)
+  user.passwordResetTokenHash = null
+  user.passwordResetExpiresAt = null
+  user.passwordChangedAt = new Date()
+  await user.save()
 }

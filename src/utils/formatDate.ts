@@ -48,6 +48,15 @@ export function formatDateTime(date: string, time: string, language = 'en'): str
   return `${formatDate(date, language)}, ${formatTime(time, language)}`
 }
 
+// Formats a full ISO timestamp (e.g. createdAt) in the viewer's time zone.
+export function formatTimestamp(value: string, language = 'en'): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
+  return format(date, 'd MMM yyyy, p', { locale: dateLocale(language) })
+}
+
 export function formatMoney(amount: number, language = 'en'): string {
   return new Intl.NumberFormat(language.startsWith('ar') ? 'ar-EG' : 'en-EG', {
     style: 'currency',

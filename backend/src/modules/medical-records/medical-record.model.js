@@ -9,6 +9,11 @@ export const RECORD_TYPE = {
 
 export const PSYCHIATRIC_RECORD_TYPES = [RECORD_TYPE.PSYCHIATRIC_ASSESSMENT, RECORD_TYPE.PSYCHIATRIC_FOLLOW_UP]
 
+export const RECORD_STATUS = {
+  DRAFT: 'draft',
+  SIGNED: 'signed',
+}
+
 export const RISK_LEVELS = ['none', 'low', 'moderate', 'high']
 
 export const MENTAL_STATUS_FIELDS = [
@@ -50,6 +55,18 @@ const riskSchema = new mongoose.Schema(
   { _id: false },
 )
 
+// A correction or later note on a signed record. Signed records are never
+// edited, so the original stays exactly as it was signed.
+const addendumSchema = new mongoose.Schema(
+  {
+    text: { type: String, required: true, trim: true },
+    authorUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    authorName: { type: String, default: '' },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { _id: true },
+)
+
 const medicalRecordSchema = new mongoose.Schema(
   {
     clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
@@ -67,7 +84,14 @@ const medicalRecordSchema = new mongoose.Schema(
     diagnosis: { type: String, required: true, trim: true },
     diagnosisCode: { type: String, default: '', trim: true },
     notes: { type: String, default: '' },
+    // Psychotherapy process notes: only the author can ever read them.
+    privateNotes: { type: String, default: '' },
     treatment: { type: String, default: '' },
+    authorUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    status: { type: String, enum: Object.values(RECORD_STATUS), default: RECORD_STATUS.DRAFT },
+    signedAt: { type: Date, default: null },
+    signedByUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    addenda: { type: [addendumSchema], default: [] },
     bloodPressure: { type: String, default: '' },
     heartRate: { type: Number, default: null },
     temperature: { type: Number, default: null },
@@ -77,7 +101,8 @@ const medicalRecordSchema = new mongoose.Schema(
 
 medicalRecordSchema.index({ clinicId: 1, patientId: 1, date: -1 })
 
-medicalRecordSchema.methods.toSafeObject = function toSafeObject() {
+// `options.includePrivate` is set only when the viewer wrote the record.
+medicalRecordSchema.methods.toSafeObject = function toSafeObject(options = {}) {
   return {
     id: this._id.toString(),
     clinicId: this.clinicId.toString(),
@@ -105,7 +130,20 @@ medicalRecordSchema.methods.toSafeObject = function toSafeObject() {
     diagnosis: this.diagnosis,
     diagnosisCode: this.diagnosisCode,
     notes: this.notes,
+    privateNotes: options.includePrivate ? this.privateNotes : undefined,
+    hasPrivateNotes: Boolean(this.privateNotes),
     treatment: this.treatment,
+    authorUserId: this.authorUserId ? this.authorUserId.toString() : null,
+    status: this.status || RECORD_STATUS.DRAFT,
+    signedAt: this.signedAt,
+    signedByUserId: this.signedByUserId ? this.signedByUserId.toString() : null,
+    addenda: (this.addenda || []).map((item) => ({
+      id: item._id.toString(),
+      text: item.text,
+      authorUserId: item.authorUserId.toString(),
+      authorName: item.authorName,
+      createdAt: item.createdAt,
+    })),
     bloodPressure: this.bloodPressure,
     heartRate: this.heartRate,
     temperature: this.temperature,

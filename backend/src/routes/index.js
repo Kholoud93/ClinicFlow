@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { appointmentRouter } from '../modules/appointments/appointment.routes.js'
+import { auditLogRouter } from '../modules/audit-logs/audit-log.routes.js'
 import { authRouter } from '../modules/auth/auth.routes.js'
 import { clinicRouter } from '../modules/clinics/clinic.routes.js'
 import { doctorRouter } from '../modules/doctors/doctor.routes.js'
@@ -34,5 +35,6 @@ apiRouter.use('/treatment-plans', treatmentPlanRouter)
 apiRouter.use('/packages', packageRouter)
 apiRouter.use('/invoices', invoiceRouter)
 apiRouter.use('/payments', paymentRouter)
+apiRouter.use('/audit-logs', auditLogRouter)
 apiRouter.use('/platform', platformRouter)
 apiRouter.use('/public', publicBookingRouter)

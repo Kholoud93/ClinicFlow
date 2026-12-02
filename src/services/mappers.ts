@@ -1,3 +1,4 @@
+import type { AuditAction, AuditEntry } from '../types/audit.types.ts'
 import type { Appointment, AppointmentFormValues } from '../types/appointment.types.ts'
 import type { Invoice, InvoiceStatus, Payment } from '../types/billing.types.ts'
 import type { ClinicService, Specialty } from '../types/catalog.types.ts'
@@ -53,6 +54,7 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
     description: String(raw.description ?? ''),
     timezone: String(raw.timezone ?? 'Africa/Cairo'),
     workingHours: (raw.workingHours as Clinic['workingHours']) ?? [],
+    ...(typeof raw.myRole === 'string' ? { myRole: raw.myRole } : {}),
   }
 }
 
@@ -141,6 +143,7 @@ export function mapRecord(raw: Record<string, unknown>): MedicalRecord {
   const mentalStatus = (raw.mentalStatus ?? {}) as Partial<MentalStatus>
   const risk = (raw.risk ?? {}) as Partial<RiskAssessment>
   const session = (raw.session ?? {}) as Partial<TherapySession>
+  const permissions = (raw.permissions ?? {}) as Record<string, unknown>
   const type = recordTypes.includes(raw.type as RecordType) ? (raw.type as RecordType) : 'general'
   return {
     id: String(raw.id),
@@ -162,7 +165,40 @@ export function mapRecord(raw: Record<string, unknown>): MedicalRecord {
     diagnosisCode: String(raw.diagnosisCode ?? ''),
     notesKey: '',
     notes: String(raw.notes ?? ''),
+    privateNotes: typeof raw.privateNotes === 'string' ? raw.privateNotes : null,
+    hasPrivateNotes: Boolean(raw.hasPrivateNotes),
     treatment: String(raw.treatment ?? ''),
+    authorUserId: raw.authorUserId ? String(raw.authorUserId) : null,
+    status: raw.status === 'signed' ? 'signed' : 'draft',
+    signedAt: raw.signedAt ? String(raw.signedAt) : null,
+    addenda: Array.isArray(raw.addenda)
+      ? (raw.addenda as Record<string, unknown>[]).map((item) => ({
+          id: String(item.id),
+          text: String(item.text ?? ''),
+          authorUserId: String(item.authorUserId ?? ''),
+          authorName: String(item.authorName ?? ''),
+          createdAt: String(item.createdAt ?? ''),
+        }))
+      : [],
+    permissions: {
+      canEdit: Boolean(permissions.canEdit),
+      canSign: Boolean(permissions.canSign),
+      canAddAddendum: Boolean(permissions.canAddAddendum),
+    },
+  }
+}
+
+export function mapAuditEntry(raw: Record<string, unknown>): AuditEntry {
+  return {
+    id: String(raw.id),
+    userId: String(raw.userId ?? ''),
+    userName: String(raw.userName ?? ''),
+    role: String(raw.role ?? ''),
+    action: String(raw.action ?? '') as AuditAction,
+    entityId: raw.entityId ? String(raw.entityId) : null,
+    patientId: raw.patientId ? String(raw.patientId) : null,
+    patientName: String(raw.patientName ?? ''),
+    createdAt: String(raw.createdAt ?? ''),
   }
 }
 

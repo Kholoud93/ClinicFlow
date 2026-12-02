@@ -1,0 +1,41 @@
+export const auditActions = [
+  'patient.view',
+  'patient.create',
+  'patient.update',
+  'record.list',
+  'record.view',
+  'record.create',
+  'record.update',
+  'record.sign',
+  'record.addendum',
+  'plan.list',
+  'plan.view',
+  'plan.create',
+  'plan.update',
+  'prescription.list',
+  'prescription.view',
+  'prescription.create',
+  'prescription.cancel',
+] as const
+
+export type AuditAction = (typeof auditActions)[number]
+
+export type AuditEntry = {
+  id: string
+  userId: string
+  userName: string
+  role: string
+  action: AuditAction
+  entityId: string | null
+  patientId: string | null
+  patientName: string
+  createdAt: string
+}
+
+export type AuditFilters = {
+  page: number
+  patientId?: string
+  action?: AuditAction
+  from?: string
+  to?: string
+}

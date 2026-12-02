@@ -24,3 +24,14 @@ export const selectClinicSchema = z.object({
     clinicId: z.string().min(1),
   }),
 })
+
+export const forgotPasswordSchema = z.object({
+  body: z.object({ email }),
+})
+
+export const resetPasswordSchema = z.object({
+  body: z.object({
+    token: z.string().regex(/^[a-f\d]{64}$/i),
+    password,
+  }),
+})

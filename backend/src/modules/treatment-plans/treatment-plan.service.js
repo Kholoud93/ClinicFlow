@@ -1,6 +1,7 @@
 import { DEPARTMENT } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { assertCanReadPatient, scopeFilter } from '../clinical-access/clinical-access.js'
 import { findClinicianForUser } from '../doctors/doctor.service.js'
 import { Patient } from '../patients/patient.model.js'
 import { PLAN_STATUS, TreatmentPlan } from './treatment-plan.model.js'
@@ -41,11 +42,14 @@ export async function createPlan(clinicId, user, input) {
   return plan.toSafeObject()
 }
 
-export async function listPlans(clinicId, query) {
+export async function listPlans(clinicId, scope, query) {
   const { page, limit, skip } = parsePagination(query)
   const filter = { clinicId }
   if (query.patientId) filter.patientId = query.patientId
   if (query.status) filter.status = query.status
+  if (!scopeFilter(scope, filter)) {
+    return { items: [], meta: buildMeta({ page, limit, total: 0 }) }
+  }
   const [items, total] = await Promise.all([
     TreatmentPlan.find(filter).sort({ reviewDate: 1, startDate: -1 }).skip(skip).limit(limit),
     TreatmentPlan.countDocuments(filter),
@@ -56,16 +60,21 @@ export async function listPlans(clinicId, query) {
   }
 }
 
-export async function getPlan(clinicId, planId) {
+export async function getPlan(clinicId, scope, planId) {
   const plan = await TreatmentPlan.findOne({ _id: planId, clinicId })
   if (!plan) throw new ApiError(404, 'Treatment plan not found')
+  assertCanReadPatient(scope, plan.patientId, 'Treatment plan not found')
   return plan.toSafeObject()
 }
 
 export async function updatePlan(clinicId, user, planId, input) {
-  await requireTherapist(clinicId, user)
+  const doctor = await requireTherapist(clinicId, user)
   const plan = await TreatmentPlan.findOne({ _id: planId, clinicId })
   if (!plan) throw new ApiError(404, 'Treatment plan not found')
+  if (plan.doctorId.toString() !== doctor._id.toString()) {
+    throw new ApiError(403, 'Only the therapist who wrote this plan can change it')
+  }
+  delete input.doctorId
   if (input.patientId) await assertPatient(clinicId, input.patientId)
   Object.assign(plan, input)
   await plan.save()

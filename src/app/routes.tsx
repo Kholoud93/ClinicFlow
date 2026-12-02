@@ -5,6 +5,7 @@ import { useAuth } from '../features/auth/use-auth.ts'
 import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage.tsx'
 import { LoginPage } from '../features/auth/pages/LoginPage.tsx'
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage.tsx'
+import { AuditLogPage } from '../features/audit-log/pages/AuditLogPage.tsx'
 import { BookingPage } from '../features/booking/pages/BookingPage.tsx'
 import { AppointmentDetailsPage } from '../features/appointments/pages/AppointmentDetailsPage.tsx'
 import { AppointmentsPage } from '../features/appointments/pages/AppointmentsPage.tsx'
@@ -108,6 +109,7 @@ export function AppRoutes() {
           <Route path="billing" element={<BillingPage />} />
           <Route path="billing/:invoiceId" element={<InvoiceDetailsPage />} />
           <Route path="reports" element={<ReportsPage />} />
+          <Route path="audit-log" element={<AuditLogPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
       </Route>

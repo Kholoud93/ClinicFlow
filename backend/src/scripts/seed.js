@@ -281,6 +281,10 @@ async function seed() {
     diagnosisCode: 'F32.1',
     notes: 'Referred to the therapy department for CBT.',
     treatment: 'Start sertraline. Review in 4 weeks.',
+    authorUserId: psychiatristUser._id,
+    status: 'signed',
+    signedAt: new Date('2026-11-20T13:30:00.000Z'),
+    signedByUserId: psychiatristUser._id,
   })
 
   await Prescription.create({
@@ -346,6 +350,8 @@ async function seed() {
     diagnosisCode: 'F32.1',
     notes: 'Session 1 of weekly CBT.',
     treatment: 'Continue weekly CBT and review the plan after eight sessions.',
+    privateNotes: 'Felt rushed at the end; leave more time for homework review next week.',
+    authorUserId: therapistUser._id,
   })
 
   await TreatmentPlan.create({

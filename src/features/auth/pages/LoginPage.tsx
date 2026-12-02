@@ -14,6 +14,10 @@ import { fieldError } from '../../../utils/forms.ts'
 import { useAuth } from '../use-auth.ts'
 import { demoAccounts } from '../demo-accounts.ts'
 
+// Seed accounts are listed only in development, or when a demo deployment
+// opts in with VITE_SHOW_DEMO_ACCOUNTS=true.
+const showDemoAccounts = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true'
+
 const schema = z.object({
   email: z.string().trim().email('email'),
   password: z.string().min(8, 'password'),
@@ -68,7 +72,8 @@ export function LoginPage() {
           <Button type="submit" disabled={form.formState.isSubmitting}>{t('auth.loginTitle')}</Button>
         </div>
       </form>
-      <section className={cn(cardClass, 'mt-6 p-4')}>
+      {showDemoAccounts ? (
+        <section className={cn(cardClass, 'mt-6 p-4')}>
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">{t('auth.demoTitle')}</h2>
         <div className="mt-3 space-y-3">
           {demoAccounts.map((account) => (
@@ -85,6 +90,7 @@ export function LoginPage() {
           ))}
         </div>
       </section>
+      ) : null}
     </div>
   )
 }

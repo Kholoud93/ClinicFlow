@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import test from 'node:test'
 import mongoose from 'mongoose'
 import { createApp } from '../src/app.js'
@@ -10,6 +11,7 @@ import { Doctor } from '../src/modules/doctors/doctor.model.js'
 import { Membership } from '../src/modules/memberships/membership.model.js'
 import { Patient } from '../src/modules/patients/patient.model.js'
 import { Prescription } from '../src/modules/prescriptions/prescription.model.js'
+import { AuditLog } from '../src/modules/audit-logs/audit-log.model.js'
 import { MedicalRecord } from '../src/modules/medical-records/medical-record.model.js'
 import { Service } from '../src/modules/services/service.model.js'
 import { Specialty } from '../src/modules/specialties/specialty.model.js'
@@ -45,6 +47,7 @@ test.before(async () => {
     Appointment.deleteMany({}),
     MedicalRecord.deleteMany({}),
     Prescription.deleteMany({}),
+    AuditLog.deleteMany({}),
   ])
   server = app.listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
@@ -474,6 +477,7 @@ test('psychiatric notes and prescriptions are limited to psychiatrists', async (
     body: {
       name: 'Rx Clinic',
       slug: 'rx-clinic',
+      type: 'mental-health',
       phone: '+201000000011',
       email: 'rx@clinic.test',
       address: 'Street 9',
@@ -577,4 +581,193 @@ test('psychiatric notes and prescriptions are limited to psychiatrists', async (
   const ownerList = await request('/prescriptions', owner)
   assert.equal(ownerList.status, 200)
   assert.equal(ownerList.json.data.length, 1)
+})
+
+test('clinical notes: authorship, care team access, signing, private notes and audit', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Privacy Owner', email: 'privacy-owner@example.com', phone: '+201000000020', password: 'password123' },
+  })
+  const ownerToken = register.json.data.token
+  const clinic = await request('/clinics', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      name: 'Privacy Clinic',
+      slug: 'privacy-clinic',
+      type: 'mental-health',
+      phone: '+201000000021',
+      email: 'privacy@clinic.test',
+      address: 'Street 10',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })
+  const clinicId = clinic.json.data.clinic.id
+  const owner = { token: ownerToken, clinicId }
+  const therapyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'CBT', department: 'therapy' } })).json.data.id
+
+  async function addTherapist(fullName, email) {
+    await request('/staff', {
+      method: 'POST',
+      ...owner,
+      body: { fullName, email, phone: '+201000000098', role: 'therapist', status: 'active', password: 'password123' },
+    })
+    const [firstName, lastName] = fullName.split(' ')
+    await request('/doctors', {
+      method: 'POST',
+      ...owner,
+      body: { firstName, lastName, specialtyId: therapyId, email, phone: '+201000000098', serviceIds: [] },
+    })
+    const login = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
+    const session = { token: login.json.data.token, clinicId }
+    const me = await request('/doctors/me', session)
+    return { ...session, doctorId: me.json.data.id }
+  }
+  const mariam = await addTherapist('Mariam Adel', 'mariam@privacy.test')
+  const omar = await addTherapist('Omar Hany', 'omar@privacy.test')
+  await request('/staff', {
+    method: 'POST',
+    ...owner,
+    body: { fullName: 'Front Desk', email: 'desk@privacy.test', phone: '+201000000097', role: 'receptionist', status: 'active', password: 'password123' },
+  })
+  const desk = {
+    token: (await request('/auth/login', { method: 'POST', body: { email: 'desk@privacy.test', password: 'password123' } })).json.data.token,
+    clinicId,
+  }
+
+  const patientId = (await request('/patients', {
+    method: 'POST',
+    ...owner,
+    body: { firstName: 'Salma', lastName: 'Nabil', phone: '+201333333333', dateOfBirth: '1995-04-11', gender: 'female' },
+  })).json.data.id
+
+  const noteBody = {
+    patientId,
+    type: 'therapy-session',
+    date: '2026-12-01',
+    reason: 'Work stress',
+    diagnosis: 'Adjustment disorder',
+    notes: 'Explored triggers at work.',
+    privateNotes: 'Countertransference: reminds me of a past client.',
+  }
+
+  // Owners without a clinician profile do not write notes; nobody writes as someone else.
+  assert.equal((await request('/medical-records', { method: 'POST', ...owner, body: noteBody })).status, 403)
+  assert.equal((await request('/medical-records', { method: 'POST', ...omar, body: { ...noteBody, doctorId: mariam.doctorId } })).status, 403)
+
+  const created = await request('/medical-records', { method: 'POST', ...mariam, body: noteBody })
+  assert.equal(created.status, 201)
+  const note = created.json.data
+  assert.equal(note.doctorId, mariam.doctorId)
+  assert.equal(note.status, 'draft')
+  assert.equal(note.privateNotes, noteBody.privateNotes)
+  assert.equal(note.permissions.canEdit, true)
+
+  // Another therapist outside the care team cannot see the note at all.
+  assert.equal((await request(`/medical-records/${note.id}`, omar)).status, 404)
+  assert.equal((await request(`/medical-records?patientId=${patientId}`, omar)).json.data.length, 0)
+  assert.equal((await request('/medical-records', omar)).json.data.length, 0)
+  // Reception has no access to clinical notes.
+  assert.equal((await request(`/medical-records/${note.id}`, desk)).status, 403)
+
+  // The owner can read it for oversight, but never the private notes, and cannot edit it.
+  const ownerView = await request(`/medical-records/${note.id}`, owner)
+  assert.equal(ownerView.status, 200)
+  assert.equal(ownerView.json.data.privateNotes, undefined)
+  assert.equal(ownerView.json.data.hasPrivateNotes, true)
+  assert.equal(ownerView.json.data.permissions.canEdit, false)
+  assert.equal((await request(`/medical-records/${note.id}`, { method: 'PATCH', ...owner, body: { notes: 'Changed' } })).status, 403)
+
+  // Once Omar has an appointment with the patient he joins the care team (still no private notes).
+  await Appointment.create({
+    clinicId,
+    patientId,
+    doctorId: omar.doctorId,
+    specialtyId: therapyId,
+    serviceId: new mongoose.Types.ObjectId(),
+    department: 'therapy',
+    date: '2026-12-05',
+    startTime: '10:00',
+    endTime: '10:50',
+    startAt: new Date('2026-12-05T08:00:00.000Z'),
+    endAt: new Date('2026-12-05T08:50:00.000Z'),
+    status: 'confirmed',
+    source: 'reception',
+    bookingReference: 'PRIV-0001',
+  })
+  const omarScoped = await request(`/medical-records/${note.id}`, omar)
+  assert.equal(omarScoped.status, 200)
+  assert.equal(omarScoped.json.data.privateNotes, undefined)
+  assert.equal(omarScoped.json.data.permissions.canEdit, false)
+  assert.equal((await request(`/medical-records/${note.id}`, { method: 'PATCH', ...omar, body: { notes: 'x' } })).status, 403)
+
+  // The author edits the draft, then signs it; after that it is locked.
+  const edited = await request(`/medical-records/${note.id}`, { method: 'PATCH', ...mariam, body: { notes: 'Explored triggers; set a sleep goal.' } })
+  assert.equal(edited.status, 200)
+  assert.equal((await request(`/medical-records/${note.id}/sign`, { method: 'POST', ...omar })).status, 403)
+  const signed = await request(`/medical-records/${note.id}/sign`, { method: 'POST', ...mariam })
+  assert.equal(signed.status, 200)
+  assert.equal(signed.json.data.status, 'signed')
+  assert.ok(signed.json.data.signedAt)
+  assert.equal((await request(`/medical-records/${note.id}`, { method: 'PATCH', ...mariam, body: { notes: 'Late change' } })).status, 409)
+  assert.equal((await request(`/medical-records/${note.id}/sign`, { method: 'POST', ...mariam })).status, 409)
+
+  const addendum = await request(`/medical-records/${note.id}/addenda`, { method: 'POST', ...mariam, body: { text: 'Patient called to report better sleep.' } })
+  assert.equal(addendum.status, 201)
+  assert.equal(addendum.json.data.addenda.length, 1)
+  assert.equal(addendum.json.data.addenda[0].authorName, 'Mariam Adel')
+  assert.equal(addendum.json.data.notes, 'Explored triggers; set a sleep goal.')
+
+  // Every access is in the audit log, which only owners and admins can read.
+  assert.equal((await request('/audit-logs', mariam)).status, 403)
+  const log = await request(`/audit-logs?patientId=${patientId}`, owner)
+  assert.equal(log.status, 200)
+  const actions = log.json.data.map((entry) => entry.action)
+  for (const action of ['patient.create', 'record.create', 'record.view', 'record.update', 'record.sign', 'record.addendum']) {
+    assert.ok(actions.includes(action), `audit log is missing ${action}`)
+  }
+  const ownerRead = log.json.data.find((entry) => entry.action === 'record.view' && entry.userName === 'Privacy Owner')
+  assert.ok(ownerRead)
+  assert.equal(ownerRead.patientName, 'Salma Nabil')
+})
+
+test('password reset by emailed link signs out old sessions', async () => {
+  await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Reset User', email: 'reset-user@example.com', phone: '+201000000030', password: 'password123' },
+  })
+  const oldLogin = await request('/auth/login', { method: 'POST', body: { email: 'reset-user@example.com', password: 'password123' } })
+  const oldToken = oldLogin.json.data.token
+
+  // The response is the same whether or not the email has an account.
+  const unknown = await request('/auth/forgot-password', { method: 'POST', body: { email: 'nobody@example.com' } })
+  const known = await request('/auth/forgot-password', { method: 'POST', body: { email: 'reset-user@example.com' } })
+  assert.equal(unknown.status, 200)
+  assert.equal(known.status, 200)
+  assert.equal(unknown.json.message, known.json.message)
+
+  const stored = await User.findOne({ email: 'reset-user@example.com' }).select('+passwordResetTokenHash +passwordResetExpiresAt')
+  assert.match(stored.passwordResetTokenHash, /^[a-f\d]{64}$/)
+  assert.ok(stored.passwordResetExpiresAt > new Date())
+
+  // Replace the emailed token with one the test knows; only its hash is stored.
+  const token = crypto.randomBytes(32).toString('hex')
+  stored.passwordResetTokenHash = crypto.createHash('sha256').update(token).digest('hex')
+  await stored.save()
+
+  const bad = await request('/auth/reset-password', { method: 'POST', body: { token: 'a'.repeat(64), password: 'newpassword1' } })
+  assert.equal(bad.status, 400)
+
+  await new Promise((resolve) => setTimeout(resolve, 1100))
+  const reset = await request('/auth/reset-password', { method: 'POST', body: { token, password: 'newpassword1' } })
+  assert.equal(reset.status, 200)
+  // The link works only once.
+  assert.equal((await request('/auth/reset-password', { method: 'POST', body: { token, password: 'another-pass1' } })).status, 400)
+
+  assert.equal((await request('/auth/me', { token: oldToken })).status, 401)
+  assert.equal((await request('/auth/login', { method: 'POST', body: { email: 'reset-user@example.com', password: 'password123' } })).status, 401)
+  const fresh = await request('/auth/login', { method: 'POST', body: { email: 'reset-user@example.com', password: 'newpassword1' } })
+  assert.equal(fresh.status, 200)
+  assert.equal((await request('/auth/me', { token: fresh.json.data.token })).status, 200)
 })

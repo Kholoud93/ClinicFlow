@@ -155,3 +155,22 @@ The Vite app talks to `/api/v1` (proxied to the backend in development).
 - Online payment gateways are not integrated
 - Dashboard/report charts are aggregated on the client from list APIs
 - Break periods inside working hours are not modeled yet (day/start/end only)
+
+## Clinical privacy
+
+- **Authorship.** A clinical note is always written under the signed-in user's own clinician profile (`doctorId` is optional and must match it). Owners and admins without a clinician profile cannot write notes.
+- **Drafts and signing.** Notes start as `draft` and only their author can edit them. `POST /medical-records/:id/sign` locks the note; after that it cannot be edited and `POST /medical-records/:id/addenda` (`{ text }`) adds dated, attributed addenda.
+- **Care team.** Psychiatrists and therapists only see notes, treatment plans and prescriptions for patients on their care team: a non-cancelled appointment with the patient, or a note, plan or prescription they wrote. Owners and admins can read everything for oversight. Reception and accountants have no access to clinical notes.
+- **Private process notes.** `privateNotes` on a therapy session is returned only to its author, never to other clinicians, owners or admins (`hasPrivateNotes` tells others it exists).
+- **Treatment plans** can only be changed by the therapist who wrote them.
+
+## Audit log
+
+Every view, list (by patient), create, update, sign and addendum on patient files, clinical notes, treatment plans and prescriptions is written to an append-only audit log. Owners and admins read it with `GET /audit-logs?patientId=&userId=&action=&from=YYYY-MM-DD&to=YYYY-MM-DD`.
+
+## Password reset
+
+1. `POST /auth/forgot-password` `{ email }` always answers 200, and emails a single-use link to `${APP_URL}/reset-password?token=...` when the account exists. It expires after `PASSWORD_RESET_MINUTES` (default 30).
+2. `POST /auth/reset-password` `{ token, password }` sets the new password and signs the user out of every existing session.
+
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` to send email. Without `SMTP_HOST`, development servers print the email (and link) to the console.

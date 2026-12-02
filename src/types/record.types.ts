@@ -36,6 +36,23 @@ export type TherapySession = {
   homework: string
 }
 
+export type RecordStatus = 'draft' | 'signed'
+
+export type RecordAddendum = {
+  id: string
+  text: string
+  authorUserId: string
+  authorName: string
+  createdAt: string
+}
+
+// What the signed-in user may do with a note (decided by the server).
+export type RecordPermissions = {
+  canEdit: boolean
+  canSign: boolean
+  canAddAddendum: boolean
+}
+
 export type MedicalRecord = {
   id: string
   clinicId: string
@@ -56,7 +73,15 @@ export type MedicalRecord = {
   diagnosisCode: string
   notesKey: string
   notes: string
+  /** Only present for the note's author. */
+  privateNotes: string | null
+  hasPrivateNotes: boolean
   treatment: string
+  authorUserId: string | null
+  status: RecordStatus
+  signedAt: string | null
+  addenda: RecordAddendum[]
+  permissions: RecordPermissions
 }
 
 export type MedicalRecordFormValues = {
@@ -73,6 +98,7 @@ export type MedicalRecordFormValues = {
   diagnosis: string
   diagnosisCode: string
   notes: string
+  privateNotes: string
   treatment: string
 }
 
