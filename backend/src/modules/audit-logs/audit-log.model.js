@@ -20,6 +20,10 @@ export const AUDIT_ACTIONS = [
   'prescription.view',
   'prescription.create',
   'prescription.cancel',
+  'measure.list',
+  'measure.view',
+  'measure.create',
+  'measure.request',
 ]
 
 const auditLogSchema = new mongoose.Schema(

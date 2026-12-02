@@ -18,6 +18,10 @@ export const auditActions = [
   'prescription.view',
   'prescription.create',
   'prescription.cancel',
+  'measure.list',
+  'measure.view',
+  'measure.create',
+  'measure.request',
 ] as const
 
 export type AuditAction = (typeof auditActions)[number]

@@ -7,6 +7,7 @@ import { LoginPage } from '../features/auth/pages/LoginPage.tsx'
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage.tsx'
 import { AuditLogPage } from '../features/audit-log/pages/AuditLogPage.tsx'
 import { BookingPage } from '../features/booking/pages/BookingPage.tsx'
+import { PublicMeasurePage } from '../features/measures/pages/PublicMeasurePage.tsx'
 import { AppointmentDetailsPage } from '../features/appointments/pages/AppointmentDetailsPage.tsx'
 import { AppointmentsPage } from '../features/appointments/pages/AppointmentsPage.tsx'
 import { InvoiceDetailsPage } from '../features/billing/pages/InvoiceDetailsPage.tsx'
@@ -81,6 +82,7 @@ export function AppRoutes() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
       <Route path="/book/:clinicSlug" element={<BookingPage />} />
+      <Route path="/q/:token" element={<PublicMeasurePage />} />
       <Route element={<RequireAuth role="clinic" />}>
         <Route path="/app" element={<DashboardLayout />}>
           <Route index element={<DashboardPage />} />

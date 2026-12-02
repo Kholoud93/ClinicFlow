@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { refreshClinicData } from '../lib/query-client.ts'
-import { bookingApi, clinicApi } from '../services/clinic-api.ts'
+import { bookingApi, clinicApi, publicMeasureApi } from '../services/clinic-api.ts'
 import { platformApi } from '../services/platform-api.ts'
 import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
 import type { InvoiceFormValues, PaymentFormValues } from '../types/billing.types.ts'
@@ -15,6 +15,7 @@ import type { PlatformClinicFormValues } from '../types/platform.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
+import type { MeasureFormValues, MeasureId } from '../types/measure.types.ts'
 import type { MedicalRecordFormValues } from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { StaffFormValues } from '../types/staff.types.ts'
@@ -417,5 +418,46 @@ export function useBooking(slug: string) {
 export function useCreateBooking() {
   return useMutation({
     mutationFn: (input: Parameters<typeof bookingApi.create>[0]) => saved(() => bookingApi.create(input)),
+  })
+}
+
+export function useMeasures(patientId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['measures', patientId],
+    queryFn: () => clinicApi.measures(patientId ?? ''),
+    enabled: Boolean(patientId) && enabled,
+  })
+}
+
+export function useRecordMeasure() {
+  return useMutation({ mutationFn: (values: MeasureFormValues) => saved(() => clinicApi.recordMeasure(values)) })
+}
+
+export function useMeasureRequests(patientId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['measures', 'requests', patientId],
+    queryFn: () => clinicApi.measureRequests(patientId ?? ''),
+    enabled: Boolean(patientId) && enabled,
+  })
+}
+
+export function useCreateMeasureRequest() {
+  return useMutation({
+    mutationFn: ({ patientId, measures }: { patientId: string; measures: MeasureId[] }) =>
+      saved(() => clinicApi.createMeasureRequest(patientId, measures)),
+  })
+}
+
+export function useCancelMeasureRequest() {
+  return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.cancelMeasureRequest(id)) })
+}
+
+export function usePublicMeasure(token: string) {
+  return useQuery({ queryKey: ['public-measure', token], queryFn: () => publicMeasureApi.load(token), retry: false })
+}
+
+export function useSubmitPublicMeasure(token: string) {
+  return useMutation({
+    mutationFn: (answers: Partial<Record<MeasureId, number[]>>) => publicMeasureApi.submit(token, answers),
   })
 }

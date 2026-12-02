@@ -18,6 +18,7 @@ import { formatDate, formatDateTime } from '../../../utils/formatDate.ts'
 import { formatPhone } from '../../../utils/formatPhone.ts'
 import { findName, fullName } from '../../../utils/people.ts'
 import { useMyClinicianProfile, useMyClinicRole } from '../../../hooks/use-clinic.ts'
+import { OutcomeMeasuresCard } from '../../measures/components/OutcomeMeasuresCard.tsx'
 import { ConsentsCard } from './ConsentsCard.tsx'
 import { PatientForm } from './PatientForm.tsx'
 import { RiskFlagPanel } from './RiskFlagPanel.tsx'
@@ -42,12 +43,12 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
   const role = useMyClinicRole()
   // Mirrors the API rule: a clinician on the care team (or a clinician who
   // also manages the clinic) may change the risk flag.
-  const canEditRisk = Boolean(me.data) && (
-    role === 'owner'
-    || role === 'admin'
-    || visits.some((item) => item.doctorId === me.data?.id && item.status !== 'cancelled')
+  const onCareTeam = Boolean(me.data) && (
+    visits.some((item) => item.doctorId === me.data?.id && item.status !== 'cancelled')
     || history.some((item) => item.doctorId === me.data?.id)
   )
+  const oversight = role === 'owner' || role === 'admin'
+  const canEditRisk = Boolean(me.data) && (oversight || onCareTeam)
   const contact = patient.emergencyContact
 
   return (
@@ -97,6 +98,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{t('patients.noEmergencyContact')}</p>
         )}
       </section>
+      {oversight || onCareTeam ? <OutcomeMeasuresCard patient={patient} /> : null}
       <ConsentsCard patient={patient} />
       <section className={cn(cardClass, 'p-5')}>
         <h2 className="text-base font-semibold">{t('common.notes')}</h2>

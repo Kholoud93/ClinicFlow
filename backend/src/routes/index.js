@@ -6,6 +6,7 @@ import { clinicRouter } from '../modules/clinics/clinic.routes.js'
 import { doctorRouter } from '../modules/doctors/doctor.routes.js'
 import { healthRouter } from '../modules/health/health.routes.js'
 import { invoiceRouter } from '../modules/invoices/invoice.routes.js'
+import { measureRouter, publicMeasureRouter } from '../modules/measures/measure.routes.js'
 import { medicalRecordRouter } from '../modules/medical-records/medical-record.routes.js'
 import { patientRouter } from '../modules/patients/patient.routes.js'
 import { packageRouter } from '../modules/packages/package.routes.js'
@@ -35,6 +36,8 @@ apiRouter.use('/treatment-plans', treatmentPlanRouter)
 apiRouter.use('/packages', packageRouter)
 apiRouter.use('/invoices', invoiceRouter)
 apiRouter.use('/payments', paymentRouter)
+apiRouter.use('/measures', measureRouter)
 apiRouter.use('/audit-logs', auditLogRouter)
 apiRouter.use('/platform', platformRouter)
+apiRouter.use('/public/measures', publicMeasureRouter)
 apiRouter.use('/public', publicBookingRouter)

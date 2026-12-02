@@ -1,6 +1,7 @@
 import type { AuditAction, AuditEntry } from '../types/audit.types.ts'
 import type { Appointment, AppointmentFormValues } from '../types/appointment.types.ts'
 import type { Invoice, InvoiceStatus, Payment, UnbilledSession } from '../types/billing.types.ts'
+import { measureIds, type MeasureId, type MeasureRequest, type MeasureResponse, type MeasureSeverity } from '../types/measure.types.ts'
 import type { ClinicService, Specialty } from '../types/catalog.types.ts'
 import { isClinicType } from '../types/clinic-type.ts'
 import type { Clinic } from '../types/clinic.types.ts'
@@ -108,7 +109,7 @@ export function mapPatient(raw: Record<string, unknown>): Patient {
       : [],
     riskFlag: {
       level: (riskFlagLevels as readonly string[]).includes(String(flag.level)) ? (flag.level as RiskFlagLevel) : 'none',
-      source: flag.source === 'note' || flag.source === 'manual' ? flag.source : '',
+      source: flag.source === 'note' || flag.source === 'manual' || flag.source === 'measure' ? flag.source : '',
       sourceDate: String(flag.sourceDate ?? ''),
       updatedAt: flag.updatedAt ? String(flag.updatedAt) : null,
       ...(typeof flag.note === 'string' ? { note: flag.note } : {}),
@@ -415,5 +416,38 @@ export function appointmentPayload(values: AppointmentFormValues, specialtyId: s
     source: values.source,
     mode: values.mode,
     meetingUrl: values.mode === 'online' ? values.meetingUrl.trim() : '',
+  }
+}
+
+const measureSeverities = ['minimal', 'mild', 'moderate', 'moderately-severe', 'severe']
+
+export function mapMeasureResponse(raw: Record<string, unknown>): MeasureResponse {
+  return {
+    id: String(raw.id),
+    patientId: String(raw.patientId),
+    measure: raw.measure === 'gad7' ? 'gad7' : 'phq9',
+    answers: Array.isArray(raw.answers) ? raw.answers.map(Number) : [],
+    score: Number(raw.score ?? 0),
+    severity: (measureSeverities.includes(String(raw.severity)) ? raw.severity : 'minimal') as MeasureSeverity,
+    safetyAnswer: Number(raw.safetyAnswer ?? 0),
+    takenOn: String(raw.takenOn ?? ''),
+    source: raw.source === 'patient' ? 'patient' : 'clinician',
+    recordedByName: String(raw.recordedByName ?? ''),
+    notes: String(raw.notes ?? ''),
+  }
+}
+
+export function mapMeasureRequest(raw: Record<string, unknown>): MeasureRequest {
+  const status = String(raw.status)
+  return {
+    id: String(raw.id),
+    patientId: String(raw.patientId),
+    measures: (Array.isArray(raw.measures) ? raw.measures : []).filter((item): item is MeasureId => measureIds.includes(item as MeasureId)),
+    expiresAt: String(raw.expiresAt ?? ''),
+    createdByName: String(raw.createdByName ?? ''),
+    createdAt: String(raw.createdAt ?? ''),
+    completedAt: raw.completedAt ? String(raw.completedAt) : null,
+    status: (['open', 'completed', 'expired', 'cancelled'].includes(status) ? status : 'expired') as MeasureRequest['status'],
+    ...(typeof raw.token === 'string' ? { token: raw.token } : {}),
   }
 }
