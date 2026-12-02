@@ -150,7 +150,6 @@ The Vite app talks to `/api/v1` (proxied to the backend in development).
 ## Known limitations
 
 - Notifications and activity feed are empty until a notifications module exists
-- Forgot/reset password UI is not backed by email delivery yet
 - Refresh tokens are not issued; clients discard the access token on logout
 - Online payment gateways are not integrated
 - Dashboard/report charts are aggregated on the client from list APIs
@@ -174,3 +173,10 @@ Every view, list (by patient), create, update, sign and addendum on patient file
 2. `POST /auth/reset-password` `{ token, password }` sets the new password and signs the user out of every existing session.
 
 Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` to send email. Without `SMTP_HOST`, development servers print the email (and link) to the console.
+
+## Sessions: recurring, online, reminders and billing
+
+- **Online sessions.** Appointments take `mode: in-person | online` and an optional `meetingUrl` (http/https only). The link is cleared when a session goes back to in-person.
+- **Recurring series.** `POST /appointments/series` takes the usual appointment body plus `repeat: { every: 'week' | '2weeks', count: 2–12 }`. Every session shares a `seriesId`. Dates whose slot is taken are skipped and returned in `skipped`, the rest are booked. `POST /appointments/:id/cancel` with `{ scope: 'following' }` cancels the session and every later open session in its series (`meta.cancelled` gives the count).
+- **Reminders.** Every 10 minutes the server emails patients whose pending or confirmed appointment starts within the clinic's window (`reminders: { enabled, hoursBefore }` on the clinic, 24h by default, compared in the clinic's timezone). Each appointment is reminded once (`reminderSentAt`), and again if it is moved. `POST /appointments/:id/remind` sends one immediately. Patients without an email are skipped; reception can use the WhatsApp shortcut in the app. Set `REMINDERS_ENABLED=false` to turn the scheduler off.
+- **Session invoices.** `POST /invoices/from-appointment` `{ appointmentId }` bills one session at its service price. A session can have only one non-void invoice, and package-covered or cancelled sessions can't be billed. `GET /invoices/unbilled` lists completed sessions that still need one. Invoice numbers are generated per clinic and year (`INV-2026-0001`) when `number` is left out.

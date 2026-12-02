@@ -9,7 +9,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useAppointment, useAppointmentStatus, useAppointments, useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
+import { useAppointment, useAppointmentStatus, useAppointments, useCancelAppointment, useDoctors, useIsBillingRole, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -17,7 +17,9 @@ import { formatDateTime, formatMoney } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
 import { RecordForm } from '../../medical-records/components/RecordForm.tsx'
+import { AppointmentBillingCard } from '../components/AppointmentBillingCard.tsx'
 import { AppointmentForm } from '../components/AppointmentForm.tsx'
+import { AppointmentReminderCard } from '../components/AppointmentReminderCard.tsx'
 
 const actions: Array<{ status: AppointmentStatus; label: string }> = [
   { status: 'pending', label: 'appointments.markPending' },
@@ -41,6 +43,9 @@ export function AppointmentDetailsPage() {
   const updateStatus = useAppointmentStatus()
   const [editing, setEditing] = useState(false)
   const [writing, setWriting] = useState(false)
+  const [cancellingSeries, setCancellingSeries] = useState(false)
+  const cancelAppointment = useCancelAppointment()
+  const canBill = useIsBillingRole()
   const isLoading = appointment.isLoading || patients.isLoading || doctors.isLoading || services.isLoading || appointments.isLoading
   const isError = appointment.isError || patients.isError || doctors.isError || services.isError || appointments.isError
   const current = appointment.data
@@ -56,8 +61,26 @@ export function AppointmentDetailsPage() {
   })
   const coveredName = packages.data?.find((item) => item.id === coveredEnrollment?.packageId)?.name
 
+  function cancelSeries(scope: 'one' | 'following') {
+    if (!current) return
+    cancelAppointment.mutate(
+      { id: current.id, scope },
+      {
+        onSuccess: (result) => {
+          setCancellingSeries(false)
+          toast.success(t('appointments.seriesCancelled', { count: result.cancelled }))
+        },
+        onError: () => toast.error(t('common.errorMessage')),
+      },
+    )
+  }
+
   function changeStatus(status: AppointmentStatus) {
     if (!current) return
+    if (status === 'cancelled' && current.seriesId) {
+      setCancellingSeries(true)
+      return
+    }
     updateStatus.mutate(
       { id: current.id, status },
       {
@@ -91,6 +114,20 @@ export function AppointmentDetailsPage() {
             </p>
             <p className="flex flex-col gap-2"><span className="text-xs text-slate-500">{t('common.status')}</span><span><StatusBadge status={current.status} /></span></p>
             <p className="flex flex-col gap-2"><span className="text-xs text-slate-500">{t('common.source')}</span><span><StatusBadge status={current.source} /></span></p>
+            <p>
+              <span className="block text-xs text-slate-500">{t('appointments.mode')}</span>
+              {t(`appointments.modes.${current.mode}`)}
+              {current.mode === 'online' ? (
+                current.meetingUrl ? (
+                  <a className="ms-2 font-medium text-teal-700" href={current.meetingUrl} target="_blank" rel="noreferrer">{t('appointments.joinSession')}</a>
+                ) : (
+                  <span className="ms-2 text-xs text-amber-700">{t('appointments.noMeetingUrl')}</span>
+                )
+              ) : null}
+            </p>
+            {current.seriesId ? (
+              <p><span className="block text-xs text-slate-500">{t('appointments.repeat')}</span>{t('appointments.partOfSeries')}</p>
+            ) : null}
             <p className="sm:col-span-2"><span className="block text-xs text-slate-500">{t('appointments.reason')}</span>{contentText(t, current.reasonKey, current.reason)}</p>
           </section>
           <div className="flex flex-wrap gap-2">
@@ -107,6 +144,22 @@ export function AppointmentDetailsPage() {
               ) : null
             ) : null}
           </div>
+          {current.status === 'pending' || current.status === 'confirmed' ? (
+            <AppointmentReminderCard
+              appointment={current}
+              patient={patients.data?.find((item) => item.id === current.patientId)}
+              clinician={findName(doctors.data, current.doctorId)}
+            />
+          ) : null}
+          {canBill ? <AppointmentBillingCard appointment={current} price={coveredName ? undefined : service?.price} /> : null}
+          <Modal open={cancellingSeries} title={t('appointments.cancelSeriesTitle')} onClose={() => setCancellingSeries(false)}>
+            <p className="text-sm text-slate-600 dark:text-slate-300">{t('appointments.cancelSeriesMessage')}</p>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" onClick={() => setCancellingSeries(false)}>{t('common.cancel')}</Button>
+              <Button variant="secondary" disabled={cancelAppointment.isPending} onClick={() => cancelSeries('one')}>{t('appointments.cancelOnlyThis')}</Button>
+              <Button variant="danger" disabled={cancelAppointment.isPending} onClick={() => cancelSeries('following')}>{t('appointments.cancelThisAndFollowing')}</Button>
+            </div>
+          </Modal>
           <Modal wide open={writing} title={t('appointments.writeSessionNote')} onClose={() => setWriting(false)}>
             {writing ? (
               <RecordForm

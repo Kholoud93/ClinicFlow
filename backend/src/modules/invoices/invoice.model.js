@@ -14,6 +14,8 @@ const invoiceSchema = new mongoose.Schema(
   {
     clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
     patientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', required: true },
+    // The session this invoice bills, when it was raised for one.
+    appointmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Appointment', default: null },
     number: { type: String, required: true, trim: true },
     issuedOn: { type: String, required: true },
     dueOn: { type: String, required: true },
@@ -29,6 +31,7 @@ const invoiceSchema = new mongoose.Schema(
 
 invoiceSchema.index({ clinicId: 1, number: 1 }, { unique: true })
 invoiceSchema.index({ clinicId: 1, patientId: 1, issuedOn: -1 })
+invoiceSchema.index({ clinicId: 1, appointmentId: 1 })
 
 invoiceSchema.methods.toSafeObject = function toSafeObject() {
   const total = this.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
@@ -36,6 +39,7 @@ invoiceSchema.methods.toSafeObject = function toSafeObject() {
     id: this._id.toString(),
     clinicId: this.clinicId.toString(),
     patientId: this.patientId.toString(),
+    appointmentId: this.appointmentId ? this.appointmentId.toString() : null,
     number: this.number,
     issuedOn: this.issuedOn,
     dueOn: this.dueOn,

@@ -1,5 +1,6 @@
 import { BOOKING_SOURCE } from '../../constants/roles.js'
 import { sendSuccess } from '../../utils/response.js'
+import { sendReminder } from '../reminders/reminder.service.js'
 import * as appointmentService from './appointment.service.js'
 
 export async function create(req, res) {
@@ -8,6 +9,17 @@ export async function create(req, res) {
     source: req.body.source || BOOKING_SOURCE.RECEPTION,
   })
   return sendSuccess(res, { status: 201, message: 'Appointment created successfully', data })
+}
+
+export async function createSeries(req, res) {
+  const data = await appointmentService.createSeries(req.clinicId, req.body, {
+    createdBy: req.user._id,
+    source: req.body.source || BOOKING_SOURCE.RECEPTION,
+  })
+  const message = data.skipped.length
+    ? `Booked ${data.created.length} sessions; ${data.skipped.length} could not be booked`
+    : `Booked ${data.created.length} sessions`
+  return sendSuccess(res, { status: 201, message, data })
 }
 
 export async function list(req, res) {
@@ -35,12 +47,17 @@ export async function changeStatus(req, res) {
 }
 
 export async function cancel(req, res) {
-  const data = await appointmentService.changeAppointmentStatus(
+  const { appointment, cancelled } = await appointmentService.cancelAppointment(
     req.clinicId,
     req.params.appointmentId,
-    'cancelled',
+    req.body?.scope,
   )
-  return sendSuccess(res, { message: 'Appointment cancelled', data })
+  return sendSuccess(res, { message: 'Appointment cancelled', data: appointment, meta: { cancelled } })
+}
+
+export async function remind(req, res) {
+  const data = await sendReminder(req.clinic, req.params.appointmentId)
+  return sendSuccess(res, { message: 'Reminder sent', data })
 }
 
 export async function availability(req, res) {

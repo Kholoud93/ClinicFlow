@@ -8,6 +8,7 @@ import { env } from '../src/config/env.js'
 import { Appointment } from '../src/modules/appointments/appointment.model.js'
 import { Clinic } from '../src/modules/clinics/clinic.model.js'
 import { Doctor } from '../src/modules/doctors/doctor.model.js'
+import { Invoice } from '../src/modules/invoices/invoice.model.js'
 import { Membership } from '../src/modules/memberships/membership.model.js'
 import { Patient } from '../src/modules/patients/patient.model.js'
 import { Prescription } from '../src/modules/prescriptions/prescription.model.js'
@@ -15,6 +16,7 @@ import { AuditLog } from '../src/modules/audit-logs/audit-log.model.js'
 import { MedicalRecord } from '../src/modules/medical-records/medical-record.model.js'
 import { Service } from '../src/modules/services/service.model.js'
 import { Specialty } from '../src/modules/specialties/specialty.model.js'
+import { sendDueReminders } from '../src/modules/reminders/reminder.service.js'
 import { User } from '../src/modules/users/user.model.js'
 
 const app = createApp()
@@ -48,6 +50,7 @@ test.before(async () => {
     MedicalRecord.deleteMany({}),
     Prescription.deleteMany({}),
     AuditLog.deleteMany({}),
+    Invoice.deleteMany({}),
   ])
   server = app.listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
@@ -903,4 +906,151 @@ test('patient file: emergency contact, consents and risk flag', async () => {
   const actions = log.json.data.map((entry) => entry.action)
   assert.ok(actions.includes('patient.consent'))
   assert.ok(actions.includes('patient.risk-flag'))
+})
+
+test('sessions: recurring series, online visits, session invoices and reminders', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Series Owner', email: 'series-owner@example.com', phone: '+201000000901', password: 'password123' },
+  })
+  const token = register.json.data.token
+  const clinic = await request('/clinics', {
+    method: 'POST',
+    token,
+    body: {
+      name: 'Series Clinic',
+      slug: 'series-clinic',
+      phone: '+201000000902',
+      email: 'series@clinic.test',
+      address: 'Street 9',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })
+  const clinicId = clinic.json.data.clinic.id
+  const as = { token, clinicId }
+
+  const specialty = await request('/specialties', { method: 'POST', ...as, body: { name: 'Individual Therapy', department: 'therapy' } })
+  const specialtyId = specialty.json.data.id
+  const service = await request('/services', {
+    method: 'POST',
+    ...as,
+    body: { specialtyId, name: 'Therapy session', durationMinutes: 50, price: 400 },
+  })
+  const serviceId = service.json.data.id
+  const doctor = await request('/doctors', {
+    method: 'POST',
+    ...as,
+    body: { firstName: 'Nour', lastName: 'Said', specialtyId, email: 'nour@series.clinic', phone: '+201000000903', serviceIds: [serviceId] },
+  })
+  const doctorId = doctor.json.data.id
+  const patient = await request('/patients', {
+    method: 'POST',
+    ...as,
+    body: { firstName: 'Salma', lastName: 'Fathy', phone: '+201000000904', email: 'salma@example.com', dateOfBirth: '1995-04-01', gender: 'female' },
+  })
+  const patientId = patient.json.data.id
+  const other = await request('/patients', {
+    method: 'POST',
+    ...as,
+    body: { firstName: 'Karim', lastName: 'Adel', phone: '+201000000905', dateOfBirth: '1990-01-01', gender: 'male' },
+  })
+  const session = { patientId, doctorId, specialtyId, serviceId, startTime: '10:00', status: 'confirmed' }
+
+  // Another patient already holds the third week's slot.
+  const blocker = await request('/appointments', {
+    method: 'POST',
+    ...as,
+    body: { ...session, patientId: other.json.data.id, date: '2027-01-18' },
+  })
+  assert.equal(blocker.status, 201)
+
+  const badLink = await request('/appointments', {
+    method: 'POST',
+    ...as,
+    body: { ...session, date: '2027-01-04', mode: 'online', meetingUrl: 'javascript:alert(1)' },
+  })
+  assert.equal(badLink.status, 400)
+
+  const series = await request('/appointments/series', {
+    method: 'POST',
+    ...as,
+    body: {
+      ...session,
+      date: '2027-01-04',
+      mode: 'online',
+      meetingUrl: 'https://meet.example.com/salma',
+      repeat: { every: 'week', count: 4 },
+    },
+  })
+  assert.equal(series.status, 201)
+  assert.deepEqual(series.json.data.created.map((item) => item.date), ['2027-01-04', '2027-01-11', '2027-01-25'])
+  assert.deepEqual(series.json.data.skipped.map((item) => item.date), ['2027-01-18'])
+  assert.ok(series.json.data.created.every((item) => item.seriesId === series.json.data.seriesId && item.mode === 'online'))
+  assert.equal(series.json.data.created[0].meetingUrl, 'https://meet.example.com/salma')
+  const [first, second, fourth] = series.json.data.created
+
+  // Reminders go to patients with an email, once, within the clinic's window (24h by default).
+  // 12:00 UTC on 3 Jan is 14:00 in Cairo, so only the 4 Jan session is due.
+  await sendDueReminders(new Date('2027-01-03T12:00:00Z'))
+  const reminded = await Appointment.findById(first.id)
+  assert.ok(reminded.reminderSentAt)
+  assert.equal((await Appointment.findById(second.id)).reminderSentAt, null)
+  await sendDueReminders(new Date('2027-01-03T13:00:00Z'))
+  assert.equal((await Appointment.findById(first.id)).reminderSentAt.getTime(), reminded.reminderSentAt.getTime())
+
+  const noEmail = await request(`/appointments/${blocker.json.data.id}/remind`, { method: 'POST', ...as })
+  assert.equal(noEmail.status, 400)
+  const manual = await request(`/appointments/${second.id}/remind`, { method: 'POST', ...as })
+  assert.equal(manual.status, 200)
+  assert.ok(manual.json.data.reminderSentAt)
+
+  // Moving a session means the patient is reminded again.
+  const moved = await request(`/appointments/${second.id}`, { method: 'PATCH', ...as, body: { startTime: '11:00' } })
+  assert.equal(moved.status, 200)
+  assert.equal(moved.json.data.reminderSentAt, null)
+  assert.equal(moved.json.data.meetingUrl, 'https://meet.example.com/salma')
+
+  // Cancelling "this and following" leaves earlier sessions alone.
+  const cancelled = await request(`/appointments/${second.id}/cancel`, { method: 'POST', ...as, body: { scope: 'following' } })
+  assert.equal(cancelled.status, 200)
+  assert.equal(cancelled.json.meta.cancelled, 2)
+  assert.equal((await Appointment.findById(first.id)).status, 'confirmed')
+  assert.equal((await Appointment.findById(fourth.id)).status, 'cancelled')
+  const lateReminder = await request(`/appointments/${fourth.id}/remind`, { method: 'POST', ...as })
+  assert.equal(lateReminder.status, 409)
+
+  // Completed sessions wait to be invoiced, once each, at the service price.
+  await request(`/appointments/${first.id}/status`, { method: 'PATCH', ...as, body: { status: 'completed' } })
+  const unbilled = await request('/invoices/unbilled', as)
+  assert.equal(unbilled.status, 200)
+  assert.deepEqual(unbilled.json.data.map((item) => item.appointmentId), [first.id])
+  assert.equal(unbilled.json.data[0].price, 400)
+
+  const invoice = await request('/invoices/from-appointment', { method: 'POST', ...as, body: { appointmentId: first.id } })
+  assert.equal(invoice.status, 201)
+  assert.match(invoice.json.data.number, /^INV-\d{4}-0001$/)
+  assert.equal(invoice.json.data.appointmentId, first.id)
+  assert.equal(invoice.json.data.total, 400)
+
+  const again = await request('/invoices/from-appointment', { method: 'POST', ...as, body: { appointmentId: first.id } })
+  assert.equal(again.status, 409)
+  const cancelledSession = await request('/invoices/from-appointment', { method: 'POST', ...as, body: { appointmentId: fourth.id } })
+  assert.equal(cancelledSession.status, 409)
+  assert.equal((await request('/invoices/unbilled', as)).json.data.length, 0)
+
+  const byAppointment = await request(`/invoices?appointmentId=${first.id}`, as)
+  assert.equal(byAppointment.json.data.length, 1)
+
+  // Voiding the invoice puts the session back on the list.
+  await request(`/invoices/${invoice.json.data.id}`, { method: 'PATCH', ...as, body: { status: 'void' } })
+  assert.equal((await request('/invoices/unbilled', as)).json.data.length, 1)
+
+  const manualInvoice = await request('/invoices', {
+    method: 'POST',
+    ...as,
+    body: { patientId, issuedOn: '2027-01-05', dueOn: '2027-01-12', items: [{ description: 'Report', quantity: 1, unitPrice: 150 }] },
+  })
+  assert.equal(manualInvoice.status, 201)
+  assert.match(manualInvoice.json.data.number, /^INV-2027-0001$/)
 })

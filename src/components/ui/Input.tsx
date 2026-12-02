@@ -5,10 +5,12 @@ import { controlClass } from './styles.ts'
 type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   label: string
   error?: string
+  /** Helper text shown under the field when there is no error. */
+  hint?: string
   hideLabel?: boolean
 }
 
-export function Input({ label, error, id, hideLabel = false, className, ...props }: InputProps) {
+export function Input({ label, error, hint, id, hideLabel = false, className, ...props }: InputProps) {
   const inputId = id ?? props.name
 
   return (
@@ -21,7 +23,7 @@ export function Input({ label, error, id, hideLabel = false, className, ...props
         className={cn(controlClass, error && 'border-rose-500 focus:border-rose-500 focus:ring-rose-100', className)}
         {...props}
       />
-      {error ? <span className="text-xs text-rose-600">{error}</span> : null}
+      {error ? <span className="text-xs text-rose-600">{error}</span> : hint ? <span className="text-xs text-slate-500">{hint}</span> : null}
     </label>
   )
 }

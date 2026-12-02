@@ -17,6 +17,7 @@ import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { ProfileSettings } from '../components/ProfileSettings.tsx'
+import { ReminderSettings } from '../components/ReminderSettings.tsx'
 import { ThemeSettings } from '../components/ThemeSettings.tsx'
 
 const schema = z.object({
@@ -101,6 +102,9 @@ export function SettingsPage() {
             />
           ) : null}
         </section>
+        {current && (current.myRole === 'owner' || current.myRole === 'admin') ? (
+          <ReminderSettings key={`${current.reminders.enabled}-${current.reminders.hoursBefore}`} initial={current.reminders} />
+        ) : null}
         <ProfileSettings />
         <ThemeSettings />
       </div>

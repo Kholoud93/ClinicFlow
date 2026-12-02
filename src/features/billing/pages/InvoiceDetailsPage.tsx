@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
@@ -31,6 +31,9 @@ export function InvoiceDetailsPage() {
             <div>
               <h1 className="text-2xl font-semibold">{current.number}</h1>
               <p className="mt-1 text-sm text-slate-500">{findName(patients.data, current.patientId)}</p>
+              {current.appointmentId ? (
+                <Link className="mt-1 inline-block text-sm font-medium text-teal-700" to={`/app/appointments/${current.appointmentId}`}>{t('billing.forSession')}</Link>
+              ) : null}
             </div>
             <StatusBadge status={invoiceStatus(current, payments.data ?? [])} />
           </div>

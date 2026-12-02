@@ -1,5 +1,6 @@
 import * as TabsPrimitive from '@radix-ui/react-tabs'
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
 type TabItem = {
   id: string
@@ -15,8 +16,10 @@ type TabsProps = {
 }
 
 export function Tabs({ tabs, value, onValueChange, label, children }: TabsProps) {
+  const { i18n } = useTranslation()
+  // Radix defaults to left-to-right, which would flip Arabic pages inside tabs.
   return (
-    <TabsPrimitive.Root value={value} onValueChange={onValueChange}>
+    <TabsPrimitive.Root value={value} onValueChange={onValueChange} dir={i18n.dir(i18n.language)}>
       <TabsPrimitive.List aria-label={label} className="mb-4 flex gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1 dark:bg-slate-800">
         {tabs.map((tab) => (
           <TabsPrimitive.Trigger

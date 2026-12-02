@@ -1,8 +1,7 @@
-import crypto from 'node:crypto'
 import { ApiError } from '../../utils/api-error.js'
 import { assertClinicDepartment } from '../clinics/clinic-type.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
-import { Invoice } from '../invoices/invoice.model.js'
+import { createInvoice } from '../invoices/invoice.service.js'
 import { Patient } from '../patients/patient.model.js'
 import { ENROLLMENT_STATUS, PatientPackage, SessionPackage } from './package.model.js'
 
@@ -88,16 +87,14 @@ export async function createEnrollment(clinicId, input) {
     status: ENROLLMENT_STATUS.ACTIVE,
   })
   try {
-    const invoice = await Invoice.create({
-      clinicId,
-      patientId: patient._id,
-      number: `INV-${Date.now().toString().slice(-6)}${crypto.randomBytes(1).toString('hex').toUpperCase()}`,
+    const invoice = await createInvoice(clinicId, {
+      patientId: patient._id.toString(),
       issuedOn: input.purchasedOn,
       dueOn: input.purchasedOn,
       status: 'open',
       items: [{ description: pack.name, quantity: 1, unitPrice: pack.price }],
     })
-    enrollment.invoiceId = invoice._id
+    enrollment.invoiceId = invoice.id
   } catch (error) {
     await PatientPackage.deleteOne({ _id: enrollment._id, clinicId })
     throw error

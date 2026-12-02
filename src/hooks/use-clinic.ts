@@ -6,7 +6,7 @@ import type { AppointmentFormValues, AppointmentStatus } from '../types/appointm
 import type { InvoiceFormValues, PaymentFormValues } from '../types/billing.types.ts'
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
 import { clinicTypeProfile, type ClinicFeature } from '../types/clinic-type.ts'
-import type { ClinicProfileValues, ClinicStatus } from '../types/clinic.types.ts'
+import type { ClinicProfileValues, ClinicReminders, ClinicStatus } from '../types/clinic.types.ts'
 import type { DoctorFormValues } from '../types/doctor.types.ts'
 import type { WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
@@ -70,6 +70,20 @@ export function useSaveAppointment() {
     mutationFn: ({ values, id }: { values: AppointmentFormValues; id?: string }) =>
       saved(() => clinicApi.saveAppointment(values, id)),
   })
+}
+
+export function useCreateSeries() {
+  return useMutation({ mutationFn: (values: AppointmentFormValues) => saved(() => clinicApi.createSeries(values)) })
+}
+
+export function useCancelAppointment() {
+  return useMutation({
+    mutationFn: ({ id, scope }: { id: string; scope: 'one' | 'following' }) => saved(() => clinicApi.cancelAppointment(id, scope)),
+  })
+}
+
+export function useRemindAppointment() {
+  return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.remindAppointment(id)) })
 }
 
 export function useAppointmentStatus() {
@@ -276,6 +290,34 @@ export function useInvoice(id: string) {
 
 export function usePayments() {
   return useQuery({ queryKey: ['payments'], queryFn: () => clinicApi.payments() })
+}
+
+const BILLING_ROLES = ['owner', 'admin', 'accountant', 'receptionist']
+
+/** Whether the signed-in member can see invoices and payments. */
+export function useIsBillingRole() {
+  const role = useMyClinicRole()
+  return role ? BILLING_ROLES.includes(role) : false
+}
+
+export function useAppointmentInvoices(appointmentId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['invoices', 'appointment', appointmentId],
+    queryFn: () => clinicApi.appointmentInvoices(appointmentId ?? ''),
+    enabled: Boolean(appointmentId) && enabled,
+  })
+}
+
+export function useUnbilledSessions() {
+  return useQuery({ queryKey: ['invoices', 'unbilled'], queryFn: () => clinicApi.unbilledSessions() })
+}
+
+export function useInvoiceForAppointment() {
+  return useMutation({ mutationFn: (appointmentId: string) => saved(() => clinicApi.invoiceForAppointment(appointmentId)) })
+}
+
+export function useSaveReminderSettings() {
+  return useMutation({ mutationFn: (reminders: ClinicReminders) => saved(() => clinicApi.saveReminderSettings(reminders)) })
 }
 
 export function useSaveInvoice() {

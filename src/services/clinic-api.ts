@@ -1,9 +1,9 @@
 import { api } from '../lib/axios.ts'
 import { fetchAllPages, unwrapData, unwrapList, type ApiEnvelope } from '../lib/api.ts'
-import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
+import type { AppointmentFormValues, AppointmentStatus, SeriesResult } from '../types/appointment.types.ts'
 import type { InvoiceFormValues, PaymentFormValues } from '../types/billing.types.ts'
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
-import type { ClinicProfileValues } from '../types/clinic.types.ts'
+import type { ClinicProfileValues, ClinicReminders } from '../types/clinic.types.ts'
 import type { DoctorFormValues, WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
 import type { ConsentType, PatientFormValues, RiskFlagLevel } from '../types/patient.types.ts'
@@ -30,6 +30,7 @@ import {
   mapRecord,
   mapService,
   mapTreatmentPlan,
+  mapUnbilledSession,
   mapSpecialty,
   mapStaff,
   toApiStaffRole,
@@ -174,10 +175,39 @@ export const clinicApi = {
       throw new Error('slot')
     }
     const payload = appointmentPayload(values, specialtyId)
+    if (!id && values.repeatEvery) {
+      throw new Error('Use createSeries for recurring sessions')
+    }
     const raw = id
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}`, payload))
       : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/appointments', payload))
     return mapAppointment(raw)
+  },
+
+  async createSeries(values: AppointmentFormValues): Promise<SeriesResult> {
+    const [doctors, services] = await Promise.all([this.doctors(), this.services()])
+    const specialtyId =
+      doctors.find((item) => item.id === values.doctorId)?.specialtyId ||
+      services.find((item) => item.id === values.serviceId)?.specialtyId
+    if (!specialtyId || !values.repeatEvery) {
+      throw new Error('slot')
+    }
+    const raw = unwrapData(
+      await api.post<ApiEnvelope<{ created: Record<string, unknown>[]; skipped: SeriesResult['skipped'] }>>('/appointments/series', {
+        ...appointmentPayload(values, specialtyId),
+        repeat: { every: values.repeatEvery, count: values.repeatCount },
+      }),
+    )
+    return { created: raw.created.map((item) => mapAppointment(item)), skipped: raw.skipped }
+  },
+
+  async cancelAppointment(id: string, scope: 'one' | 'following') {
+    const { data } = await api.post<{ data: Record<string, unknown>; meta?: { cancelled?: number } }>(`/appointments/${id}/cancel`, { scope })
+    return { appointment: mapAppointment(data.data), cancelled: data.meta?.cancelled ?? 1 }
+  },
+
+  async remindAppointment(id: string) {
+    return mapAppointment(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/remind`)))
   },
 
   async setAppointmentStatus(id: string, status: AppointmentStatus) {
@@ -467,11 +497,21 @@ export const clinicApi = {
     return listResource('/payments', mapPayment)
   },
 
+  async appointmentInvoices(appointmentId: string) {
+    return listResource('/invoices', mapInvoice, { appointmentId })
+  },
+
+  async unbilledSessions() {
+    return unwrapList(await api.get<ApiEnvelope<Record<string, unknown>[]>>('/invoices/unbilled')).map((item) => mapUnbilledSession(item))
+  },
+
+  async invoiceForAppointment(appointmentId: string) {
+    return mapInvoice(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/invoices/from-appointment', { appointmentId })))
+  },
+
   async saveInvoice(values: InvoiceFormValues) {
-    const number = `INV-${Date.now().toString().slice(-6)}`
     const raw = unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/invoices', {
       patientId: values.patientId,
-      number,
       issuedOn: values.issuedOn,
       dueOn: values.dueOn,
       status: 'open',
@@ -492,6 +532,10 @@ export const clinicApi = {
       paidOn: values.paidOn,
     }))
     return mapPayment(raw)
+  },
+
+  async saveReminderSettings(reminders: ClinicReminders) {
+    return mapClinic(unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>('/clinics/current', { reminders })))
   },
 
   async saveClinicProfile(values: ClinicProfileValues) {

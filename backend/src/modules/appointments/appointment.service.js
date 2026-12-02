@@ -1,8 +1,9 @@
 import crypto from 'node:crypto'
 import mongoose from 'mongoose'
-import { APPOINTMENT_STATUS, BOOKING_SOURCE, DEPARTMENT } from '../../constants/roles.js'
+import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, DEPARTMENT, REPEAT_INTERVAL_DAYS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { buildSlots, combineDateTime, fromMinutes, isWithinWorkingHours, toMinutes } from '../../utils/hours.js'
+import { addDays } from '../../utils/clinic-time.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
@@ -104,7 +105,7 @@ export async function getAvailability(clinicId, { doctorId, date, serviceId }) {
   return buildSlots(doctor.workingHours, date, durationMinutes, busyRanges)
 }
 
-export async function createAppointment(clinicId, input, { createdBy = null, source } = {}) {
+export async function createAppointment(clinicId, input, { createdBy = null, source, seriesId = null } = {}) {
   const { doctor, specialty, service } = await loadScopedEntities(clinicId, input)
   const endTime = computeEndTime(input.startTime, service.durationMinutes)
 
@@ -130,6 +131,9 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
     status: input.status || APPOINTMENT_STATUS.PENDING,
     source: source || input.source || BOOKING_SOURCE.RECEPTION,
     notes: input.notes || '',
+    mode: input.mode || APPOINTMENT_MODE.IN_PERSON,
+    meetingUrl: input.mode === APPOINTMENT_MODE.ONLINE ? input.meetingUrl || '' : '',
+    seriesId,
     bookingReference: bookingReference(),
     createdBy,
   }
@@ -165,6 +169,34 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
   }
 }
 
+/**
+ * Books the same session every week (or every two weeks). Sessions whose
+ * slot is already taken are skipped and reported, so reception can place
+ * them by hand.
+ */
+export async function createSeries(clinicId, input, options = {}) {
+  const { repeat, ...first } = input
+  const seriesId = new mongoose.Types.ObjectId()
+  const created = []
+  const skipped = []
+
+  for (let index = 0; index < repeat.count; index += 1) {
+    const date = addDays(first.date, index * REPEAT_INTERVAL_DAYS[repeat.every])
+    try {
+      created.push(await createAppointment(clinicId, { ...first, date }, { ...options, seriesId }))
+    } catch (error) {
+      // Bad input fails every date alike; only taken slots are skipped.
+      if (!(error instanceof ApiError) || error.statusCode !== 409) throw error
+      skipped.push({ date, reason: error.message })
+    }
+  }
+
+  if (created.length === 0) {
+    throw new ApiError(409, 'None of the sessions in this series could be booked', skipped)
+  }
+  return { seriesId: seriesId.toString(), created, skipped }
+}
+
 export async function listAppointments(clinicId, query) {
   const { page, limit, skip } = parsePagination(query)
   const filter = { clinicId }
@@ -173,6 +205,7 @@ export async function listAppointments(clinicId, query) {
   if (query.date) filter.date = query.date
   if (query.source) filter.source = query.source
   if (query.status) filter.status = query.status
+  if (query.seriesId) filter.seriesId = query.seriesId
 
   const [items, total] = await Promise.all([
     Appointment.find(filter).sort({ startAt: 1 }).skip(skip).limit(limit),
@@ -208,6 +241,8 @@ export async function updateAppointment(clinicId, appointmentId, input) {
     startTime: input.startTime || appointment.startTime,
     notes: input.notes !== undefined ? input.notes : appointment.notes,
     status: input.status || appointment.status,
+    mode: input.mode || appointment.mode,
+    meetingUrl: input.meetingUrl !== undefined ? input.meetingUrl : appointment.meetingUrl,
   }
 
   const { doctor, specialty, service } = await loadScopedEntities(clinicId, next)
@@ -234,9 +269,15 @@ export async function updateAppointment(clinicId, appointmentId, input) {
   appointment.date = next.date
   appointment.startTime = next.startTime
   appointment.endTime = endTime
+  if (appointment.startAt?.getTime() !== startAt.getTime()) {
+    // The time moved, so the patient should be reminded again.
+    appointment.reminderSentAt = null
+  }
   appointment.startAt = startAt
   appointment.endAt = endAt
   appointment.notes = next.notes
+  appointment.mode = next.mode
+  appointment.meetingUrl = next.mode === APPOINTMENT_MODE.ONLINE ? next.meetingUrl : ''
   await syncPackageForStatus(clinicId, appointment, next.status)
   appointment.status = next.status
   await appointment.save()
@@ -287,6 +328,38 @@ export async function changeAppointmentStatus(clinicId, appointmentId, status) {
   appointment.status = status
   await appointment.save()
   return appointment.toSafeObject()
+}
+
+const OPEN_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED]
+
+/** Cancels one appointment, or it and the later open sessions of its series. */
+export async function cancelAppointment(clinicId, appointmentId, scope = 'one') {
+  const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
+  if (!appointment) {
+    throw new ApiError(404, 'Appointment not found')
+  }
+  let cancelled = 0
+  if (appointment.status !== APPOINTMENT_STATUS.CANCELLED) {
+    await syncPackageForStatus(clinicId, appointment, APPOINTMENT_STATUS.CANCELLED)
+    appointment.status = APPOINTMENT_STATUS.CANCELLED
+    await appointment.save()
+    cancelled += 1
+  }
+  if (scope === 'following' && appointment.seriesId) {
+    const later = await Appointment.find({
+      clinicId,
+      seriesId: appointment.seriesId,
+      _id: { $ne: appointment._id },
+      startAt: { $gt: appointment.startAt },
+      status: { $in: OPEN_STATUSES },
+    })
+    for (const item of later) {
+      item.status = APPOINTMENT_STATUS.CANCELLED
+      await item.save()
+      cancelled += 1
+    }
+  }
+  return { appointment: appointment.toSafeObject(), cancelled }
 }
 
 export async function getBookingByReference(reference) {

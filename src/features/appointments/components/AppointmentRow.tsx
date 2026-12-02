@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Badge } from '../../../components/ui/Badge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { RecordCard, Td } from '../../../components/ui/Table.tsx'
 import type { Appointment } from '../../../types/appointment.types.ts'
@@ -34,7 +35,12 @@ export function AppointmentRow({ appointment, patients, doctors, services, onEdi
       </Td>
       <Td>{findName(doctors, appointment.doctorId)}</Td>
       <Td>{service ? contentText(t, service.nameKey, service.name) : ''}</Td>
-      <Td>{formatDateTime(appointment.date, appointment.time, i18n.language)}</Td>
+      <Td>
+        <span className="flex flex-wrap items-center gap-2 whitespace-nowrap">
+          {formatDateTime(appointment.date, appointment.time, i18n.language)}
+          {appointment.mode === 'online' ? <Badge tone="info">{t('appointments.modes.online')}</Badge> : null}
+        </span>
+      </Td>
       <Td><AppointmentStatusBadge status={appointment.status} /></Td>
       <Td><AppointmentStatusBadge status={appointment.source} /></Td>
       <Td>
@@ -58,7 +64,10 @@ export function AppointmentCard(props: AppointmentRowProps) {
         <>
           <p>{findName(doctors, appointment.doctorId)}</p>
           <p>{formatDateTime(appointment.date, appointment.time, i18n.language)}</p>
-          <AppointmentStatusBadge status={appointment.status} />
+          <span className="flex flex-wrap gap-2">
+            <AppointmentStatusBadge status={appointment.status} />
+            {appointment.mode === 'online' ? <Badge tone="info">{t('appointments.modes.online')}</Badge> : null}
+          </span>
         </>
       }
       action={

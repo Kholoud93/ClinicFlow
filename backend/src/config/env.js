@@ -28,6 +28,8 @@ export const env = {
   // Public address of the web app, used in links sent by email.
   appUrl: (process.env.APP_URL || process.env.CLIENT_ORIGIN || 'http://localhost:5173').replace(/\/$/, ''),
   passwordResetMinutes: Number(process.env.PASSWORD_RESET_MINUTES || 30),
+  // Emails patients a reminder before their appointment (checked every few minutes).
+  remindersEnabled: process.env.REMINDERS_ENABLED !== 'false' && nodeEnv !== 'test',
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: Number(process.env.SMTP_PORT || 587),

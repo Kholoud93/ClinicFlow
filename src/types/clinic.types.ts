@@ -23,8 +23,14 @@ export type Clinic = {
   description: string
   timezone: string
   workingHours: WorkingHours[]
+  reminders: ClinicReminders
   /** The signed-in member's role in this clinic (current clinic only). */
   myRole?: string
+}
+
+export type ClinicReminders = {
+  enabled: boolean
+  hoursBefore: number
 }
 
 export type ClinicProfileValues = {

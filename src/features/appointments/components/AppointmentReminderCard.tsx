@@ -1,0 +1,77 @@
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '../../../components/ui/Button.tsx'
+import { cardClass } from '../../../components/ui/styles.ts'
+import { useCurrentClinic, useRemindAppointment } from '../../../hooks/use-clinic.ts'
+import { getApiErrorMessage } from '../../../lib/api.ts'
+import type { Appointment } from '../../../types/appointment.types.ts'
+import type { Patient } from '../../../types/patient.types.ts'
+import { cn } from '../../../utils/cn.ts'
+import { formatDateTime, formatTimestamp } from '../../../utils/formatDate.ts'
+import { whatsappLink } from '../../../utils/whatsapp.ts'
+
+/** Reminder status for an upcoming visit, with email and WhatsApp shortcuts. */
+export function AppointmentReminderCard({ appointment, patient, clinician }: { appointment: Appointment; patient?: Patient; clinician: string }) {
+  const { t, i18n } = useTranslation()
+  const clinic = useCurrentClinic().data
+  const remind = useRemindAppointment()
+  const online = appointment.mode === 'online'
+  const message = patient && clinic
+    ? [
+        t('appointments.reminder.whatsappMessage', {
+          name: patient.firstName,
+          clinic: clinic.name,
+          when: formatDateTime(appointment.date, appointment.time, i18n.language),
+          clinician,
+        }),
+        online
+          ? appointment.meetingUrl
+            ? t('appointments.reminder.whatsappOnline', { link: appointment.meetingUrl })
+            : t('appointments.reminder.whatsappOnlineNoLink')
+          : t('appointments.reminder.whatsappAddress', { address: clinic.address }),
+      ].join('\n')
+    : ''
+  const whatsapp = patient?.phone ? whatsappLink(patient.phone, message) : null
+
+  let status = t('appointments.reminder.autoOff')
+  if (appointment.reminderSentAt) {
+    status = t('appointments.reminder.sentOn', { date: formatTimestamp(appointment.reminderSentAt, i18n.language) })
+  } else if (clinic?.reminders.enabled) {
+    status = patient?.email
+      ? t('appointments.reminder.willSend', { hours: clinic.reminders.hoursBefore })
+      : t('appointments.reminder.noEmail')
+  }
+
+  return (
+    <section className={cn(cardClass, 'p-5')}>
+      <h2 className="text-base font-semibold">{t('appointments.reminder.title')}</h2>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{status}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {patient?.email ? (
+          <Button
+            variant="secondary"
+            disabled={remind.isPending}
+            onClick={() =>
+              remind.mutate(appointment.id, {
+                onSuccess: () => toast.success(t('appointments.reminder.sent')),
+                onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
+              })
+            }
+          >
+            {appointment.reminderSentAt ? t('appointments.reminder.sendAgain') : t('appointments.reminder.sendEmail')}
+          </Button>
+        ) : null}
+        {whatsapp ? (
+          <a
+            className="inline-flex items-center rounded-lg border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+            href={whatsapp}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t('appointments.reminder.whatsapp')}
+          </a>
+        ) : null}
+      </div>
+    </section>
+  )
+}

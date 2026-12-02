@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
+import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, REPEAT_INTERVAL_DAYS } from '../../constants/roles.js'
+
+const meetingUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((value) => value === '' || /^https?:\/\/\S+$/i.test(value), 'Meeting link must start with http:// or https://')
 
 export const createAppointmentSchema = z.object({
   body: z.object({
@@ -12,6 +18,17 @@ export const createAppointmentSchema = z.object({
     notes: z.string().trim().max(2000).optional(),
     status: z.enum(Object.values(APPOINTMENT_STATUS)).optional(),
     source: z.enum(Object.values(BOOKING_SOURCE)).optional(),
+    mode: z.enum(Object.values(APPOINTMENT_MODE)).optional(),
+    meetingUrl: meetingUrl.optional(),
+  }),
+})
+
+export const createSeriesSchema = z.object({
+  body: createAppointmentSchema.shape.body.extend({
+    repeat: z.object({
+      every: z.enum(Object.keys(REPEAT_INTERVAL_DAYS)),
+      count: z.number().int().min(2).max(12),
+    }),
   }),
 })
 
@@ -26,7 +43,19 @@ export const updateAppointmentSchema = z.object({
     startTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
     notes: z.string().trim().max(2000).optional(),
     status: z.enum(Object.values(APPOINTMENT_STATUS)).optional(),
+    mode: z.enum(Object.values(APPOINTMENT_MODE)).optional(),
+    meetingUrl: meetingUrl.optional(),
   }),
+})
+
+export const cancelAppointmentSchema = z.object({
+  params: z.object({ appointmentId: z.string().min(1) }),
+  body: z
+    .object({
+      // 'following' also cancels the later sessions of a recurring series.
+      scope: z.enum(['one', 'following']).optional(),
+    })
+    .optional(),
 })
 
 export const appointmentIdSchema = z.object({
@@ -49,6 +78,7 @@ export const listAppointmentsSchema = z.object({
     date: z.string().optional(),
     status: z.string().optional(),
     source: z.enum(Object.values(BOOKING_SOURCE)).optional(),
+    seriesId: z.string().optional(),
   }),
 })
 

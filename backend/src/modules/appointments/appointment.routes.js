@@ -8,7 +8,9 @@ import * as appointmentController from './appointment.controller.js'
 import {
   appointmentIdSchema,
   availabilitySchema,
+  cancelAppointmentSchema,
   createAppointmentSchema,
+  createSeriesSchema,
   listAppointmentsSchema,
   statusSchema,
   updateAppointmentSchema,
@@ -21,7 +23,9 @@ appointmentRouter.use(authenticate, requireClinicContext, requireClinicRoles(...
 appointmentRouter.get('/availability', validate(availabilitySchema), asyncHandler(appointmentController.availability))
 appointmentRouter.get('/', validate(listAppointmentsSchema), asyncHandler(appointmentController.list))
 appointmentRouter.post('/', validate(createAppointmentSchema), asyncHandler(appointmentController.create))
+appointmentRouter.post('/series', validate(createSeriesSchema), asyncHandler(appointmentController.createSeries))
 appointmentRouter.get('/:appointmentId', validate(appointmentIdSchema), asyncHandler(appointmentController.getById))
 appointmentRouter.patch('/:appointmentId', validate(updateAppointmentSchema), asyncHandler(appointmentController.update))
 appointmentRouter.patch('/:appointmentId/status', validate(statusSchema), asyncHandler(appointmentController.changeStatus))
-appointmentRouter.post('/:appointmentId/cancel', validate(appointmentIdSchema), asyncHandler(appointmentController.cancel))
+appointmentRouter.post('/:appointmentId/cancel', validate(cancelAppointmentSchema), asyncHandler(appointmentController.cancel))
+appointmentRouter.post('/:appointmentId/remind', validate(appointmentIdSchema), asyncHandler(appointmentController.remind))

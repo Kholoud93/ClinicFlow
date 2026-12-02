@@ -9,6 +9,13 @@ export type AppointmentStatus =
 
 export type BookingSource = 'reception' | 'online'
 
+export const appointmentModes = ['in-person', 'online'] as const
+export type AppointmentMode = (typeof appointmentModes)[number]
+
+/** How often a recurring series repeats ('' books a single session). */
+export const repeatOptions = ['', 'week', '2weeks'] as const
+export type RepeatEvery = (typeof repeatOptions)[number]
+
 export type Appointment = {
   id: string
   clinicId: string
@@ -23,6 +30,10 @@ export type Appointment = {
   reasonKey: string
   reason: string
   patientPackageId: string | null
+  mode: AppointmentMode
+  meetingUrl: string
+  seriesId: string | null
+  reminderSentAt: string | null
 }
 
 export type AppointmentFormValues = {
@@ -34,4 +45,13 @@ export type AppointmentFormValues = {
   status: AppointmentStatus
   source: BookingSource
   reason: string
+  mode: AppointmentMode
+  meetingUrl: string
+  repeatEvery: RepeatEvery
+  repeatCount: number
+}
+
+export type SeriesResult = {
+  created: Appointment[]
+  skipped: Array<{ date: string; reason: string }>
 }
