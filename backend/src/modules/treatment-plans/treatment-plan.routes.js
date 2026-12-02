@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { CLINIC_ROLE, MEDICAL_RECORD_ROLES } from '../../constants/roles.js'
 import { authenticate } from '../../middleware/authenticate.js'
-import { requireClinicContext, requireClinicRoles } from '../../middleware/clinic-context.js'
+import { requireClinicContext, requireClinicFeature, requireClinicRoles } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as planController from './treatment-plan.controller.js'
@@ -9,7 +9,7 @@ import { createPlanSchema, listPlansSchema, planIdSchema, updatePlanSchema } fro
 
 export const treatmentPlanRouter = Router()
 
-treatmentPlanRouter.use(authenticate, requireClinicContext)
+treatmentPlanRouter.use(authenticate, requireClinicContext, requireClinicFeature('treatment-plans'))
 
 treatmentPlanRouter.get(
   '/',

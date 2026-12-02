@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CLINIC_TYPES, clinicProfile } from '../../constants/clinic-types.js'
 import { CLINIC_STATUS, DEPARTMENTS } from '../../constants/roles.js'
 import { SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
 
@@ -96,7 +97,20 @@ const clinicBody = z.object({
 })
 
 export const createPlatformClinicSchema = z.object({
-  body: clinicBody,
+  body: clinicBody.extend({
+    type: z.enum(CLINIC_TYPES),
+  }).superRefine((value, ctx) => {
+    const allowed = new Set(clinicProfile(value.type).departments)
+    value.specialties.forEach((item, index) => {
+      if (!allowed.has(item.department)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'This department is not part of this clinic type',
+          path: ['specialties', index, 'department'],
+        })
+      }
+    })
+  }),
 })
 
 export const updatePlatformClinicSchema = z.object({

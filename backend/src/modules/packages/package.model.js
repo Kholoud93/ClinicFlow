@@ -50,6 +50,7 @@ const enrollmentSchema = new mongoose.Schema(
     sessionsTotal: { type: Number, required: true, min: 1 },
     sessionsUsed: { type: Number, default: 0, min: 0 },
     status: { type: String, enum: Object.values(ENROLLMENT_STATUS), default: ENROLLMENT_STATUS.ACTIVE },
+    invoiceId: { type: mongoose.Schema.Types.ObjectId, ref: 'Invoice', default: null },
   },
   { timestamps: true },
 )
@@ -67,6 +68,7 @@ enrollmentSchema.methods.toSafeObject = function toSafeObject() {
     sessionsTotal: this.sessionsTotal,
     sessionsUsed: this.sessionsUsed,
     status: this.status,
+    invoiceId: this.invoiceId ? this.invoiceId.toString() : null,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   }

@@ -117,6 +117,7 @@ export async function createClinicWithOwner(user, input) {
   const clinic = await Clinic.create({
     name: input.name,
     slug,
+    type: input.type || 'general',
     description: input.description || '',
     phone: input.phone,
     email: input.email.toLowerCase(),

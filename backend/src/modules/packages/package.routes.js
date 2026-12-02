@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { BILLING_ROLES, CLINICAL_ROLES, CLINIC_ROLES, STAFF_MANAGE_ROLES } from '../../constants/roles.js'
 import { authenticate } from '../../middleware/authenticate.js'
-import { requireClinicContext, requireClinicRoles } from '../../middleware/clinic-context.js'
+import { requireClinicContext, requireClinicFeature, requireClinicRoles } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as packageController from './package.controller.js'
@@ -16,7 +16,7 @@ import {
 
 export const packageRouter = Router()
 
-packageRouter.use(authenticate, requireClinicContext)
+packageRouter.use(authenticate, requireClinicContext, requireClinicFeature('packages'))
 
 packageRouter.get(
   '/',

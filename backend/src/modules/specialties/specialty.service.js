@@ -1,9 +1,11 @@
 import { ApiError } from '../../utils/api-error.js'
+import { assertClinicDepartment } from '../clinics/clinic-type.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from './specialty.model.js'
 
 export async function createSpecialty(clinicId, input) {
+  await assertClinicDepartment(clinicId, input.department)
   const specialty = await Specialty.create({
     clinicId,
     department: input.department,
@@ -39,6 +41,7 @@ export async function updateSpecialty(clinicId, specialtyId, input) {
     if (doctorCount > 0 || serviceCount > 0) {
       throw new ApiError(409, 'Cannot move a specialty that is in use to another department')
     }
+    await assertClinicDepartment(clinicId, input.department)
   }
   Object.assign(specialty, input)
   await specialty.save()

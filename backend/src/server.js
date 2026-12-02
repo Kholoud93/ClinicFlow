@@ -1,13 +1,21 @@
 import { createApp } from './app.js'
 import { connectDatabase } from './config/database.js'
 import { env } from './config/env.js'
+import { CLINIC_TYPE } from './constants/clinic-types.js'
+import { Clinic } from './modules/clinics/clinic.model.js'
 
 const app = createApp()
 
-app.listen(env.port, () => {
-  console.log(`ClinicFlow API listening on port ${env.port}`)
-})
-
-connectDatabase(env.mongodbUri).catch((error) => {
-  console.error('MongoDB connection failed:', error.message)
-})
+connectDatabase(env.mongodbUri)
+  .then(async () => {
+    await Clinic.updateMany(
+      { $or: [{ type: { $exists: false } }, { type: null }, { type: '' }] },
+      { $set: { type: CLINIC_TYPE.MENTAL_HEALTH } },
+    )
+    app.listen(env.port, () => {
+      console.log(`ClinicFlow API listening on port ${env.port}`)
+    })
+  })
+  .catch((error) => {
+    console.error('MongoDB connection failed:', error.message)
+  })

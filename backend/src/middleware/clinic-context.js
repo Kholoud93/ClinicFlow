@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { clinicProfile } from '../constants/clinic-types.js'
 import { CLINIC_STATUS, MEMBERSHIP_STATUS } from '../constants/roles.js'
 import { Clinic } from '../modules/clinics/clinic.model.js'
 import { Membership } from '../modules/memberships/membership.model.js'
@@ -40,6 +41,17 @@ export function requireClinicRoles(...roles) {
   return (req, _res, next) => {
     if (!req.membership || !roles.includes(req.membership.role)) {
       next(new ApiError(403, 'Insufficient clinic permissions'))
+      return
+    }
+    next()
+  }
+}
+
+export function requireClinicFeature(feature) {
+  return (req, _res, next) => {
+    const profile = clinicProfile(req.clinic?.type)
+    if (!profile.features.includes(feature)) {
+      next(new ApiError(404, 'This clinic type does not include that feature'))
       return
     }
     next()

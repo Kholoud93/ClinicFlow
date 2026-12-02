@@ -1,5 +1,8 @@
+import crypto from 'node:crypto'
 import { ApiError } from '../../utils/api-error.js'
+import { assertClinicDepartment } from '../clinics/clinic-type.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { Invoice } from '../invoices/invoice.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { ENROLLMENT_STATUS, PatientPackage, SessionPackage } from './package.model.js'
 
@@ -30,6 +33,7 @@ async function saveRefreshed(items) {
 }
 
 export async function createPackage(clinicId, input) {
+  await assertClinicDepartment(clinicId, input.department)
   const created = await SessionPackage.create({
     clinicId,
     department: input.department,
@@ -60,6 +64,7 @@ export async function listPackages(clinicId, query) {
 export async function updatePackage(clinicId, packageId, input) {
   const current = await SessionPackage.findOne({ _id: packageId, clinicId })
   if (!current) throw new ApiError(404, 'Package not found')
+  if (input.department) await assertClinicDepartment(clinicId, input.department)
   Object.assign(current, input)
   await current.save()
   return current.toSafeObject()
@@ -82,8 +87,49 @@ export async function createEnrollment(clinicId, input) {
     sessionsUsed: 0,
     status: ENROLLMENT_STATUS.ACTIVE,
   })
+  try {
+    const invoice = await Invoice.create({
+      clinicId,
+      patientId: patient._id,
+      number: `INV-${Date.now().toString().slice(-6)}${crypto.randomBytes(1).toString('hex').toUpperCase()}`,
+      issuedOn: input.purchasedOn,
+      dueOn: input.purchasedOn,
+      status: 'open',
+      items: [{ description: pack.name, quantity: 1, unitPrice: pack.price }],
+    })
+    enrollment.invoiceId = invoice._id
+  } catch (error) {
+    await PatientPackage.deleteOne({ _id: enrollment._id, clinicId })
+    throw error
+  }
   refreshStatus(enrollment)
-  if (enrollment.isModified()) await enrollment.save()
+  await enrollment.save()
+  return enrollment.toSafeObject()
+}
+
+export async function findActiveEnrollment(clinicId, patientId, department) {
+  const enrollments = await PatientPackage.find({
+    clinicId,
+    patientId,
+    status: ENROLLMENT_STATUS.ACTIVE,
+    expiresOn: { $gte: todayIso() },
+    $expr: { $lt: ['$sessionsUsed', '$sessionsTotal'] },
+  }).sort({ expiresOn: 1 })
+  for (const enrollment of enrollments) {
+    const pack = await SessionPackage.findOne({ _id: enrollment.packageId, clinicId })
+    if (pack?.department === department) return enrollment
+  }
+  return null
+}
+
+export async function restoreEnrollment(clinicId, enrollmentId) {
+  const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
+  if (!enrollment || enrollment.status === ENROLLMENT_STATUS.CANCELLED || enrollment.sessionsUsed <= 0) {
+    return enrollment ? enrollment.toSafeObject() : null
+  }
+  enrollment.sessionsUsed -= 1
+  refreshStatus(enrollment)
+  await enrollment.save()
   return enrollment.toSafeObject()
 }
 

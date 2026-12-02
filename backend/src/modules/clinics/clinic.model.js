@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { CLINIC_TYPE, CLINIC_TYPES } from '../../constants/clinic-types.js'
 import { CLINIC_STATUS } from '../../constants/roles.js'
 import { defaultWorkingHours } from '../../utils/hours.js'
 
@@ -23,6 +24,7 @@ const clinicSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    type: { type: String, enum: CLINIC_TYPES, default: CLINIC_TYPE.GENERAL, required: true },
     description: { type: String, default: '', trim: true },
     logo: { type: String, default: '' },
     phone: { type: String, required: true, trim: true },
@@ -69,6 +71,7 @@ clinicSchema.methods.toSafeObject = function toSafeObject() {
     id: this._id.toString(),
     name: this.name,
     slug: this.slug,
+    type: this.type,
     description: this.description,
     logo: this.logo,
     phone: this.phone,
@@ -98,6 +101,7 @@ clinicSchema.methods.toPublicObject = function toPublicObject() {
     id: this._id.toString(),
     name: this.name,
     slug: this.slug,
+    type: this.type,
     description: this.description,
     logo: this.logo,
     phone: this.phone,

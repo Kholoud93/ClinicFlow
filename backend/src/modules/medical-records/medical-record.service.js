@@ -4,10 +4,12 @@ import { Appointment } from '../appointments/appointment.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { DEPARTMENT } from '../../constants/roles.js'
+import { assertClinicRecordType } from '../clinics/clinic-type.js'
 import { consumeEnrollment } from '../packages/package.service.js'
 import { MedicalRecord, PSYCHIATRIC_RECORD_TYPES, RECORD_TYPE } from './medical-record.model.js'
 
 async function assertLinks(clinicId, input) {
+  await assertClinicRecordType(clinicId, input.type)
   const [patient, doctor] = await Promise.all([
     Patient.findOne({ _id: input.patientId, clinicId }),
     Doctor.findOne({ _id: input.doctorId, clinicId }),
@@ -35,6 +37,20 @@ async function assertLinks(clinicId, input) {
 
 export async function createRecord(clinicId, input) {
   await assertLinks(clinicId, input)
+  const therapy = input.type === RECORD_TYPE.THERAPY_SESSION
+  let packageId = therapy ? input.patientPackageId || null : null
+  let alreadyDrawn = false
+  if (therapy && input.appointmentId) {
+    const appointment = await Appointment.findOne({
+      _id: input.appointmentId,
+      clinicId,
+      patientId: input.patientId,
+    })
+    if (appointment?.patientPackageId) {
+      packageId = appointment.patientPackageId.toString()
+      alreadyDrawn = true
+    }
+  }
   const record = await MedicalRecord.create({
     clinicId,
     patientId: input.patientId,
@@ -47,7 +63,7 @@ export async function createRecord(clinicId, input) {
     mentalStatus: input.mentalStatus || {},
     risk: input.risk || {},
     session: input.session || {},
-    patientPackageId: input.type === RECORD_TYPE.THERAPY_SESSION ? input.patientPackageId || null : null,
+    patientPackageId: packageId,
     diagnosis: input.diagnosis,
     diagnosisCode: input.diagnosisCode || '',
     notes: input.notes || '',
@@ -56,9 +72,12 @@ export async function createRecord(clinicId, input) {
     heartRate: input.heartRate ?? null,
     temperature: input.temperature ?? null,
   })
-  if (input.type === RECORD_TYPE.THERAPY_SESSION && input.patientPackageId) {
+  if (packageId && !alreadyDrawn) {
     try {
-      await consumeEnrollment(clinicId, input.patientPackageId, input.patientId, DEPARTMENT.THERAPY)
+      await consumeEnrollment(clinicId, packageId, input.patientId, DEPARTMENT.THERAPY)
+      if (input.appointmentId) {
+        await Appointment.updateOne({ _id: input.appointmentId, clinicId }, { patientPackageId: packageId })
+      }
     } catch (error) {
       await MedicalRecord.deleteOne({ _id: record._id, clinicId })
       throw error

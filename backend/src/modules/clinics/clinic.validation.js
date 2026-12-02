@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CLINIC_TYPES } from '../../constants/clinic-types.js'
 import { CLINIC_STATUS } from '../../constants/roles.js'
 
 const workingHour = z.object({
@@ -12,6 +13,7 @@ export const createClinicSchema = z.object({
   body: z.object({
     name: z.string().trim().min(2).max(160),
     slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    type: z.enum(CLINIC_TYPES).optional(),
     description: z.string().trim().max(2000).optional(),
     phone: z.string().trim().min(8).max(30),
     email: z.string().trim().email(),

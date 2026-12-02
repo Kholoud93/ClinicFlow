@@ -6,6 +6,7 @@ import {
   MEMBERSHIP_STATUS,
 } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
+import { assertSpecialtiesForType } from '../clinics/clinic-type.js'
 import { defaultWorkingHours } from '../../utils/hours.js'
 import { hashPassword } from '../../utils/password.js'
 import { Clinic, SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
@@ -185,6 +186,7 @@ function clinicPayloadFromInput(input) {
     city: input.city,
     country: 'Egypt',
     timezone: input.timezone || 'Africa/Cairo',
+    type: input.type || 'general',
     status: input.status || CLINIC_STATUS.ACTIVE,
     plan: input.plan || 'starter',
     monthlyFee: input.monthlyFee ?? 0,
@@ -367,6 +369,7 @@ export async function createPlatformClinic(input) {
       }], session ? { session } : undefined)
       createdMembershipId = membership._id.toString()
 
+      assertSpecialtiesForType(input.type, input.specialties)
       const specialties = await createSpecialties(clinic._id, input.specialties, session)
       createdSpecialtyIds = specialties.map((item) => item.id)
 
@@ -463,6 +466,7 @@ export async function updatePlatformClinic(clinicId, input) {
 
   let specialties
   if (input.specialties) {
+    assertSpecialtiesForType(clinic.type, input.specialties)
     specialties = await syncSpecialties(clinic._id, input.specialties, null)
   } else {
     specialties = await Specialty.find({ clinicId: clinic._id, active: true }).sort({ name: 1 })

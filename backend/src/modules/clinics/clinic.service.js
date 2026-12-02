@@ -12,7 +12,8 @@ export async function getClinic(clinic) {
 }
 
 export async function updateClinic(clinic, input) {
-  Object.assign(clinic, input)
+  const { type: _type, ...rest } = input
+  Object.assign(clinic, rest)
   await clinic.save()
   return clinic.toSafeObject()
 }

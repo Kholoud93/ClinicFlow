@@ -4,6 +4,7 @@ import {
   MEMBERSHIP_STATUS,
 } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
+import { assertClinicStaffRole } from '../clinics/clinic-type.js'
 import { hashPassword } from '../../utils/password.js'
 import { Membership } from '../memberships/membership.model.js'
 import { User } from '../users/user.model.js'
@@ -56,6 +57,7 @@ export async function listStaff(clinicId, { search } = {}) {
 }
 
 export async function createStaff(clinicId, input) {
+  await assertClinicStaffRole(clinicId, input.role)
   const email = input.email.toLowerCase().trim()
   let user = await User.findOne({ email })
   if (!user) {
@@ -106,6 +108,7 @@ export async function updateStaff(clinicId, membershipId, input) {
   await user.save()
 
   if (input.role) {
+    await assertClinicStaffRole(clinicId, input.role)
     if (membership.role === CLINIC_ROLE.OWNER && input.role !== CLINIC_ROLE.OWNER) {
       throw new ApiError(400, 'Cannot change the clinic owner role')
     }

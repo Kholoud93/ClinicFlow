@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import { connectDatabase } from '../config/database.js'
 import { env } from '../config/env.js'
+import { CLINIC_TYPE } from '../constants/clinic-types.js'
 import {
   ACCOUNT_STATUS,
   CLINIC_ROLE,
@@ -67,6 +68,7 @@ async function seed() {
   const clinic = await Clinic.create({
     name: 'Sakina Mental Health Center',
     slug: 'sakina',
+    type: CLINIC_TYPE.MENTAL_HEALTH,
     description: 'Mental health clinic in Cairo with psychiatry and psychotherapy departments.',
     phone: '+20225552200',
     email: 'hello@sakina.clinic',
@@ -86,6 +88,7 @@ async function seed() {
   const second = await Clinic.create({
     name: 'Hadaa Psychotherapy Center',
     slug: 'hadaa',
+    type: CLINIC_TYPE.MENTAL_HEALTH,
     description: 'Psychotherapy and psychiatric follow-up center in Alexandria.',
     phone: '+2034883300',
     email: 'hello@hadaa.clinic',

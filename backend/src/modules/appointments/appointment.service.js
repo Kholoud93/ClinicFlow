@@ -1,10 +1,12 @@
 import crypto from 'node:crypto'
 import mongoose from 'mongoose'
-import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
+import { APPOINTMENT_STATUS, BOOKING_SOURCE, DEPARTMENT } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { buildSlots, combineDateTime, fromMinutes, isWithinWorkingHours, toMinutes } from '../../utils/hours.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Doctor } from '../doctors/doctor.model.js'
+import { MedicalRecord } from '../medical-records/medical-record.model.js'
+import { consumeEnrollment, findActiveEnrollment, restoreEnrollment } from '../packages/package.service.js'
 import { Patient } from '../patients/patient.model.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
@@ -235,9 +237,45 @@ export async function updateAppointment(clinicId, appointmentId, input) {
   appointment.startAt = startAt
   appointment.endAt = endAt
   appointment.notes = next.notes
+  await syncPackageForStatus(clinicId, appointment, next.status)
   appointment.status = next.status
   await appointment.save()
   return appointment.toSafeObject()
+}
+
+async function drawPackageSession(clinicId, appointment) {
+  const note = await MedicalRecord.findOne({ clinicId, appointmentId: appointment._id })
+  if (appointment.patientPackageId || note?.patientPackageId) {
+    appointment.patientPackageId = appointment.patientPackageId || note.patientPackageId
+    if (note && !note.patientPackageId) {
+      note.patientPackageId = appointment.patientPackageId
+      await note.save()
+    }
+    return
+  }
+  const enrollment = await findActiveEnrollment(clinicId, appointment.patientId.toString(), DEPARTMENT.THERAPY)
+  if (!enrollment) return
+  await consumeEnrollment(clinicId, enrollment._id.toString(), appointment.patientId.toString(), DEPARTMENT.THERAPY)
+  appointment.patientPackageId = enrollment._id
+  if (note) {
+    note.patientPackageId = enrollment._id
+    await note.save()
+  }
+}
+
+async function syncPackageForStatus(clinicId, appointment, nextStatus) {
+  const previous = appointment.status
+  if (previous === nextStatus) return
+  if (previous === APPOINTMENT_STATUS.COMPLETED && nextStatus !== APPOINTMENT_STATUS.COMPLETED && appointment.patientPackageId) {
+    const note = await MedicalRecord.findOne({ clinicId, appointmentId: appointment._id })
+    if (!note) {
+      await restoreEnrollment(clinicId, appointment.patientPackageId.toString())
+      appointment.patientPackageId = null
+    }
+  }
+  if (nextStatus === APPOINTMENT_STATUS.COMPLETED && previous !== APPOINTMENT_STATUS.COMPLETED && appointment.department === DEPARTMENT.THERAPY) {
+    await drawPackageSession(clinicId, appointment)
+  }
 }
 
 export async function changeAppointmentStatus(clinicId, appointmentId, status) {
@@ -245,6 +283,7 @@ export async function changeAppointmentStatus(clinicId, appointmentId, status) {
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
   }
+  await syncPackageForStatus(clinicId, appointment, status)
   appointment.status = status
   await appointment.save()
   return appointment.toSafeObject()
