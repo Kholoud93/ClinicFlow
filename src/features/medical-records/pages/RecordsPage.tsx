@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useRef, useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -15,7 +15,7 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useDoctors, usePatients, useRecords, useSaveRecord, useSpecialties } from '../../../hooks/use-clinic.ts'
+import { useDoctors, usePatients, useRecords, useSaveRecord } from '../../../hooks/use-clinic.ts'
 import type { MedicalRecord, MedicalRecordFormValues } from '../../../types/record.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
@@ -37,21 +37,15 @@ function buildSchema(psychiatryVisit: boolean) {
   })
 }
 
-function isPsychiatrySpecialty(name: string) {
-  const value = name.toLowerCase()
-  return value.includes('psychiatry') || value.includes('psychiatric') || name.includes('طب نفسي')
-}
-
 export function RecordForm({ record, onDone }: { record?: MedicalRecord; onDone: () => void }) {
   const { t } = useTranslation()
   const patients = usePatients()
   const doctors = useDoctors()
-  const specialties = useSpecialties()
   const save = useSaveRecord()
   const psychiatryRef = useRef(false)
   const form = useForm<MedicalRecordFormValues>({
-    resolver: (values, context, options) =>
-      zodResolver(buildSchema(psychiatryRef.current))(values, context, options),
+    resolver: ((values, context, options) =>
+      zodResolver(buildSchema(psychiatryRef.current))(values, context, options as never)) as Resolver<MedicalRecordFormValues>,
     defaultValues: {
       patientId: record?.patientId ?? patients.data?.[0]?.id ?? '',
       doctorId: record?.doctorId ?? doctors.data?.[0]?.id ?? '',
@@ -67,10 +61,7 @@ export function RecordForm({ record, onDone }: { record?: MedicalRecord; onDone:
   })
   const doctorId = useWatch({ control: form.control, name: 'doctorId' })
   const doctor = (doctors.data ?? []).find((item) => item.id === doctorId)
-  const specialty = (specialties.data ?? []).find((item) => item.id === doctor?.specialtyId)
-  const psychiatryVisit = specialty
-    ? isPsychiatrySpecialty(contentText(t, specialty.nameKey, specialty.name))
-    : false
+  const psychiatryVisit = doctor?.department === 'psychiatry'
   psychiatryRef.current = psychiatryVisit
 
   useEffect(() => {

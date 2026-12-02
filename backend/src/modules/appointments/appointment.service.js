@@ -119,6 +119,7 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
     doctorId: doctor._id,
     specialtyId: specialty._id,
     serviceId: service._id,
+    department: specialty.department,
     date: input.date,
     startTime: input.startTime,
     endTime,
@@ -227,6 +228,7 @@ export async function updateAppointment(clinicId, appointmentId, input) {
   appointment.doctorId = doctor._id
   appointment.specialtyId = specialty._id
   appointment.serviceId = service._id
+  appointment.department = specialty.department
   appointment.date = next.date
   appointment.startTime = next.startTime
   appointment.endTime = endTime

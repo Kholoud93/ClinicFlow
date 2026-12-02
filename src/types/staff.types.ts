@@ -1,8 +1,8 @@
 export type StaffRole =
   | 'clinic-admin'
-  | 'doctor'
+  | 'psychiatrist'
+  | 'therapist'
   | 'receptionist'
-  | 'nurse'
   | 'accountant'
 
 export type StaffStatus = 'active' | 'invited'

@@ -1,9 +1,11 @@
 import mongoose from 'mongoose'
+import { DEPARTMENTS } from '../../constants/roles.js'
 
 const serviceSchema = new mongoose.Schema(
   {
     clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
     specialtyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Specialty', required: true },
+    department: { type: String, enum: DEPARTMENTS, required: true, index: true },
     name: { type: String, required: true, trim: true },
     durationMinutes: { type: Number, required: true, min: 5 },
     price: { type: Number, required: true, min: 0 },
@@ -19,6 +21,7 @@ serviceSchema.methods.toSafeObject = function toSafeObject() {
     id: this._id.toString(),
     clinicId: this.clinicId.toString(),
     specialtyId: this.specialtyId.toString(),
+    department: this.department,
     name: this.name,
     durationMinutes: this.durationMinutes,
     price: this.price,

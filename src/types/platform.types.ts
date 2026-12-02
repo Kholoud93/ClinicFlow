@@ -1,3 +1,4 @@
+import type { Department } from './department.types.ts'
 import type { ClinicPlan, ClinicStatus } from './clinic.types.ts'
 import type { WorkingHours } from './doctor.types.ts'
 
@@ -19,9 +20,15 @@ export type PlatformOwner = {
 export type PlatformSpecialty = {
   id: string
   clinicId: string
+  department: Department
   name: string
   description: string
   active: boolean
+}
+
+export type PlatformSpecialtyInput = {
+  name: string
+  department: Department
 }
 
 export type PlatformClinic = {
@@ -81,8 +88,9 @@ export type PlatformClinicFormValues = {
   address: string
   buildingNumber: string
   mapsUrl: string
-  specialties: string[]
+  specialties: PlatformSpecialtyInput[]
   customSpecialty: string
+  customSpecialtyDepartment: Department
   ownerFullName: string
   ownerEmail: string
   ownerPhone: string

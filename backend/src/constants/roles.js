@@ -1,9 +1,10 @@
-export const CLINIC_ROLES = ['owner', 'admin', 'doctor', 'receptionist', 'accountant']
+export const CLINIC_ROLES = ['owner', 'admin', 'psychiatrist', 'therapist', 'receptionist', 'accountant']
 
 export const CLINIC_ROLE = {
   OWNER: 'owner',
   ADMIN: 'admin',
-  DOCTOR: 'doctor',
+  PSYCHIATRIST: 'psychiatrist',
+  THERAPIST: 'therapist',
   RECEPTIONIST: 'receptionist',
   ACCOUNTANT: 'accountant',
 }
@@ -46,7 +47,24 @@ export const INVOICE_STATUS = {
   VOID: 'void',
 }
 
+// The clinic has two fixed departments. Every specialty, service, clinician
+// and appointment belongs to exactly one of them.
+export const DEPARTMENT = {
+  PSYCHIATRY: 'psychiatry',
+  THERAPY: 'therapy',
+}
+
+export const DEPARTMENTS = Object.values(DEPARTMENT)
+
+// Which clinician role works in which department.
+export const DEPARTMENT_CLINICIAN_ROLE = {
+  [DEPARTMENT.PSYCHIATRY]: 'psychiatrist',
+  [DEPARTMENT.THERAPY]: 'therapist',
+}
+
+export const CLINICIAN_ROLES = [CLINIC_ROLE.PSYCHIATRIST, CLINIC_ROLE.THERAPIST]
+
 export const STAFF_MANAGE_ROLES = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN]
-export const CLINICAL_ROLES = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN, CLINIC_ROLE.DOCTOR, CLINIC_ROLE.RECEPTIONIST]
-export const MEDICAL_RECORD_ROLES = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN, CLINIC_ROLE.DOCTOR]
+export const CLINICAL_ROLES = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN, ...CLINICIAN_ROLES, CLINIC_ROLE.RECEPTIONIST]
+export const MEDICAL_RECORD_ROLES = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN, ...CLINICIAN_ROLES]
 export const BILLING_ROLES = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN, CLINIC_ROLE.ACCOUNTANT, CLINIC_ROLE.RECEPTIONIST]

@@ -7,6 +7,8 @@ import { z } from 'zod'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { SearchInput } from '../../../components/common/SearchInput.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { DepartmentBadge } from '../../../components/shared/DepartmentBadge.tsx'
+import { DepartmentFilter, type DepartmentFilterValue } from '../../../components/shared/DepartmentFilter.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
@@ -46,7 +48,7 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: service?.id }, { onSuccess: () => { toast.success(t('services.saved')); onDone() } }))} noValidate>
       <div className="sm:col-span-2">
-        <Select label={t('common.specialty')} options={(specialties.data ?? []).map((item) => ({ value: item.id, label: contentText(t, item.nameKey, item.name) }))} {...form.register('specialtyId')} />
+        <Select label={t('common.specialty')} options={(specialties.data ?? []).map((item) => ({ value: item.id, label: `${contentText(t, item.nameKey, item.name)} · ${t(`departments.${item.department}`)}` }))} {...form.register('specialtyId')} />
       </div>
       <div className="sm:col-span-2">
         <Input label={t('services.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
@@ -70,20 +72,25 @@ export function ServicesPage() {
   const services = useServices()
   const specialties = useSpecialties()
   const [search, setSearch] = useState('')
+  const [department, setDepartment] = useState<DepartmentFilterValue>('all')
   const [editing, setEditing] = useState<ClinicService | null>(null)
   const [creating, setCreating] = useState(false)
-  const filtered = (services.data ?? []).filter((item) => contentText(t, item.nameKey, item.name).toLowerCase().includes(search.trim().toLowerCase()))
+  const filtered = (services.data ?? []).filter((item) => department === 'all' || item.department === department).filter((item) => contentText(t, item.nameKey, item.name).toLowerCase().includes(search.trim().toLowerCase()))
 
   return (
     <QueryState isLoading={services.isLoading || specialties.isLoading} isError={services.isError} onRetry={() => void services.refetch()}>
       <PageHeader title={t('services.title')} description={t('services.description')} actions={<Button onClick={() => setCreating(true)}>{t('services.add')}</Button>} />
-      <div className="mb-4 max-w-md"><SearchInput label={t('services.search')} value={search} onChange={setSearch} /></div>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="w-full max-w-md"><SearchInput label={t('services.search')} value={search} onChange={setSearch} /></div>
+        <DepartmentFilter value={department} onChange={setDepartment} />
+      </div>
       {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('services.empty')} /> : (
         <>
           <DataTable>
             <THead>
               <tr>
                 <Th>{t('common.name')}</Th>
+                <Th>{t('departments.label')}</Th>
                 <Th>{t('common.specialty')}</Th>
                 <Th>{t('common.duration')}</Th>
                 <Th>{t('common.price')}</Th>
@@ -97,6 +104,7 @@ export function ServicesPage() {
                 return (
                   <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                     <Td className="font-medium">{contentText(t, item.nameKey, item.name)}</Td>
+                    <Td><DepartmentBadge department={item.department} /></Td>
                     <Td>{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</Td>
                     <Td>{t('common.minutes', { count: item.durationMinutes })}</Td>
                     <Td>{formatMoney(item.price, i18n.language)}</Td>
@@ -109,7 +117,7 @@ export function ServicesPage() {
           </DataTable>
           <MobileCards>
             {filtered.map((item) => (
-              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<p>{formatMoney(item.price, i18n.language)}</p>} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
+              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2"><DepartmentBadge department={item.department} /><span>{formatMoney(item.price, i18n.language)}</span></div>} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
             ))}
           </MobileCards>
         </>

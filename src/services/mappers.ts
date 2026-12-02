@@ -3,9 +3,14 @@ import type { Invoice, InvoiceStatus, Payment } from '../types/billing.types.ts'
 import type { ClinicService, Specialty } from '../types/catalog.types.ts'
 import type { Clinic } from '../types/clinic.types.ts'
 import type { Doctor } from '../types/doctor.types.ts'
+import { isDepartment, type Department } from '../types/department.types.ts'
 import type { Patient } from '../types/patient.types.ts'
 import type { MedicalRecord } from '../types/record.types.ts'
 import type { StaffMember, StaffRole, StaffStatus } from '../types/staff.types.ts'
+
+function department(value: unknown): Department {
+  return isDepartment(value) ? value : 'psychiatry'
+}
 
 function dateOnly(value: unknown) {
   if (!value) {
@@ -60,6 +65,7 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     patientId: String(raw.patientId),
     doctorId: String(raw.doctorId),
     serviceId: String(raw.serviceId),
+    department: department(raw.department),
     date: String(raw.date ?? ''),
     time: String(raw.startTime ?? raw.time ?? ''),
     status: (raw.status as Appointment['status']) ?? 'pending',
@@ -76,6 +82,7 @@ export function mapDoctor(raw: Record<string, unknown>): Doctor {
     firstName: String(raw.firstName ?? ''),
     lastName: String(raw.lastName ?? ''),
     specialtyId: String(raw.specialtyId ?? ''),
+    department: department(raw.department),
     email: String(raw.email ?? ''),
     phone: String(raw.phone ?? ''),
     status: (raw.status as Doctor['status']) ?? 'active',
@@ -91,6 +98,7 @@ export function mapSpecialty(raw: Record<string, unknown>): Specialty {
   return {
     id: String(raw.id),
     clinicId: String(raw.clinicId),
+    department: department(raw.department),
     nameKey: '',
     name: String(raw.name ?? ''),
     descriptionKey: '',
@@ -104,6 +112,7 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
     id: String(raw.id),
     clinicId: String(raw.clinicId),
     specialtyId: String(raw.specialtyId),
+    department: department(raw.department),
     nameKey: '',
     name: String(raw.name ?? ''),
     durationMinutes: Number(raw.durationMinutes ?? 30),
@@ -181,13 +190,12 @@ export function mapPayment(raw: Record<string, unknown>): Payment {
 
 export function toApiStaffRole(role: StaffRole): string {
   if (role === 'clinic-admin') return 'admin'
-  if (role === 'nurse') return 'receptionist'
   return role
 }
 
 export function fromApiStaffRole(role: string): StaffRole {
   if (role === 'owner' || role === 'admin') return 'clinic-admin'
-  if (role === 'doctor' || role === 'receptionist' || role === 'accountant') return role
+  if (role === 'psychiatrist' || role === 'therapist' || role === 'receptionist' || role === 'accountant') return role
   return 'receptionist'
 }
 

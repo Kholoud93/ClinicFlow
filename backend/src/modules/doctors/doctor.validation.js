@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DEPARTMENTS } from '../../constants/roles.js'
 
 const workingHour = z.object({
   day: z.number().int().min(0).max(6),
@@ -37,6 +38,7 @@ export const listDoctorsSchema = z.object({
     limit: z.string().optional(),
     search: z.string().optional(),
     specialtyId: z.string().optional(),
+    department: z.enum(DEPARTMENTS).optional(),
     status: z.enum(['active', 'on-leave', 'all']).optional(),
   }),
 })

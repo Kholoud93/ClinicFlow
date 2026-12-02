@@ -14,7 +14,8 @@ import {
   defaultClinicWorkingHours,
   suggestClinicSlug,
 } from '../../../services/platform-api.ts'
-import type { PlatformClinicDetails, PlatformClinicFormValues } from '../../../types/platform.types.ts'
+import { departments } from '../../../types/department.types.ts'
+import type { PlatformClinicDetails, PlatformClinicFormValues, PlatformSpecialtyInput } from '../../../types/platform.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
 
@@ -32,8 +33,9 @@ const schema = z.object({
   address: z.string().trim().min(3, 'min'),
   buildingNumber: z.string().trim().optional().or(z.literal('')),
   mapsUrl: z.string().trim().optional().or(z.literal('')),
-  specialties: z.array(z.string()).min(1, 'specialties'),
+  specialties: z.array(z.object({ name: z.string(), department: z.enum(departments) })),
   customSpecialty: z.string().trim().optional().or(z.literal('')),
+  customSpecialtyDepartment: z.enum(departments),
   ownerFullName: z.string().trim().optional().or(z.literal('')),
   ownerEmail: z.string().trim().optional().or(z.literal('')),
   ownerPhone: z.string().trim().optional().or(z.literal('')),
@@ -59,7 +61,7 @@ const schema = z.object({
 
 function detailsToValues(details?: PlatformClinicDetails | null): PlatformClinicFormValues {
   const clinic = details?.clinic
-  const specialtyNames = (details?.specialties ?? []).map((item) => item.name)
+  const currentSpecialties = (details?.specialties ?? []).map((item) => ({ name: item.name, department: item.department }))
   return {
     name: clinic?.name ?? '',
     slug: clinic?.slug ?? '',
@@ -74,8 +76,9 @@ function detailsToValues(details?: PlatformClinicDetails | null): PlatformClinic
     address: clinic?.address ?? '',
     buildingNumber: clinic?.buildingNumber ?? '',
     mapsUrl: clinic?.mapsUrl ?? '',
-    specialties: specialtyNames,
+    specialties: currentSpecialties,
     customSpecialty: '',
+    customSpecialtyDepartment: 'psychiatry',
     ownerFullName: '',
     ownerEmail: '',
     ownerPhone: '',
@@ -138,13 +141,13 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
     }
   }, [form, mode, nameValue, slugTouched])
 
-  function toggleSpecialty(name: string) {
+  function toggleSpecialty(preset: PlatformSpecialtyInput) {
     const current = form.getValues('specialties')
-    if (current.includes(name)) {
-      form.setValue('specialties', current.filter((item) => item !== name), { shouldValidate: true })
+    if (current.some((item) => item.name === preset.name)) {
+      form.setValue('specialties', current.filter((item) => item.name !== preset.name), { shouldValidate: true })
       return
     }
-    form.setValue('specialties', [...current, name], { shouldValidate: true })
+    form.setValue('specialties', [...current, preset], { shouldValidate: true })
   }
 
   function handleSubmit(values: PlatformClinicFormValues) {
@@ -214,27 +217,40 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
 
       <section className={cn(cardClass, 'space-y-4 p-5')}>
         <h2 className="text-base font-semibold">{t('admin.sectionSpecialties')}</h2>
-        <div className="flex flex-wrap gap-2">
-          {SPECIALTY_PRESETS.map((name) => {
-            const selected = specialties.includes(name)
-            return (
-              <button
-                key={name}
-                type="button"
-                className={cn(
-                  'rounded-xl border px-3 py-1.5 text-sm',
-                  selected
-                    ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950 dark:text-teal-100'
-                    : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200',
-                )}
-                onClick={() => toggleSpecialty(name)}
-              >
-                {name}
-              </button>
-            )
-          })}
+        {departments.map((department) => {
+          const presets = SPECIALTY_PRESETS.filter((item) => item.department === department)
+          const custom = specialties.filter((item) => item.department === department && !presets.some((preset) => preset.name === item.name))
+          return (
+            <div key={department} className="space-y-2">
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{t(`departments.${department}`)}</p>
+              <div className="flex flex-wrap gap-2">
+                {[...presets, ...custom].map((preset) => {
+                  const selected = specialties.some((item) => item.name === preset.name)
+                  return (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      aria-pressed={selected}
+                      className={cn(
+                        'rounded-xl border px-3 py-1.5 text-sm',
+                        selected
+                          ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950 dark:text-teal-100'
+                          : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200',
+                      )}
+                      onClick={() => toggleSpecialty(preset)}
+                    >
+                      {preset.name}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })}
+        <div className="grid gap-4 md:grid-cols-2">
+          <Input label={t('admin.customSpecialty')} {...form.register('customSpecialty')} />
+          <Select label={t('departments.label')} options={departments.map((value) => ({ value, label: t(`departments.${value}`) }))} {...form.register('customSpecialtyDepartment')} />
         </div>
-        <Input label={t('admin.customSpecialty')} {...form.register('customSpecialty')} />
         {form.formState.errors.specialties ? (
           <p className="text-sm text-rose-600">{fieldError(t, form.formState.errors.specialties.message)}</p>
         ) : null}

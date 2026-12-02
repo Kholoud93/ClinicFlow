@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
+import { APPOINTMENT_STATUS, BOOKING_SOURCE, DEPARTMENTS } from '../../constants/roles.js'
 
 const appointmentSchema = new mongoose.Schema(
   {
@@ -8,6 +8,7 @@ const appointmentSchema = new mongoose.Schema(
     doctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', required: true },
     specialtyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Specialty', required: true },
     serviceId: { type: mongoose.Schema.Types.ObjectId, ref: 'Service', required: true },
+    department: { type: String, enum: DEPARTMENTS, required: true },
     date: { type: String, required: true },
     startTime: { type: String, required: true },
     endTime: { type: String, required: true },
@@ -32,6 +33,7 @@ const appointmentSchema = new mongoose.Schema(
 
 appointmentSchema.index({ clinicId: 1, doctorId: 1, startAt: 1, endAt: 1 })
 appointmentSchema.index({ clinicId: 1, date: 1, status: 1 })
+appointmentSchema.index({ clinicId: 1, department: 1, date: 1 })
 appointmentSchema.index({ clinicId: 1, patientId: 1, createdAt: -1 })
 
 appointmentSchema.methods.toSafeObject = function toSafeObject() {
@@ -42,6 +44,7 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     doctorId: this.doctorId.toString(),
     specialtyId: this.specialtyId.toString(),
     serviceId: this.serviceId.toString(),
+    department: this.department,
     date: this.date,
     startTime: this.startTime,
     endTime: this.endTime,

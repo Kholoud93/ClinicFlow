@@ -1,3 +1,5 @@
+import type { Department } from './department.types.ts'
+
 export type AppointmentStatus =
   | 'pending'
   | 'confirmed'
@@ -13,6 +15,7 @@ export type Appointment = {
   patientId: string
   doctorId: string
   serviceId: string
+  department: Department
   date: string
   time: string
   status: AppointmentStatus

@@ -27,7 +27,7 @@ const schema = z.object({
   lastName: z.string().trim().min(2, 'min'),
   email: z.string().trim().email('email'),
   phone: z.string().trim().min(8, 'phone'),
-  role: z.enum(['clinic-admin', 'doctor', 'receptionist', 'nurse', 'accountant']),
+  role: z.enum(['clinic-admin', 'psychiatrist', 'therapist', 'receptionist', 'accountant']),
   status: z.enum(['active', 'invited']),
 })
 
