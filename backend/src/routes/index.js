@@ -8,6 +8,7 @@ import { invoiceRouter } from '../modules/invoices/invoice.routes.js'
 import { medicalRecordRouter } from '../modules/medical-records/medical-record.routes.js'
 import { patientRouter } from '../modules/patients/patient.routes.js'
 import { paymentRouter } from '../modules/payments/payment.routes.js'
+import { prescriptionRouter } from '../modules/prescriptions/prescription.routes.js'
 import { platformRouter } from '../modules/platform/platform.routes.js'
 import { publicBookingRouter } from '../modules/public-booking/public-booking.routes.js'
 import { serviceRouter } from '../modules/services/service.routes.js'
@@ -26,6 +27,7 @@ apiRouter.use('/services', serviceRouter)
 apiRouter.use('/staff', staffRouter)
 apiRouter.use('/appointments', appointmentRouter)
 apiRouter.use('/medical-records', medicalRecordRouter)
+apiRouter.use('/prescriptions', prescriptionRouter)
 apiRouter.use('/invoices', invoiceRouter)
 apiRouter.use('/payments', paymentRouter)
 apiRouter.use('/platform', platformRouter)

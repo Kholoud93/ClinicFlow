@@ -1,30 +1,83 @@
+// "general" is kept for notes written before the psychiatric note types existed.
+export const recordTypes = ['psychiatric-assessment', 'psychiatric-follow-up', 'general'] as const
+export type RecordType = (typeof recordTypes)[number]
+
+export const psychiatricRecordTypes: RecordType[] = ['psychiatric-assessment', 'psychiatric-follow-up']
+
+export const riskLevels = ['none', 'low', 'moderate', 'high'] as const
+export type RiskLevel = (typeof riskLevels)[number]
+
+// Mental status examination fields, in the order clinicians usually write them.
+export const mentalStatusFields = [
+  'appearance',
+  'behavior',
+  'speech',
+  'mood',
+  'affect',
+  'thoughtProcess',
+  'thoughtContent',
+  'perception',
+  'cognition',
+  'insight',
+  'judgment',
+] as const
+export type MentalStatusField = (typeof mentalStatusFields)[number]
+export type MentalStatus = Record<MentalStatusField, string>
+
+export type RiskAssessment = {
+  suicide: RiskLevel
+  selfHarm: RiskLevel
+  harmToOthers: RiskLevel
+  notes: string
+}
+
 export type MedicalRecord = {
   id: string
   clinicId: string
   patientId: string
   doctorId: string
+  type: RecordType
   date: string
   reasonKey: string
   reason: string
+  historyOfPresentIllness: string
+  mentalStatus: MentalStatus
+  risk: RiskAssessment
   diagnosisKey: string
   diagnosis: string
+  diagnosisCode: string
   notesKey: string
   notes: string
   treatment: string
-  bloodPressure: string
-  heartRate: number
-  temperature: number
 }
 
 export type MedicalRecordFormValues = {
   patientId: string
   doctorId: string
+  type: RecordType
   date: string
   reason: string
+  historyOfPresentIllness: string
+  mentalStatus: MentalStatus
+  risk: RiskAssessment
   diagnosis: string
+  diagnosisCode: string
   notes: string
   treatment: string
-  bloodPressure: string
-  heartRate: number
-  temperature: number
+}
+
+export function emptyMentalStatus(): MentalStatus {
+  return Object.fromEntries(mentalStatusFields.map((field) => [field, ''])) as MentalStatus
+}
+
+export function emptyRisk(): RiskAssessment {
+  return { suicide: 'none', selfHarm: 'none', harmToOthers: 'none', notes: '' }
+}
+
+// The highest of the suicide, self-harm and harm-to-others levels.
+export function highestRisk(risk: RiskAssessment): RiskLevel {
+  return [risk.suicide, risk.selfHarm, risk.harmToOthers].reduce<RiskLevel>(
+    (highest, level) => (riskLevels.indexOf(level) > riskLevels.indexOf(highest) ? level : highest),
+    'none',
+  )
 }

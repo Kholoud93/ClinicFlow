@@ -1,0 +1,101 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate } from 'react-router-dom'
+import { PageHeader } from '../../../components/common/PageHeader.tsx'
+import { SearchInput } from '../../../components/common/SearchInput.tsx'
+import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { Badge } from '../../../components/ui/Badge.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
+import { EmptyState } from '../../../components/ui/EmptyState.tsx'
+import { Modal } from '../../../components/ui/Modal.tsx'
+import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
+import { useDoctors, useMyClinicianProfile, usePatients, usePrescriptions } from '../../../hooks/use-clinic.ts'
+import type { Prescription } from '../../../types/prescription.types.ts'
+import { formatDate } from '../../../utils/formatDate.ts'
+import { findName } from '../../../utils/people.ts'
+import { PrescriptionForm } from '../components/PrescriptionForm.tsx'
+
+function StatusTag({ prescription }: { prescription: Prescription }) {
+  const { t } = useTranslation()
+  return prescription.status === 'cancelled'
+    ? <Badge tone="danger">{t('prescriptions.cancelled')}</Badge>
+    : <Badge tone="success">{t('prescriptions.active')}</Badge>
+}
+
+export function PrescriptionsPage() {
+  const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const prescriptions = usePrescriptions()
+  const patients = usePatients()
+  const doctors = useDoctors()
+  const me = useMyClinicianProfile()
+  const [search, setSearch] = useState('')
+  const [creating, setCreating] = useState(false)
+  const canPrescribe = me.data?.department === 'psychiatry'
+  const term = search.trim().toLowerCase()
+  const filtered = (prescriptions.data ?? []).filter((item) =>
+    `${findName(patients.data, item.patientId)} ${item.reference} ${item.items.map((entry) => entry.drugName).join(' ')}`
+      .toLowerCase()
+      .includes(term))
+
+  return (
+    <QueryState isLoading={prescriptions.isLoading || patients.isLoading || doctors.isLoading} isError={prescriptions.isError} onRetry={() => void prescriptions.refetch()}>
+      <PageHeader
+        title={t('prescriptions.title')}
+        description={t('prescriptions.description')}
+        actions={canPrescribe ? <Button onClick={() => setCreating(true)}>{t('prescriptions.add')}</Button> : undefined}
+      />
+      <div className="mb-4 max-w-md"><SearchInput label={t('prescriptions.search')} value={search} onChange={setSearch} /></div>
+      {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('prescriptions.empty')} /> : (
+        <>
+          <DataTable>
+            <THead>
+              <tr>
+                <Th>{t('prescriptions.reference')}</Th>
+                <Th>{t('common.patient')}</Th>
+                <Th>{t('common.date')}</Th>
+                <Th>{t('prescriptions.medications')}</Th>
+                <Th>{t('prescriptions.prescriber')}</Th>
+                <Th>{t('common.status')}</Th>
+                <Th>{t('common.actions')}</Th>
+              </tr>
+            </THead>
+            <tbody>
+              {filtered.map((item) => (
+                <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                  <Td className="font-mono text-xs">{item.reference}</Td>
+                  <Td className="font-medium">{findName(patients.data, item.patientId)}</Td>
+                  <Td>{formatDate(item.date, i18n.language)}</Td>
+                  <Td>{item.items.map((entry) => entry.drugName).join(', ')}</Td>
+                  <Td>{findName(doctors.data, item.doctorId)}</Td>
+                  <Td><StatusTag prescription={item} /></Td>
+                  <Td><Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link></Td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+          <MobileCards>
+            {filtered.map((item) => (
+              <RecordCard
+                key={item.id}
+                title={findName(patients.data, item.patientId)}
+                meta={<div className="flex flex-wrap items-center gap-2"><span>{item.items.map((entry) => entry.drugName).join(', ')}</span><StatusTag prescription={item} /></div>}
+                action={<Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link>}
+              />
+            ))}
+          </MobileCards>
+        </>
+      )}
+      <Modal wide open={creating} title={t('prescriptions.add')} onClose={() => setCreating(false)}>
+        {creating ? (
+          <PrescriptionForm
+            onDone={(saved) => {
+              setCreating(false)
+              if (saved) navigate(`/app/prescriptions/${saved.id}`)
+            }}
+          />
+        ) : null}
+      </Modal>
+    </QueryState>
+  )
+}

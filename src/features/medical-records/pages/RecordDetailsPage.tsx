@@ -1,27 +1,51 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { Badge } from '../../../components/ui/Badge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useDoctors, usePatients, useRecord } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useMyClinicianProfile, usePatients, usePrescriptions, useRecord } from '../../../hooks/use-clinic.ts'
+import { mentalStatusFields, psychiatricRecordTypes } from '../../../types/record.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
-import { RecordForm } from './RecordsPage.tsx'
+import { PrescriptionForm } from '../../prescriptions/components/PrescriptionForm.tsx'
+import { RecordForm } from '../components/RecordForm.tsx'
+import { RiskBadge } from '../components/RiskBadge.tsx'
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={cn(cardClass, 'p-5')}>
+      <h2 className="text-base font-semibold">{title}</h2>
+      <div className="mt-3 text-sm text-slate-700 dark:text-slate-200">{children}</div>
+    </section>
+  )
+}
+
+function Text({ value }: { value: string }) {
+  return <p dir="auto" className="whitespace-pre-line">{value || '—'}</p>
+}
 
 export function RecordDetailsPage() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const { recordId = '' } = useParams()
   const record = useRecord(recordId)
   const patients = usePatients()
   const doctors = useDoctors()
-  const [editing, setEditing] = useState(false)
+  const me = useMyClinicianProfile()
   const current = record.data
+  const prescriptions = usePrescriptions(current?.patientId)
+  const [editing, setEditing] = useState(false)
+  const [prescribing, setPrescribing] = useState(false)
+  const psychiatric = current ? psychiatricRecordTypes.includes(current.type) : false
+  const canPrescribe = me.data?.department === 'psychiatry'
+  const linked = (prescriptions.data ?? []).filter((item) => item.recordId === recordId)
 
   return (
     <QueryState isLoading={record.isLoading || patients.isLoading || doctors.isLoading} isError={record.isError} onRetry={() => void record.refetch()}>
@@ -30,28 +54,90 @@ export function RecordDetailsPage() {
           <Breadcrumbs items={[{ label: t('nav.records'), to: '/app/records' }, { label: findName(patients.data, current.patientId) }]} />
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <h1 className="text-2xl font-semibold">{contentText(t, current.diagnosisKey, current.diagnosis)}</h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge>{t(`records.types.${current.type}`)}</Badge>
+                {psychiatric ? <RiskBadge risk={current.risk} /> : null}
+              </div>
+              <h1 className="mt-2 flex flex-wrap items-baseline gap-x-3 text-2xl font-semibold">
+                <span dir="auto">{contentText(t, current.diagnosisKey, current.diagnosis)}</span>
+                {current.diagnosisCode ? <span dir="ltr" className="text-base font-normal text-slate-500">{current.diagnosisCode}</span> : null}
+              </h1>
               <p className="mt-1 text-sm text-slate-500">
                 {findName(patients.data, current.patientId)} · {formatDate(current.date, i18n.language)} · {findName(doctors.data, current.doctorId)}
               </p>
             </div>
-            <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+            <div className="flex gap-2">
+              {canPrescribe && psychiatric ? <Button variant="secondary" onClick={() => setPrescribing(true)}>{t('prescriptions.add')}</Button> : null}
+              <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+            </div>
           </div>
-          <section className={cn(cardClass, 'grid gap-4 p-5 sm:grid-cols-3')}>
-            {current.bloodPressure ? <p><span className="block text-xs text-slate-500">{t('records.bloodPressure')}</span>{current.bloodPressure}</p> : null}
-            {current.heartRate > 0 ? <p><span className="block text-xs text-slate-500">{t('records.heartRate')}</span>{current.heartRate}</p> : null}
-            {current.temperature > 0 ? <p><span className="block text-xs text-slate-500">{t('records.temperature')}</span>{current.temperature}</p> : null}
-          </section>
-          <section className={cn(cardClass, 'p-5')}>
-            <h2 className="text-base font-semibold">{t('common.reason')}</h2>
-            <p className="mt-2 text-sm">{contentText(t, current.reasonKey, current.reason)}</p>
-            <h2 className="mt-5 text-base font-semibold">{t('records.clinicalNotes')}</h2>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{contentText(t, current.notesKey, current.notes)}</p>
-            <h2 className="mt-5 text-base font-semibold">{t('records.treatment')}</h2>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{current.treatment || '—'}</p>
-          </section>
+
+          <Section title={t('records.chiefComplaint')}><Text value={contentText(t, current.reasonKey, current.reason)} /></Section>
+          {current.type === 'psychiatric-assessment' ? (
+            <Section title={t('records.historyOfPresentIllness')}><Text value={current.historyOfPresentIllness} /></Section>
+          ) : null}
+
+          {psychiatric ? (
+            <>
+              <Section title={t('records.mentalStatus')}>
+                <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                  {mentalStatusFields.map((field) => (
+                    <div key={field}>
+                      <dt className="text-xs text-slate-500">{t(`records.mse.${field}`)}</dt>
+                      <dd dir="auto">{current.mentalStatus[field] || '—'}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </Section>
+              <Section title={t('records.riskAssessment')}>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {(['suicide', 'selfHarm', 'harmToOthers'] as const).map((key) => (
+                    <div key={key}>
+                      <p className="text-xs text-slate-500">{t(`records.riskTypes.${key}`)}</p>
+                      <div className="mt-1"><RiskBadge level={current.risk[key]} /></div>
+                    </div>
+                  ))}
+                </div>
+                {current.risk.notes ? <p dir="auto" className="mt-3 whitespace-pre-line">{current.risk.notes}</p> : null}
+              </Section>
+            </>
+          ) : null}
+
+          <Section title={t('records.clinicalNotes')}><Text value={contentText(t, current.notesKey, current.notes)} /></Section>
+          <Section title={t('records.plan')}><Text value={current.treatment} /></Section>
+
+          {psychiatric ? (
+            <Section title={t('prescriptions.title')}>
+              {linked.length === 0 ? (
+                <p className="text-slate-500">{t('prescriptions.noneForRecord')}</p>
+              ) : (
+                <ul className="space-y-2">
+                  {linked.map((item) => (
+                    <li key={item.id} className="flex flex-wrap items-center gap-2">
+                      <Link className="font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{item.reference}</Link>
+                      <span className="text-slate-500">{item.items.map((entry) => entry.drugName).join(', ')}</span>
+                      {item.status === 'cancelled' ? <Badge tone="danger">{t('prescriptions.cancelled')}</Badge> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+          ) : null}
+
           <Modal wide open={editing} title={t('records.edit')} onClose={() => setEditing(false)}>
             {editing ? <RecordForm record={current} onDone={() => setEditing(false)} /> : null}
+          </Modal>
+          <Modal wide open={prescribing} title={t('prescriptions.add')} onClose={() => setPrescribing(false)}>
+            {prescribing ? (
+              <PrescriptionForm
+                patientId={current.patientId}
+                recordId={current.id}
+                onDone={(saved) => {
+                  setPrescribing(false)
+                  if (saved) navigate(`/app/prescriptions/${saved.id}`)
+                }}
+              />
+            ) : null}
           </Modal>
         </div>
       ) : (

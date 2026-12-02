@@ -11,6 +11,7 @@ import type { WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
 import type { PatientFormValues } from '../types/patient.types.ts'
 import type { PlatformClinicFormValues } from '../types/platform.types.ts'
+import type { PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { MedicalRecordFormValues } from '../types/record.types.ts'
 import type { StaffFormValues } from '../types/staff.types.ts'
 
@@ -132,6 +133,31 @@ export function useSaveRecord() {
     mutationFn: ({ values, id }: { values: MedicalRecordFormValues; id?: string }) =>
       saved(() => clinicApi.saveRecord(values, id)),
   })
+}
+
+export function usePrescriptions(patientId?: string) {
+  return useQuery({ queryKey: ['prescriptions', patientId ?? 'all'], queryFn: () => clinicApi.prescriptions(patientId) })
+}
+
+export function usePrescription(id: string) {
+  return useQuery({ queryKey: ['prescriptions', 'detail', id], queryFn: () => clinicApi.prescription(id) })
+}
+
+export function useIssuePrescription() {
+  return useMutation({
+    mutationFn: (values: PrescriptionFormValues) => saved(() => clinicApi.issuePrescription(values)),
+  })
+}
+
+export function useCancelPrescription() {
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => saved(() => clinicApi.cancelPrescription(id, reason)),
+  })
+}
+
+// The signed-in user's clinician profile in the active clinic, or null.
+export function useMyClinicianProfile() {
+  return useQuery({ queryKey: ['clinician', 'me'], queryFn: () => clinicApi.myClinicianProfile() })
 }
 
 export function useInvoices() {
