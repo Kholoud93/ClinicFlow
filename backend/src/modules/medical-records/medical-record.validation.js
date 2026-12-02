@@ -1,13 +1,30 @@
 import { z } from 'zod'
+import { MENTAL_STATUS_FIELDS, RECORD_TYPE, RISK_LEVELS } from './medical-record.model.js'
+
+const mentalStatus = z.object(
+  Object.fromEntries(MENTAL_STATUS_FIELDS.map((field) => [field, z.string().trim().max(1000).optional()])),
+)
+
+const risk = z.object({
+  suicide: z.enum(RISK_LEVELS).optional(),
+  selfHarm: z.enum(RISK_LEVELS).optional(),
+  harmToOthers: z.enum(RISK_LEVELS).optional(),
+  notes: z.string().trim().max(2000).optional(),
+})
 
 export const createRecordSchema = z.object({
   body: z.object({
     patientId: z.string().min(1),
     doctorId: z.string().min(1),
     appointmentId: z.string().min(1).optional(),
+    type: z.enum(Object.values(RECORD_TYPE)).optional(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     reason: z.string().trim().max(500).optional(),
+    historyOfPresentIllness: z.string().trim().max(5000).optional(),
+    mentalStatus: mentalStatus.optional(),
+    risk: risk.optional(),
     diagnosis: z.string().trim().min(2).max(500),
+    diagnosisCode: z.string().trim().max(40).optional(),
     notes: z.string().trim().max(5000).optional(),
     treatment: z.string().trim().max(2000).optional(),
     bloodPressure: z.string().trim().max(20).optional(),
@@ -31,5 +48,6 @@ export const listRecordsSchema = z.object({
     limit: z.string().optional(),
     patientId: z.string().optional(),
     doctorId: z.string().optional(),
+    type: z.enum(Object.values(RECORD_TYPE)).optional(),
   }),
 })

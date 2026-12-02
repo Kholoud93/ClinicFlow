@@ -115,3 +115,22 @@ textarea:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* Printing a prescription prints only the prescription sheet. */
+@media print {
+  body:has(#printable-prescription) * {
+    visibility: hidden;
+  }
+
+  body:has(#printable-prescription) #printable-prescription,
+  body:has(#printable-prescription) #printable-prescription * {
+    visibility: visible;
+  }
+
+  #printable-prescription {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    color: #000;
+  }
+}

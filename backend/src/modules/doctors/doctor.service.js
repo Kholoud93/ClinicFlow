@@ -104,3 +104,23 @@ export async function updateDoctor(clinicId, doctorId, input) {
   await doctor.save()
   return doctor.toSafeObject()
 }
+
+// Finds the clinician profile of a signed-in user in this clinic. A profile is
+// linked by userId, or, until it is linked, by the same email address.
+export async function findClinicianForUser(clinicId, user) {
+  const byUser = await Doctor.findOne({ clinicId, userId: user._id })
+  if (byUser) {
+    return byUser
+  }
+  const byEmail = await Doctor.findOne({ clinicId, email: user.email.toLowerCase(), userId: null })
+  if (byEmail) {
+    byEmail.userId = user._id
+    await byEmail.save()
+  }
+  return byEmail
+}
+
+export async function getMyClinicianProfile(clinicId, user) {
+  const doctor = await findClinicianForUser(clinicId, user)
+  return doctor ? doctor.toSafeObject() : null
+}

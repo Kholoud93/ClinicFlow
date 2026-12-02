@@ -16,6 +16,9 @@ export const doctorRouter = Router()
 
 doctorRouter.use(authenticate, requireClinicContext)
 
+// The signed-in user's own clinician profile, or null for non-clinicians.
+doctorRouter.get('/me', asyncHandler(doctorController.me))
+
 doctorRouter.get('/', requireClinicRoles(...CLINICAL_ROLES), validate(listDoctorsSchema), asyncHandler(doctorController.list))
 doctorRouter.post(
   '/',

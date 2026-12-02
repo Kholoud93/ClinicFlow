@@ -5,7 +5,16 @@ import type { Clinic } from '../types/clinic.types.ts'
 import type { Doctor } from '../types/doctor.types.ts'
 import { isDepartment, type Department } from '../types/department.types.ts'
 import type { Patient } from '../types/patient.types.ts'
-import type { MedicalRecord } from '../types/record.types.ts'
+import {
+  emptyMentalStatus,
+  emptyRisk,
+  recordTypes,
+  type MedicalRecord,
+  type MentalStatus,
+  type RecordType,
+  type RiskAssessment,
+} from '../types/record.types.ts'
+import { emptyPrescriptionItem, type Prescription, type PrescriptionItem } from '../types/prescription.types.ts'
 import type { StaffMember, StaffRole, StaffStatus } from '../types/staff.types.ts'
 
 function department(value: unknown): Department {
@@ -122,22 +131,45 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
 }
 
 export function mapRecord(raw: Record<string, unknown>): MedicalRecord {
+  const mentalStatus = (raw.mentalStatus ?? {}) as Partial<MentalStatus>
+  const risk = (raw.risk ?? {}) as Partial<RiskAssessment>
+  const type = recordTypes.includes(raw.type as RecordType) ? (raw.type as RecordType) : 'general'
   return {
     id: String(raw.id),
     clinicId: String(raw.clinicId),
     patientId: String(raw.patientId),
     doctorId: String(raw.doctorId),
+    type,
     date: dateOnly(raw.date),
     reasonKey: '',
     reason: String(raw.reason ?? ''),
+    historyOfPresentIllness: String(raw.historyOfPresentIllness ?? ''),
+    mentalStatus: { ...emptyMentalStatus(), ...mentalStatus },
+    risk: { ...emptyRisk(), ...risk },
     diagnosisKey: '',
     diagnosis: String(raw.diagnosis ?? ''),
+    diagnosisCode: String(raw.diagnosisCode ?? ''),
     notesKey: '',
     notes: String(raw.notes ?? ''),
     treatment: String(raw.treatment ?? ''),
-    bloodPressure: String(raw.bloodPressure ?? ''),
-    heartRate: Number(raw.heartRate ?? 0),
-    temperature: Number(raw.temperature ?? 0),
+  }
+}
+
+export function mapPrescription(raw: Record<string, unknown>): Prescription {
+  const items = Array.isArray(raw.items) ? (raw.items as Array<Partial<PrescriptionItem>>) : []
+  return {
+    id: String(raw.id),
+    clinicId: String(raw.clinicId),
+    patientId: String(raw.patientId),
+    doctorId: String(raw.doctorId),
+    recordId: raw.recordId ? String(raw.recordId) : null,
+    reference: String(raw.reference ?? ''),
+    date: dateOnly(raw.date),
+    items: items.map((item) => ({ ...emptyPrescriptionItem(), ...item })),
+    notes: String(raw.notes ?? ''),
+    status: raw.status === 'cancelled' ? 'cancelled' : 'active',
+    cancelledAt: raw.cancelledAt ? String(raw.cancelledAt) : null,
+    cancelReason: String(raw.cancelReason ?? ''),
   }
 }
 

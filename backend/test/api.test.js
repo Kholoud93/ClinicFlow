@@ -9,6 +9,8 @@ import { Clinic } from '../src/modules/clinics/clinic.model.js'
 import { Doctor } from '../src/modules/doctors/doctor.model.js'
 import { Membership } from '../src/modules/memberships/membership.model.js'
 import { Patient } from '../src/modules/patients/patient.model.js'
+import { Prescription } from '../src/modules/prescriptions/prescription.model.js'
+import { MedicalRecord } from '../src/modules/medical-records/medical-record.model.js'
 import { Service } from '../src/modules/services/service.model.js'
 import { Specialty } from '../src/modules/specialties/specialty.model.js'
 import { User } from '../src/modules/users/user.model.js'
@@ -41,6 +43,8 @@ test.before(async () => {
     Doctor.deleteMany({}),
     Patient.deleteMany({}),
     Appointment.deleteMany({}),
+    MedicalRecord.deleteMany({}),
+    Prescription.deleteMany({}),
   ])
   server = app.listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
@@ -451,4 +455,126 @@ test('public booking creates pending online appointment', async () => {
   assert.equal(booking.json.data.appointment.source, 'online')
   assert.equal(booking.json.data.appointment.status, 'pending')
   assert.ok(booking.json.data.reference)
+})
+
+test('psychiatric notes and prescriptions are limited to psychiatrists', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: {
+      fullName: 'Rx Owner',
+      email: 'rx-owner@example.com',
+      phone: '+201000000010',
+      password: 'password123',
+    },
+  })
+  const ownerToken = register.json.data.token
+  const clinic = await request('/clinics', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      name: 'Rx Clinic',
+      slug: 'rx-clinic',
+      phone: '+201000000011',
+      email: 'rx@clinic.test',
+      address: 'Street 9',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })
+  const clinicId = clinic.json.data.clinic.id
+  const owner = { token: ownerToken, clinicId }
+
+  async function addSpecialty(name, department) {
+    const res = await request('/specialties', { method: 'POST', ...owner, body: { name, department } })
+    return res.json.data.id
+  }
+  const psychiatryId = await addSpecialty('Adult Psychiatry', 'psychiatry')
+  const therapyId = await addSpecialty('Individual Therapy', 'therapy')
+
+  async function addClinician(fullName, email, role, specialtyId) {
+    await request('/staff', {
+      method: 'POST',
+      ...owner,
+      body: { fullName, email, phone: '+201000000099', role, status: 'active', password: 'password123' },
+    })
+    const [firstName, lastName] = fullName.split(' ')
+    await request('/doctors', {
+      method: 'POST',
+      ...owner,
+      body: { firstName, lastName, specialtyId, email, phone: '+201000000099', serviceIds: [] },
+    })
+    const login = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
+    return { token: login.json.data.token, clinicId }
+  }
+  const psychiatrist = await addClinician('Ahmed Samir', 'ahmed@rx.test', 'psychiatrist', psychiatryId)
+  const therapist = await addClinician('Mariam Adel', 'mariam@rx.test', 'therapist', therapyId)
+
+  const me = await request('/doctors/me', psychiatrist)
+  assert.equal(me.status, 200)
+  assert.equal(me.json.data.department, 'psychiatry')
+  const therapistMe = await request('/doctors/me', therapist)
+
+  const patient = await request('/patients', {
+    method: 'POST',
+    ...owner,
+    body: { firstName: 'Omar', lastName: 'Faris', phone: '+201222222222', dateOfBirth: '1988-09-03', gender: 'male' },
+  })
+  const patientId = patient.json.data.id
+
+  const wrongDepartmentNote = await request('/medical-records', {
+    method: 'POST',
+    ...therapist,
+    body: {
+      patientId,
+      doctorId: therapistMe.json.data.id,
+      type: 'psychiatric-assessment',
+      date: '2026-12-01',
+      diagnosis: 'Generalized anxiety disorder',
+    },
+  })
+  assert.equal(wrongDepartmentNote.status, 400)
+
+  const note = await request('/medical-records', {
+    method: 'POST',
+    ...psychiatrist,
+    body: {
+      patientId,
+      doctorId: me.json.data.id,
+      type: 'psychiatric-assessment',
+      date: '2026-12-01',
+      reason: 'Low mood for two months',
+      mentalStatus: { mood: 'Low', affect: 'Constricted' },
+      risk: { suicide: 'low', notes: 'Passive thoughts, no plan' },
+      diagnosis: 'Major depressive disorder',
+      diagnosisCode: 'F32.1',
+    },
+  })
+  assert.equal(note.status, 201)
+  assert.equal(note.json.data.mentalStatus.mood, 'Low')
+  assert.equal(note.json.data.risk.suicide, 'low')
+
+  const rxBody = {
+    patientId,
+    recordId: note.json.data.id,
+    date: '2026-12-01',
+    items: [{ drugName: 'Sertraline', strength: '50 mg', dose: '1 tablet', frequency: 'Once daily', duration: '4 weeks' }],
+  }
+  assert.equal((await request('/prescriptions', { method: 'POST', ...therapist, body: rxBody })).status, 403)
+  assert.equal((await request('/prescriptions', { method: 'POST', ...owner, body: rxBody })).status, 403)
+
+  const rx = await request('/prescriptions', { method: 'POST', ...psychiatrist, body: rxBody })
+  assert.equal(rx.status, 201)
+  assert.equal(rx.json.data.doctorId, me.json.data.id)
+  assert.match(rx.json.data.reference, /^RX-/)
+
+  const empty = await request('/prescriptions', { method: 'POST', ...psychiatrist, body: { ...rxBody, items: [] } })
+  assert.equal(empty.status, 400)
+
+  const cancelled = await request(`/prescriptions/${rx.json.data.id}/cancel`, { method: 'POST', ...psychiatrist, body: { reason: 'Dose change' } })
+  assert.equal(cancelled.status, 200)
+  assert.equal(cancelled.json.data.status, 'cancelled')
+
+  const ownerList = await request('/prescriptions', owner)
+  assert.equal(ownerList.status, 200)
+  assert.equal(ownerList.json.data.length, 1)
 })

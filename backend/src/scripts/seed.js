@@ -12,7 +12,9 @@ import { Appointment } from '../modules/appointments/appointment.model.js'
 import { Clinic } from '../modules/clinics/clinic.model.js'
 import { Doctor } from '../modules/doctors/doctor.model.js'
 import { Membership } from '../modules/memberships/membership.model.js'
+import { MedicalRecord } from '../modules/medical-records/medical-record.model.js'
 import { Patient } from '../modules/patients/patient.model.js'
+import { Prescription } from '../modules/prescriptions/prescription.model.js'
 import { Service } from '../modules/services/service.model.js'
 import { Specialty } from '../modules/specialties/specialty.model.js'
 import { User } from '../modules/users/user.model.js'
@@ -30,6 +32,8 @@ async function seed() {
     Doctor.deleteMany({}),
     Patient.deleteMany({}),
     Appointment.deleteMany({}),
+    MedicalRecord.deleteMany({}),
+    Prescription.deleteMany({}),
   ])
 
   const password = await hashPassword('clinicflow')
@@ -155,7 +159,7 @@ async function seed() {
     service(familyTherapy, 'Family therapy session', 60, 900),
   ])
 
-  await Doctor.create([
+  const [ahmed] = await Doctor.create([
     {
       clinicId: clinic._id,
       userId: psychiatristUser._id,
@@ -216,7 +220,7 @@ async function seed() {
     },
   ])
 
-  await Patient.create([
+  const [amina] = await Patient.create([
     {
       clinicId: clinic._id,
       firstName: 'Amina',
@@ -242,6 +246,56 @@ async function seed() {
       notes: '',
     },
   ])
+
+  const assessmentNote = await MedicalRecord.create({
+    clinicId: clinic._id,
+    patientId: amina._id,
+    doctorId: ahmed._id,
+    type: 'psychiatric-assessment',
+    date: '2026-11-20',
+    reason: 'Low mood, poor sleep and loss of interest for two months.',
+    historyOfPresentIllness: 'Symptoms started after a job loss. No previous psychiatric treatment.',
+    mentalStatus: {
+      appearance: 'Well kempt',
+      behavior: 'Cooperative, good eye contact',
+      speech: 'Normal rate, low volume',
+      mood: '"Sad most of the time"',
+      affect: 'Constricted, congruent',
+      thoughtProcess: 'Goal directed',
+      thoughtContent: 'Hopelessness, no delusions',
+      perception: 'No hallucinations',
+      cognition: 'Oriented, intact',
+      insight: 'Good',
+      judgment: 'Good',
+    },
+    risk: { suicide: 'low', selfHarm: 'none', harmToOthers: 'none', notes: 'Passive death wishes, no plan or intent. Safety plan discussed.' },
+    diagnosis: 'Major depressive disorder, single episode, moderate',
+    diagnosisCode: 'F32.1',
+    notes: 'Referred to the therapy department for CBT.',
+    treatment: 'Start sertraline. Review in 4 weeks.',
+  })
+
+  await Prescription.create({
+    clinicId: clinic._id,
+    patientId: amina._id,
+    doctorId: ahmed._id,
+    recordId: assessmentNote._id,
+    reference: 'RX-SEED0001',
+    date: '2026-11-20',
+    items: [
+      {
+        drugName: 'Sertraline',
+        strength: '50 mg',
+        form: 'Tablet',
+        dose: '1 tablet',
+        frequency: 'Once daily after breakfast',
+        duration: '4 weeks',
+        instructions: 'Start with half a tablet for the first week.',
+      },
+    ],
+    notes: 'Contact the clinic if side effects appear.',
+    createdBy: psychiatristUser._id,
+  })
 
   const secondTherapy = await Specialty.create({
     clinicId: second._id,

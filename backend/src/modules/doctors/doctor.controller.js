@@ -20,3 +20,8 @@ export async function update(req, res) {
   const data = await doctorService.updateDoctor(req.clinicId, req.params.doctorId, req.body)
   return sendSuccess(res, { message: 'Doctor updated successfully', data })
 }
+
+export async function me(req, res) {
+  const data = await doctorService.getMyClinicianProfile(req.clinicId, req.user)
+  return sendSuccess(res, { message: 'Clinician profile', data })
+}
