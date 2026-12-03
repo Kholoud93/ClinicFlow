@@ -1,0 +1,2 @@
+# Single-page app: let the app handle /app, /book/..., /q/... and other routes.
+/*  /index.html  200
