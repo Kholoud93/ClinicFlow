@@ -23,6 +23,7 @@ import { TreatmentPlanDetailsPage } from '../features/treatment-plans/pages/Trea
 import { TreatmentPlansPage } from '../features/treatment-plans/pages/TreatmentPlansPage.tsx'
 import { PrescriptionsPage } from '../features/prescriptions/pages/PrescriptionsPage.tsx'
 import { NotFoundPage } from '../features/not-found/NotFoundPage.tsx'
+import { LegalPage } from '../features/legal/LegalPage.tsx'
 import { PatientDetailsPage } from '../features/patients/pages/PatientDetailsPage.tsx'
 import { PatientImportPage } from '../features/patients/pages/PatientImportPage.tsx'
 import { PatientsPage } from '../features/patients/pages/PatientsPage.tsx'
@@ -84,6 +85,8 @@ export function AppRoutes() {
       </Route>
       <Route path="/book/:clinicSlug" element={<BookingPage />} />
       <Route path="/q/:token" element={<PublicMeasurePage />} />
+      <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+      <Route path="/terms" element={<LegalPage kind="terms" />} />
       <Route element={<RequireAuth role="clinic" />}>
         <Route path="/app" element={<DashboardLayout />}>
           <Route index element={<DashboardPage />} />

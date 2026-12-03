@@ -239,8 +239,6 @@ export const ar = {
     resetLinkInvalid: 'رابط إعادة التعيين غير صالح أو انتهت صلاحيته.',
     requestNewLink: 'اطلب رابطًا جديدًا',
     backToLogin: 'العودة لتسجيل الدخول',
-    bookVisit: 'احجز زيارة',
-    noAccount: 'تبحث عن عيادة؟',
   },
   dashboard: {
     title: 'نظرة عامة',
@@ -1243,6 +1241,13 @@ export const ar = {
       title: 'فاتورة مستحقة',
       body: 'لدى {{name}} فاتورة اقترب استحقاقها.',
     },
+  },
+  legal: {
+    label: 'معلومات قانونية',
+    privacy: 'سياسة الخصوصية',
+    terms: 'شروط الاستخدام',
+    contact: 'تواصل معنا',
+    updated: 'آخر تحديث {{date}}',
   },
   notFound: {
     title: 'الصفحة غير موجودة',
