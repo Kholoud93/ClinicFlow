@@ -17,10 +17,10 @@ export function MobileNavigation({ open, onClose, items, tone }: MobileNavigatio
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden" />
+        <Dialog.Overlay className="fade-in fixed inset-0 z-40 bg-slate-950/50 lg:hidden" />
         <Dialog.Content
           className={cn(
-            'fixed inset-y-0 start-0 z-50 flex w-72 flex-col shadow-xl lg:hidden',
+            'page-enter fixed inset-y-0 start-0 z-50 flex w-72 flex-col shadow-xl lg:hidden',
             tone === 'ink' ? 'bg-slate-950 text-white' : 'bg-white dark:bg-slate-900',
           )}
         >

@@ -25,15 +25,15 @@ export function SideNav({ items, tone, onNavigate }: SideNavProps) {
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
+                'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition duration-200 hover:translate-x-0.5 rtl:hover:-translate-x-0.5 motion-reduce:transform-none',
                 item.pinBottom && 'mt-4',
                 tone === 'ink'
                   ? isActive
-                    ? 'bg-white text-slate-900'
+                    ? 'bg-gradient-to-r from-teal-400 to-cyan-300 text-slate-950 shadow-md shadow-teal-500/20 rtl:bg-gradient-to-l'
                     : 'text-slate-200 hover:bg-white/10'
                   : isActive
-                    ? 'bg-teal-700 text-white'
-                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800',
+                    ? 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-md shadow-teal-800/25 rtl:bg-gradient-to-l'
+                    : 'text-slate-700 hover:bg-teal-50 hover:text-teal-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-teal-100',
               )
             }
           >
@@ -59,12 +59,12 @@ export function Sidebar({ items = clinicNav, tone = 'light', eyebrow, title }: S
       className={cn(
         'sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-e lg:flex',
         tone === 'ink'
-          ? 'border-slate-800 bg-slate-950 text-white'
-          : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900',
+          ? 'border-slate-800 bg-slate-950 bg-[radial-gradient(circle_at_top,rgba(45,212,191,0.22),transparent_42%)] text-white'
+          : 'border-slate-200 bg-gradient-to-b from-white via-white to-teal-50/80 dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950',
       )}
     >
       <div className={cn('flex items-center gap-3 px-5 py-5', tone === 'ink' ? 'border-b border-white/10' : 'border-b border-slate-200 dark:border-slate-800')}>
-        <span className={cn('flex h-10 w-10 items-center justify-center rounded-2xl', tone === 'ink' ? 'bg-teal-500 text-slate-950' : 'bg-teal-700 text-white')}>
+        <span className={cn('float-slow flex h-10 w-10 items-center justify-center rounded-2xl shadow-lg', tone === 'ink' ? 'bg-gradient-to-br from-teal-300 to-cyan-400 text-slate-950 shadow-teal-400/30' : 'bg-gradient-to-br from-teal-500 via-cyan-500 to-sky-600 text-white shadow-teal-700/30')}>
           <HeartPulse className="h-5 w-5" />
         </span>
         <div className="min-w-0">

@@ -180,7 +180,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   }
 
   return (
-    <div className="min-h-screen bg-[linear-gradient(180deg,#f8fafc_0%,#eef7f5_45%,#f8fafc_100%)] dark:bg-slate-950 dark:bg-none">
+    <div className="app-canvas min-h-screen text-slate-900 dark:text-slate-100">
       <ClinicHeader clinicName={data?.clinic.name} />
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
         <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>
@@ -189,7 +189,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
           ) : data.clinic.status === 'suspended' ? (
             <EmptyState title={t('booking.suspended')} description={t('booking.suspendedDescription')} />
           ) : (
-            <div className="space-y-6">
+            <div key={step} className="page-enter space-y-6">
               <BookingProgress step={step} />
               {step === 'landing' && isMentalHealth ? (
                 <MentalHealthLanding

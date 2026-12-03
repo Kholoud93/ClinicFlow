@@ -29,8 +29,8 @@ export function BookingProgress({ step }: { step: BookingStep }) {
           <li
             key={item}
             className={cn(
-              'rounded-xl px-3 py-2 text-xs font-medium',
-              active && 'bg-teal-700 text-white',
+              'rounded-xl px-3 py-2 text-xs font-medium transition duration-300',
+              active && 'scale-[1.03] bg-gradient-to-br from-teal-600 to-cyan-700 text-white shadow-md shadow-teal-800/20 motion-reduce:transform-none',
               complete && 'bg-teal-50 text-teal-900 dark:bg-teal-950 dark:text-teal-100',
               !active && !complete && 'bg-white text-slate-500 dark:bg-slate-900',
             )}

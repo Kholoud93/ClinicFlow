@@ -23,7 +23,7 @@ export function SpecialtyCard({ specialty, doctorCount, selected, onSelect }: Sp
       onClick={onSelect}
       className={cn(
         cardClass,
-        'w-full p-4 text-start transition hover:border-teal-600',
+        'w-full p-4 text-start hover:-translate-y-0.5 hover:border-teal-500 motion-reduce:transform-none',
         selected && 'border-teal-700 ring-2 ring-teal-100 dark:ring-teal-950',
       )}
     >

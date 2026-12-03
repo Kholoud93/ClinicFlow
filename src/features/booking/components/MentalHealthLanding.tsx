@@ -80,10 +80,11 @@ export function MentalHealthLanding({
 
   return (
     <div className="space-y-10">
-      {/* Hero */}
-      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-900 via-teal-800 to-emerald-800 px-6 py-10 text-white sm:px-10 sm:py-14">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.16),transparent_45%),radial-gradient(circle_at_bottom_left,rgba(16,185,129,0.35),transparent_50%)]" />
-        <div className="relative grid gap-8 lg:grid-cols-[1.25fr_0.75fr] lg:items-end">
+      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-800 via-emerald-700 to-cyan-800 px-6 py-10 text-white sm:px-10 sm:py-14">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.16),transparent_45%),radial-gradient(circle_at_bottom_left,rgba(251,191,36,0.28),transparent_50%)]" />
+        <span className="float-slow pointer-events-none absolute -top-12 end-0 h-48 w-48 rounded-full bg-amber-300/30 blur-2xl" />
+        <span className="float-delayed pointer-events-none absolute -bottom-16 start-0 h-56 w-56 rounded-full bg-sky-300/25 blur-3xl" />
+        <div className="relative z-10 grid gap-8 lg:grid-cols-[1.25fr_0.75fr] lg:items-end">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium">
               <HeartHandshake className="h-3.5 w-3.5" aria-hidden />

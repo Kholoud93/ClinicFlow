@@ -1,17 +1,21 @@
 import { HeartPulse } from 'lucide-react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
 import { LegalLinks } from '../features/legal/LegalPage.tsx'
 
 export function AuthLayout() {
   const { t } = useTranslation()
+  const location = useLocation()
 
   return (
-    <div className="min-h-screen bg-slate-50 lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] dark:bg-slate-950">
-      <section className="hidden flex-col justify-between bg-teal-800 p-12 text-white lg:flex">
-        <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15">
+    <div className="app-canvas min-h-screen lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+      <section className="relative hidden overflow-hidden bg-gradient-to-br from-teal-700 via-cyan-700 to-sky-800 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <span className="float-slow pointer-events-none absolute -top-16 -start-10 h-56 w-56 rounded-full bg-amber-300/35 blur-2xl" />
+        <span className="float-delayed pointer-events-none absolute -bottom-20 end-0 h-72 w-72 rounded-full bg-fuchsia-400/25 blur-3xl" />
+        <span className="float-slow pointer-events-none absolute top-1/3 end-8 h-24 w-24 rounded-full bg-white/15" />
+        <div className="relative z-10 flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 shadow-lg shadow-teal-950/20">
             <HeartPulse className="h-6 w-6" />
           </span>
           <div>
@@ -19,7 +23,7 @@ export function AuthLayout() {
             <p className="text-sm text-teal-100">{t('tagline')}</p>
           </div>
         </div>
-        <p className="max-w-sm text-2xl font-semibold leading-snug">{t('auth.loginDescription')}</p>
+        <p className="relative z-10 max-w-sm text-2xl font-semibold leading-snug">{t('auth.loginDescription')}</p>
       </section>
       <section className="flex min-h-screen flex-col">
         <div className="flex items-center justify-between px-4 py-4 sm:px-8">
@@ -27,7 +31,7 @@ export function AuthLayout() {
           <LanguageSwitcher className="ms-auto" />
         </div>
         <div className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8">
-          <div className="w-full max-w-md">
+          <div key={location.pathname} className="page-enter w-full max-w-md">
             <Outlet />
             <LegalLinks className="mt-8 text-xs text-slate-500" />
           </div>

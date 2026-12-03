@@ -11,7 +11,6 @@ type SessionTypeSelectorProps = {
   onChange: (serviceId: string) => void
 }
 
-/** Lets the patient choose between the clinician's session types, e.g. in clinic or online. */
 export function SessionTypeSelector({ services, value, onChange }: SessionTypeSelectorProps) {
   const { t, i18n } = useTranslation()
 
@@ -28,9 +27,9 @@ export function SessionTypeSelector({ services, value, onChange }: SessionTypeSe
               type="button"
               aria-pressed={selected}
               className={cn(
-                'flex items-start gap-3 rounded-xl border p-3 text-start transition-colors',
+                'flex items-start gap-3 rounded-xl border p-3 text-start transition duration-200 hover:-translate-y-0.5 motion-reduce:transform-none',
                 selected
-                  ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
+                  ? 'border-transparent bg-gradient-to-br from-teal-600 to-cyan-700 text-white shadow-md shadow-teal-800/20'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-teal-600 hover:bg-teal-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800',
               )}
               onClick={() => onChange(service.id)}
