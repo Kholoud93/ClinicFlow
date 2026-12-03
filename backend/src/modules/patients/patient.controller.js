@@ -78,9 +78,3 @@ export async function setRiskFlag(req, res) {
   await audit(req, 'patient.risk-flag', { entityId: data.id, patientId: data.id })
   return sendSuccess(res, { message: 'Risk flag updated', data })
 }
-
-export async function remove(req, res) {
-  const data = await patientService.deletePatient(req.clinicId, req.params.patientId)
-  await audit(req, 'patient.delete', { entityId: data.id })
-  return sendSuccess(res, { message: 'Patient deleted', data })
-}

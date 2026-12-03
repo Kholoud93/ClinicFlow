@@ -8,7 +8,6 @@ import { z } from 'zod'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { SearchInput } from '../../../components/common/SearchInput.tsx'
 import { Pagination } from '../../../components/shared/Pagination.tsx'
-import { DeleteIconButton } from '../../../components/shared/RowActions.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
@@ -241,14 +240,14 @@ export function BillingPage() {
                       <Td>{formatMoney(invoiceTotal(invoice), i18n.language)}</Td>
                       <Td>{formatMoney(invoiceBalance(invoice, payments.data ?? []), i18n.language)}</Td>
                       <Td><StatusBadge status={invoiceStatus(invoice, payments.data ?? [])} /></Td>
-                      <Td><div className="flex items-center gap-1"><Link className="me-1 text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link><DeleteIconButton kind="invoices" id={invoice.id} name={invoice.number} /></div></Td>
+                      <Td><Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link></Td>
                     </tr>
                   ))}
                 </tbody>
               </DataTable>
               <MobileCards>
                 {page.items.map((invoice) => (
-                  <RecordCard key={invoice.id} title={invoice.number} meta={<p>{findName(patients.data, invoice.patientId)}</p>} action={<div className="flex items-center gap-1"><Link className="me-1 text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link><DeleteIconButton kind="invoices" id={invoice.id} name={invoice.number} /></div>} />
+                  <RecordCard key={invoice.id} title={invoice.number} meta={<p>{findName(patients.data, invoice.patientId)}</p>} action={<Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link>} />
                 ))}
               </MobileCards>
               <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
@@ -261,7 +260,7 @@ export function BillingPage() {
         <TabPanel value="payments">
           {(payments.data ?? []).length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('billing.emptyPayments')} /> : (
             <DataTable>
-              <THead><tr><Th>{t('common.date')}</Th><Th>{t('billing.number')}</Th><Th>{t('common.method')}</Th><Th>{t('common.amount')}</Th><Th>{t('common.actions')}</Th></tr></THead>
+              <THead><tr><Th>{t('common.date')}</Th><Th>{t('billing.number')}</Th><Th>{t('common.method')}</Th><Th>{t('common.amount')}</Th></tr></THead>
               <tbody>
                 {(payments.data ?? []).map((payment) => {
                   const invoice = invoices.data?.find((item) => item.id === payment.invoiceId)
@@ -271,7 +270,6 @@ export function BillingPage() {
                       <Td>{invoice?.number}</Td>
                       <Td>{t(`methods.${payment.method}`)}</Td>
                       <Td>{formatMoney(payment.amount, i18n.language)}</Td>
-                      <Td><DeleteIconButton kind="payments" id={payment.id} name={`${formatMoney(payment.amount, i18n.language)} · ${invoice?.number ?? ''}`} /></Td>
                     </tr>
                   )
                 })}

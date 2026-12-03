@@ -8,7 +8,6 @@ import * as staffController from './staff.controller.js'
 import {
   createStaffSchema,
   listStaffSchema,
-  staffIdSchema,
   updateStaffSchema,
 } from './staff.validation.js'
 
@@ -19,4 +18,3 @@ staffRouter.use(authenticate, requireClinicContext, requireClinicRoles(...STAFF_
 staffRouter.get('/', validate(listStaffSchema), asyncHandler(staffController.list))
 staffRouter.post('/', validate(createStaffSchema), asyncHandler(staffController.create))
 staffRouter.patch('/:membershipId', validate(updateStaffSchema), asyncHandler(staffController.update))
-staffRouter.delete('/:membershipId', validate(staffIdSchema), asyncHandler(staffController.remove))

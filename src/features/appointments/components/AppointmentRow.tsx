@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '../../../components/ui/Badge.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
 import { RecordCard, Td } from '../../../components/ui/Table.tsx'
 import type { Appointment } from '../../../types/appointment.types.ts'
 import type { ClinicService } from '../../../types/catalog.types.ts'
@@ -11,7 +12,6 @@ import { formatDateTime } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
 import { AppointmentStatusBadge } from './AppointmentStatusBadge.tsx'
-import { DeleteIconButton, EditIconButton } from '../../../components/shared/RowActions.tsx'
 
 type AppointmentRowProps = {
   appointment: Appointment
@@ -44,10 +44,9 @@ export function AppointmentRow({ appointment, patients, doctors, services, onEdi
       <Td><AppointmentStatusBadge status={appointment.status} /></Td>
       <Td><AppointmentStatusBadge status={appointment.source} /></Td>
       <Td>
-        <div className="flex items-center gap-1">
-          <Link to={`/app/appointments/${appointment.id}`} className="me-1 text-sm font-medium text-teal-700">{t('common.view')}</Link>
-          <EditIconButton onClick={() => onEdit(appointment)} />
-          <DeleteIconButton kind="appointments" id={appointment.id} name={findName(patients, appointment.patientId)} />
+        <div className="flex gap-2">
+          <Link to={`/app/appointments/${appointment.id}`} className="text-sm font-medium text-teal-700">{t('common.view')}</Link>
+          <Button variant="ghost" size="sm" onClick={() => onEdit(appointment)}>{t('common.edit')}</Button>
         </div>
       </Td>
     </tr>
@@ -72,10 +71,9 @@ export function AppointmentCard(props: AppointmentRowProps) {
         </>
       }
       action={
-        <div className="flex items-center gap-1">
-          <Link to={`/app/appointments/${appointment.id}`} className="me-1 text-sm font-medium text-teal-700">{t('common.view')}</Link>
-          <EditIconButton onClick={() => onEdit(appointment)} />
-          <DeleteIconButton kind="appointments" id={appointment.id} name={findName(patients, appointment.patientId)} />
+        <div className="flex flex-col items-end gap-2">
+          <Link to={`/app/appointments/${appointment.id}`} className="text-sm font-medium text-teal-700">{t('common.view')}</Link>
+          <Button variant="ghost" size="sm" onClick={() => onEdit(appointment)}>{t('common.edit')}</Button>
         </div>
       }
     />

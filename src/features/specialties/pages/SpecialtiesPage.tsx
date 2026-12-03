@@ -23,7 +23,6 @@ import type { Specialty, SpecialtyFormValues } from '../../../types/catalog.type
 import { departments } from '../../../types/department.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
-import { DeleteIconButton, EditIconButton } from '../../../components/shared/RowActions.tsx'
 
 const schema = z.object({
   department: z.enum(departments),
@@ -95,14 +94,14 @@ export function SpecialtiesPage() {
                   <Td><DepartmentBadge department={item.department} /></Td>
                   <Td>{contentText(t, item.descriptionKey, item.description)}</Td>
                   <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
-                  <Td><div className="flex items-center gap-1"><EditIconButton onClick={() => setEditing(item)} /><DeleteIconButton kind="specialties" id={item.id} name={contentText(t, item.nameKey, item.name)} /></div></Td>
+                  <Td><Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button></Td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
           <MobileCards>
             {filtered.map((item) => (
-              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex gap-2"><DepartmentBadge department={item.department} /><StatusBadge status={item.active ? 'active' : 'inactive'} /></div>} action={<div className="flex items-center gap-1"><EditIconButton onClick={() => setEditing(item)} /><DeleteIconButton kind="specialties" id={item.id} name={contentText(t, item.nameKey, item.name)} /></div>} />
+              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex gap-2"><DepartmentBadge department={item.department} /><StatusBadge status={item.active ? 'active' : 'inactive'} /></div>} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
             ))}
           </MobileCards>
         </>

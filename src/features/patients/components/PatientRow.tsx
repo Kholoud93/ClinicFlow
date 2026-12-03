@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
 import { RecordCard, Td } from '../../../components/ui/Table.tsx'
 import type { Patient } from '../../../types/patient.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
@@ -8,7 +9,6 @@ import { formatPhone } from '../../../utils/formatPhone.ts'
 import { fullName } from '../../../utils/people.ts'
 import { IncompleteBadge } from './IncompleteBadge.tsx'
 import { RiskFlagBadge } from './RiskFlagBadge.tsx'
-import { DeleteIconButton, EditIconButton } from '../../../components/shared/RowActions.tsx'
 
 type PatientRowProps = {
   patient: Patient
@@ -34,12 +34,13 @@ export function PatientRow({ patient, onEdit }: PatientRowProps) {
         <StatusBadge status={patient.status} />
       </Td>
       <Td>
-        <div className="flex items-center gap-1">
-          <Link to={`/app/patients/${patient.id}`} className="me-1 text-sm font-medium text-teal-700">
+        <div className="flex gap-2">
+          <Link to={`/app/patients/${patient.id}`} className="text-sm font-medium text-teal-700">
             {t('common.view')}
           </Link>
-          <EditIconButton onClick={() => onEdit(patient)} />
-          <DeleteIconButton kind="patients" id={patient.id} name={name} />
+          <Button variant="ghost" size="sm" onClick={() => onEdit(patient)}>
+            {t('common.edit')}
+          </Button>
         </div>
       </Td>
     </tr>
@@ -63,12 +64,13 @@ export function PatientCard({ patient, onEdit }: PatientRowProps) {
         </>
       }
       action={
-        <div className="flex items-center gap-1">
-          <Link to={`/app/patients/${patient.id}`} className="me-1 text-sm font-medium text-teal-700">
+        <div className="flex flex-col items-end gap-2">
+          <Link to={`/app/patients/${patient.id}`} className="text-sm font-medium text-teal-700">
             {t('common.view')}
           </Link>
-          <EditIconButton onClick={() => onEdit(patient)} />
-          <DeleteIconButton kind="patients" id={patient.id} name={fullName(patient)} />
+          <Button variant="ghost" size="sm" onClick={() => onEdit(patient)}>
+            {t('common.edit')}
+          </Button>
         </div>
       }
     />

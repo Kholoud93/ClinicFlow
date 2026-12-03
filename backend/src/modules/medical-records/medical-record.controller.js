@@ -44,9 +44,3 @@ export async function addAddendum(req, res) {
   await audit(req, 'record.addendum', { entityId: data.id, patientId: data.patientId })
   return sendSuccess(res, { status: 201, message: 'Addendum added', data })
 }
-
-export async function remove(req, res) {
-  const data = await medicalRecordService.deleteRecord(await context(req), req.params.recordId)
-  await audit(req, 'record.delete', { entityId: data.id, patientId: data.patientId })
-  return sendSuccess(res, { message: 'Medical record deleted', data })
-}

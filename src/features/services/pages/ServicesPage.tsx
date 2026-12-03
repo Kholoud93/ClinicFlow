@@ -22,7 +22,6 @@ import type { ClinicService, ServiceFormValues } from '../../../types/catalog.ty
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
-import { DeleteIconButton, EditIconButton } from '../../../components/shared/RowActions.tsx'
 
 const schema = z.object({
   specialtyId: z.string().min(1, 'required'),
@@ -123,7 +122,7 @@ export function ServicesPage() {
                     <Td>{t('common.minutes', { count: item.durationMinutes })}</Td>
                     <Td>{formatMoney(item.price, i18n.language)}</Td>
                     <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
-                    <Td><div className="flex items-center gap-1"><EditIconButton onClick={() => setEditing(item)} /><DeleteIconButton kind="services" id={item.id} name={contentText(t, item.nameKey, item.name)} /></div></Td>
+                    <Td><Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button></Td>
                   </tr>
                 )
               })}
@@ -131,7 +130,7 @@ export function ServicesPage() {
           </DataTable>
           <MobileCards>
             {filtered.map((item) => (
-              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2"><DepartmentBadge department={item.department} /><span>{t(`appointments.modes.${item.mode}`)}</span><span>{formatMoney(item.price, i18n.language)}</span></div>} action={<div className="flex items-center gap-1"><EditIconButton onClick={() => setEditing(item)} /><DeleteIconButton kind="services" id={item.id} name={contentText(t, item.nameKey, item.name)} /></div>} />
+              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2"><DepartmentBadge department={item.department} /><span>{t(`appointments.modes.${item.mode}`)}</span><span>{formatMoney(item.price, i18n.language)}</span></div>} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
             ))}
           </MobileCards>
         </>

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { DeleteIconButton } from '../../../components/shared/RowActions.tsx'
 import { toast } from 'sonner'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
@@ -104,10 +103,7 @@ export function AppointmentDetailsPage() {
               </h1>
               <p className="mt-1 text-sm text-slate-500">{formatDateTime(current.date, current.time, i18n.language)}</p>
             </div>
-            <div className="flex gap-2">
-              <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
-              <DeleteIconButton withLabel kind="appointments" id={current.id} name={findName(patients.data, current.patientId)} onDeleted={() => navigate('/app/appointments')} />
-            </div>
+            <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
           </div>
           <section className={cn(cardClass, 'grid gap-4 p-5 sm:grid-cols-2')}>
             <p><span className="block text-xs text-slate-500">{t('common.doctor')}</span>{findName(doctors.data, current.doctorId)}</p>

@@ -30,12 +30,6 @@ patientRouter.post(
   asyncHandler(patientController.importPatients),
 )
 patientRouter.get('/:patientId', validate(patientIdSchema), asyncHandler(patientController.getById))
-patientRouter.delete(
-  '/:patientId',
-  requireClinicRoles(CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN),
-  validate(patientIdSchema),
-  asyncHandler(patientController.remove),
-)
 patientRouter.patch('/:patientId', validate(updatePatientSchema), asyncHandler(patientController.update))
 patientRouter.post('/:patientId/consents', validate(addConsentSchema), asyncHandler(patientController.addConsent))
 patientRouter.post(

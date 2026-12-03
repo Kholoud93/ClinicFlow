@@ -1,4 +1,3 @@
-import mongoose from 'mongoose'
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Service } from '../services/service.model.js'
@@ -143,19 +142,4 @@ export async function findClinicianForUser(clinicId, user) {
 export async function getMyClinicianProfile(clinicId, user) {
   const doctor = await findClinicianForUser(clinicId, user)
   return doctor ? doctor.toSafeObject() : null
-}
-
-/** Deletes a clinician added by mistake. Clinicians with appointments or notes are kept; mark them on leave instead. */
-export async function deleteDoctor(clinicId, doctorId) {
-  const doctor = await Doctor.findOne({ _id: doctorId, clinicId })
-  if (!doctor) {
-    throw new ApiError(404, 'Doctor not found')
-  }
-  for (const name of ['Appointment', 'MedicalRecord', 'Prescription', 'TreatmentPlan']) {
-    if (await mongoose.model(name).exists({ clinicId, doctorId })) {
-      throw new ApiError(409, 'This clinician has appointments or records, so the profile is kept. Set them to on leave instead.')
-    }
-  }
-  await doctor.deleteOne()
-  return { id: doctorId }
 }

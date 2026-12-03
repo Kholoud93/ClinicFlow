@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
-import { DeleteIconButton } from '../../../components/shared/RowActions.tsx'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
@@ -87,9 +86,6 @@ export function RecordDetailsPage() {
               {canPrescribe && psychiatric ? <Button variant="secondary" onClick={() => setPrescribing(true)}>{t('prescriptions.add')}</Button> : null}
               {current.permissions.canEdit ? (
                 <Button variant="secondary" onClick={() => setEditing(true)}>{t('common.edit')}</Button>
-              ) : null}
-              {current.permissions.canEdit ? (
-                <DeleteIconButton withLabel kind="medical-records" id={current.id} onDeleted={() => navigate('/app/records')} />
               ) : null}
               {current.permissions.canSign ? (
                 <Button onClick={() => setSigning(true)}>{t('records.sign')}</Button>

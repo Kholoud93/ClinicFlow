@@ -1,4 +1,3 @@
-import mongoose from 'mongoose'
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { normalizeImportRow } from './patient-import.js'
@@ -320,23 +319,4 @@ export async function findOrCreateOnlinePatient(clinicId, input) {
     notes: '',
   })
   return patient
-}
-
-// Records that make up a patient's history. A patient with any of them is
-// kept, so medical and financial history is never lost by a delete.
-const PATIENT_HISTORY_MODELS = ['Appointment', 'MedicalRecord', 'Prescription', 'Invoice', 'PatientPackage', 'TreatmentPlan', 'MeasureRequest']
-
-/** Deletes a patient entered by mistake. Patients with any history cannot be deleted. */
-export async function deletePatient(clinicId, patientId) {
-  const patient = await Patient.findOne({ _id: patientId, clinicId })
-  if (!patient) {
-    throw new ApiError(404, 'Patient not found')
-  }
-  for (const name of PATIENT_HISTORY_MODELS) {
-    if (await mongoose.model(name).exists({ clinicId, patientId })) {
-      throw new ApiError(409, 'This patient has appointments or records, so the file is kept. Update their details instead.')
-    }
-  }
-  await patient.deleteOne()
-  return { id: patientId }
 }

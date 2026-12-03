@@ -65,13 +65,3 @@ export async function getPayment(clinicId, paymentId) {
   }
   return payment.toSafeObject()
 }
-
-export async function deletePayment(clinicId, paymentId) {
-  const payment = await Payment.findOne({ _id: paymentId, clinicId })
-  if (!payment) {
-    throw new ApiError(404, 'Payment not found')
-  }
-  await payment.deleteOne()
-  await refreshInvoiceStatus(clinicId, payment.invoiceId)
-  return { id: payment._id.toString(), invoiceId: payment.invoiceId.toString() }
-}
