@@ -282,8 +282,8 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
               ) : null}
 
               {step === 'schedule' && doctor ? (
-                <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-                  <div className={cn(cardClass, 'space-y-5 p-5')}>
+                <section className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+                  <div className={cn(cardClass, 'min-w-0 space-y-6 p-5')}>
                     <div>
                       <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('booking.stepSchedule')}</h1>
                       <p className="mt-1 text-sm text-slate-500">{fullName(doctor)}</p>
@@ -296,7 +296,13 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                         setTime('')
                       }}
                     />
-                    <TimeSlotSelector slots={slots} value={time} onChange={setTime} />
+                    {date ? (
+                      slotsQuery.isLoading ? (
+                        <p className="text-sm text-slate-500">{t('common.loading')}</p>
+                      ) : (
+                        <TimeSlotSelector slots={slots} value={time} onChange={setTime} />
+                      )
+                    ) : null}
                     <div className="flex justify-between gap-2">
                       <Button variant="secondary" onClick={() => setStep('doctor')}>{t('common.back')}</Button>
                       <Button disabled={!date || !time} onClick={() => setStep('details')}>{t('booking.continue')}</Button>
@@ -323,7 +329,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
               ) : null}
 
               {step === 'details' && doctor && specialty ? (
-                <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+                <section className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
                   <div className={cn(cardClass, 'p-5')}>
                     <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">
                       {bt('patientDetails')}
