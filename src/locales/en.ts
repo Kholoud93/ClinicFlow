@@ -31,6 +31,8 @@ export const en = {
     overview: 'Overview',
   },
   common: {
+    noAccessTitle: 'Not available for your role',
+    noAccess: 'Your role in this clinic does not include this page. Ask the clinic owner if you need it.',
     showPassword: 'Show password',
     hidePassword: 'Hide password',
     search: 'Search',

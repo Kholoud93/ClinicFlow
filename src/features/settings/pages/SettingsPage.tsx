@@ -37,6 +37,7 @@ export function SettingsPage() {
   const saveProfile = useSaveClinicProfile()
   const saveHours = useSaveClinicHours()
   const current = clinic.data
+  const canManageClinic = current?.myRole === 'owner' || current?.myRole === 'admin'
   const form = useForm<ClinicProfileValues>({
     resolver: zodResolver(schema),
     values: current
@@ -57,52 +58,56 @@ export function SettingsPage() {
     <QueryState isLoading={clinic.isLoading} isError={clinic.isError} onRetry={() => void clinic.refetch()}>
       <PageHeader title={t('settings.title')} description={t('settings.description')} />
       <div className="grid gap-6 xl:grid-cols-2">
-        <section className={cn(cardClass, 'p-5')}>
-          <h2 className="text-base font-semibold">{t('settings.clinic')}</h2>
-          {current ? (
-            <p className="mt-2 text-sm text-slate-500">{t('settings.clinicType')}: {t(`clinicTypes.${current.type}`)}</p>
-          ) : null}
-          {current ? (
-            <form
-              className="mt-4 grid gap-4 sm:grid-cols-2"
-              onSubmit={form.handleSubmit((values) => saveProfile.mutate(values, { onSuccess: () => toast.success(t('settings.clinicSaved')) }))}
-              noValidate
-            >
-              <div className="sm:col-span-2"><Input label={t('settings.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} /></div>
-              <Input label={t('common.phone')} error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
-              <Input label={t('common.email')} error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
-              <Input label={t('common.city')} {...form.register('city')} />
-              <Select
-                label={t('common.country')}
-                options={[{ value: 'Egypt', label: t('countries.egypt') }]}
-                {...form.register('country')}
-              />
-              <div className="sm:col-span-2"><Input label={t('common.address')} {...form.register('address')} /></div>
-              <div className="sm:col-span-2">
-                <Select
-                  label={t('settings.timezone')}
-                  options={[{ value: 'Africa/Cairo', label: t('timezones.cairo') }]}
-                  {...form.register('timezone')}
+        {canManageClinic ? (
+          <>
+            <section className={cn(cardClass, 'p-5')}>
+              <h2 className="text-base font-semibold">{t('settings.clinic')}</h2>
+              {current ? (
+                <p className="mt-2 text-sm text-slate-500">{t('settings.clinicType')}: {t(`clinicTypes.${current.type}`)}</p>
+              ) : null}
+              {current ? (
+                <form
+                  className="mt-4 grid gap-4 sm:grid-cols-2"
+                  onSubmit={form.handleSubmit((values) => saveProfile.mutate(values, { onSuccess: () => toast.success(t('settings.clinicSaved')) }))}
+                  noValidate
+                >
+                  <div className="sm:col-span-2"><Input label={t('settings.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} /></div>
+                  <Input label={t('common.phone')} error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
+                  <Input label={t('common.email')} error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
+                  <Input label={t('common.city')} {...form.register('city')} />
+                  <Select
+                    label={t('common.country')}
+                    options={[{ value: 'Egypt', label: t('countries.egypt') }]}
+                    {...form.register('country')}
+                  />
+                  <div className="sm:col-span-2"><Input label={t('common.address')} {...form.register('address')} /></div>
+                  <div className="sm:col-span-2">
+                    <Select
+                      label={t('settings.timezone')}
+                      options={[{ value: 'Africa/Cairo', label: t('timezones.cairo') }]}
+                      {...form.register('timezone')}
+                    />
+                  </div>
+                  <div className="sm:col-span-2"><Textarea label={t('common.description')} {...form.register('description')} /></div>
+                  <div className="sm:col-span-2"><Button type="submit" disabled={saveProfile.isPending}>{t('common.save')}</Button></div>
+                </form>
+              ) : null}
+            </section>
+            <section className={cn(cardClass, 'p-5')}>
+              <h2 className="text-base font-semibold">{t('settings.hours')}</h2>
+              <p className="mt-1 mb-4 text-sm text-slate-500">{t('settings.hoursHint')}</p>
+              {current ? (
+                <HoursForm
+                  key={current.workingHours.map((item) => `${item.day}${item.start}${item.enabled}`).join()}
+                  initial={current.workingHours}
+                  pending={saveHours.isPending}
+                  onSave={(hours) => saveHours.mutate(hours, { onSuccess: () => toast.success(t('settings.hoursSaved')) })}
                 />
-              </div>
-              <div className="sm:col-span-2"><Textarea label={t('common.description')} {...form.register('description')} /></div>
-              <div className="sm:col-span-2"><Button type="submit" disabled={saveProfile.isPending}>{t('common.save')}</Button></div>
-            </form>
-          ) : null}
-        </section>
-        <section className={cn(cardClass, 'p-5')}>
-          <h2 className="text-base font-semibold">{t('settings.hours')}</h2>
-          <p className="mt-1 mb-4 text-sm text-slate-500">{t('settings.hoursHint')}</p>
-          {current ? (
-            <HoursForm
-              key={current.workingHours.map((item) => `${item.day}${item.start}${item.enabled}`).join()}
-              initial={current.workingHours}
-              pending={saveHours.isPending}
-              onSave={(hours) => saveHours.mutate(hours, { onSuccess: () => toast.success(t('settings.hoursSaved')) })}
-            />
-          ) : null}
-        </section>
-        {current && (current.myRole === 'owner' || current.myRole === 'admin') ? (
+              ) : null}
+            </section>
+          </>
+        ) : null}
+        {canManageClinic ? (
           <ReminderSettings key={`${current.reminders.enabled}-${current.reminders.hoursBefore}`} initial={current.reminders} />
         ) : null}
         <ProfileSettings />
