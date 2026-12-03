@@ -29,7 +29,7 @@ async function loadScopedEntities(clinicId, input) {
   if (!doctor || doctor.status !== 'active') throw new ApiError(400, 'Doctor is not available')
   if (!specialty) throw new ApiError(400, 'Specialty does not belong to this clinic')
   if (!service) throw new ApiError(400, 'Service does not belong to this clinic')
-  if (doctor.specialtyId.toString() !== specialty._id.toString()) {
+  if (!doctor.hasSpecialty(specialty._id)) {
     throw new ApiError(400, 'Doctor does not belong to the selected specialty')
   }
   if (service.specialtyId.toString() !== specialty._id.toString()) {

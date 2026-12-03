@@ -162,6 +162,9 @@ export function mapDoctor(raw: Record<string, unknown>): Doctor {
     firstName: String(raw.firstName ?? ''),
     lastName: String(raw.lastName ?? ''),
     specialtyId: String(raw.specialtyId ?? ''),
+    specialtyIds: Array.isArray(raw.specialtyIds) && raw.specialtyIds.length
+      ? raw.specialtyIds.map(String)
+      : raw.specialtyId ? [String(raw.specialtyId)] : [],
     department: department(raw.department),
     email: String(raw.email ?? ''),
     phone: String(raw.phone ?? ''),

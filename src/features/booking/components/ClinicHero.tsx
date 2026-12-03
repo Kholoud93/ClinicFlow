@@ -118,7 +118,7 @@ export function ClinicHero({
             <SpecialtyCard
               key={specialty.id}
               specialty={specialty}
-              doctorCount={doctors.filter((doctor) => doctor.specialtyId === specialty.id).length}
+              doctorCount={doctors.filter((doctor) => doctor.specialtyIds.includes(specialty.id)).length}
               onSelect={() => onSpecialty(specialty.id)}
             />
           ))}

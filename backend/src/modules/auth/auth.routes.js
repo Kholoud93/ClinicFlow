@@ -1,15 +1,18 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
+import { env } from '../../config/env.js'
 import { authenticate } from '../../middleware/authenticate.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as authController from './auth.controller.js'
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
   resetPasswordSchema,
   selectClinicSchema,
+  updateProfileSchema,
 } from './auth.validation.js'
 
 export const authRouter = Router()
@@ -17,6 +20,8 @@ export const authRouter = Router()
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
+  // The API test suite signs in more than 30 times from one address.
+  skip: () => env.nodeEnv === 'test',
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many authentication attempts', errors: [] },
@@ -30,11 +35,21 @@ const resetLimiter = rateLimit({
   message: { success: false, message: 'Too many password reset attempts', errors: [] },
 })
 
+const changePasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many password change attempts', errors: [] },
+})
+
 authRouter.post('/register', authLimiter, validate(registerSchema), asyncHandler(authController.register))
 authRouter.post('/login', authLimiter, validate(loginSchema), asyncHandler(authController.login))
 authRouter.post('/forgot-password', resetLimiter, validate(forgotPasswordSchema), asyncHandler(authController.forgotPassword))
 authRouter.post('/reset-password', resetLimiter, validate(resetPasswordSchema), asyncHandler(authController.resetPassword))
 authRouter.get('/me', authenticate, asyncHandler(authController.me))
+authRouter.patch('/me', authenticate, validate(updateProfileSchema), asyncHandler(authController.updateProfile))
+authRouter.post('/change-password', changePasswordLimiter, authenticate, validate(changePasswordSchema), asyncHandler(authController.changePassword))
 authRouter.get('/memberships', authenticate, asyncHandler(authController.listMemberships))
 authRouter.post('/select-clinic', authenticate, validate(selectClinicSchema), asyncHandler(authController.selectClinic))
 authRouter.post('/logout', authenticate, asyncHandler(authController.logout))

@@ -39,3 +39,13 @@ export async function resetPassword(req, res) {
   await authService.resetPassword(req.body)
   return sendSuccess(res, { message: 'Password updated. Please sign in.' })
 }
+
+export async function updateProfile(req, res) {
+  const data = await authService.updateProfile(req.user, req.body)
+  return sendSuccess(res, { message: 'Profile updated', data })
+}
+
+export async function changePassword(req, res) {
+  const data = await authService.changePassword(req.user, req.body)
+  return sendSuccess(res, { message: 'Password changed', data })
+}

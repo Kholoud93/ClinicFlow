@@ -18,7 +18,10 @@ const doctorSchema = new mongoose.Schema(
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     firstName: { type: String, required: true, trim: true },
     lastName: { type: String, required: true, trim: true },
+    // The first specialty; kept for filters and older records.
     specialtyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Specialty', required: true },
+    // Every specialty the clinician practises, all in one department.
+    specialtyIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Specialty' }],
     // Copied from the specialty so clinicians can be filtered by department.
     department: { type: String, enum: DEPARTMENTS, required: true, index: true },
     email: { type: String, required: true, lowercase: true, trim: true },
@@ -36,8 +39,18 @@ const doctorSchema = new mongoose.Schema(
 )
 
 doctorSchema.index({ clinicId: 1, specialtyId: 1, status: 1 })
+doctorSchema.index({ clinicId: 1, specialtyIds: 1, status: 1 })
 doctorSchema.index({ clinicId: 1, department: 1, status: 1 })
 doctorSchema.index({ clinicId: 1, email: 1 }, { unique: true })
+
+doctorSchema.methods.allSpecialtyIds = function allSpecialtyIds() {
+  const ids = (this.specialtyIds || []).map((id) => id.toString())
+  return ids.length ? ids : [this.specialtyId.toString()]
+}
+
+doctorSchema.methods.hasSpecialty = function hasSpecialty(specialtyId) {
+  return this.allSpecialtyIds().includes(specialtyId.toString())
+}
 
 doctorSchema.methods.toSafeObject = function toSafeObject() {
   return {
@@ -47,6 +60,7 @@ doctorSchema.methods.toSafeObject = function toSafeObject() {
     firstName: this.firstName,
     lastName: this.lastName,
     specialtyId: this.specialtyId.toString(),
+    specialtyIds: this.allSpecialtyIds(),
     department: this.department,
     email: this.email,
     phone: this.phone,
@@ -66,6 +80,7 @@ doctorSchema.methods.toPublicObject = function toPublicObject() {
     firstName: this.firstName,
     lastName: this.lastName,
     specialtyId: this.specialtyId.toString(),
+    specialtyIds: this.allSpecialtyIds(),
     department: this.department,
     status: this.status,
     yearsExperience: this.yearsExperience,
@@ -73,6 +88,12 @@ doctorSchema.methods.toPublicObject = function toPublicObject() {
     serviceIds: this.serviceIds.map((id) => id.toString()),
     workingHours: this.workingHours,
   }
+}
+
+// Matches clinicians who practise a specialty, including older records that
+// only have specialtyId.
+export function doctorSpecialtyFilter(specialtyId) {
+  return { $or: [{ specialtyId }, { specialtyIds: specialtyId }] }
 }
 
 export const Doctor = mongoose.model('Doctor', doctorSchema)

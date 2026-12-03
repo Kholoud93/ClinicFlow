@@ -35,3 +35,16 @@ export const resetPasswordSchema = z.object({
     password,
   }),
 })
+
+export const updateProfileSchema = z.object({
+  body: z.object({
+    fullName: z.string().trim().min(2).max(120),
+  }),
+})
+
+export const changePasswordSchema = z.object({
+  body: z.object({
+    currentPassword: z.string().min(1),
+    newPassword: password,
+  }),
+})

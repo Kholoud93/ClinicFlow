@@ -23,7 +23,7 @@ import { defaultWorkingHours } from '../../../utils/hours.ts'
 const schema = z.object({
   firstName: z.string().trim().min(2, 'min'),
   lastName: z.string().trim().min(2, 'min'),
-  specialtyId: z.string().min(1, 'required'),
+  specialtyIds: z.array(z.string()).min(1, 'required'),
   email: z.string().trim().email('email'),
   phone: z.string().trim().min(8, 'phone'),
   status: z.enum(['active', 'on-leave']),
@@ -41,7 +41,7 @@ function defaults(doctor: Doctor | undefined, translate: TFunction): DoctorFormV
   return {
     firstName: doctor?.firstName ?? '',
     lastName: doctor?.lastName ?? '',
-    specialtyId: doctor?.specialtyId ?? '',
+    specialtyIds: doctor?.specialtyIds ?? [],
     email: doctor?.email ?? '',
     phone: doctor?.phone ?? '',
     status: doctor?.status ?? 'active',
@@ -74,27 +74,33 @@ export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }:
   const departmentSpecialties = specialties.filter((item) => item.department === department)
   const watchedServices = useWatch({ control: form.control, name: 'serviceIds' })
   const selected = useMemo(() => watchedServices ?? [], [watchedServices])
-  const specialtyId = useWatch({ control: form.control, name: 'specialtyId' })
+  const watchedSpecialties = useWatch({ control: form.control, name: 'specialtyIds' })
+  const chosenSpecialties = useMemo(() => watchedSpecialties ?? [], [watchedSpecialties])
   const hours = useWatch({ control: form.control, name: 'workingHours' })
-  const specialtyServices = services.filter((item) => item.active && (!specialtyId || item.specialtyId === specialtyId))
+  const specialtyServices = services.filter(
+    (item) => item.active && (chosenSpecialties.length === 0 || chosenSpecialties.includes(item.specialtyId)),
+  )
 
   useEffect(() => {
-    if (!specialtyId) {
+    if (chosenSpecialties.length === 0) {
       return
     }
-    const allowed = new Set(services.filter((item) => item.specialtyId === specialtyId).map((item) => item.id))
+    const allowed = new Set(services.filter((item) => chosenSpecialties.includes(item.specialtyId)).map((item) => item.id))
     const next = selected.filter((id) => allowed.has(id))
     if (next.length !== selected.length) {
       form.setValue('serviceIds', next, { shouldValidate: true })
     }
-  }, [form, selected, services, specialtyId])
+  }, [form, selected, services, chosenSpecialties])
 
   function changeDepartment(next: Department) {
     setDepartment(next)
-    const current = specialties.find((item) => item.id === form.getValues('specialtyId'))
-    if (current?.department !== next) {
-      form.setValue('specialtyId', specialties.find((item) => item.department === next)?.id ?? '', { shouldValidate: true })
-    }
+    const inDepartment = new Set(specialties.filter((item) => item.department === next).map((item) => item.id))
+    form.setValue('specialtyIds', form.getValues('specialtyIds').filter((id) => inDepartment.has(id)), { shouldValidate: true })
+  }
+
+  function toggleSpecialty(id: string) {
+    const next = chosenSpecialties.includes(id) ? chosenSpecialties.filter((item) => item !== id) : [...chosenSpecialties, id]
+    form.setValue('specialtyIds', next, { shouldValidate: true })
   }
 
   function toggleService(id: string) {
@@ -124,8 +130,29 @@ export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }:
       {departmentOptions.length > 1 ? (
         <Select label={t('departments.label')} value={department} onChange={(event) => changeDepartment(event.target.value as Department)} options={departmentOptions.map((value) => ({ value, label: t(`departments.${value}`) }))} />
       ) : null}
-      <Select label={t('common.specialty')} error={fieldError(t, form.formState.errors.specialtyId?.message)} options={[{ value: '', label: t('doctors.chooseSpecialty') }, ...departmentSpecialties.map((item) => ({ value: item.id, label: contentText(t, item.nameKey, item.name) }))]} {...form.register('specialtyId')} />
       <Select label={t('common.status')} options={[{ value: 'active', label: t('status.active') }, { value: 'on-leave', label: t('status.on-leave') }]} {...form.register('status')} />
+      <fieldset className="sm:col-span-2">
+        <legend className="text-sm font-medium">{t('doctors.specialties')}</legend>
+        <p className="mt-1 text-xs text-slate-500">{t('doctors.specialtiesHint')}</p>
+        {departmentSpecialties.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">
+            {t('doctors.noSpecialtiesHint')}{' '}
+            <Link className="font-medium text-teal-700" to="/app/specialties">{t('nav.specialties')}</Link>
+          </p>
+        ) : (
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {departmentSpecialties.map((item) => (
+              <label key={item.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={chosenSpecialties.includes(item.id)} onChange={() => toggleSpecialty(item.id)} />
+                {contentText(t, item.nameKey, item.name)}
+              </label>
+            ))}
+          </div>
+        )}
+        {form.formState.errors.specialtyIds ? (
+          <p className="mt-1 text-xs text-rose-600">{t('doctors.chooseSpecialty')}</p>
+        ) : null}
+      </fieldset>
       <div className="sm:col-span-2">
         <p className="text-sm font-medium">{t('doctors.services')}</p>
         {specialtyServices.length === 0 ? (

@@ -529,6 +529,25 @@ test('psychiatric notes and prescriptions are limited to psychiatrists', async (
   assert.equal(me.json.data.department, 'psychiatry')
   const therapistMe = await request('/doctors/me', therapist)
 
+  // A clinician can practise several specialties within one department.
+  const addictionId = await addSpecialty('Addiction Psychiatry', 'psychiatry')
+  const mixed = await request(`/doctors/${me.json.data.id}`, {
+    method: 'PATCH', ...owner, body: { specialtyIds: [psychiatryId, therapyId] },
+  })
+  assert.equal(mixed.status, 400)
+  const multi = await request(`/doctors/${me.json.data.id}`, {
+    method: 'PATCH', ...owner, body: { specialtyIds: [psychiatryId, addictionId] },
+  })
+  assert.equal(multi.status, 200)
+  assert.deepEqual(multi.json.data.specialtyIds, [psychiatryId, addictionId])
+  assert.equal(multi.json.data.specialtyId, psychiatryId)
+  assert.equal(multi.json.data.department, 'psychiatry')
+  const byAddiction = await request(`/doctors?specialtyId=${addictionId}`, owner)
+  assert.deepEqual(byAddiction.json.data.map((item) => item.id), [me.json.data.id])
+  const publicByAddiction = await request(`/public/clinics/rx-clinic/doctors?specialtyId=${addictionId}`)
+  assert.deepEqual(publicByAddiction.json.data.map((item) => item.id), [me.json.data.id])
+  assert.equal((await request(`/specialties/${addictionId}`, { method: 'DELETE', ...owner })).status, 409)
+
   const patient = await request('/patients', {
     method: 'POST',
     ...owner,
@@ -781,6 +800,35 @@ test('password reset by emailed link signs out old sessions', async () => {
   const fresh = await request('/auth/login', { method: 'POST', body: { email: 'reset-user@example.com', password: 'newpassword1' } })
   assert.equal(fresh.status, 200)
   assert.equal((await request('/auth/me', { token: fresh.json.data.token })).status, 200)
+})
+
+test('signed-in users can change their name and password', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Change User', email: 'change-user@example.com', phone: '+201000000031', password: 'password123' },
+  })
+  const oldToken = register.json.data.token
+
+  const renamed = await request('/auth/me', { method: 'PATCH', token: oldToken, body: { fullName: 'Changed Name' } })
+  assert.equal(renamed.status, 200)
+  assert.equal(renamed.json.data.user.fullName, 'Changed Name')
+
+  const wrong = await request('/auth/change-password', {
+    method: 'POST', token: oldToken, body: { currentPassword: 'not-it-123', newPassword: 'newpassword2' },
+  })
+  assert.equal(wrong.status, 400)
+  assert.equal((await request('/auth/change-password', {
+    method: 'POST', token: oldToken, body: { currentPassword: 'password123', newPassword: 'short' },
+  })).status, 400)
+
+  await new Promise((resolve) => setTimeout(resolve, 1100))
+  const changed = await request('/auth/change-password', {
+    method: 'POST', token: oldToken, body: { currentPassword: 'password123', newPassword: 'newpassword2' },
+  })
+  assert.equal(changed.status, 200)
+  assert.equal((await request('/auth/me', { token: changed.json.data.token })).status, 200)
+  assert.equal((await request('/auth/me', { token: oldToken })).status, 401)
+  assert.equal((await request('/auth/login', { method: 'POST', body: { email: 'change-user@example.com', password: 'newpassword2' } })).status, 200)
 })
 
 test('patient file: emergency contact, consents and risk flag', async () => {
