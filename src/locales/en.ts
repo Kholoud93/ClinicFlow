@@ -31,6 +31,8 @@ export const en = {
     overview: 'Overview',
   },
   common: {
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
     search: 'Search',
     save: 'Save',
     saving: 'Saving',
