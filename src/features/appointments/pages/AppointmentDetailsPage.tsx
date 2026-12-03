@@ -6,6 +6,7 @@ import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
@@ -32,6 +33,7 @@ const actions: Array<{ status: AppointmentStatus; label: string }> = [
 export function AppointmentDetailsPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const remove = useRecordDelete(() => navigate('/app/appointments'))
   const { appointmentId = '' } = useParams()
   const appointment = useAppointment(appointmentId)
   const appointments = useAppointments()
@@ -103,7 +105,7 @@ export function AppointmentDetailsPage() {
               </h1>
               <p className="mt-1 text-sm text-slate-500">{formatDateTime(current.date, current.time, i18n.language)}</p>
             </div>
-            <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+            <RecordActions onEdit={() => setEditing(true)} onDelete={() => remove(`/appointments/${current.id}`)} />
           </div>
           <section className={cn(cardClass, 'grid gap-4 p-5 sm:grid-cols-2')}>
             <p><span className="block text-xs text-slate-500">{t('common.doctor')}</span>{findName(doctors.data, current.doctorId)}</p>

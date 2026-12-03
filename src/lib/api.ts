@@ -21,6 +21,16 @@ export function unwrapList<T>(response: AxiosResponse<ApiEnvelope<T[]>>): T[] {
   return response.data.data ?? []
 }
 
+export function deleteErrorMessage(error: unknown, blocked: string, fallback: string) {
+  if (typeof error === 'object' && error && 'response' in error) {
+    const status = (error as { response?: { status?: number } }).response?.status
+    if (status === 409 || status === 403) {
+      return blocked
+    }
+  }
+  return getApiErrorMessage(error, fallback)
+}
+
 export function getApiErrorMessage(error: unknown, fallback: string) {
   if (typeof error === 'object' && error && 'response' in error) {
     const response = (error as {

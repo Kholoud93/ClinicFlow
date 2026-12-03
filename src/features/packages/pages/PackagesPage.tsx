@@ -16,6 +16,7 @@ import { Input } from '../../../components/ui/Input.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useAssignPackage, useCurrentClinic, usePackageSession, usePackages, usePatientPackages, usePatients, useSavePackage } from '../../../hooks/use-clinic.ts'
 import { clinicTypeProfile } from '../../../types/clinic-type.ts'
@@ -140,6 +141,7 @@ export function PackagesPage() {
   const useSession = usePackageSession()
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
+  const remove = useRecordDelete()
   const [editing, setEditing] = useState<SessionPackage | null>(null)
   const [assigning, setAssigning] = useState(false)
   const filtered = (packages.data ?? []).filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
@@ -184,14 +186,14 @@ export function PackagesPage() {
                   <Td>{formatMoney(item.price, i18n.language)}</Td>
                   <Td>{t('packages.days', { count: item.validityDays })}</Td>
                   <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
-                  <Td><Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button></Td>
+                  <Td><RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/packages/${item.id}`)} /></Td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
           <MobileCards>
             {filtered.map((item) => (
-              <RecordCard key={item.id} title={item.name} meta={<span>{formatMoney(item.price, i18n.language)}</span>} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
+              <RecordCard key={item.id} title={item.name} meta={<span>{formatMoney(item.price, i18n.language)}</span>} action={<RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/packages/${item.id}`)} />} />
             ))}
           </MobileCards>
         </>
@@ -223,7 +225,10 @@ export function PackagesPage() {
                   <Td>{formatDate(item.expiresOn, i18n.language)}</Td>
                   <Td><StatusBadge status={item.status} /></Td>
                   <Td>
-                    {item.invoiceId ? <Link className="me-3 text-sm font-medium text-teal-700" to={`/app/billing/${item.invoiceId}`}>{t('packages.openInvoice')}</Link> : null}
+                    <div className="flex items-center gap-2">
+                    {item.invoiceId ? <Link className="text-sm font-medium text-teal-700" to={`/app/billing/${item.invoiceId}`}>{t('packages.openInvoice')}</Link> : null}
+                    <RecordActions onDelete={() => remove(`/packages/enrollments/${item.id}`)} />
+                    </div>
                     {item.status === 'active' && left > 0 ? (
                       <Button
                         variant="ghost"
@@ -252,7 +257,7 @@ export function PackagesPage() {
                 key={item.id}
                 title={findName(patients.data, item.patientId)}
                 meta={<p>{pack?.name} · {t('packages.usedOf', { used: item.sessionsUsed, total: item.sessionsTotal })} {item.invoiceId ? <Link className="font-medium text-teal-700" to={`/app/billing/${item.invoiceId}`}>{t('packages.openInvoice')}</Link> : null}</p>}
-                action={item.status === 'active' && left > 0 ? (
+                action={<div className="flex flex-col items-end gap-2"><RecordActions onDelete={() => remove(`/packages/enrollments/${item.id}`)} />{item.status === 'active' && left > 0 ? (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -264,7 +269,7 @@ export function PackagesPage() {
                   >
                     {t('packages.useSession')}
                   </Button>
-                ) : <StatusBadge status={item.status} />}
+                ) : <StatusBadge status={item.status} />}</div>}
               />
             )
           })}

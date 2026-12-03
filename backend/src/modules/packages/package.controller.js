@@ -16,6 +16,16 @@ export async function update(req, res) {
   return sendSuccess(res, { message: 'Package updated', data })
 }
 
+export async function remove(req, res) {
+  const data = await packageService.deletePackage(req.clinicId, req.params.packageId)
+  return sendSuccess(res, { message: 'Package deleted', data })
+}
+
+export async function removeEnrollment(req, res) {
+  const data = await packageService.deleteEnrollment(req.clinicId, req.params.enrollmentId)
+  return sendSuccess(res, { message: 'Package assignment deleted', data })
+}
+
 export async function createEnrollment(req, res) {
   const data = await packageService.createEnrollment(req.clinicId, req.body)
   return sendSuccess(res, { status: 201, message: 'Package assigned', data })

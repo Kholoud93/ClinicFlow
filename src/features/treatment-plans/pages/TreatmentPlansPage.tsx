@@ -8,8 +8,10 @@ import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useDoctors, useMyClinicianProfile, usePatients, useTreatmentPlans } from '../../../hooks/use-clinic.ts'
+import type { TreatmentPlan } from '../../../types/treatment-plan.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { TreatmentPlanForm } from '../components/TreatmentPlanForm.tsx'
@@ -22,6 +24,8 @@ export function TreatmentPlansPage() {
   const me = useMyClinicianProfile()
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<TreatmentPlan | null>(null)
+  const remove = useRecordDelete()
   const canWrite = me.data?.department === 'therapy'
   const filtered = (plans.data ?? []).filter((plan) => {
     const label = `${findName(patients.data, plan.patientId)} ${plan.focus}`.toLowerCase()
@@ -59,7 +63,12 @@ export function TreatmentPlansPage() {
                   <Td>{plan.frequency}</Td>
                   <Td>{formatDate(plan.reviewDate, i18n.language)}</Td>
                   <Td>{findName(doctors.data, plan.doctorId)}</Td>
-                  <Td><Link className="text-sm font-medium text-teal-700" to={`/app/treatment-plans/${plan.id}`}>{t('common.view')}</Link></Td>
+                  <Td>
+                    <div className="flex items-center gap-2">
+                      <Link className="text-sm font-medium text-teal-700" to={`/app/treatment-plans/${plan.id}`}>{t('common.view')}</Link>
+                      {canWrite ? <RecordActions onEdit={() => setEditing(plan)} onDelete={() => remove(`/treatment-plans/${plan.id}`)} /> : null}
+                    </div>
+                  </Td>
                 </tr>
               ))}
             </tbody>
@@ -70,14 +79,14 @@ export function TreatmentPlansPage() {
                 key={plan.id}
                 title={findName(patients.data, plan.patientId)}
                 meta={<p>{plan.focus}</p>}
-                action={<Link className="text-sm font-medium text-teal-700" to={`/app/treatment-plans/${plan.id}`}>{t('common.view')}</Link>}
+                action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/treatment-plans/${plan.id}`}>{t('common.view')}</Link>{canWrite ? <RecordActions onEdit={() => setEditing(plan)} onDelete={() => remove(`/treatment-plans/${plan.id}`)} /> : null}</div>}
               />
             ))}
           </MobileCards>
         </>
       )}
-      <Modal wide open={creating} title={t('treatmentPlans.add')} onClose={() => setCreating(false)}>
-        {creating ? <TreatmentPlanForm onDone={() => setCreating(false)} /> : null}
+      <Modal wide open={creating || Boolean(editing)} title={editing ? t('treatmentPlans.edit') : t('treatmentPlans.add')} onClose={() => { setCreating(false); setEditing(null) }}>
+        {creating || editing ? <TreatmentPlanForm key={editing?.id ?? 'new'} plan={editing ?? undefined} onDone={() => { setCreating(false); setEditing(null) }} /> : null}
       </Modal>
     </QueryState>
   )

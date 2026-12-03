@@ -38,3 +38,9 @@ doctorRouter.patch(
   validate(updateDoctorSchema),
   asyncHandler(doctorController.update),
 )
+doctorRouter.delete(
+  '/:doctorId',
+  requireClinicRoles(...STAFF_MANAGE_ROLES),
+  validate(doctorIdSchema),
+  asyncHandler(doctorController.remove),
+)

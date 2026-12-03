@@ -35,6 +35,12 @@ prescriptionRouter.post(
   validate(createPrescriptionSchema),
   asyncHandler(prescriptionController.create),
 )
+prescriptionRouter.delete(
+  '/:prescriptionId',
+  requireClinicRoles(CLINIC_ROLE.PSYCHIATRIST),
+  validate(prescriptionIdSchema),
+  asyncHandler(prescriptionController.remove),
+)
 prescriptionRouter.post(
   '/:prescriptionId/cancel',
   requireClinicRoles(CLINIC_ROLE.PSYCHIATRIST),

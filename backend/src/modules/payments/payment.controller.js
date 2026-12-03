@@ -15,3 +15,8 @@ export async function getById(req, res) {
   const data = await paymentService.getPayment(req.clinicId, req.params.paymentId)
   return sendSuccess(res, { message: 'Payment details', data })
 }
+
+export async function remove(req, res) {
+  const data = await paymentService.deletePayment(req.clinicId, req.params.paymentId)
+  return sendSuccess(res, { message: 'Payment deleted', data })
+}

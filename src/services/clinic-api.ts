@@ -264,6 +264,10 @@ export const clinicApi = {
     return raw.map(mapService)
   },
 
+  async remove(path: string) {
+    await api.delete(path)
+  },
+
   async saveService(values: ServiceFormValues, id?: string) {
     const payload = {
       specialtyId: values.specialtyId,
@@ -524,18 +528,24 @@ export const clinicApi = {
     return mapInvoice(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/invoices/from-appointment', { appointmentId })))
   },
 
-  async saveInvoice(values: InvoiceFormValues) {
-    const raw = unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/invoices', {
-      patientId: values.patientId,
-      issuedOn: values.issuedOn,
-      dueOn: values.dueOn,
-      status: 'open',
-      items: values.items.map((item) => ({
-        description: item.description,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-      })),
+  async saveInvoice(values: InvoiceFormValues, id?: string) {
+    const items = values.items.map((item) => ({
+      description: item.description,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
     }))
+    const raw = id
+      ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/invoices/${id}`, {
+        dueOn: values.dueOn,
+        items,
+      }))
+      : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/invoices', {
+        patientId: values.patientId,
+        issuedOn: values.issuedOn,
+        dueOn: values.dueOn,
+        status: 'open',
+        items,
+      }))
     return mapInvoice(raw)
   },
 

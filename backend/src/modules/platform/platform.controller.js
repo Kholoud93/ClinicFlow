@@ -45,3 +45,8 @@ export async function updateStatus(req, res) {
   const data = await platformService.updatePlatformClinicStatus(req.params.clinicId, req.body.status)
   return sendSuccess(res, { message: 'Clinic status updated', data })
 }
+
+export async function removeClinic(req, res) {
+  const data = await platformService.deletePlatformClinic(req.params.clinicId)
+  return sendSuccess(res, { message: 'Clinic deleted', data })
+}

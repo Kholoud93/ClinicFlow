@@ -3,7 +3,9 @@ import { ApiError } from '../../utils/api-error.js'
 import { clinicToday } from '../../utils/clinic-time.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Appointment } from '../appointments/appointment.model.js'
+import { PatientPackage } from '../packages/package.model.js'
 import { Patient } from '../patients/patient.model.js'
+import { Payment } from '../payments/payment.model.js'
 import { Service } from '../services/service.model.js'
 import { Invoice } from './invoice.model.js'
 
@@ -177,4 +179,20 @@ export async function updateInvoice(clinicId, invoiceId, input) {
   if (input.items !== undefined) invoice.items = input.items
   await invoice.save()
   return invoice.toSafeObject()
+}
+
+export async function deleteInvoice(clinicId, invoiceId) {
+  const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
+  if (!invoice) {
+    throw new ApiError(404, 'Invoice not found')
+  }
+  const [payments, enrollments] = await Promise.all([
+    Payment.countDocuments({ clinicId, invoiceId }),
+    PatientPackage.countDocuments({ clinicId, invoiceId }),
+  ])
+  if (payments > 0 || enrollments > 0) {
+    throw new ApiError(409, 'Invoice is in use')
+  }
+  await invoice.deleteOne()
+  return { id: invoiceId }
 }

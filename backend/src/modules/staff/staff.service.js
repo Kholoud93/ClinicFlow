@@ -129,3 +129,18 @@ export async function updateStaff(clinicId, membershipId, input) {
 
   return toStaffMember(membership, user)
 }
+
+export async function deleteStaff(clinicId, membershipId, actorUserId) {
+  const membership = await Membership.findOne({ _id: membershipId, clinicId })
+  if (!membership) {
+    throw new ApiError(404, 'Staff member not found')
+  }
+  if (membership.role === CLINIC_ROLE.OWNER) {
+    throw new ApiError(409, 'Cannot delete the clinic owner')
+  }
+  if (actorUserId && membership.userId.toString() === String(actorUserId)) {
+    throw new ApiError(409, 'Cannot delete your own account')
+  }
+  await membership.deleteOne()
+  return { id: membershipId }
+}

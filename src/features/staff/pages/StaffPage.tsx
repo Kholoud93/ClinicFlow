@@ -14,6 +14,7 @@ import { Input } from '../../../components/ui/Input.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useCurrentClinic, useSaveStaff, useStaff } from '../../../hooks/use-clinic.ts'
 import { staffRolesFor } from '../../../types/clinic-type.ts'
@@ -112,6 +113,7 @@ export function StaffPage() {
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<StaffMember | null>(null)
   const [creating, setCreating] = useState(false)
+  const remove = useRecordDelete()
   const filtered = (query.data ?? []).filter((member) => `${fullName(member)} ${member.email}`.toLowerCase().includes(search.trim().toLowerCase()))
 
   return (
@@ -129,14 +131,14 @@ export function StaffPage() {
                   <Td>{t(`roles.${member.role}.name`)}</Td>
                   <Td>{member.email}</Td>
                   <Td><StatusBadge status={member.status} /></Td>
-                  <Td><Button variant="ghost" size="sm" onClick={() => setEditing(member)}>{t('common.edit')}</Button></Td>
+                  <Td><RecordActions onEdit={() => setEditing(member)} onDelete={() => remove(`/staff/${member.id}`)} /></Td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
           <MobileCards>
             {filtered.map((member) => (
-              <RecordCard key={member.id} title={fullName(member)} meta={<p>{t(`roles.${member.role}.name`)}</p>} action={<StatusBadge status={member.status} />} />
+              <RecordCard key={member.id} title={fullName(member)} meta={<div className="flex flex-wrap gap-2"><StatusBadge status={member.status} /><span>{t(`roles.${member.role}.name`)}</span></div>} action={<RecordActions onEdit={() => setEditing(member)} onDelete={() => remove(`/staff/${member.id}`)} />} />
             ))}
           </MobileCards>
         </>

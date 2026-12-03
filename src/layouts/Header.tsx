@@ -2,6 +2,7 @@ import { Bell, LogOut, Menu as MenuIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
+import { ThemeToggle } from '../components/shared/ThemeToggle.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { Menu, MenuItem } from '../components/ui/Menu.tsx'
 import { useAuth } from '../features/auth/use-auth.ts'
@@ -28,6 +29,7 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
         </Button>
         <p className="text-sm font-semibold text-teal-800 lg:hidden dark:text-teal-200">{t('appName')}</p>
         <div className="ms-auto flex items-center gap-2">
+          <ThemeToggle />
           <div className="hidden sm:block">
             <LanguageSwitcher />
           </div>

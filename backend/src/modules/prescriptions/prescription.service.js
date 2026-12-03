@@ -114,3 +114,14 @@ export async function cancelPrescription(clinicId, user, prescriptionId, { reaso
   await prescription.save()
   return prescription.toSafeObject()
 }
+
+export async function deletePrescription(clinicId, user, prescriptionId) {
+  const doctor = await requirePrescriber(clinicId, user)
+  const prescription = await findScoped(clinicId, prescriptionId)
+  if (prescription.doctorId.toString() !== doctor._id.toString()) {
+    throw new ApiError(403, 'Only the prescribing psychiatrist can delete this prescription')
+  }
+  const patientId = prescription.patientId.toString()
+  await prescription.deleteOne()
+  return { id: prescriptionId, patientId }
+}

@@ -16,10 +16,11 @@ import { Input } from '../../../components/ui/Input.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useInvoices, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
-import { paymentMethods, type InvoiceFormValues, type PaymentFormValues } from '../../../types/billing.types.ts'
+import { paymentMethods, type Invoice, type InvoiceFormValues, type PaymentFormValues } from '../../../types/billing.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { todayIso, formatDate, formatMoney } from '../../../utils/formatDate.ts'
 import { fieldError } from '../../../utils/forms.ts'
@@ -46,7 +47,7 @@ const paymentSchema = z.object({
   paidOn: z.string().min(1, 'required'),
 })
 
-function InvoiceForm({ onDone }: { onDone: () => void }) {
+function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => void }) {
   const { t } = useTranslation()
   const patients = usePatients()
   const services = useServices()
@@ -55,10 +56,10 @@ function InvoiceForm({ onDone }: { onDone: () => void }) {
   const form = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceSchema),
     defaultValues: {
-      patientId: patients.data?.[0]?.id ?? '',
-      issuedOn: todayIso(),
-      dueOn: todayIso(),
-      items: [],
+      patientId: invoice?.patientId ?? patients.data?.[0]?.id ?? '',
+      issuedOn: invoice?.issuedOn ?? todayIso(),
+      dueOn: invoice?.dueOn ?? todayIso(),
+      items: invoice?.items ?? [],
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
@@ -84,10 +85,10 @@ function InvoiceForm({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate(values, { onSuccess: () => { toast.success(t('billing.savedInvoice')); onDone() }, onError: () => toast.error(t('common.errorMessage')) }))} noValidate>
-      <Select label={t('common.patient')} options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} {...form.register('patientId')} />
+    <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: invoice?.id }, { onSuccess: () => { toast.success(t('billing.savedInvoice')); onDone() }, onError: () => toast.error(t('common.errorMessage')) }))} noValidate>
+      <Select label={t('common.patient')} disabled={Boolean(invoice)} options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} {...form.register('patientId')} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Input label={t('billing.issued')} type="date" {...form.register('issuedOn')} />
+        <Input label={t('billing.issued')} type="date" disabled={Boolean(invoice)} {...form.register('issuedOn')} />
         <Input label={t('common.due')} type="date" {...form.register('dueOn')} />
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
@@ -196,7 +197,9 @@ export function BillingPage() {
   const [tab, setTab] = useState('invoices')
   const [search, setSearch] = useState('')
   const [creatingInvoice, setCreatingInvoice] = useState(false)
+  const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null)
   const [creatingPayment, setCreatingPayment] = useState(false)
+  const remove = useRecordDelete()
   const filteredInvoices = (invoices.data ?? []).filter((invoice) => {
     const label = `${invoice.number} ${findName(patients.data, invoice.patientId)}`.toLowerCase()
     return label.includes(search.trim().toLowerCase())
@@ -240,14 +243,19 @@ export function BillingPage() {
                       <Td>{formatMoney(invoiceTotal(invoice), i18n.language)}</Td>
                       <Td>{formatMoney(invoiceBalance(invoice, payments.data ?? []), i18n.language)}</Td>
                       <Td><StatusBadge status={invoiceStatus(invoice, payments.data ?? [])} /></Td>
-                      <Td><Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link></Td>
+                      <Td>
+                        <div className="flex items-center gap-2">
+                          <Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link>
+                          <RecordActions onEdit={() => setEditingInvoice(invoice)} onDelete={() => remove(`/invoices/${invoice.id}`)} />
+                        </div>
+                      </Td>
                     </tr>
                   ))}
                 </tbody>
               </DataTable>
               <MobileCards>
                 {page.items.map((invoice) => (
-                  <RecordCard key={invoice.id} title={invoice.number} meta={<p>{findName(patients.data, invoice.patientId)}</p>} action={<Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link>} />
+                  <RecordCard key={invoice.id} title={invoice.number} meta={<p>{findName(patients.data, invoice.patientId)}</p>} action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link><RecordActions onEdit={() => setEditingInvoice(invoice)} onDelete={() => remove(`/invoices/${invoice.id}`)} /></div>} />
                 ))}
               </MobileCards>
               <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
@@ -260,7 +268,7 @@ export function BillingPage() {
         <TabPanel value="payments">
           {(payments.data ?? []).length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('billing.emptyPayments')} /> : (
             <DataTable>
-              <THead><tr><Th>{t('common.date')}</Th><Th>{t('billing.number')}</Th><Th>{t('common.method')}</Th><Th>{t('common.amount')}</Th></tr></THead>
+              <THead><tr><Th>{t('common.date')}</Th><Th>{t('billing.number')}</Th><Th>{t('common.method')}</Th><Th>{t('common.amount')}</Th><Th>{t('common.actions')}</Th></tr></THead>
               <tbody>
                 {(payments.data ?? []).map((payment) => {
                   const invoice = invoices.data?.find((item) => item.id === payment.invoiceId)
@@ -270,6 +278,7 @@ export function BillingPage() {
                       <Td>{invoice?.number}</Td>
                       <Td>{t(`methods.${payment.method}`)}</Td>
                       <Td>{formatMoney(payment.amount, i18n.language)}</Td>
+                      <Td><RecordActions onDelete={() => remove(`/payments/${payment.id}`)} /></Td>
                     </tr>
                   )
                 })}
@@ -278,8 +287,8 @@ export function BillingPage() {
           )}
         </TabPanel>
       </Tabs>
-      <Modal wide open={creatingInvoice} title={t('billing.addInvoice')} onClose={() => setCreatingInvoice(false)}>
-        {creatingInvoice ? <InvoiceForm onDone={() => setCreatingInvoice(false)} /> : null}
+      <Modal wide open={creatingInvoice || Boolean(editingInvoice)} title={editingInvoice ? t('common.edit') : t('billing.addInvoice')} onClose={() => { setCreatingInvoice(false); setEditingInvoice(null) }}>
+        {creatingInvoice || editingInvoice ? <InvoiceForm key={editingInvoice?.id ?? 'new'} invoice={editingInvoice ?? undefined} onDone={() => { setCreatingInvoice(false); setEditingInvoice(null) }} /> : null}
       </Modal>
       <Modal open={creatingPayment} title={t('billing.addPayment')} onClose={() => setCreatingPayment(false)}>
         {creatingPayment ? (

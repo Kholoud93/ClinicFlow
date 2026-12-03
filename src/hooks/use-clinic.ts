@@ -137,6 +137,10 @@ export function useServices() {
   return useQuery({ queryKey: ['services'], queryFn: () => clinicApi.services() })
 }
 
+export function useDeleteItem() {
+  return useMutation({ mutationFn: (path: string) => saved(() => clinicApi.remove(path)) })
+}
+
 export function useSaveService() {
   return useMutation({
     mutationFn: ({ values, id }: { values: ServiceFormValues; id?: string }) => saved(() => clinicApi.saveService(values, id)),
@@ -336,7 +340,9 @@ export function useSaveReminderSettings() {
 }
 
 export function useSaveInvoice() {
-  return useMutation({ mutationFn: (values: InvoiceFormValues) => saved(() => clinicApi.saveInvoice(values)) })
+  return useMutation({
+    mutationFn: ({ values, id }: { values: InvoiceFormValues; id?: string }) => saved(() => clinicApi.saveInvoice(values, id)),
+  })
 }
 
 export function useSavePayment() {

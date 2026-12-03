@@ -16,6 +16,11 @@ export async function getById(req, res) {
   return sendSuccess(res, { message: 'Invoice details', data })
 }
 
+export async function remove(req, res) {
+  const data = await invoiceService.deleteInvoice(req.clinicId, req.params.invoiceId)
+  return sendSuccess(res, { message: 'Invoice deleted', data })
+}
+
 export async function update(req, res) {
   const data = await invoiceService.updateInvoice(req.clinicId, req.params.invoiceId, req.body)
   return sendSuccess(res, { message: 'Invoice updated successfully', data })

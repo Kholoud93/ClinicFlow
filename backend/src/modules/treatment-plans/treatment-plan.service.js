@@ -80,3 +80,15 @@ export async function updatePlan(clinicId, user, planId, input) {
   await plan.save()
   return plan.toSafeObject()
 }
+
+export async function deletePlan(clinicId, user, planId) {
+  const doctor = await requireTherapist(clinicId, user)
+  const plan = await TreatmentPlan.findOne({ _id: planId, clinicId })
+  if (!plan) throw new ApiError(404, 'Treatment plan not found')
+  if (plan.doctorId.toString() !== doctor._id.toString()) {
+    throw new ApiError(403, 'Only the therapist who wrote this plan can delete it')
+  }
+  const patientId = plan.patientId.toString()
+  await plan.deleteOne()
+  return { id: planId, patientId }
+}

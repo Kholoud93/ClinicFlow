@@ -46,6 +46,11 @@ export async function changeStatus(req, res) {
   return sendSuccess(res, { message: 'Appointment status updated', data })
 }
 
+export async function remove(req, res) {
+  const data = await appointmentService.deleteAppointment(req.clinicId, req.params.appointmentId)
+  return sendSuccess(res, { message: 'Appointment deleted', data })
+}
+
 export async function cancel(req, res) {
   const { appointment, cancelled } = await appointmentService.cancelAppointment(
     req.clinicId,

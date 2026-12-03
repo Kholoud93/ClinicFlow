@@ -8,6 +8,7 @@ import { assertClinicRecordType } from '../clinics/clinic-type.js'
 import { consumeEnrollment } from '../packages/package.service.js'
 import { syncRiskFlagFromRecord } from '../patients/patient.service.js'
 import { assertCanReadPatient, scopeFilter } from '../clinical-access/clinical-access.js'
+import { Prescription } from '../prescriptions/prescription.model.js'
 import { MedicalRecord, PSYCHIATRIC_RECORD_TYPES, RECORD_STATUS, RECORD_TYPE } from './medical-record.model.js'
 
 async function assertLinks(clinicId, input) {
@@ -209,6 +210,26 @@ export async function updateRecord(ctx, recordId, input) {
     await syncRiskFlagFromRecord(ctx.clinicId, record, ctx.user)
   }
   return present(record, ctx)
+}
+
+export async function deleteRecord(ctx, recordId) {
+  const record = await findReadable(ctx, recordId)
+  if (!isAuthor(record, ctx)) {
+    throw new ApiError(403, 'Only the clinician who wrote this note can delete it')
+  }
+  if (record.status === RECORD_STATUS.SIGNED) {
+    throw new ApiError(409, 'Signed notes cannot be deleted')
+  }
+  if (record.patientPackageId) {
+    throw new ApiError(409, 'This note used a package session')
+  }
+  const prescriptions = await Prescription.countDocuments({ clinicId: ctx.clinicId, recordId: record._id })
+  if (prescriptions > 0) {
+    throw new ApiError(409, 'This note has a prescription')
+  }
+  const patientId = record.patientId.toString()
+  await record.deleteOne()
+  return { id: recordId, patientId }
 }
 
 // Signing locks the note. After this it can only gain addenda.

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '../../../components/ui/Badge.tsx'
-import { Button } from '../../../components/ui/Button.tsx'
+import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { RecordCard, Td } from '../../../components/ui/Table.tsx'
 import type { Appointment } from '../../../types/appointment.types.ts'
 import type { ClinicService } from '../../../types/catalog.types.ts'
@@ -19,9 +19,10 @@ type AppointmentRowProps = {
   doctors: Doctor[]
   services: ClinicService[]
   onEdit: (appointment: Appointment) => void
+  onDelete: (appointment: Appointment) => void
 }
 
-export function AppointmentRow({ appointment, patients, doctors, services, onEdit }: AppointmentRowProps) {
+export function AppointmentRow({ appointment, patients, doctors, services, onEdit, onDelete }: AppointmentRowProps) {
   const { t, i18n } = useTranslation()
   const service = services.find((item) => item.id === appointment.serviceId)
 
@@ -44,9 +45,9 @@ export function AppointmentRow({ appointment, patients, doctors, services, onEdi
       <Td><AppointmentStatusBadge status={appointment.status} /></Td>
       <Td><AppointmentStatusBadge status={appointment.source} /></Td>
       <Td>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <Link to={`/app/appointments/${appointment.id}`} className="text-sm font-medium text-teal-700">{t('common.view')}</Link>
-          <Button variant="ghost" size="sm" onClick={() => onEdit(appointment)}>{t('common.edit')}</Button>
+          <RecordActions onEdit={() => onEdit(appointment)} onDelete={() => onDelete(appointment)} />
         </div>
       </Td>
     </tr>
@@ -55,7 +56,7 @@ export function AppointmentRow({ appointment, patients, doctors, services, onEdi
 
 export function AppointmentCard(props: AppointmentRowProps) {
   const { t, i18n } = useTranslation()
-  const { appointment, patients, doctors, onEdit } = props
+  const { appointment, patients, doctors, onEdit, onDelete } = props
 
   return (
     <RecordCard
@@ -73,7 +74,7 @@ export function AppointmentCard(props: AppointmentRowProps) {
       action={
         <div className="flex flex-col items-end gap-2">
           <Link to={`/app/appointments/${appointment.id}`} className="text-sm font-medium text-teal-700">{t('common.view')}</Link>
-          <Button variant="ghost" size="sm" onClick={() => onEdit(appointment)}>{t('common.edit')}</Button>
+          <RecordActions onEdit={() => onEdit(appointment)} onDelete={() => onDelete(appointment)} />
         </div>
       }
     />

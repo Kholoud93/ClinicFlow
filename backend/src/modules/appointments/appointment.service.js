@@ -6,6 +6,7 @@ import { buildSlots, combineDateTime, fromMinutes, isWithinWorkingHours, toMinut
 import { addDays } from '../../utils/clinic-time.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Doctor } from '../doctors/doctor.model.js'
+import { Invoice } from '../invoices/invoice.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { consumeEnrollment, findActiveEnrollment, restoreEnrollment } from '../packages/package.service.js'
 import { Patient } from '../patients/patient.model.js'
@@ -331,6 +332,25 @@ export async function changeAppointmentStatus(clinicId, appointmentId, status) {
 }
 
 const OPEN_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED]
+
+export async function deleteAppointment(clinicId, appointmentId) {
+  const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
+  if (!appointment) {
+    throw new ApiError(404, 'Appointment not found')
+  }
+  const [records, invoices] = await Promise.all([
+    MedicalRecord.countDocuments({ clinicId, appointmentId }),
+    Invoice.countDocuments({ clinicId, appointmentId }),
+  ])
+  if (records > 0 || invoices > 0) {
+    throw new ApiError(409, 'Appointment is in use')
+  }
+  if (appointment.patientPackageId && appointment.status !== APPOINTMENT_STATUS.CANCELLED) {
+    await restoreEnrollment(clinicId, appointment.patientPackageId)
+  }
+  await appointment.deleteOne()
+  return { id: appointmentId }
+}
 
 /** Cancels one appointment, or it and the later open sessions of its series. */
 export async function cancelAppointment(clinicId, appointmentId, scope = 'one') {

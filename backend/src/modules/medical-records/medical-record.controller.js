@@ -27,6 +27,12 @@ export async function getById(req, res) {
   return sendSuccess(res, { message: 'Medical record details', data })
 }
 
+export async function remove(req, res) {
+  const data = await medicalRecordService.deleteRecord(await context(req), req.params.recordId)
+  await audit(req, 'record.delete', { entityId: data.id, patientId: data.patientId })
+  return sendSuccess(res, { message: 'Medical record deleted', data })
+}
+
 export async function update(req, res) {
   const data = await medicalRecordService.updateRecord(await context(req), req.params.recordId, req.body)
   await audit(req, 'record.update', { entityId: data.id, patientId: data.patientId })

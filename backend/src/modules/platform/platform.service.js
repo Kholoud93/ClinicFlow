@@ -11,6 +11,7 @@ import { defaultWorkingHours } from '../../utils/hours.js'
 import { hashPassword } from '../../utils/password.js'
 import { Clinic, SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
 import { Membership } from '../memberships/membership.model.js'
+import { Appointment } from '../appointments/appointment.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
 import { Service } from '../services/service.model.js'
@@ -489,4 +490,26 @@ export async function updatePlatformClinicStatus(clinicId, status) {
   clinic.status = status
   await clinic.save()
   return enrichClinic(clinic)
+}
+
+export async function deletePlatformClinic(clinicId) {
+  const clinic = await Clinic.findById(clinicId)
+  if (!clinic) {
+    throw new ApiError(404, 'Clinic not found')
+  }
+  const [patients, appointments] = await Promise.all([
+    Patient.countDocuments({ clinicId }),
+    Appointment.countDocuments({ clinicId }),
+  ])
+  if (patients > 0 || appointments > 0) {
+    throw new ApiError(409, 'Clinic has clinical records')
+  }
+  await Promise.all([
+    Membership.deleteMany({ clinicId }),
+    Doctor.deleteMany({ clinicId }),
+    Service.deleteMany({ clinicId }),
+    Specialty.deleteMany({ clinicId }),
+  ])
+  await clinic.deleteOne()
+  return { id: clinicId }
 }

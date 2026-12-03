@@ -2,6 +2,7 @@ import { HeartPulse } from 'lucide-react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
+import { ThemeToggle } from '../components/shared/ThemeToggle.tsx'
 import { LegalLinks } from '../features/legal/LegalPage.tsx'
 
 export function AuthLayout() {
@@ -28,7 +29,10 @@ export function AuthLayout() {
       <section className="flex min-h-screen flex-col">
         <div className="flex items-center justify-between px-4 py-4 sm:px-8">
           <p className="font-semibold text-teal-800 lg:hidden dark:text-teal-200">{t('appName')}</p>
-          <LanguageSwitcher className="ms-auto" />
+          <div className="ms-auto flex items-center gap-2">
+            <ThemeToggle />
+            <LanguageSwitcher />
+          </div>
         </div>
         <div className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8">
           <div key={location.pathname} className="page-enter w-full max-w-md">

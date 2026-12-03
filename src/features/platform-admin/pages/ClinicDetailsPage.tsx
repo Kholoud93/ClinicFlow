@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { buttonClassName, cardClass } from '../../../components/ui/styles.ts'
@@ -17,6 +18,8 @@ import { fullName } from '../../../utils/people.ts'
 
 export function ClinicDetailsPage() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const remove = useRecordDelete(() => navigate('/admin/clinics'))
   const { clinicId = '' } = useParams()
   const query = useAdminClinic(clinicId)
   const update = useClinicStatus()
@@ -65,6 +68,7 @@ export function ClinicDetailsPage() {
             <Link className={buttonClassName('secondary')} to={`/admin/clinics/${current.id}/edit`}>
               {t('admin.editClinic')}
             </Link>
+            <RecordActions onDelete={() => remove(`/platform/clinics/${current.id}`)} />
             {current.status !== 'suspended' ? (
               <Link className={buttonClassName('secondary')} to={bookingPath} target="_blank" rel="noreferrer">
                 {t('admin.viewBooking')}

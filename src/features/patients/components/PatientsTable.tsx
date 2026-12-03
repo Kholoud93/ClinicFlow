@@ -6,9 +6,10 @@ import { PatientCard, PatientRow } from './PatientRow.tsx'
 type PatientsTableProps = {
   patients: Patient[]
   onEdit: (patient: Patient) => void
+  onDelete: (patient: Patient) => void
 }
 
-export function PatientsTable({ patients, onEdit }: PatientsTableProps) {
+export function PatientsTable({ patients, onEdit, onDelete }: PatientsTableProps) {
   const { t } = useTranslation()
 
   return (
@@ -26,13 +27,13 @@ export function PatientsTable({ patients, onEdit }: PatientsTableProps) {
         </THead>
         <tbody>
           {patients.map((patient) => (
-            <PatientRow key={patient.id} patient={patient} onEdit={onEdit} />
+            <PatientRow key={patient.id} patient={patient} onEdit={onEdit} onDelete={onDelete} />
           ))}
         </tbody>
       </DataTable>
       <MobileCards>
         {patients.map((patient) => (
-          <PatientCard key={patient.id} patient={patient} onEdit={onEdit} />
+          <PatientCard key={patient.id} patient={patient} onEdit={onEdit} onDelete={onDelete} />
         ))}
       </MobileCards>
     </>
