@@ -64,10 +64,6 @@ export function activeConsent(patient: Pick<Patient, 'consents'>, type: ConsentT
   return [...patient.consents].reverse().find((item) => item.type === type && !item.withdrawnAt)
 }
 
-export function isFlagged(patient: Pick<Patient, 'riskFlag'> | undefined) {
-  return patient?.riskFlag.level === 'moderate' || patient?.riskFlag.level === 'high'
-}
-
 export type PatientFormValues = {
   firstName: string
   lastName: string

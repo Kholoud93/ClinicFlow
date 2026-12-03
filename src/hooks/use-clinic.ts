@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { refreshClinicData } from '../lib/query-client.ts'
-import { bookingApi, clinicApi, publicMeasureApi } from '../services/clinic-api.ts'
+import { clinicApi, publicMeasureApi } from '../services/clinic-api.ts'
 import { platformApi } from '../services/platform-api.ts'
 import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
 import type { InvoiceFormValues, PaymentFormValues } from '../types/billing.types.ts'
@@ -422,16 +422,6 @@ export function useUpdatePlatformClinic() {
       await queryClient.invalidateQueries({ queryKey: ['admin'] })
       await queryClient.invalidateQueries({ queryKey: ['admin', 'clinics', variables.id] })
     },
-  })
-}
-
-export function useBooking(slug: string) {
-  return useQuery({ queryKey: ['booking', slug], queryFn: () => bookingApi.load(slug) })
-}
-
-export function useCreateBooking() {
-  return useMutation({
-    mutationFn: (input: Parameters<typeof bookingApi.create>[0]) => saved(() => bookingApi.create(input)),
   })
 }
 

@@ -48,8 +48,3 @@ export const demoAccounts: DemoAccount[] = [
   },
 ]
 
-export function matchDemoAccount(email: string, password: string) {
-  return demoAccounts.find(
-    (account) => account.email.toLowerCase() === email.trim().toLowerCase() && account.password === password,
-  )
-}

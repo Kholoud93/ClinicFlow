@@ -28,7 +28,7 @@ function detectDelimiter(text: string) {
   return counts.sort((a, b) => b[1] - a[1])[0][0]
 }
 
-export function parseCsv(input: string): string[][] {
+function parseCsv(input: string): string[][] {
   const text = input.replace(/^\uFEFF/, '')
   const delimiter = detectDelimiter(text)
   const rows: string[][] = []
