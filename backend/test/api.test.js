@@ -1320,6 +1320,7 @@ test('reports: dashboard and summary are computed on the server and follow roles
   }
   const accountant = await member('accountant@report.test', 'accountant')
   const therapist = await member('therapist@report.test', 'therapist')
+  const receptionist = await member('reception@report.test', 'receptionist')
 
   await request('/patients', {
     method: 'POST',
@@ -1339,6 +1340,13 @@ test('reports: dashboard and summary are computed on the server and follow roles
   assert.equal(therapistView.status, 200)
   assert.equal(therapistView.json.data.monthRevenue, null)
   assert.equal(therapistView.json.data.revenueTrend, null)
+
+  // The receptionist takes payments but does not see revenue totals or reports.
+  const receptionView = await request('/reports/dashboard', receptionist)
+  assert.equal(receptionView.status, 200)
+  assert.equal(receptionView.json.data.monthRevenue, null)
+  assert.equal(receptionView.json.data.revenueTrend, null)
+  assert.equal((await request('/reports/summary', receptionist)).status, 403)
 
   // The accountant sees revenue but no patient names.
   const accountantView = await request('/reports/dashboard', accountant)

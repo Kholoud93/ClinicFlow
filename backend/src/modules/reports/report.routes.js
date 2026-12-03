@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { CLINIC_ROLE, CLINIC_ROLES } from '../../constants/roles.js'
+import { CLINIC_ROLES, FINANCE_REPORT_ROLES } from '../../constants/roles.js'
 import { authenticate } from '../../middleware/authenticate.js'
 import { requireClinicContext, requireClinicRoles } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
@@ -17,7 +17,7 @@ reportRouter.get('/dashboard', requireClinicRoles(...CLINIC_ROLES), asyncHandler
 // Clinic-wide revenue and activity: owners, admins and the accountant.
 reportRouter.get(
   '/summary',
-  requireClinicRoles(CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN, CLINIC_ROLE.ACCOUNTANT),
+  requireClinicRoles(...FINANCE_REPORT_ROLES),
   validate(summarySchema),
   asyncHandler(reportController.summary),
 )

@@ -1,11 +1,11 @@
-import { BILLING_ROLES, CLINICAL_ROLES } from '../../constants/roles.js'
+import { CLINICAL_ROLES, FINANCE_REPORT_ROLES } from '../../constants/roles.js'
 import { sendSuccess } from '../../utils/response.js'
 import * as reportService from './report.service.js'
 
 export async function dashboard(req, res) {
   const role = req.membership.role
   const data = await reportService.dashboard(req.clinic, {
-    revenue: BILLING_ROLES.includes(role),
+    revenue: FINANCE_REPORT_ROLES.includes(role),
     upcoming: CLINICAL_ROLES.includes(role),
   })
   return sendSuccess(res, { message: 'Dashboard', data })
