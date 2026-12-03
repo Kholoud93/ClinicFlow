@@ -214,7 +214,7 @@ system at **Patients → Import from Excel** (`POST /api/v1/patients/import`).
 ## Production
 
 See [`docs/DEPLOY.ar.md`](../docs/DEPLOY.ar.md) for the step-by-step guide
-(Render + MongoDB Atlas + Cloudflare Pages). In short:
+(Render + MongoDB Atlas + Cloudflare Workers). In short:
 
 - Never run `npm run seed` against a live database: it deletes everything,
   and refuses to run when `NODE_ENV=production`.

@@ -3,7 +3,7 @@
 الشكل النهائي:
 
 ```
-app.example.com   ← الواجهة (Cloudflare Pages)
+app.example.com   ← الواجهة (Cloudflare Workers)
 api.example.com   ← الخادم (Render، منطقة Frankfurt)
                      ↓
                   قاعدة البيانات (MongoDB Atlas، منطقة Frankfurt)
@@ -59,18 +59,17 @@ ADMIN_EMAIL=you@example.com ADMIN_NAME="اسمك" ADMIN_PHONE=01000000000 npm ru
 
 بعدها ادخل على الموقع، ومن **لوحة الأدمن** أنشئ عيادة لكل عميل مع حساب المالك الخاص بها.
 
-## 4) الواجهة: Cloudflare Pages
+## 4) الواجهة: Cloudflare Workers
 
-1. على [Cloudflare Pages](https://pages.cloudflare.com) اختر **Create → Connect to Git** والمستودع نفسه.
+1. على Cloudflare اختر **Compute → Workers & Pages → Create → Import a repository**، واختر المستودع نفسه.
 2. الإعدادات:
    - Build command: `npm run build`
-   - Output directory: `dist`
-   - Environment variable: `VITE_API_URL=https://api.example.com/api/v1`
-   - (اختياري) `NODE_VERSION=22`
-3. ملف `public/_redirects` موجود بالفعل، فروابط مثل `/book/...` و`/q/...` و`/app/...` تفتح مباشرة.
-4. من **Custom domains** أضف `app.example.com`.
+   - Deploy command: `npx wrangler deploy`
+   - عنوان الخادم مكتوب في ملف `.env.production` (`VITE_API_URL`). عدّله لو تغيّر رابط Render أو أضفت دومين.
+3. ملف `wrangler.jsonc` في جذر المستودع يحدد اسم الـ Worker ومجلد `dist`. ويجعل روابط مثل `/book/...` و`/q/...` و`/app/...` تفتح مباشرة.
+4. من **Settings → Domains & Routes** أضف `app.example.com`.
 
-> **بديل:** Netlify يعمل بنفس الإعدادات ونفس ملف `_redirects`. لا تستخدم خطة Vercel المجانية، لأنها تمنع الاستخدام التجاري.
+> **مهم:** `VITE_API_URL` يُقرأ وقت البناء، فأي تعديل فيه يحتاج commit جديدًا أو **Retry build**.
 
 ## 5) النسخ الاحتياطي
 
@@ -92,6 +91,6 @@ ADMIN_EMAIL=you@example.com ADMIN_NAME="اسمك" ADMIN_PHONE=01000000000 npm ru
 |---|---|
 | Render Starter | ‎$7 |
 | MongoDB Atlas | M0 مجانًا للتجربة، وFlex من حوالي ‎$8 إلى ‎$30 حسب الاستخدام |
-| Cloudflare Pages | مجانًا |
+| Cloudflare Workers (ملفات ثابتة) | مجانًا |
 | الدومين | حوالي ‎$10–15 في السنة |
 | الإيميل (Brevo/Resend) | مجانًا في البداية |
