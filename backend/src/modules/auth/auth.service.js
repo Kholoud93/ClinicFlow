@@ -190,3 +190,23 @@ export async function resetPassword({ token, password }) {
   user.passwordChangedAt = new Date()
   await user.save()
 }
+
+export async function updateProfile(user, input) {
+  user.fullName = input.fullName
+  await user.save()
+  return { user: user.toSafeObject() }
+}
+
+export async function changePassword(user, { currentPassword, newPassword }) {
+  const account = await User.findById(user._id).select('+passwordHash')
+  if (!account || !(await comparePassword(currentPassword, account.passwordHash))) {
+    throw new ApiError(400, 'Current password is incorrect', [
+      { path: 'currentPassword', message: 'Current password is incorrect' },
+    ])
+  }
+  account.passwordHash = await hashPassword(newPassword)
+  account.passwordChangedAt = new Date()
+  await account.save()
+  // Older tokens stop working after a password change, so hand back a new one.
+  return { token: signAccessToken({ sub: account._id.toString() }) }
+}

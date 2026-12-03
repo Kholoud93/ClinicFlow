@@ -783,6 +783,35 @@ test('password reset by emailed link signs out old sessions', async () => {
   assert.equal((await request('/auth/me', { token: fresh.json.data.token })).status, 200)
 })
 
+test('signed-in users can change their name and password', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Change User', email: 'change-user@example.com', phone: '+201000000031', password: 'password123' },
+  })
+  const oldToken = register.json.data.token
+
+  const renamed = await request('/auth/me', { method: 'PATCH', token: oldToken, body: { fullName: 'Changed Name' } })
+  assert.equal(renamed.status, 200)
+  assert.equal(renamed.json.data.user.fullName, 'Changed Name')
+
+  const wrong = await request('/auth/change-password', {
+    method: 'POST', token: oldToken, body: { currentPassword: 'not-it-123', newPassword: 'newpassword2' },
+  })
+  assert.equal(wrong.status, 400)
+  assert.equal((await request('/auth/change-password', {
+    method: 'POST', token: oldToken, body: { currentPassword: 'password123', newPassword: 'short' },
+  })).status, 400)
+
+  await new Promise((resolve) => setTimeout(resolve, 1100))
+  const changed = await request('/auth/change-password', {
+    method: 'POST', token: oldToken, body: { currentPassword: 'password123', newPassword: 'newpassword2' },
+  })
+  assert.equal(changed.status, 200)
+  assert.equal((await request('/auth/me', { token: changed.json.data.token })).status, 200)
+  assert.equal((await request('/auth/me', { token: oldToken })).status, 401)
+  assert.equal((await request('/auth/login', { method: 'POST', body: { email: 'change-user@example.com', password: 'newpassword2' } })).status, 200)
+})
+
 test('patient file: emergency contact, consents and risk flag', async () => {
   const register = await request('/auth/register', {
     method: 'POST',
