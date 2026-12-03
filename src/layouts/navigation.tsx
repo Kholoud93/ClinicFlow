@@ -43,7 +43,7 @@ export const clinicNav: NavItem[] = [
   { to: '/app/prescriptions', labelKey: 'nav.prescriptions', icon: Pill, feature: 'prescriptions' },
   { to: '/app/packages', labelKey: 'nav.packages', icon: Package, feature: 'packages' },
   { to: '/app/billing', labelKey: 'nav.billing', icon: Receipt },
-  { to: '/app/reports', labelKey: 'nav.reports', icon: ChartColumn },
+  { to: '/app/reports', labelKey: 'nav.reports', icon: ChartColumn, roles: ['owner', 'admin', 'accountant'] },
   { to: '/app/audit-log', labelKey: 'nav.auditLog', icon: ShieldCheck, roles: ['owner', 'admin'] },
   { to: '/app/settings', labelKey: 'nav.settings', icon: Settings },
 ]

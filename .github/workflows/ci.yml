@@ -1,9 +1,9 @@
 name: CI
 
+# Every push is checked, on main and on work branches alike.
 on:
   push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

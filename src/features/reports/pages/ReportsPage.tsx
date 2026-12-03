@@ -8,7 +8,6 @@ import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { useReport } from '../../../hooks/use-clinic.ts'
 import type { ReportRange } from '../../../types/dashboard.types.ts'
-import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatMoney, formatNumber } from '../../../utils/formatDate.ts'
 
@@ -79,8 +78,8 @@ export function ReportsPage() {
               <h2 className="mt-6 mb-3 text-base font-semibold">{t('reports.topServices')}</h2>
               <ul className="space-y-2">
                 {data.topServices.map((service) => (
-                  <li key={service.nameKey || service.name} className="flex items-center justify-between gap-3 text-sm">
-                    <span>{contentText(t, service.nameKey, service.name)}</span>
+                  <li key={service.id} className="flex items-center justify-between gap-3 text-sm">
+                    <span>{service.name}</span>
                     <span>{formatNumber(service.count, i18n.language)} · {formatMoney(service.revenue, i18n.language)}</span>
                   </li>
                 ))}

@@ -252,9 +252,7 @@ export const ar = {
     revenueChart: 'الإيراد',
     revenueChartHint: 'آخر 6 أشهر',
     upcoming: 'المواعيد القادمة',
-    activity: 'النشاط الأخير',
     noUpcoming: 'لا توجد مواعيد قادمة.',
-    noActivity: 'لا يوجد نشاط حديث.',
     viewAll: 'عرض الكل',
   },
   patients: {

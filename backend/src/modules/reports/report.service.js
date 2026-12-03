@@ -1,0 +1,145 @@
+import { Appointment } from '../appointments/appointment.model.js'
+import { Doctor } from '../doctors/doctor.model.js'
+import { Patient } from '../patients/patient.model.js'
+import { Payment } from '../payments/payment.model.js'
+import { Service } from '../services/service.model.js'
+import { addDays, clinicNow, clinicToday } from '../../utils/clinic-time.js'
+
+export const REPORT_RANGES = { '30d': 30, '90d': 90, '180d': 180 }
+const APPOINTMENT_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled', 'no-show']
+
+/** 'YYYY-MM' of the month `back` months before the given date. */
+function monthKey(today, back = 0) {
+  const date = new Date(`${today.slice(0, 7)}-01T00:00:00.000Z`)
+  date.setUTCMonth(date.getUTCMonth() - back)
+  return date.toISOString().slice(0, 7)
+}
+
+/** The real instant at which a clinic-local day starts (for createdAt timestamps). */
+function startOfClinicDay(timezone, day) {
+  const now = new Date()
+  const offset = clinicNow(timezone, now).getTime() - now.getTime()
+  return new Date(new Date(`${day}T00:00:00.000Z`).getTime() - offset)
+}
+
+async function revenueByMonth(clinicId, months) {
+  const rows = await Payment.aggregate([
+    { $match: { clinicId, paidOn: { $gte: `${months[0]}-01`, $lte: `${months.at(-1)}-31` } } },
+    { $group: { _id: { $substrBytes: ['$paidOn', 0, 7] }, value: { $sum: '$amount' } } },
+  ])
+  const byMonth = new Map(rows.map((row) => [row._id, row.value]))
+  return months.map((date) => ({ date, value: byMonth.get(date) ?? 0 }))
+}
+
+function fullName(person) {
+  return person ? `${person.firstName} ${person.lastName}`.trim() : ''
+}
+
+/**
+ * Home-page figures. Revenue is only included for billing roles, and the
+ * upcoming visits (with patient names) only for staff who work with patients.
+ */
+export async function dashboard(clinic, { revenue, upcoming }) {
+  const clinicId = clinic._id
+  const today = clinicToday(clinic.timezone)
+  const week = Array.from({ length: 7 }, (_, index) => addDays(today, index - 6))
+  const months = Array.from({ length: 6 }, (_, index) => monthKey(today, 5 - index))
+
+  const [totalPatients, todayAppointments, totalDoctors, perDay, revenueTrend, nextVisits] = await Promise.all([
+    Patient.countDocuments({ clinicId }),
+    Appointment.countDocuments({ clinicId, date: today, status: { $ne: 'cancelled' } }),
+    Doctor.countDocuments({ clinicId, status: 'active' }),
+    Appointment.aggregate([
+      { $match: { clinicId, date: { $gte: week[0], $lte: today }, status: { $ne: 'cancelled' } } },
+      { $group: { _id: '$date', value: { $sum: 1 } } },
+    ]),
+    revenue ? revenueByMonth(clinicId, months) : null,
+    upcoming
+      ? Appointment.find({ clinicId, startAt: { $gte: clinicNow(clinic.timezone) }, status: { $in: ['pending', 'confirmed'] } })
+          .sort({ startAt: 1 })
+          .limit(5)
+          .populate('patientId', 'firstName lastName')
+          .populate('doctorId', 'firstName lastName')
+      : [],
+  ])
+
+  const byDay = new Map(perDay.map((row) => [row._id, row.value]))
+  return {
+    clinicName: clinic.name,
+    totalPatients,
+    todayAppointments,
+    totalDoctors,
+    monthRevenue: revenueTrend ? revenueTrend.at(-1).value : null,
+    appointmentTrend: week.map((date) => ({ date, value: byDay.get(date) ?? 0 })),
+    revenueTrend,
+    upcoming: nextVisits.map((item) => ({
+      id: item._id.toString(),
+      patientName: fullName(item.patientId),
+      doctorName: fullName(item.doctorId),
+      date: item.date,
+      time: item.startAt.toISOString().slice(11, 16),
+      status: item.status,
+    })),
+  }
+}
+
+/** Figures for the last 30, 90 or 180 days at the clinic. */
+export async function summary(clinic, range) {
+  const clinicId = clinic._id
+  const days = REPORT_RANGES[range]
+  const end = clinicToday(clinic.timezone)
+  const start = addDays(end, -(days - 1))
+  const monthCount = Math.round(days / 30)
+  const months = Array.from({ length: monthCount }, (_, index) => monthKey(end, monthCount - 1 - index))
+  const inRange = { $gte: start, $lte: end }
+
+  const [byStatus, patientsByStatus, newPatients, revenueRows, trend, services] = await Promise.all([
+    Appointment.aggregate([
+      { $match: { clinicId, date: inRange } },
+      { $group: { _id: '$status', value: { $sum: 1 } } },
+    ]),
+    Patient.aggregate([{ $match: { clinicId } }, { $group: { _id: '$status', value: { $sum: 1 } } }]),
+    Patient.countDocuments({ clinicId, createdAt: { $gte: startOfClinicDay(clinic.timezone, start) } }),
+    Payment.aggregate([
+      { $match: { clinicId, paidOn: inRange } },
+      { $group: { _id: null, value: { $sum: '$amount' } } },
+    ]),
+    revenueByMonth(clinicId, months),
+    Appointment.aggregate([
+      { $match: { clinicId, date: inRange, status: { $ne: 'cancelled' } } },
+      { $group: { _id: '$serviceId', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 5 },
+      { $lookup: { from: Service.collection.name, localField: '_id', foreignField: '_id', as: 'service' } },
+      { $unwind: '$service' },
+    ]),
+  ])
+
+  const statusCount = new Map(byStatus.map((row) => [row._id, row.value]))
+  const appointments = byStatus.reduce((sum, row) => sum + row.value, 0)
+  const completed = statusCount.get('completed') ?? 0
+  const counted = appointments - (statusCount.get('cancelled') ?? 0)
+  const patientCount = new Map(patientsByStatus.map((row) => [row._id, row.value]))
+
+  return {
+    range,
+    from: start,
+    to: end,
+    revenue: revenueRows[0]?.value ?? 0,
+    // Each month in the trend is a whole calendar month, so the last one may
+    // include payments from before `from`.
+    revenueTrend: trend,
+    appointments,
+    appointmentsByStatus: APPOINTMENT_STATUSES.map((status) => ({ status, value: statusCount.get(status) ?? 0 })),
+    patientsByStatus: ['active', 'inactive'].map((status) => ({ status, value: patientCount.get(status) ?? 0 })),
+    newPatients,
+    completionRate: counted === 0 ? 0 : Math.round((completed / counted) * 100),
+    topServices: services.map((row) => ({
+      id: row._id.toString(),
+      name: row.service.name,
+      count: row.count,
+      // An estimate at today's list price; invoices hold what was charged.
+      revenue: row.count * row.service.price,
+    })),
+  }
+}

@@ -246,9 +246,7 @@ export const en = {
     revenueChart: 'Revenue',
     revenueChartHint: 'Last 6 months',
     upcoming: 'Upcoming appointments',
-    activity: 'Recent activity',
     noUpcoming: 'No upcoming appointments.',
-    noActivity: 'No recent activity.',
     viewAll: 'View all',
   },
   patients: {

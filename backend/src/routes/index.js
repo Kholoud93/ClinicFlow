@@ -11,6 +11,7 @@ import { medicalRecordRouter } from '../modules/medical-records/medical-record.r
 import { patientRouter } from '../modules/patients/patient.routes.js'
 import { packageRouter } from '../modules/packages/package.routes.js'
 import { paymentRouter } from '../modules/payments/payment.routes.js'
+import { reportRouter } from '../modules/reports/report.routes.js'
 import { prescriptionRouter } from '../modules/prescriptions/prescription.routes.js'
 import { treatmentPlanRouter } from '../modules/treatment-plans/treatment-plan.routes.js'
 import { platformRouter } from '../modules/platform/platform.routes.js'
@@ -37,6 +38,7 @@ apiRouter.use('/packages', packageRouter)
 apiRouter.use('/invoices', invoiceRouter)
 apiRouter.use('/payments', paymentRouter)
 apiRouter.use('/measures', measureRouter)
+apiRouter.use('/reports', reportRouter)
 apiRouter.use('/audit-logs', auditLogRouter)
 apiRouter.use('/platform', platformRouter)
 apiRouter.use('/public/measures', publicMeasureRouter)

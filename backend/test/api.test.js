@@ -1281,3 +1281,74 @@ test('patient import: preview, duplicates, incomplete files and owner-only acces
   const logs = (await request('/audit-logs?limit=100', owner)).json.data
   assert.ok(logs.some((entry) => entry.action === 'patient.import'))
 })
+
+test('reports: dashboard and summary are computed on the server and follow roles', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Report Owner', email: 'report-owner@example.com', phone: '+201000000080', password: 'password123' },
+  })
+  const ownerToken = register.json.data.token
+  const clinicId = (await request('/clinics', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      name: 'Report Clinic',
+      slug: 'report-clinic',
+      type: 'mental-health',
+      phone: '+201000000081',
+      email: 'report@clinic.test',
+      address: 'Street 13',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })).json.data.clinic.id
+  const owner = { token: ownerToken, clinicId }
+
+  async function member(email, role) {
+    await request('/staff', {
+      method: 'POST',
+      ...owner,
+      body: { fullName: `${role} Member`, email, phone: '+201000000082', role, status: 'active', password: 'password123' },
+    })
+    return { token: (await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })).json.data.token, clinicId }
+  }
+  const accountant = await member('accountant@report.test', 'accountant')
+  const therapist = await member('therapist@report.test', 'therapist')
+
+  await request('/patients', {
+    method: 'POST',
+    ...owner,
+    body: { firstName: 'Rana', lastName: 'Fathy', phone: '01066666666', dateOfBirth: '1992-03-03', gender: 'female' },
+  })
+
+  const ownerView = await request('/reports/dashboard', owner)
+  assert.equal(ownerView.status, 200)
+  assert.equal(ownerView.json.data.totalPatients, 1)
+  assert.equal(ownerView.json.data.appointmentTrend.length, 7)
+  assert.equal(ownerView.json.data.revenueTrend.length, 6)
+  assert.equal(typeof ownerView.json.data.monthRevenue, 'number')
+
+  // A therapist sees the clinic's activity but not its revenue.
+  const therapistView = await request('/reports/dashboard', therapist)
+  assert.equal(therapistView.status, 200)
+  assert.equal(therapistView.json.data.monthRevenue, null)
+  assert.equal(therapistView.json.data.revenueTrend, null)
+
+  // The accountant sees revenue but no patient names.
+  const accountantView = await request('/reports/dashboard', accountant)
+  assert.equal(typeof accountantView.json.data.monthRevenue, 'number')
+  assert.deepEqual(accountantView.json.data.upcoming, [])
+
+  const report = await request('/reports/summary?range=90d', accountant)
+  assert.equal(report.status, 200)
+  assert.equal(report.json.data.range, '90d')
+  assert.equal(report.json.data.revenueTrend.length, 3)
+  assert.equal(report.json.data.newPatients, 1)
+  assert.deepEqual(report.json.data.patientsByStatus, [
+    { status: 'active', value: 1 },
+    { status: 'inactive', value: 0 },
+  ])
+
+  assert.equal((await request('/reports/summary', therapist)).status, 403)
+  assert.equal((await request('/reports/summary?range=7d', owner)).status, 400)
+})
