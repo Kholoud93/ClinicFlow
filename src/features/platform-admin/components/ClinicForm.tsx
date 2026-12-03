@@ -50,7 +50,7 @@ const schema = z.object({
     end: z.string(),
   })).length(7),
   plan: z.enum(['starter', 'growth', 'enterprise']),
-  monthlyFee: z.coerce.number().min(0),
+  annualFee: z.coerce.number().min(0),
   subscriptionStatus: z.enum(['active', 'trial', 'past_due', 'cancelled']),
   subscriptionStartsAt: z.string().optional().or(z.literal('')),
   subscriptionEndsAt: z.string().optional().or(z.literal('')),
@@ -89,7 +89,7 @@ function detailsToValues(details?: PlatformClinicDetails | null): PlatformClinic
     reuseExistingOwner: false,
     workingHours: clinic?.workingHours?.length === 7 ? clinic.workingHours : defaultClinicWorkingHours(),
     plan: clinic?.plan ?? 'starter',
-    monthlyFee: clinic?.monthlyFee ?? 0,
+    annualFee: clinic?.annualFee ?? 0,
     subscriptionStatus: clinic?.subscriptionStatus ?? 'trial',
     subscriptionStartsAt: clinic?.subscriptionStartsAt ? String(clinic.subscriptionStartsAt).slice(0, 10) : new Date().toISOString().slice(0, 10),
     subscriptionEndsAt: clinic?.subscriptionEndsAt ? String(clinic.subscriptionEndsAt).slice(0, 10) : '',
@@ -342,7 +342,7 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
             ]}
             {...form.register('subscriptionStatus')}
           />
-          <Input label={t('admin.fee')} type="number" min={0} {...form.register('monthlyFee')} />
+          <Input label={t('admin.fee')} type="number" min={0} {...form.register('annualFee')} />
           <Select
             label={t('admin.clinicStatus')}
             options={[

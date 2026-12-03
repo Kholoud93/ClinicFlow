@@ -16,7 +16,7 @@ export type Clinic = {
   address: string
   status: ClinicStatus
   plan: ClinicPlan
-  monthlyFee: number
+  annualFee: number
   renewalDate: string
   createdAt: string
   descriptionKey: string

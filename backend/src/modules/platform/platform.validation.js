@@ -89,7 +89,7 @@ const clinicBody = z.object({
   owner: ownerInput,
   workingHours: z.array(workingHour).length(7).optional(),
   plan: z.enum(['starter', 'growth', 'enterprise']).optional(),
-  monthlyFee: z.number().min(0).optional(),
+  annualFee: z.number().min(0).optional(),
   subscriptionStatus: z.enum(Object.values(SUBSCRIPTION_STATUS)).optional(),
   subscriptionStartsAt: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
   subscriptionEndsAt: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).or(z.literal('')).nullable().optional(),

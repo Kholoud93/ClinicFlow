@@ -50,7 +50,7 @@ function mapFormToPayload(values: PlatformClinicFormValues, includeOwner: boolea
       end: item.end.slice(0, 5),
     })),
     plan: values.plan,
-    monthlyFee: Number(values.monthlyFee) || 0,
+    annualFee: Number(values.annualFee) || 0,
     subscriptionStatus: values.subscriptionStatus,
     subscriptionStartsAt: values.subscriptionStartsAt || undefined,
     subscriptionEndsAt: values.subscriptionEndsAt || null,

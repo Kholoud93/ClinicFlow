@@ -22,7 +22,7 @@ export function AdminOverviewPage() {
             <StatCard label={t('admin.totalClinics')} value={formatNumber(query.data.total, i18n.language)} />
             <StatCard label={t('admin.activeClinics')} value={formatNumber(query.data.active, i18n.language)} />
             <StatCard label={t('admin.trialClinics')} value={formatNumber(query.data.trial, i18n.language)} />
-            <StatCard label={t('admin.mrr')} value={formatMoney(query.data.mrr, i18n.language)} />
+            <StatCard label={t('admin.arr')} value={formatMoney(query.data.arr, i18n.language)} />
           </div>
           <section className={cn(cardClass, 'p-5')}>
             <h2 className="mb-3 text-base font-semibold">{t('admin.clinics')}</h2>

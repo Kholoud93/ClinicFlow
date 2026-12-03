@@ -54,7 +54,7 @@ export function SubscriptionsPage() {
               <tr key={clinic.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                 <Td className="font-medium">{clinic.name}</Td>
                 <Td>{t(`plans.${clinic.plan}`)}</Td>
-                <Td>{formatMoney(clinic.monthlyFee, i18n.language)}</Td>
+                <Td>{formatMoney(clinic.annualFee, i18n.language)}</Td>
                 <Td><StatusBadge status={clinic.subscriptionStatus} /></Td>
                 <Td>{clinic.subscriptionEndsAt ? formatDate(clinic.subscriptionEndsAt, i18n.language) : '—'}</Td>
                 <Td>

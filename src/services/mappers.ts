@@ -56,7 +56,7 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
     address: String(raw.address ?? ''),
     status: (raw.status as Clinic['status']) ?? 'active',
     plan: (raw.plan as Clinic['plan']) ?? 'starter',
-    monthlyFee: Number(raw.monthlyFee ?? 0),
+    annualFee: Number(raw.annualFee ?? 0),
     renewalDate: dateOnly(raw.subscriptionEndsAt || raw.renewalDate) || dateOnly(raw.subscriptionStartsAt),
     createdAt: dateOnly(raw.createdAt),
     descriptionKey: '',

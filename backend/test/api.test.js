@@ -333,7 +333,7 @@ test('platform admin can create a clinic with owner and specialties', async () =
       password: 'password123',
     },
     plan: 'growth',
-    monthlyFee: 1200,
+    annualFee: 1200,
     subscriptionStatus: 'active',
     subscriptionStartsAt: '2026-11-01',
     status: 'active',
