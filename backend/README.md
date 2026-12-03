@@ -220,6 +220,7 @@ See [`docs/DEPLOY.ar.md`](../docs/DEPLOY.ar.md) for the step-by-step guide
   and refuses to run when `NODE_ENV=production`.
 - Create the first platform admin with `npm run create-admin`
   (`ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PHONE`, optional `ADMIN_PASSWORD`).
+  If that email already exists and `ADMIN_PASSWORD` is set, the password is replaced.
 - Behind a proxy (Render, Railway, Nginx) set `TRUST_PROXY=1`.
 - `JWT_SECRET` must be at least 32 random characters in production.
 - `scripts/backup.sh` takes a compressed `mongodump`, keeping 14 days.

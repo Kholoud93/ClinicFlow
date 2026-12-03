@@ -1,11 +1,3 @@
-// Creates the first platform admin on a live database, without touching any
-// other data (unlike the seed, which wipes everything).
-//
-//   ADMIN_EMAIL=you@example.com ADMIN_NAME="Your Name" ADMIN_PHONE=01000000000 npm run create-admin
-//
-// Set ADMIN_PASSWORD too, or a strong one is generated and printed once.
-// If the email already has an account, it is made a platform admin and its
-// password is left unchanged.
 import crypto from 'node:crypto'
 import mongoose from 'mongoose'
 import { connectDatabase } from '../config/database.js'
@@ -33,8 +25,13 @@ try {
   if (existing) {
     existing.isPlatformAdmin = true
     existing.accountStatus = ACCOUNT_STATUS.ACTIVE
+    if (password) {
+      existing.passwordHash = await hashPassword(password)
+    }
     await existing.save()
-    console.log(`${email} already had an account; it is now a platform admin (password unchanged).`)
+    console.log(password
+      ? `${email} is a platform admin. Password updated.`
+      : `${email} is a platform admin. Password unchanged because ADMIN_PASSWORD is empty.`)
   } else {
     if (!fullName || !phone) fail('For a new account, also set ADMIN_NAME and ADMIN_PHONE.')
     const generated = !password
