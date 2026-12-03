@@ -30,7 +30,7 @@ export const bookingService = {
       catalog.doctors,
     )
     if (!service) {
-      throw new Error('slot')
+      throw new Error('no-service')
     }
     return bookingApi.create({
       slug: input.slug,

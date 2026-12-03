@@ -53,9 +53,17 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const [patient, setPatient] = useState<BookingPatientValues | null>(null)
   const data = query.data
 
+  // A clinician can be booked online for a specialty only when they offer an
+  // active service in it; the service sets the visit length and price.
+  const bookable = useMemo(() => {
+    const services = (data?.services ?? []).filter((item) => item.active)
+    return (doctorItem: { specialtyIds: string[]; serviceIds: string[] }, specialty: string) =>
+      doctorItem.specialtyIds.includes(specialty)
+      && services.some((item) => item.specialtyId === specialty && doctorItem.serviceIds.includes(item.id))
+  }, [data?.services])
   const doctors = useMemo(
-    () => (data?.doctors ?? []).filter((doctor) => doctor.specialtyIds.includes(specialtyId)),
-    [data?.doctors, specialtyId],
+    () => (data?.doctors ?? []).filter((doctor) => bookable(doctor, specialtyId)),
+    [bookable, data?.doctors, specialtyId],
   )
   const specialty = data?.specialties.find((item) => item.id === specialtyId)
   const doctor = data?.doctors.find((item) => item.id === doctorId)
@@ -66,7 +74,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
     const matched = data.services.filter(
       (item) => item.active && doctor.serviceIds.includes(item.id),
     )
-    return (matched.find((item) => item.specialtyId === specialtyId) ?? matched[0])?.id
+    return matched.find((item) => item.specialtyId === specialtyId)?.id
   }, [data, doctor, specialtyId])
 
   const days = useMemo(() => {
@@ -157,7 +165,9 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
           setStep('done')
           toast.success(bt('saved'))
         },
-        onError: () => toast.error(t('booking.noSlots')),
+        onError: (error) => toast.error(
+          error instanceof Error && error.message === 'no-service' ? t('booking.noService') : t('booking.slotTaken'),
+        ),
       },
     )
   }
@@ -221,7 +231,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                             <SpecialtyCard
                               key={item.id}
                               specialty={item}
-                              doctorCount={data.doctors.filter((doctorItem) => doctorItem.specialtyIds.includes(item.id)).length}
+                              doctorCount={data.doctors.filter((doctorItem) => bookable(doctorItem, item.id)).length}
                               selected={specialtyId === item.id}
                               onSelect={() => startSpecialty(item.id)}
                             />
@@ -272,8 +282,8 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
               ) : null}
 
               {step === 'schedule' && doctor ? (
-                <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-                  <div className={cn(cardClass, 'space-y-5 p-5')}>
+                <section className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+                  <div className={cn(cardClass, 'min-w-0 space-y-6 p-5')}>
                     <div>
                       <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('booking.stepSchedule')}</h1>
                       <p className="mt-1 text-sm text-slate-500">{fullName(doctor)}</p>
@@ -286,7 +296,13 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                         setTime('')
                       }}
                     />
-                    <TimeSlotSelector slots={slots} value={time} onChange={setTime} />
+                    {date ? (
+                      slotsQuery.isLoading ? (
+                        <p className="text-sm text-slate-500">{t('common.loading')}</p>
+                      ) : (
+                        <TimeSlotSelector slots={slots} value={time} onChange={setTime} />
+                      )
+                    ) : null}
                     <div className="flex justify-between gap-2">
                       <Button variant="secondary" onClick={() => setStep('doctor')}>{t('common.back')}</Button>
                       <Button disabled={!date || !time} onClick={() => setStep('details')}>{t('booking.continue')}</Button>
@@ -313,7 +329,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
               ) : null}
 
               {step === 'details' && doctor && specialty ? (
-                <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+                <section className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
                   <div className={cn(cardClass, 'p-5')}>
                     <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">
                       {bt('patientDetails')}

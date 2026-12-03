@@ -599,7 +599,7 @@ export const bookingApi = {
     const matched = (services ?? []).filter(
       (item) => item.clinicId === clinicId && item.active && doctor.serviceIds.includes(item.id),
     )
-    return matched.find((item) => item.specialtyId === specialtyId) ?? matched[0] ?? null
+    return matched.find((item) => item.specialtyId === specialtyId) ?? null
   },
 
   async slots(slug: string, doctorId: string, date: string, serviceId?: string) {

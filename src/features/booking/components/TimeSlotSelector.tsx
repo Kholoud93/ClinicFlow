@@ -18,15 +18,15 @@ export function TimeSlotSelector({ slots, value, onChange }: TimeSlotSelectorPro
 
   return (
     <div>
-      <p className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-200">{t('booking.pickTime')}</p>
-      <div className="flex flex-wrap gap-2">
+      <p className="mb-3 text-sm font-medium text-slate-700 dark:text-slate-200">{t('booking.pickTime')}</p>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
         {slots.map((slot) => (
           <button
             key={slot.time}
             type="button"
             disabled={!slot.available}
             className={cn(
-              'rounded-xl border px-3 py-1.5 text-sm',
+              'rounded-xl border px-2 py-2 text-sm font-medium transition-colors',
               value === slot.time && slot.available && 'border-teal-700 bg-teal-700 text-white',
               slot.available && value !== slot.time && 'border-slate-300 bg-white hover:border-teal-600 dark:border-slate-700 dark:bg-slate-900',
               !slot.available && 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through dark:border-slate-800 dark:bg-slate-950',
