@@ -37,6 +37,7 @@ export type DoctorFormValues = {
   email: string
   phone: string
   status: DoctorStatus
+  yearsExperience: number
   bio: string
   serviceIds: string[]
   workingHours: WorkingHours[]

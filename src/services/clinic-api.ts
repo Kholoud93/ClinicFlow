@@ -230,6 +230,7 @@ export const clinicApi = {
       email: values.email,
       phone: values.phone,
       status: values.status,
+      yearsExperience: values.yearsExperience,
       bio: values.bio,
       serviceIds: values.serviceIds,
       workingHours: values.workingHours,
