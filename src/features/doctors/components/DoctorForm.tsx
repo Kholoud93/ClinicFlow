@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { TFunction } from 'i18next'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -72,7 +72,8 @@ export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }:
     doctor?.department ?? specialties[0]?.department ?? departmentOptions[0] ?? 'general',
   )
   const departmentSpecialties = specialties.filter((item) => item.department === department)
-  const selected = useWatch({ control: form.control, name: 'serviceIds' }) ?? []
+  const watchedServices = useWatch({ control: form.control, name: 'serviceIds' })
+  const selected = useMemo(() => watchedServices ?? [], [watchedServices])
   const specialtyId = useWatch({ control: form.control, name: 'specialtyId' })
   const hours = useWatch({ control: form.control, name: 'workingHours' })
   const specialtyServices = services.filter((item) => item.active && (!specialtyId || item.specialtyId === specialtyId))

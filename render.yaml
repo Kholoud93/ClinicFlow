@@ -1,0 +1,44 @@
+# Render blueprint for the ClinicFlow API (Dashboard → New → Blueprint).
+# The web app is a static site; host it on Cloudflare Pages or Netlify (see docs/DEPLOY.ar.md).
+services:
+  - type: web
+    name: clinicflow-api
+    runtime: node
+    region: frankfurt
+    # Starter or above: always on, which the appointment reminders need.
+    plan: starter
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: REMINDERS_ENABLED
+        value: "true"
+      # Filled in on Render, never committed:
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false # e.g. https://app.example.com
+      - key: APP_URL
+        sync: false # usually the same as CLIENT_ORIGIN
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false

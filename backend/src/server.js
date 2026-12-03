@@ -22,4 +22,6 @@ connectDatabase(env.mongodbUri)
   })
   .catch((error) => {
     console.error('MongoDB connection failed:', error.message)
+    // Exit so the host restarts the service instead of leaving it half up.
+    process.exit(1)
   })

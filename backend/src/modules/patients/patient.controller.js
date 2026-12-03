@@ -16,6 +16,19 @@ export async function create(req, res) {
   return sendSuccess(res, { status: 201, message: 'Patient created successfully', data })
 }
 
+export async function importPatients(req, res) {
+  const { rows, dryRun = false } = req.body
+  const data = await patientService.importPatients(req.clinicId, rows, { dryRun })
+  if (!dryRun) {
+    await audit(req, 'patient.import')
+  }
+  return sendSuccess(res, {
+    status: dryRun ? 200 : 201,
+    message: dryRun ? 'Import checked' : 'Patients imported',
+    data,
+  })
+}
+
 export async function list(req, res) {
   const result = await patientService.listPatients(req.clinicId, req.query, view(req))
   return sendSuccess(res, { message: 'Patients retrieved', data: result.items, meta: result.meta })

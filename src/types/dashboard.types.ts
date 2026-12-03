@@ -1,4 +1,3 @@
-import type { Activity } from './common.types.ts'
 import type { AppointmentStatus } from './appointment.types.ts'
 
 export type DatedValue = {
@@ -20,11 +19,11 @@ export type DashboardSummary = {
   totalPatients: number
   todayAppointments: number
   totalDoctors: number
-  monthRevenue: number
+  /** null when the viewer's role doesn't include billing. */
+  monthRevenue: number | null
   appointmentTrend: DatedValue[]
-  revenueTrend: DatedValue[]
+  revenueTrend: DatedValue[] | null
   upcoming: UpcomingVisit[]
-  activities: Activity[]
 }
 
 export type StatusCount = {
@@ -33,13 +32,16 @@ export type StatusCount = {
 }
 
 export type ServiceStat = {
-  nameKey: string
+  id: string
   name: string
   count: number
   revenue: number
 }
 
 export type ReportSummary = {
+  range: ReportRange
+  from: string
+  to: string
   revenueTrend: DatedValue[]
   appointmentsByStatus: StatusCount[]
   patientsByStatus: StatusCount[]

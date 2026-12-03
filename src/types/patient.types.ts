@@ -44,8 +44,9 @@ export type Patient = {
   lastName: string
   email: string
   phone: string
+  /** Empty on imported patients until staff complete the file. */
   dateOfBirth: string
-  gender: PatientGender
+  gender: PatientGender | ''
   status: PatientStatus
   notesKey: string
   notes: string
@@ -63,21 +64,66 @@ export function activeConsent(patient: Pick<Patient, 'consents'>, type: ConsentT
   return [...patient.consents].reverse().find((item) => item.type === type && !item.withdrawnAt)
 }
 
-export function isFlagged(patient: Pick<Patient, 'riskFlag'> | undefined) {
-  return patient?.riskFlag.level === 'moderate' || patient?.riskFlag.level === 'high'
-}
-
 export type PatientFormValues = {
   firstName: string
   lastName: string
   email: string
   phone: string
   dateOfBirth: string
-  gender: PatientGender
+  gender: PatientGender | ''
   status: PatientStatus
   notes: string
   address: string
   nationalId: string
   emergencyContact: EmergencyContact
   referralSource: ReferralSource | ''
+}
+
+/** Birth date or gender missing, usually on a patient imported from another system. */
+export function isIncomplete(patient: Pick<Patient, 'dateOfBirth' | 'gender'>) {
+  return !patient.dateOfBirth || !patient.gender
+}
+
+export const patientImportFields = [
+  'firstName',
+  'lastName',
+  'fullName',
+  'phone',
+  'email',
+  'dateOfBirth',
+  'gender',
+  'address',
+  'nationalId',
+  'notes',
+  'emergencyName',
+  'emergencyPhone',
+] as const
+
+export type PatientImportField = (typeof patientImportFields)[number]
+
+/** One spreadsheet row, as raw text, with its line number in the file. */
+export type PatientImportRow = { line: number } & Partial<Record<PatientImportField, string>>
+
+export type PatientImportRowResult = {
+  line: number
+  status: 'ready' | 'created' | 'duplicate' | 'invalid'
+  duplicateOf: '' | 'existing' | 'file'
+  errors: ('name' | 'phone')[]
+  warnings: ('email' | 'dateOfBirth' | 'gender' | 'incomplete')[]
+  firstName: string
+  lastName: string
+  phone: string
+  dateOfBirth: string
+  gender: PatientGender | ''
+}
+
+export type PatientImportResult = {
+  dryRun: boolean
+  total: number
+  ready: number
+  created: number
+  duplicates: number
+  invalid: number
+  incomplete: number
+  rows: PatientImportRowResult[]
 }

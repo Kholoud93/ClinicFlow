@@ -5,8 +5,8 @@ import type { InvoiceFormValues, PaymentFormValues } from '../types/billing.type
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
 import type { ClinicProfileValues, ClinicReminders } from '../types/clinic.types.ts'
 import type { DoctorFormValues, WorkingHours } from '../types/doctor.types.ts'
-import type { ReportRange } from '../types/dashboard.types.ts'
-import type { ConsentType, PatientFormValues, RiskFlagLevel } from '../types/patient.types.ts'
+import type { DashboardSummary, ReportRange, ReportSummary } from '../types/dashboard.types.ts'
+import type { ConsentType, PatientFormValues, PatientImportResult, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
@@ -15,7 +15,6 @@ import { psychiatricRecordTypes, type MedicalRecordFormValues } from '../types/r
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
 import type { StaffFormValues } from '../types/staff.types.ts'
-import { buildDashboard, buildReport } from './metrics.ts'
 import {
   appointmentPayload,
   mapAppointment,
@@ -55,43 +54,13 @@ async function listResource<T>(
   })
 }
 
-async function snapshot() {
-  const [clinic, patients, doctors, appointments, payments, services] = await Promise.all([
-    clinicApi.currentClinic(),
-    clinicApi.patients(),
-    clinicApi.doctors(),
-    clinicApi.appointments(),
-    clinicApi.payments(),
-    clinicApi.services(),
-  ])
-  return { clinic, patients, doctors, appointments, payments, services }
-}
-
 export const clinicApi = {
   async dashboard() {
-    const data = await snapshot()
-    return buildDashboard({
-      clinic: data.clinic,
-      patients: data.patients,
-      doctors: data.doctors,
-      appointments: data.appointments,
-      payments: data.payments,
-      services: data.services,
-      activities: [],
-    })
+    return unwrapData(await api.get<ApiEnvelope<DashboardSummary>>('/reports/dashboard'))
   },
 
   async report(range: ReportRange) {
-    const data = await snapshot()
-    return buildReport({
-      clinic: data.clinic,
-      patients: data.patients,
-      doctors: data.doctors,
-      appointments: data.appointments,
-      payments: data.payments,
-      services: data.services,
-      activities: [],
-    }, range)
+    return unwrapData(await api.get<ApiEnvelope<ReportSummary>>('/reports/summary', { params: { range } }))
   },
 
   async notifications(): Promise<AppNotification[]> {
@@ -126,8 +95,9 @@ export const clinicApi = {
       lastName: values.lastName,
       email: values.email,
       phone: values.phone,
-      dateOfBirth: values.dateOfBirth,
-      gender: values.gender,
+      // Left out while still unknown (imported patients), so the rest can be saved.
+      ...(values.dateOfBirth ? { dateOfBirth: values.dateOfBirth } : {}),
+      ...(values.gender ? { gender: values.gender } : {}),
       status: values.status,
       notes: values.notes,
       address: values.address,
@@ -139,6 +109,10 @@ export const clinicApi = {
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/patients/${id}`, payload))
       : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/patients', payload))
     return mapPatient(raw)
+  },
+
+  async importPatients(rows: PatientImportRow[], dryRun: boolean) {
+    return unwrapData(await api.post<ApiEnvelope<PatientImportResult>>('/patients/import', { rows, dryRun }))
   },
 
   async addConsent(patientId: string, type: ConsentType, givenOn: string) {

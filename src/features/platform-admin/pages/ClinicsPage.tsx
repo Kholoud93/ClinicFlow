@@ -35,10 +35,6 @@ export function ClinicsPage() {
     return () => window.clearTimeout(timer)
   }, [search])
 
-  useEffect(() => {
-    setPage(1)
-  }, [status, subscriptionStatus])
-
   const items = query.data?.items ?? []
   const totalPages = query.data?.totalPages ?? 1
 
@@ -67,7 +63,10 @@ export function ClinicsPage() {
             { value: 'trial', label: t('status.trial') },
             { value: 'suspended', label: t('status.suspended') },
           ]}
-          onChange={(event) => setStatus(event.target.value)}
+          onChange={(event) => {
+            setStatus(event.target.value)
+            setPage(1)
+          }}
         />
         <Select
           label={t('admin.subscriptionStatus')}
@@ -80,7 +79,10 @@ export function ClinicsPage() {
             { value: 'past_due', label: t('status.past_due') },
             { value: 'cancelled', label: t('status.cancelled') },
           ]}
-          onChange={(event) => setSubscriptionStatus(event.target.value)}
+          onChange={(event) => {
+            setSubscriptionStatus(event.target.value)
+            setPage(1)
+          }}
         />
       </div>
 

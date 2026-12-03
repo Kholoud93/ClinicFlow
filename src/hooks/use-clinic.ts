@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { refreshClinicData } from '../lib/query-client.ts'
-import { bookingApi, clinicApi, publicMeasureApi } from '../services/clinic-api.ts'
+import { clinicApi, publicMeasureApi } from '../services/clinic-api.ts'
 import { platformApi } from '../services/platform-api.ts'
 import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
 import type { InvoiceFormValues, PaymentFormValues } from '../types/billing.types.ts'
@@ -10,7 +10,7 @@ import type { ClinicProfileValues, ClinicReminders, ClinicStatus } from '../type
 import type { DoctorFormValues } from '../types/doctor.types.ts'
 import type { WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
-import type { ConsentType, PatientFormValues, RiskFlagLevel } from '../types/patient.types.ts'
+import type { ConsentType, PatientFormValues, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
 import type { PlatformClinicFormValues } from '../types/platform.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
@@ -56,6 +56,20 @@ export function useSavePatient() {
   return useMutation({
     mutationFn: ({ values, id }: { values: PatientFormValues; id?: string }) => saved(() => clinicApi.savePatient(values, id)),
   })
+}
+
+/** Bulk import is limited to owners and admins. */
+export function useCanImportPatients() {
+  const role = useMyClinicRole()
+  return role === 'owner' || role === 'admin'
+}
+
+export function usePatientImportCheck() {
+  return useMutation({ mutationFn: (rows: PatientImportRow[]) => clinicApi.importPatients(rows, true) })
+}
+
+export function useImportPatients() {
+  return useMutation({ mutationFn: (rows: PatientImportRow[]) => saved(() => clinicApi.importPatients(rows, false)) })
 }
 
 export function useAppointments() {
@@ -408,16 +422,6 @@ export function useUpdatePlatformClinic() {
       await queryClient.invalidateQueries({ queryKey: ['admin'] })
       await queryClient.invalidateQueries({ queryKey: ['admin', 'clinics', variables.id] })
     },
-  })
-}
-
-export function useBooking(slug: string) {
-  return useQuery({ queryKey: ['booking', slug], queryFn: () => bookingApi.load(slug) })
-}
-
-export function useCreateBooking() {
-  return useMutation({
-    mutationFn: (input: Parameters<typeof bookingApi.create>[0]) => saved(() => bookingApi.create(input)),
   })
 }
 

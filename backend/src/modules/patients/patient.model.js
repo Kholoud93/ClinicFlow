@@ -48,8 +48,10 @@ const patientSchema = new mongoose.Schema(
     email: { type: String, default: '', lowercase: true, trim: true },
     phone: { type: String, required: true, trim: true },
     phoneDigits: { type: String, required: true, index: true },
-    dateOfBirth: { type: String, required: true },
-    gender: { type: String, enum: ['female', 'male'], required: true },
+    // Required when staff add a patient; may be empty on imported patients
+    // until someone completes the file.
+    dateOfBirth: { type: String, default: '' },
+    gender: { type: String, enum: ['', 'female', 'male'], default: '' },
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
     notes: { type: String, default: '' },
     address: { type: String, default: '', trim: true },

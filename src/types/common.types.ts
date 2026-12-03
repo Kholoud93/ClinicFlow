@@ -15,14 +15,6 @@ export type SessionUser = {
   token?: string
 }
 
-export type Activity = {
-  id: string
-  clinicId: string
-  messageKey: string
-  name: string
-  createdAt: string
-}
-
 export type AppNotification = {
   id: string
   titleKey: string

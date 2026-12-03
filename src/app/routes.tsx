@@ -24,6 +24,7 @@ import { TreatmentPlansPage } from '../features/treatment-plans/pages/TreatmentP
 import { PrescriptionsPage } from '../features/prescriptions/pages/PrescriptionsPage.tsx'
 import { NotFoundPage } from '../features/not-found/NotFoundPage.tsx'
 import { PatientDetailsPage } from '../features/patients/pages/PatientDetailsPage.tsx'
+import { PatientImportPage } from '../features/patients/pages/PatientImportPage.tsx'
 import { PatientsPage } from '../features/patients/pages/PatientsPage.tsx'
 import { AdminOverviewPage } from '../features/platform-admin/pages/AdminOverviewPage.tsx'
 import { ClinicDetailsPage } from '../features/platform-admin/pages/ClinicDetailsPage.tsx'
@@ -87,6 +88,7 @@ export function AppRoutes() {
         <Route path="/app" element={<DashboardLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="patients" element={<PatientsPage />} />
+          <Route path="patients/import" element={<PatientImportPage />} />
           <Route path="patients/:patientId" element={<PatientDetailsPage />} />
           <Route path="appointments" element={<AppointmentsPage />} />
           <Route path="appointments/:appointmentId" element={<AppointmentDetailsPage />} />

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { IMPORT_FIELDS, MAX_IMPORT_ROWS } from './patient-import.js'
 import { CONSENT_TYPES, REFERRAL_SOURCES, RISK_FLAG_LEVELS } from './patient.model.js'
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -64,4 +65,22 @@ export const addConsentSchema = z.object({
 
 export const withdrawConsentSchema = z.object({
   params: z.object({ patientId: z.string().min(1), consentId: z.string().min(1) }),
+})
+
+// Spreadsheet cells arrive as raw text; patient-import.js reads and cleans them.
+const importCell = z.string().max(2000).optional()
+
+export const importPatientsSchema = z.object({
+  body: z.object({
+    dryRun: z.boolean().optional(),
+    rows: z
+      .array(
+        z.object({
+          line: z.number().int().min(1),
+          ...Object.fromEntries(IMPORT_FIELDS.map((field) => [field, importCell])),
+        }),
+      )
+      .min(1)
+      .max(MAX_IMPORT_ROWS),
+  }),
 })

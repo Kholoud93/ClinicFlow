@@ -188,3 +188,40 @@ Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` to se
 - **Patient links.** `POST /measures/requests` `{ patientId, measures }` returns a single-use token (stored only as a hash, valid 7 days). The patient opens `/q/<token>` in the web app without signing in. `GET /public/measures/:token` shows only the clinic name and the questionnaires, and `POST /public/measures/:token` `{ answers: { phq9: [...], gad7: [...] } }` records them once. `POST /measures/requests/:id/cancel` revokes a link.
 - **Safety item.** A positive answer to PHQ-9 item 9 raises the patient's risk flag (to moderate, or high for "nearly every day"). It never lowers an existing flag. A patient who answers positively on the link is shown the clinic's phone number and the emergency number (123).
 - The questions live in the web app's translation files. The Arabic wording is a careful translation, not the publisher's validated Arabic version; swap in the validated text if the clinic needs it.
+
+## Importing patients from another system
+
+Owners and admins can bring a clinic's patient list over from its previous
+system at **Patients → Import from Excel** (`POST /api/v1/patients/import`).
+
+- The browser reads the first sheet of an `.xlsx` file or a `.csv` (UTF-8 or
+  Arabic Windows encoding), finds the header row, and matches column names in
+  English or Arabic (for example "اسم المريض", "الموبايل", "تاريخ الميلاد").
+  A blank template can be downloaded from the page.
+- `dryRun: true` checks every row and saves nothing; the page shows this
+  preview before the user confirms. Up to 2000 rows per request.
+- A name and a phone number are required. Egyptian mobiles are stored as
+  `01XXXXXXXXX` however they were written (`+20…`, `0020…`, or with the leading
+  zero dropped by Excel), and Arabic digits are accepted.
+- A phone number already in the clinic, or repeated in the file, is skipped,
+  so running the same file twice adds nobody.
+- Birth dates may be day-first (`21/05/1990`), ISO, or Excel date numbers.
+  Patients without a birth date or gender are still imported and shown as
+  "Incomplete" until staff fill them in.
+- Each import is written to the audit log (`patient.import`). The normalising
+  rules are unit tested in `test/patient-import.test.js`.
+
+## Production
+
+See [`docs/DEPLOY.ar.md`](../docs/DEPLOY.ar.md) for the step-by-step guide
+(Render + MongoDB Atlas + Cloudflare Pages). In short:
+
+- Never run `npm run seed` against a live database: it deletes everything,
+  and refuses to run when `NODE_ENV=production`.
+- Create the first platform admin with `npm run create-admin`
+  (`ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PHONE`, optional `ADMIN_PASSWORD`).
+- Behind a proxy (Render, Railway, Nginx) set `TRUST_PROXY=1`.
+- `JWT_SECRET` must be at least 32 random characters in production.
+- `scripts/backup.sh` takes a compressed `mongodump`, keeping 14 days.
+- CI (`.github/workflows/ci.yml`) lints and builds the app and runs these
+  API tests against MongoDB on every push.

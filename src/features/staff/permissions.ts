@@ -11,4 +11,3 @@ export const rolePermissions: Record<StaffRole, Record<(typeof permissionKeys)[n
   accountant: { patients: 'view', appointments: 'view', records: 'none', billing: 'manage', staff: 'none', settings: 'none' },
 }
 
-export const staffRoles: StaffRole[] = ['clinic-admin', 'doctor', 'psychiatrist', 'therapist', 'receptionist', 'accountant']

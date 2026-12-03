@@ -1,5 +1,6 @@
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { normalizeImportRow } from './patient-import.js'
 import { Patient, RISK_FLAG_LEVELS } from './patient.model.js'
 
 function digits(value) {
@@ -47,6 +48,73 @@ export async function createPatient(clinicId, input, view = {}) {
   })
 
   return patient.toSafeObject(view)
+}
+
+/**
+ * Imports patients from another system's spreadsheet. With `dryRun` nothing
+ * is saved: every row comes back with what would happen to it, so staff can
+ * fix the file first. A phone number that already belongs to a patient in
+ * this clinic (or appears earlier in the file) is skipped, never merged.
+ */
+export async function importPatients(clinicId, rows, { dryRun = false } = {}) {
+  const today = new Date().toISOString().slice(0, 10)
+  const parsed = rows.map((row) => ({ line: row.line, ...normalizeImportRow(row, today) }))
+  const phoneDigits = parsed.map((item) => item.value.phoneDigits).filter(Boolean)
+  const existing = new Set(
+    (await Patient.find({ clinicId, phoneDigits: { $in: phoneDigits } }, 'phoneDigits').lean()).map((item) => item.phoneDigits),
+  )
+
+  const seen = new Set()
+  const results = parsed.map(({ line, value, errors, warnings }) => {
+    let status = 'ready'
+    let duplicateOf = ''
+    if (errors.length > 0) {
+      status = 'invalid'
+    } else if (existing.has(value.phoneDigits)) {
+      status = 'duplicate'
+      duplicateOf = 'existing'
+    } else if (seen.has(value.phoneDigits)) {
+      status = 'duplicate'
+      duplicateOf = 'file'
+    }
+    if (value.phoneDigits) seen.add(value.phoneDigits)
+    return { line, status, duplicateOf, errors, warnings, value }
+  })
+
+  const ready = results.filter((item) => item.status === 'ready')
+  if (!dryRun && ready.length > 0) {
+    await Patient.insertMany(
+      ready.map(({ value }) => ({ ...value, clinicId, status: 'active' })),
+      { ordered: true },
+    )
+    ready.forEach((item) => {
+      item.status = 'created'
+    })
+  }
+
+  const count = (status) => results.filter((item) => item.status === status).length
+  return {
+    dryRun,
+    total: results.length,
+    ready: dryRun ? ready.length : 0,
+    created: dryRun ? 0 : ready.length,
+    duplicates: count('duplicate'),
+    invalid: count('invalid'),
+    // Of the patients being imported, those still missing a birth date or gender.
+    incomplete: results.filter((item) => (item.status === 'ready' || item.status === 'created') && item.warnings.includes('incomplete')).length,
+    rows: results.map(({ line, status, duplicateOf, errors, warnings, value }) => ({
+      line,
+      status,
+      duplicateOf,
+      errors,
+      warnings,
+      firstName: value.firstName,
+      lastName: value.lastName,
+      phone: value.phone,
+      dateOfBirth: value.dateOfBirth,
+      gender: value.gender,
+    })),
+  }
 }
 
 export async function listPatients(clinicId, query, view = {}) {

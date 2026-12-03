@@ -27,6 +27,10 @@ import { defaultWorkingHours } from '../utils/hours.js'
 import { hashPassword } from '../utils/password.js'
 
 async function seed() {
+  // The seed deletes every collection before writing demo data.
+  if (env.isProduction && process.env.ALLOW_SEED !== 'wipe-everything') {
+    throw new Error('Refusing to seed: NODE_ENV is production and the seed deletes all data. Use npm run create-admin instead.')
+  }
   await connectDatabase(env.mongodbUri)
   await Promise.all([
     User.deleteMany({}),

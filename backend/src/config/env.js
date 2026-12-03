@@ -17,14 +17,22 @@ if (!Number.isInteger(port) || port <= 0) {
   throw new Error('PORT must be a positive integer')
 }
 
+const jwtSecret = required('JWT_SECRET')
+if (nodeEnv === 'production' && (jwtSecret.length < 32 || jwtSecret.startsWith('replace-with'))) {
+  throw new Error('JWT_SECRET must be a random value of at least 32 characters in production')
+}
+
 export const env = {
   nodeEnv,
   port,
   mongodbUri: required('MONGODB_URI'),
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
-  jwtSecret: required('JWT_SECRET'),
+  jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   isProduction: nodeEnv === 'production',
+  // Number of proxies in front of the API (1 on Render, Railway or behind
+  // Nginx), so rate limits see each visitor's address rather than the proxy's.
+  trustProxy: Number(process.env.TRUST_PROXY || 0),
   // Public address of the web app, used in links sent by email.
   appUrl: (process.env.APP_URL || process.env.CLIENT_ORIGIN || 'http://localhost:5173').replace(/\/$/, ''),
   passwordResetMinutes: Number(process.env.PASSWORD_RESET_MINUTES || 30),

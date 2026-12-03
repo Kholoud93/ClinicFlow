@@ -1,5 +1,5 @@
 import { api } from '../lib/axios.ts'
-import { getApiErrorMessage, type ApiEnvelope } from '../lib/api.ts'
+import type { ApiEnvelope } from '../lib/api.ts'
 import type { ClinicStatus } from '../types/clinic.types.ts'
 import type {
   PlatformClinicDetails,
@@ -9,7 +9,6 @@ import type {
   PlatformStats,
 } from '../types/platform.types.ts'
 
-export { getApiErrorMessage }
 
 function normalizeOptionalUrl(value: string) {
   const trimmed = value.trim()
