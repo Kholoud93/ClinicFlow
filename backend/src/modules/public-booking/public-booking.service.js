@@ -3,7 +3,7 @@ import { ApiError } from '../../utils/api-error.js'
 import { createAppointment, getAvailability, getBookingByReference } from '../appointments/appointment.service.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { getPublicClinicBySlug } from '../clinics/clinic.service.js'
-import { Doctor } from '../doctors/doctor.model.js'
+import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
 import { findOrCreateOnlinePatient } from '../patients/patient.service.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
@@ -23,7 +23,7 @@ export async function getPublicDoctors(slug, specialtyId) {
   const clinic = await getPublicClinicBySlug(slug)
   const filter = { clinicId: clinic._id, status: 'active' }
   if (specialtyId) {
-    filter.specialtyId = specialtyId
+    Object.assign(filter, doctorSpecialtyFilter(specialtyId))
   }
   const doctors = await Doctor.find(filter).sort({ lastName: 1, firstName: 1 })
   return doctors.map((item) => item.toPublicObject())

@@ -1,6 +1,6 @@
 import { ApiError } from '../../utils/api-error.js'
 import { assertClinicDepartment } from '../clinics/clinic-type.js'
-import { Doctor } from '../doctors/doctor.model.js'
+import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from './specialty.model.js'
 
@@ -35,7 +35,7 @@ export async function updateSpecialty(clinicId, specialtyId, input) {
   }
   if (input.department && input.department !== specialty.department) {
     const [doctorCount, serviceCount] = await Promise.all([
-      Doctor.countDocuments({ clinicId, specialtyId }),
+      Doctor.countDocuments({ clinicId, ...doctorSpecialtyFilter(specialtyId) }),
       Service.countDocuments({ clinicId, specialtyId }),
     ])
     if (doctorCount > 0 || serviceCount > 0) {
@@ -55,7 +55,7 @@ export async function deleteSpecialty(clinicId, specialtyId) {
   }
 
   const [doctorCount, serviceCount] = await Promise.all([
-    Doctor.countDocuments({ clinicId, specialtyId }),
+    Doctor.countDocuments({ clinicId, ...doctorSpecialtyFilter(specialtyId) }),
     Service.countDocuments({ clinicId, specialtyId }),
   ])
 

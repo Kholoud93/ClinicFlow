@@ -12,7 +12,7 @@ import { hashPassword } from '../../utils/password.js'
 import { Clinic, SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
 import { Membership } from '../memberships/membership.model.js'
 import { Patient } from '../patients/patient.model.js'
-import { Doctor } from '../doctors/doctor.model.js'
+import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { User } from '../users/user.model.js'
@@ -135,7 +135,7 @@ async function syncSpecialties(clinicId, specialties, session) {
     const current = existingByName.get(item.name.toLowerCase())
     if (current) {
       if (current.department !== item.department) {
-        const inUse = await Doctor.exists({ clinicId, specialtyId: current._id }).session(session)
+        const inUse = await Doctor.exists({ clinicId, ...doctorSpecialtyFilter(current._id) }).session(session)
           || await Service.exists({ clinicId, specialtyId: current._id }).session(session)
         if (inUse) {
           throw new ApiError(409, `Specialty "${current.name}" is in use and cannot change department`)
@@ -202,7 +202,7 @@ async function enrichClinic(clinic) {
     Membership.findOne({ clinicId: clinic._id, role: CLINIC_ROLE.OWNER, status: MEMBERSHIP_STATUS.ACTIVE }),
     Specialty.find({ clinicId: clinic._id, active: true }).sort({ name: 1 }),
     Patient.countDocuments({ clinicId: clinic._id }),
-    Doctor.find({ clinicId: clinic._id }).select('firstName lastName status specialtyId'),
+    Doctor.find({ clinicId: clinic._id }).select('firstName lastName status specialtyId specialtyIds'),
   ])
 
   let owner = null
@@ -227,6 +227,7 @@ async function enrichClinic(clinic) {
       lastName: doctor.lastName,
       status: doctor.status,
       specialtyId: doctor.specialtyId?.toString(),
+      specialtyIds: doctor.allSpecialtyIds(),
     })),
   }
 }

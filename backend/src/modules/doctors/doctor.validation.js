@@ -8,24 +8,32 @@ const workingHour = z.object({
   end: z.string().regex(/^\d{2}:\d{2}$/),
 })
 
+const doctorBody = z.object({
+  firstName: z.string().trim().min(2).max(80),
+  lastName: z.string().trim().min(2).max(80),
+  specialtyId: z.string().min(1).optional(),
+  specialtyIds: z.array(z.string().min(1)).min(1).max(10).optional(),
+  email: z.string().trim().email(),
+  phone: z.string().trim().min(8).max(30),
+  status: z.enum(['active', 'on-leave']).optional(),
+  yearsExperience: z.number().int().min(0).max(80).optional(),
+  bio: z.string().trim().max(2000).optional(),
+  serviceIds: z.array(z.string().min(1)).optional(),
+  workingHours: z.array(workingHour).length(7).optional(),
+})
+
 export const createDoctorSchema = z.object({
-  body: z.object({
-    firstName: z.string().trim().min(2).max(80),
-    lastName: z.string().trim().min(2).max(80),
-    specialtyId: z.string().min(1),
-    email: z.string().trim().email(),
-    phone: z.string().trim().min(8).max(30),
-    status: z.enum(['active', 'on-leave']).optional(),
-    yearsExperience: z.number().int().min(0).max(80).optional(),
-    bio: z.string().trim().max(2000).optional(),
-    serviceIds: z.array(z.string().min(1)).default([]),
-    workingHours: z.array(workingHour).length(7).optional(),
-  }),
+  body: doctorBody
+    .extend({ serviceIds: z.array(z.string().min(1)).default([]) })
+    .refine((body) => body.specialtyId || body.specialtyIds?.length, {
+      path: ['specialtyIds'],
+      message: 'Choose at least one specialty',
+    }),
 })
 
 export const updateDoctorSchema = z.object({
   params: z.object({ doctorId: z.string().min(1) }),
-  body: createDoctorSchema.shape.body.partial(),
+  body: doctorBody.partial(),
 })
 
 export const doctorIdSchema = z.object({

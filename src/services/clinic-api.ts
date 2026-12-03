@@ -54,6 +54,15 @@ async function listResource<T>(
   })
 }
 
+// An appointment's specialty is the service's, when the clinician practises it.
+function appointmentSpecialty(
+  doctor: { specialtyId: string; specialtyIds: string[] } | undefined,
+  service: { specialtyId: string } | undefined,
+) {
+  if (service && (!doctor || doctor.specialtyIds.includes(service.specialtyId))) return service.specialtyId
+  return doctor?.specialtyId
+}
+
 export const clinicApi = {
   async dashboard() {
     return unwrapData(await api.get<ApiEnvelope<DashboardSummary>>('/reports/dashboard'))
@@ -147,7 +156,7 @@ export const clinicApi = {
     const services = await this.services()
     const doctor = doctors.find((item) => item.id === values.doctorId)
     const service = services.find((item) => item.id === values.serviceId)
-    const specialtyId = doctor?.specialtyId || service?.specialtyId
+    const specialtyId = appointmentSpecialty(doctor, service)
     if (!specialtyId) {
       throw new Error('slot')
     }
@@ -163,9 +172,10 @@ export const clinicApi = {
 
   async createSeries(values: AppointmentFormValues): Promise<SeriesResult> {
     const [doctors, services] = await Promise.all([this.doctors(), this.services()])
-    const specialtyId =
-      doctors.find((item) => item.id === values.doctorId)?.specialtyId ||
-      services.find((item) => item.id === values.serviceId)?.specialtyId
+    const specialtyId = appointmentSpecialty(
+      doctors.find((item) => item.id === values.doctorId),
+      services.find((item) => item.id === values.serviceId),
+    )
     if (!specialtyId || !values.repeatEvery) {
       throw new Error('slot')
     }
@@ -216,7 +226,7 @@ export const clinicApi = {
     const payload = {
       firstName: values.firstName,
       lastName: values.lastName,
-      specialtyId: values.specialtyId,
+      specialtyIds: values.specialtyIds,
       email: values.email,
       phone: values.phone,
       status: values.status,

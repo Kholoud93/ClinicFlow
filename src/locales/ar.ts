@@ -516,7 +516,10 @@ export const ar = {
     noServicesHint: 'لا توجد خدمات لهذا التخصص بعد. يمكنك الحفظ الآن، أو إضافة خدمات أولاً من',
     bio: 'نبذة',
     search: 'ابحث عن طبيب أو معالج',
-    chooseSpecialty: 'اختر التخصص',
+    chooseSpecialty: 'اختر تخصصًا واحدًا على الأقل.',
+    specialties: 'التخصصات',
+    specialtiesHint: 'اختر كل التخصصات التي يمارسها. سيظهر للمرضى تحت كل تخصص منها.',
+    noSpecialtiesHint: 'لا توجد تخصصات في هذا القسم بعد. أضف تخصصًا أولاً من',
   },
   departments: {
     label: 'القسم',

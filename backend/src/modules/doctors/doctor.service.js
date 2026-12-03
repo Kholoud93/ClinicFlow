@@ -2,15 +2,27 @@ import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
-import { Doctor } from './doctor.model.js'
+import { Doctor, doctorSpecialtyFilter } from './doctor.model.js'
 
-// Checks that the specialty and services belong to this clinic, and that every
-// service is in the same department as the clinician's specialty.
+// The specialties chosen in a request: the list, or the single older field.
+function requestedSpecialtyIds(input) {
+  if (input.specialtyIds?.length) return [...new Set(input.specialtyIds.map(String))]
+  return input.specialtyId ? [String(input.specialtyId)] : []
+}
+
+// Checks that the specialties and services belong to this clinic, that the
+// specialties share one department, and that every service is in it.
 // Returns the clinician's department.
-async function resolveClinicianLinks(clinicId, { specialtyId, serviceIds }) {
-  const specialty = await Specialty.findOne({ _id: specialtyId, clinicId })
-  if (!specialty) {
+async function resolveClinicianLinks(clinicId, { specialtyIds, serviceIds }) {
+  const specialties = await Specialty.find({ _id: { $in: specialtyIds }, clinicId })
+  if (!specialtyIds.length || specialties.length !== specialtyIds.length) {
     throw new ApiError(400, 'Specialty does not belong to this clinic')
+  }
+  const specialty = specialties[0]
+  if (specialties.some((item) => item.department !== specialty.department)) {
+    throw new ApiError(400, 'All specialties must be in the same department', [
+      { path: 'specialtyIds', message: 'All specialties must be in the same department' },
+    ])
   }
 
   if (serviceIds?.length) {
@@ -27,12 +39,14 @@ async function resolveClinicianLinks(clinicId, { specialtyId, serviceIds }) {
 }
 
 export async function createDoctor(clinicId, input) {
-  const department = await resolveClinicianLinks(clinicId, input)
+  const specialtyIds = requestedSpecialtyIds(input)
+  const department = await resolveClinicianLinks(clinicId, { specialtyIds, serviceIds: input.serviceIds })
   const doctor = await Doctor.create({
     clinicId,
     firstName: input.firstName,
     lastName: input.lastName,
-    specialtyId: input.specialtyId,
+    specialtyId: specialtyIds[0],
+    specialtyIds,
     department,
     email: input.email.toLowerCase(),
     phone: input.phone,
@@ -49,7 +63,7 @@ export async function listDoctors(clinicId, query) {
   const { page, limit, skip } = parsePagination(query)
   const filter = { clinicId }
   if (query.specialtyId) {
-    filter.specialtyId = query.specialtyId
+    filter.$and = [doctorSpecialtyFilter(query.specialtyId)]
   }
   if (query.department) {
     filter.department = query.department
@@ -91,12 +105,17 @@ export async function updateDoctor(clinicId, doctorId, input) {
     throw new ApiError(404, 'Doctor not found')
   }
 
+  const requested = requestedSpecialtyIds(input)
+  const specialtyIds = requested.length ? requested : doctor.allSpecialtyIds()
   const department = await resolveClinicianLinks(clinicId, {
-    specialtyId: input.specialtyId || doctor.specialtyId,
+    specialtyIds,
     serviceIds: input.serviceIds || doctor.serviceIds.map((id) => id.toString()),
   })
 
-  Object.assign(doctor, input)
+  const { specialtyId: _specialtyId, specialtyIds: _specialtyIds, ...rest } = input
+  Object.assign(doctor, rest)
+  doctor.specialtyId = specialtyIds[0]
+  doctor.specialtyIds = specialtyIds
   doctor.department = department
   if (input.email) {
     doctor.email = input.email.toLowerCase()

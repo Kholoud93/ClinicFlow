@@ -25,7 +25,10 @@ export function DoctorDetailsPage() {
   const services = useServices()
   const [editing, setEditing] = useState(false)
   const current = doctor.data
-  const specialty = specialties.data?.find((item) => item.id === current?.specialtyId)
+  const specialtyNames = (specialties.data ?? [])
+    .filter((item) => current?.specialtyIds.includes(item.id))
+    .map((item) => contentText(t, item.nameKey, item.name))
+    .join(' · ')
 
   return (
     <QueryState isLoading={doctor.isLoading || specialties.isLoading || services.isLoading} isError={doctor.isError} onRetry={() => void doctor.refetch()}>
@@ -37,7 +40,7 @@ export function DoctorDetailsPage() {
               <h1 className="text-2xl font-semibold">{fullName(current)}</h1>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <StatusBadge status={current.status} />
-                <span className="text-sm text-slate-500">{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</span>
+                <span className="text-sm text-slate-500">{specialtyNames}</span>
               </div>
             </div>
             <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>

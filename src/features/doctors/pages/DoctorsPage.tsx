@@ -55,12 +55,15 @@ export function DoctorsPage() {
             </THead>
             <tbody>
               {filtered.map((doctor) => {
-                const specialty = specialties.data?.find((item) => item.id === doctor.specialtyId)
+                const specialtyNames = (specialties.data ?? [])
+                  .filter((item) => doctor.specialtyIds.includes(item.id))
+                  .map((item) => contentText(t, item.nameKey, item.name))
+                  .join(' · ')
                 return (
                   <tr key={doctor.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                     <Td className="font-medium text-slate-900 dark:text-slate-50">{fullName(doctor)}</Td>
                     <Td><DepartmentBadge department={doctor.department} /></Td>
-                    <Td>{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</Td>
+                    <Td>{specialtyNames}</Td>
                     <Td>{doctor.phone}</Td>
                     <Td><StatusBadge status={doctor.status} /></Td>
                     <Td>

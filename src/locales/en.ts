@@ -510,7 +510,10 @@ export const en = {
     noServicesHint: 'No services for this specialty yet. You can save the clinician now, or add services first from',
     bio: 'Profile',
     search: 'Search clinicians',
-    chooseSpecialty: 'Choose a specialty',
+    chooseSpecialty: 'Choose at least one specialty.',
+    specialties: 'Specialties',
+    specialtiesHint: 'Choose every specialty this clinician practises. Patients can find them under each one.',
+    noSpecialtiesHint: 'No specialties in this department yet. Add one first from',
   },
   departments: {
     label: 'Department',

@@ -16,7 +16,9 @@ export type Doctor = {
   clinicId: string
   firstName: string
   lastName: string
+  /** The first specialty; use specialtyIds for all of them. */
   specialtyId: string
+  specialtyIds: string[]
   department: Department
   email: string
   phone: string
@@ -31,7 +33,7 @@ export type Doctor = {
 export type DoctorFormValues = {
   firstName: string
   lastName: string
-  specialtyId: string
+  specialtyIds: string[]
   email: string
   phone: string
   status: DoctorStatus

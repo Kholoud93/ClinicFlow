@@ -529,6 +529,25 @@ test('psychiatric notes and prescriptions are limited to psychiatrists', async (
   assert.equal(me.json.data.department, 'psychiatry')
   const therapistMe = await request('/doctors/me', therapist)
 
+  // A clinician can practise several specialties within one department.
+  const addictionId = await addSpecialty('Addiction Psychiatry', 'psychiatry')
+  const mixed = await request(`/doctors/${me.json.data.id}`, {
+    method: 'PATCH', ...owner, body: { specialtyIds: [psychiatryId, therapyId] },
+  })
+  assert.equal(mixed.status, 400)
+  const multi = await request(`/doctors/${me.json.data.id}`, {
+    method: 'PATCH', ...owner, body: { specialtyIds: [psychiatryId, addictionId] },
+  })
+  assert.equal(multi.status, 200)
+  assert.deepEqual(multi.json.data.specialtyIds, [psychiatryId, addictionId])
+  assert.equal(multi.json.data.specialtyId, psychiatryId)
+  assert.equal(multi.json.data.department, 'psychiatry')
+  const byAddiction = await request(`/doctors?specialtyId=${addictionId}`, owner)
+  assert.deepEqual(byAddiction.json.data.map((item) => item.id), [me.json.data.id])
+  const publicByAddiction = await request(`/public/clinics/rx-clinic/doctors?specialtyId=${addictionId}`)
+  assert.deepEqual(publicByAddiction.json.data.map((item) => item.id), [me.json.data.id])
+  assert.equal((await request(`/specialties/${addictionId}`, { method: 'DELETE', ...owner })).status, 409)
+
   const patient = await request('/patients', {
     method: 'POST',
     ...owner,

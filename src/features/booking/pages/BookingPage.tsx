@@ -54,7 +54,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const data = query.data
 
   const doctors = useMemo(
-    () => (data?.doctors ?? []).filter((doctor) => doctor.specialtyId === specialtyId),
+    () => (data?.doctors ?? []).filter((doctor) => doctor.specialtyIds.includes(specialtyId)),
     [data?.doctors, specialtyId],
   )
   const specialty = data?.specialties.find((item) => item.id === specialtyId)
@@ -221,7 +221,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                             <SpecialtyCard
                               key={item.id}
                               specialty={item}
-                              doctorCount={data.doctors.filter((doctorItem) => doctorItem.specialtyId === item.id).length}
+                              doctorCount={data.doctors.filter((doctorItem) => doctorItem.specialtyIds.includes(item.id)).length}
                               selected={specialtyId === item.id}
                               onSelect={() => startSpecialty(item.id)}
                             />
