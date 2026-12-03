@@ -468,7 +468,40 @@ test('public booking creates pending online appointment', async () => {
   assert.equal(booking.status, 201)
   assert.equal(booking.json.data.appointment.source, 'online')
   assert.equal(booking.json.data.appointment.status, 'pending')
+  assert.equal(booking.json.data.appointment.mode, 'in-person')
   assert.ok(booking.json.data.reference)
+
+  // Booking an online service makes an online appointment.
+  const online = await Service.create({
+    clinicId: clinic._id,
+    specialtyId: specialty._id,
+    department: specialty.department,
+    name: 'Online session',
+    durationMinutes: service.durationMinutes,
+    price: service.price * 2,
+    mode: 'online',
+  })
+  doctor.serviceIds.push(online._id)
+  await doctor.save()
+  const services = await request(`/public/clinics/${clinic.slug}/services`)
+  assert.equal(services.json.data.find((item) => item.id === online._id.toString()).mode, 'online')
+  const onlineBooking = await request(`/public/clinics/${clinic.slug}/bookings`, {
+    method: 'POST',
+    body: {
+      specialtyId: specialty._id.toString(),
+      doctorId: doctor._id.toString(),
+      serviceId: online._id.toString(),
+      date: '2026-11-24',
+      startTime: '13:00',
+      firstName: 'Lama',
+      lastName: 'Saeed',
+      phone: '+966556666666',
+      dateOfBirth: '1991-03-09',
+      gender: 'female',
+    },
+  })
+  assert.equal(onlineBooking.status, 201)
+  assert.equal(onlineBooking.json.data.appointment.mode, 'online')
 })
 
 test('psychiatric notes and prescriptions are limited to psychiatrists', async () => {

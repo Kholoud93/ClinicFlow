@@ -121,7 +121,13 @@ export function AppointmentForm({
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <Select label={t('common.patient')} options={patients.map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.patientId?.message)} {...form.register('patientId')} />
       <Select label={t('common.doctor')} options={doctors.map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.doctorId?.message)} {...form.register('doctorId')} />
-      <Select label={t('common.service')} options={doctorServices.map((service) => ({ value: service.id, label: contentText(t, service.nameKey, service.name) }))} error={fieldError(t, form.formState.errors.serviceId?.message)} {...form.register('serviceId')} />
+      <Select label={t('common.service')} options={doctorServices.map((service) => ({ value: service.id, label: `${contentText(t, service.nameKey, service.name)} · ${t(`appointments.modes.${service.mode}`)}` }))} error={fieldError(t, form.formState.errors.serviceId?.message)} {...form.register('serviceId', {
+        // An online service makes an online visit, and an in-clinic one an in-person visit.
+        onChange: (event) => {
+          const chosen = services.find((item) => item.id === event.target.value)
+          if (chosen) form.setValue('mode', chosen.mode)
+        },
+      })} />
       <Input label={t('common.date')} type="date" error={fieldError(t, form.formState.errors.date?.message)} {...form.register('date')} />
       <div className="sm:col-span-2">
         <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{t('appointments.slot')}</p>

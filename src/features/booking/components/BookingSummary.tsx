@@ -1,6 +1,7 @@
 import { cardClass } from '../../../components/ui/styles.ts'
+import type { ClinicService } from '../../../types/catalog.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, formatTime } from '../../../utils/formatDate.ts'
+import { formatDate, formatMoney, formatTime } from '../../../utils/formatDate.ts'
 import { useBookingCopy } from '../hooks/use-booking-copy.ts'
 
 type BookingSummaryProps = {
@@ -11,6 +12,8 @@ type BookingSummaryProps = {
   time: string
   patientName?: string
   phone?: string
+  /** The chosen session type; shows where it happens and its fee. */
+  service?: ClinicService
 }
 
 export function BookingSummary({
@@ -21,6 +24,7 @@ export function BookingSummary({
   time,
   patientName,
   phone,
+  service,
 }: BookingSummaryProps) {
   const { t, bt, i18n } = useBookingCopy()
 
@@ -31,6 +35,11 @@ export function BookingSummary({
     { label: t('common.date'), value: formatDate(date, i18n.language) },
     { label: t('common.time'), value: formatTime(time, i18n.language) },
   ]
+
+  if (service) {
+    rows.push({ label: t('appointments.mode'), value: t(`appointments.modes.${service.mode}`) })
+    rows.push({ label: t('common.price'), value: formatMoney(service.price, i18n.language) })
+  }
 
   if (patientName) {
     rows.push({ label: t('booking.fullName'), value: patientName })

@@ -26,6 +26,7 @@ export function useSubmitBooking() {
       clinicId: string
       specialtyId: string
       doctorId: string
+      serviceId?: string
       date: string
       time: string
     } & BookingPatientValues) => bookingService.create(input),

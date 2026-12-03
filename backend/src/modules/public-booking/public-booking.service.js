@@ -109,6 +109,7 @@ export async function getPublicBookingConfirmation(reference) {
     date: appointment.date,
     startTime: appointment.startTime,
     endTime: appointment.endTime,
+    mode: appointment.mode,
     clinic: clinic.toPublicObject(),
     doctor: doctor ? doctor.toPublicObject() : null,
   }

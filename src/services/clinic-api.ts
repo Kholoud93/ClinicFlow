@@ -270,6 +270,7 @@ export const clinicApi = {
       name: values.name,
       durationMinutes: values.durationMinutes,
       price: values.price,
+      mode: values.mode,
       active: values.active,
     }
     const raw = id

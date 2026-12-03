@@ -15,6 +15,7 @@ export const bookingService = {
     clinicId: string
     specialtyId: string
     doctorId: string
+    serviceId?: string
     date: string
     time: string
   } & BookingPatientValues) {
@@ -22,7 +23,8 @@ export const bookingService = {
     if (!catalog) {
       throw new Error('slot')
     }
-    const service = bookingApi.resolveService(
+    const chosen = input.serviceId ? catalog.services.find((item) => item.id === input.serviceId) : undefined
+    const service = chosen ?? bookingApi.resolveService(
       input.clinicId,
       input.specialtyId,
       input.doctorId,

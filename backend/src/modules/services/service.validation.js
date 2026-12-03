@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { APPOINTMENT_MODE } from '../../constants/roles.js'
 
 export const createServiceSchema = z.object({
   body: z.object({
@@ -6,6 +7,7 @@ export const createServiceSchema = z.object({
     name: z.string().trim().min(2).max(120),
     durationMinutes: z.number().int().min(5).max(480),
     price: z.number().min(0),
+    mode: z.enum(Object.values(APPOINTMENT_MODE)).optional(),
     active: z.boolean().optional(),
   }),
 })
