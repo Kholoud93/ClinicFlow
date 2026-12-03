@@ -28,6 +28,7 @@ const schema = z.object({
   email: z.string().trim().email('email'),
   phone: z.string().trim().min(8, 'phone'),
   status: z.enum(['active', 'on-leave']),
+  yearsExperience: z.coerce.number().int('years').min(0, 'years').max(80, 'years'),
   bio: z.string(),
   serviceIds: z.array(z.string()),
   workingHours: z.array(z.object({
@@ -46,6 +47,7 @@ function defaults(doctor: Doctor | undefined, translate: TFunction): DoctorFormV
     email: doctor?.email ?? '',
     phone: doctor?.phone ?? '',
     status: doctor?.status ?? 'active',
+    yearsExperience: doctor?.yearsExperience ?? 0,
     bio: doctor ? contentText(translate, doctor.bioKey, doctor.bio) : '',
     serviceIds: doctor?.serviceIds ?? [],
     workingHours: doctor?.workingHours ?? defaultWorkingHours(),
@@ -131,6 +133,15 @@ export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }:
       {departmentOptions.length > 1 ? (
         <Select label={t('departments.label')} value={department} onChange={(event) => changeDepartment(event.target.value as Department)} options={departmentOptions.map((value) => ({ value, label: t(`departments.${value}`) }))} />
       ) : null}
+      <Input
+        label={t('doctors.yearsExperience')}
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={80}
+        error={fieldError(t, form.formState.errors.yearsExperience?.message)}
+        {...form.register('yearsExperience')}
+      />
       <Select label={t('common.status')} options={[{ value: 'active', label: t('status.active') }, { value: 'on-leave', label: t('status.on-leave') }]} {...form.register('status')} />
       <fieldset className="sm:col-span-2">
         <legend className="text-sm font-medium">{t('doctors.specialties')}</legend>
