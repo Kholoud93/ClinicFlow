@@ -173,7 +173,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   }
 
   return (
-    <div className="min-h-screen bg-[linear-gradient(180deg,#f8fafc_0%,#eef7f5_45%,#f8fafc_100%)] dark:bg-slate-950">
+    <div className="min-h-screen bg-[linear-gradient(180deg,#f8fafc_0%,#eef7f5_45%,#f8fafc_100%)] dark:bg-slate-950 dark:bg-none">
       <ClinicHeader clinicName={data?.clinic.name} />
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
         <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>

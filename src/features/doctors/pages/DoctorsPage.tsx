@@ -19,7 +19,7 @@ import { fullName } from '../../../utils/people.ts'
 import { DoctorForm } from '../components/DoctorForm.tsx'
 
 export function DoctorsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const clinic = useCurrentClinic()
   const mentalHealth = clinicTypeProfile(clinic.data?.type).departments.includes('psychiatry')
   const doctors = useDoctors()
@@ -29,6 +29,15 @@ export function DoctorsPage() {
   const [department, setDepartment] = useState<DepartmentFilterValue>('all')
   const [editing, setEditing] = useState<Doctor | null>(null)
   const [creating, setCreating] = useState(false)
+  // Online booking needs an active service the clinician offers in each
+  // specialty; list the specialties where that is missing.
+  function unbookableSpecialties(doctor: Doctor) {
+    return (specialties.data ?? [])
+      .filter((item) => doctor.specialtyIds.includes(item.id))
+      .filter((item) => !(services.data ?? []).some((service) => service.active && service.specialtyId === item.id && doctor.serviceIds.includes(service.id)))
+      .map((item) => contentText(t, item.nameKey, item.name))
+      .join(i18n.language.startsWith('ar') ? '، ' : ', ')
+  }
   const filtered = (doctors.data ?? []).filter((doctor) => department === 'all' || doctor.department === department).filter((doctor) => fullName(doctor).toLowerCase().includes(search.trim().toLowerCase()))
 
   return (
@@ -59,11 +68,15 @@ export function DoctorsPage() {
                   .filter((item) => doctor.specialtyIds.includes(item.id))
                   .map((item) => contentText(t, item.nameKey, item.name))
                   .join(' · ')
+                const notBookable = unbookableSpecialties(doctor)
                 return (
                   <tr key={doctor.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                     <Td className="font-medium text-slate-900 dark:text-slate-50">{fullName(doctor)}</Td>
                     <Td><DepartmentBadge department={doctor.department} /></Td>
-                    <Td>{specialtyNames}</Td>
+                    <Td>
+                      {specialtyNames}
+                      {notBookable ? <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{t('doctors.notBookable', { names: notBookable })}</p> : null}
+                    </Td>
                     <Td>{doctor.phone}</Td>
                     <Td><StatusBadge status={doctor.status} /></Td>
                     <Td>
@@ -82,7 +95,13 @@ export function DoctorsPage() {
               <RecordCard
                 key={doctor.id}
                 title={fullName(doctor)}
-                meta={<div className="flex flex-wrap gap-2"><DepartmentBadge department={doctor.department} /><StatusBadge status={doctor.status} /></div>}
+                meta={
+                  <div className="flex flex-wrap gap-2">
+                    <DepartmentBadge department={doctor.department} />
+                    <StatusBadge status={doctor.status} />
+                    {unbookableSpecialties(doctor) ? <p className="w-full text-xs text-amber-700 dark:text-amber-300">{t('doctors.notBookable', { names: unbookableSpecialties(doctor) })}</p> : null}
+                  </div>
+                }
                 action={<Link className="text-sm font-medium text-teal-700" to={`/app/doctors/${doctor.id}`}>{t('common.view')}</Link>}
               />
             ))}
