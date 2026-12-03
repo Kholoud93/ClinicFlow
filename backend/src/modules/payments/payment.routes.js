@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { BILLING_ROLES } from '../../constants/roles.js'
+import { BILLING_ROLES, FINANCE_REPORT_ROLES } from '../../constants/roles.js'
 import { authenticate } from '../../middleware/authenticate.js'
 import { requireClinicContext, requireClinicRoles } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
@@ -14,4 +14,4 @@ paymentRouter.use(authenticate, requireClinicContext, requireClinicRoles(...BILL
 paymentRouter.get('/', validate(listPaymentsSchema), asyncHandler(paymentController.list))
 paymentRouter.post('/', validate(createPaymentSchema), asyncHandler(paymentController.create))
 paymentRouter.get('/:paymentId', validate(paymentIdSchema), asyncHandler(paymentController.getById))
-paymentRouter.delete('/:paymentId', validate(paymentIdSchema), asyncHandler(paymentController.remove))
+paymentRouter.delete('/:paymentId', requireClinicRoles(...FINANCE_REPORT_ROLES), validate(paymentIdSchema), asyncHandler(paymentController.remove))

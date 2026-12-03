@@ -1455,3 +1455,85 @@ test('reports: dashboard and summary are computed on the server and follow roles
   assert.equal((await request('/reports/summary', therapist)).status, 403)
   assert.equal((await request('/reports/summary?range=7d', owner)).status, 400)
 })
+
+test('deletes: role limits, history checks and audit', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Delete Owner', email: 'delete-owner@example.com', phone: '+201000000090', password: 'password123' },
+  })
+  const ownerToken = register.json.data.token
+  const ownerId = register.json.data.user.id
+  const clinicId = (await request('/clinics', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      name: 'Delete Clinic',
+      slug: 'delete-clinic',
+      type: 'mental-health',
+      phone: '+201000000091',
+      email: 'delete@clinic.test',
+      address: 'Street 14',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })).json.data.clinic.id
+  const owner = { token: ownerToken, clinicId }
+
+  const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Adult Psychiatry', department: 'psychiatry' } })).json.data.id
+  const serviceId = (await request('/services', {
+    method: 'POST', ...owner, body: { specialtyId, name: 'Consultation', durationMinutes: 30, price: 500 },
+  })).json.data.id
+  const doctorBody = { firstName: 'Hany', lastName: 'Saad', specialtyId, email: 'hany@delete.clinic', phone: '+201000000092', serviceIds: [serviceId] }
+  const doctorId = (await request('/doctors', { method: 'POST', ...owner, body: doctorBody })).json.data.id
+  const spareDoctorId = (await request('/doctors', {
+    method: 'POST', ...owner, body: { ...doctorBody, firstName: 'Spare', email: 'spare@delete.clinic' },
+  })).json.data.id
+  const patientBody = { firstName: 'Mona', lastName: 'Ali', phone: '+201000000093', dateOfBirth: '1990-01-01', gender: 'female' }
+  const patientId = (await request('/patients', { method: 'POST', ...owner, body: patientBody })).json.data.id
+  const sparePatientId = (await request('/patients', {
+    method: 'POST', ...owner, body: { ...patientBody, firstName: 'Spare', phone: '+201000000094' },
+  })).json.data.id
+
+  await request('/staff', {
+    method: 'POST', ...owner,
+    body: { fullName: 'Desk Member', email: 'desk@delete.test', phone: '+201000000095', role: 'receptionist', status: 'active', password: 'password123' },
+  })
+  const desk = { token: (await request('/auth/login', { method: 'POST', body: { email: 'desk@delete.test', password: 'password123' } })).json.data.token, clinicId }
+
+  const booking = { patientId, doctorId, specialtyId, serviceId, startTime: '11:00', status: 'confirmed' }
+  const appointment = (await request('/appointments', { method: 'POST', ...owner, body: { ...booking, date: '2027-02-01' } })).json.data
+  const mistaken = (await request('/appointments', { method: 'POST', ...owner, body: { ...booking, date: '2027-02-02' } })).json.data
+
+  // Reception can remove a booking made by mistake, but not patients or clinicians.
+  assert.equal((await request(`/appointments/${mistaken.id}`, { method: 'DELETE', ...desk })).status, 200)
+  assert.equal((await request(`/patients/${sparePatientId}`, { method: 'DELETE', ...desk })).status, 403)
+
+  // Records with no history are deleted; the rest are kept.
+  assert.equal((await request(`/patients/${sparePatientId}`, { method: 'DELETE', ...owner })).status, 200)
+  assert.equal((await request(`/patients/${patientId}`, { method: 'DELETE', ...owner })).status, 409)
+  assert.equal((await request(`/doctors/${spareDoctorId}`, { method: 'DELETE', ...owner })).status, 200)
+  assert.equal((await request(`/doctors/${doctorId}`, { method: 'DELETE', ...owner })).status, 409)
+
+  const invoice = (await request('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: appointment.id } })).json.data
+  assert.equal((await request(`/appointments/${appointment.id}`, { method: 'DELETE', ...owner })).status, 409)
+  const payment = (await request('/payments', {
+    method: 'POST', ...owner, body: { invoiceId: invoice.id, amount: 200, method: 'instapay', paidOn: '2027-02-01' },
+  })).json.data
+  assert.equal((await request(`/invoices/${invoice.id}`, { method: 'DELETE', ...owner })).status, 409)
+  assert.equal((await request(`/payments/${payment.id}`, { method: 'DELETE', ...desk })).status, 403)
+  assert.equal((await request(`/payments/${payment.id}`, { method: 'DELETE', ...owner })).status, 200)
+  assert.equal((await request(`/invoices/${invoice.id}`, owner)).json.data.status, 'open')
+  assert.equal((await request(`/invoices/${invoice.id}`, { method: 'DELETE', ...owner })).status, 200)
+  assert.equal((await request(`/appointments/${appointment.id}`, { method: 'DELETE', ...owner })).status, 200)
+
+  // The owner cannot be removed; other staff can.
+  const staff = (await request('/staff', owner)).json.data
+  const ownerMembership = staff.find((item) => item.userId === ownerId || item.role === 'owner')
+  const deskMembership = staff.find((item) => item.role === 'receptionist')
+  assert.equal((await request(`/staff/${ownerMembership.id}`, { method: 'DELETE', ...owner })).status, 409)
+  assert.equal((await request(`/staff/${deskMembership.id}`, { method: 'DELETE', ...owner })).status, 200)
+  assert.equal((await request('/patients', desk)).status, 403)
+
+  // Patient deletes are recorded in the activity log.
+  assert.equal(await AuditLog.countDocuments({ clinicId, action: 'patient.delete' }), 1)
+})

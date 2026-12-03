@@ -1234,6 +1234,10 @@ export const ar = {
       'measure.view': 'فتح استبيان',
       'measure.create': 'تسجيل استبيان',
       'measure.request': 'إرسال رابط استبيان',
+      'patient.delete': 'حذف مريض',
+      'record.delete': 'حذف مسودة ملاحظة',
+      'plan.delete': 'حذف خطة علاجية',
+      'prescription.delete': 'حذف روشتة',
     },
     roles: {
       owner: 'المالك',
