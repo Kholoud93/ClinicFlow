@@ -72,6 +72,9 @@ export const BILLING_ROLES = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN, CLINIC_ROLE.
 /** Who sees the clinic's revenue figures. Receptionists take payments but do not see totals. */
 export const FINANCE_REPORT_ROLES = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN, CLINIC_ROLE.ACCOUNTANT]
 
+/** How a payment was made. InstaPay and mobile wallets (e.g. Vodafone Cash) are common in Egypt. */
+export const PAYMENT_METHODS = ['cash', 'card', 'transfer', 'instapay', 'wallet']
+
 export const APPOINTMENT_MODE = {
   IN_PERSON: 'in-person',
   ONLINE: 'online',

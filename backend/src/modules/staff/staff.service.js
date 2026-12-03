@@ -61,11 +61,17 @@ export async function createStaff(clinicId, input) {
   const email = input.email.toLowerCase().trim()
   let user = await User.findOne({ email })
   if (!user) {
+    // A new account needs its own temporary password; there is no shared default.
+    if (!input.password) {
+      throw new ApiError(400, 'Set a temporary password for the new account', [
+        { path: 'password', message: 'Set a temporary password for the new account' },
+      ])
+    }
     user = await User.create({
       fullName: input.fullName,
       email,
       phone: input.phone,
-      passwordHash: await hashPassword(input.password || 'ChangeMe123!'),
+      passwordHash: await hashPassword(input.password),
       accountStatus: ACCOUNT_STATUS.ACTIVE,
       isPlatformAdmin: false,
     })

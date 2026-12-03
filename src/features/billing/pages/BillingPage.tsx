@@ -19,7 +19,7 @@ import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useInvoices, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
-import type { InvoiceFormValues, PaymentFormValues } from '../../../types/billing.types.ts'
+import { paymentMethods, type InvoiceFormValues, type PaymentFormValues } from '../../../types/billing.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { todayIso, formatDate, formatMoney } from '../../../utils/formatDate.ts'
 import { fieldError } from '../../../utils/forms.ts'
@@ -42,7 +42,7 @@ const invoiceSchema = z.object({
 const paymentSchema = z.object({
   invoiceId: z.string().min(1, 'required'),
   amount: z.number().positive('required'),
-  method: z.enum(['cash', 'card', 'transfer']),
+  method: z.enum(paymentMethods),
   paidOn: z.string().min(1, 'required'),
 })
 
@@ -178,7 +178,7 @@ function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreate
         error={fieldError(t, form.formState.errors.amount?.message)}
         {...form.register('amount', { valueAsNumber: true })}
       />
-      <Select label={t('common.method')} options={['cash', 'card', 'transfer'].map((method) => ({ value: method, label: t(`methods.${method}`) }))} {...form.register('method')} />
+      <Select label={t('common.method')} options={paymentMethods.map((method) => ({ value: method, label: t(`methods.${method}`) }))} {...form.register('method')} />
       <Input label={t('common.date')} type="date" {...form.register('paidOn')} />
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>

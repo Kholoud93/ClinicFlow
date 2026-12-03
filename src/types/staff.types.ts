@@ -26,4 +26,6 @@ export type StaffFormValues = {
   phone: string
   role: StaffRole
   status: StaffStatus
+  /** Temporary password for a new account. */
+  password?: string
 }

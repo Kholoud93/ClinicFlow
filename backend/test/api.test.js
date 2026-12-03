@@ -694,6 +694,14 @@ test('clinical notes: authorship, care team access, signing, private notes and a
     ...owner,
     body: { fullName: 'Front Desk', email: 'desk@privacy.test', phone: '+201000000097', role: 'receptionist', status: 'active', password: 'password123' },
   })
+  // A new account needs its own temporary password; there is no shared default.
+  const noPassword = await request('/staff', {
+    method: 'POST',
+    ...owner,
+    body: { fullName: 'No Password', email: 'nopass@privacy.test', phone: '+201000000096', role: 'receptionist', status: 'active' },
+  })
+  assert.equal(noPassword.status, 400)
+  assert.equal((await request('/auth/login', { method: 'POST', body: { email: 'nopass@privacy.test', password: 'ChangeMe123!' } })).status, 401)
   const desk = {
     token: (await request('/auth/login', { method: 'POST', body: { email: 'desk@privacy.test', password: 'password123' } })).json.data.token,
     clinicId,
