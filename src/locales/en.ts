@@ -122,6 +122,7 @@ export const en = {
     phone: 'Enter a valid phone number.',
     password: 'Use at least 8 characters.',
     passwordMismatch: 'Passwords do not match.',
+    time: 'Complete every working-hours time (hour, minutes and AM/PM).',
     slug: 'Use lowercase letters, numbers, and hyphens only.',
     specialties: 'Select at least one specialty.',
     slot: 'Choose an available time.',

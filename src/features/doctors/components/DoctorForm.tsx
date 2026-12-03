@@ -18,6 +18,7 @@ import type { Department } from '../../../types/department.types.ts'
 import type { Doctor, DoctorFormValues } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
+import { getApiErrorMessage } from '../../../lib/api.ts'
 import { defaultWorkingHours } from '../../../utils/hours.ts'
 
 const schema = z.object({
@@ -32,8 +33,8 @@ const schema = z.object({
   workingHours: z.array(z.object({
     day: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
     enabled: z.boolean(),
-    start: z.string(),
-    end: z.string(),
+    start: z.string().regex(/^\d{2}:\d{2}$/, 'time'),
+    end: z.string().regex(/^\d{2}:\d{2}$/, 'time'),
   })),
 })
 
@@ -116,7 +117,7 @@ export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }:
           toast.success(t('doctors.saved'))
           onSaved()
         },
-        onError: () => toast.error(t('common.errorMessage')),
+        onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
       },
     )
   }
@@ -176,7 +177,8 @@ export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }:
       </div>
       <div className="sm:col-span-2">
         <p className="mb-2 text-sm font-medium">{t('common.hours')}</p>
-        <WorkingHoursEditor value={hours} onChange={(value) => form.setValue('workingHours', value)} />
+        <WorkingHoursEditor value={hours} onChange={(value) => form.setValue('workingHours', value, { shouldValidate: true })} />
+        {form.formState.errors.workingHours ? <p className="mt-1 text-xs text-rose-600">{t('validation.time')}</p> : null}
       </div>
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button variant="secondary" onClick={onCancel}>{t('common.cancel')}</Button>
