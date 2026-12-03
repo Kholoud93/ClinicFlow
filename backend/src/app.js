@@ -25,6 +25,8 @@ export function createApp() {
     max: 500,
     standardHeaders: true,
     legacyHeaders: false,
+    // Uptime monitors call the health check every few minutes.
+    skip: (req) => req.path === '/api/v1/health',
     message: { success: false, message: 'Too many requests', errors: [] },
   }))
 
