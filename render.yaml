@@ -1,5 +1,5 @@
 # Render blueprint for the ClinicFlow API (Dashboard → New → Blueprint).
-# The web app is a static site; host it on Cloudflare Pages or Netlify (see docs/DEPLOY.ar.md).
+# The web app is a static site; host it on Cloudflare Workers (wrangler.jsonc) (see docs/DEPLOY.ar.md).
 services:
   - type: web
     name: clinicflow-api

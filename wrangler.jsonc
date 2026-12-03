@@ -1,0 +1,12 @@
+// Cloudflare Workers static-assets deploy for the web app (Workers & Pages →
+// Create → Import a repository). Build command: npm run build. Deploy
+// command: npx wrangler deploy. Set VITE_API_URL as a build variable.
+{
+  "name": "clinicflow",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./dist",
+    // Deep links such as /app/patients or /book/... load the React app.
+    "not_found_handling": "single-page-application"
+  }
+}
