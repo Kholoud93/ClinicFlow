@@ -902,6 +902,8 @@ export const en = {
     noDoctors: 'No doctors are available for this specialty.',
     noDays: 'No open days in the next three weeks.',
     noSlots: 'No open times on this day.',
+    noService: 'This clinician has no session type for online booking in this specialty yet. Please call the clinic.',
+    slotTaken: 'This time could not be booked. It may have just been taken; please choose another time.',
     pickDate: 'Choose a date',
     pickTime: 'Choose a time',
     doctorHours: 'Doctor schedule',
