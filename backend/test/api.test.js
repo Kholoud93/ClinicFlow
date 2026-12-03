@@ -173,6 +173,7 @@ test('appointment validation prevents double booking', async () => {
     body: {
       name: 'Booking Clinic',
       slug: 'booking-clinic',
+      type: 'mental-health',
       phone: '+966533333333',
       email: 'booking@clinic.test',
       address: 'Street 3',
@@ -310,6 +311,7 @@ test('platform admin can create a clinic with owner and specialties', async () =
   const clinicBody = {
     name: 'Smile Clinic HQ',
     slug: 'smile-clinic-hq',
+    type: 'mental-health',
     description: 'Dental care',
     phone: '+966114440001',
     email: 'hq@smile.test',
@@ -923,6 +925,7 @@ test('sessions: recurring series, online visits, session invoices and reminders'
     body: {
       name: 'Series Clinic',
       slug: 'series-clinic',
+      type: 'mental-health',
       phone: '+201000000902',
       email: 'series@clinic.test',
       address: 'Street 9',

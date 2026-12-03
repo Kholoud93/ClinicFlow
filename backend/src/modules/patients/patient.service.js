@@ -100,7 +100,8 @@ export async function importPatients(clinicId, rows, { dryRun = false } = {}) {
     created: dryRun ? 0 : ready.length,
     duplicates: count('duplicate'),
     invalid: count('invalid'),
-    incomplete: results.filter((item) => item.status !== 'invalid' && item.warnings.includes('incomplete')).length,
+    // Of the patients being imported, those still missing a birth date or gender.
+    incomplete: results.filter((item) => (item.status === 'ready' || item.status === 'created') && item.warnings.includes('incomplete')).length,
     rows: results.map(({ line, status, duplicateOf, errors, warnings, value }) => ({
       line,
       status,
