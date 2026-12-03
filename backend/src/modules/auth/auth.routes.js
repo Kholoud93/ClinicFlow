@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
+import { env } from '../../config/env.js'
 import { authenticate } from '../../middleware/authenticate.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
@@ -19,6 +20,8 @@ export const authRouter = Router()
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
+  // The API test suite signs in more than 30 times from one address.
+  skip: () => env.nodeEnv === 'test',
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many authentication attempts', errors: [] },
