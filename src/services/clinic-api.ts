@@ -63,7 +63,23 @@ function appointmentSpecialty(
   return doctor?.specialtyId
 }
 
+export type DeletableKind =
+  | 'patients'
+  | 'appointments'
+  | 'doctors'
+  | 'specialties'
+  | 'services'
+  | 'staff'
+  | 'packages'
+  | 'invoices'
+  | 'payments'
+  | 'medical-records'
+
 export const clinicApi = {
+  async deleteItem(kind: DeletableKind, id: string) {
+    await api.delete(`/${kind}/${id}`)
+  },
+
   async dashboard() {
     return unwrapData(await api.get<ApiEnvelope<DashboardSummary>>('/reports/dashboard'))
   },

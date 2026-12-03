@@ -8,6 +8,7 @@ import { Badge } from '../../../components/ui/Badge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
+import { DeleteIconButton } from '../../../components/shared/RowActions.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useDoctors, useMyClinicianProfile, usePatients, useRecords } from '../../../hooks/use-clinic.ts'
 import { contentText } from '../../../utils/content.ts'
@@ -48,14 +49,14 @@ export function RecordsPage() {
                   <Td>{record.type === 'general' ? '—' : <RiskBadge risk={record.risk} />}</Td>
                   <Td>{findName(doctors.data, record.doctorId)}</Td>
                   <Td><RecordStatusBadge status={record.status} /></Td>
-                  <Td><Link className="text-sm font-medium text-teal-700" to={`/app/records/${record.id}`}>{t('common.view')}</Link></Td>
+                  <Td><div className="flex items-center gap-1"><Link className="me-1 text-sm font-medium text-teal-700" to={`/app/records/${record.id}`}>{t('common.view')}</Link>{record.permissions.canEdit ? <DeleteIconButton kind="medical-records" id={record.id} /> : null}</div></Td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
           <MobileCards>
             {filtered.map((record) => (
-              <RecordCard key={record.id} title={findName(patients.data, record.patientId)} meta={<p>{contentText(t, record.diagnosisKey, record.diagnosis)}</p>} action={<Link className="text-sm font-medium text-teal-700" to={`/app/records/${record.id}`}>{t('common.view')}</Link>} />
+              <RecordCard key={record.id} title={findName(patients.data, record.patientId)} meta={<p>{contentText(t, record.diagnosisKey, record.diagnosis)}</p>} action={<div className="flex items-center gap-1"><Link className="me-1 text-sm font-medium text-teal-700" to={`/app/records/${record.id}`}>{t('common.view')}</Link>{record.permissions.canEdit ? <DeleteIconButton kind="medical-records" id={record.id} /> : null}</div>} />
             ))}
           </MobileCards>
         </>

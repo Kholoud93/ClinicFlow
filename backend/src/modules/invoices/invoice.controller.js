@@ -1,4 +1,5 @@
 import { sendSuccess } from '../../utils/response.js'
+import { audit } from '../audit-logs/audit-log.service.js'
 import * as invoiceService from './invoice.service.js'
 
 export async function create(req, res) {
@@ -29,4 +30,10 @@ export async function createFromAppointment(req, res) {
 export async function unbilled(req, res) {
   const data = await invoiceService.listUnbilled(req.clinicId)
   return sendSuccess(res, { message: 'Sessions waiting to be invoiced', data })
+}
+
+export async function remove(req, res) {
+  const data = await invoiceService.deleteInvoice(req.clinicId, req.params.invoiceId)
+  await audit(req, 'invoice.delete', { entityId: data.id, patientId: data.patientId })
+  return sendSuccess(res, { message: 'Invoice deleted', data })
 }

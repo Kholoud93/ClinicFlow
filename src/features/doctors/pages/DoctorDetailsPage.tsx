@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
+import { DeleteIconButton } from '../../../components/shared/RowActions.tsx'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
@@ -19,6 +20,7 @@ const dayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
 
 export function DoctorDetailsPage() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const { doctorId = '' } = useParams()
   const doctor = useDoctor(doctorId)
   const specialties = useSpecialties()
@@ -43,7 +45,10 @@ export function DoctorDetailsPage() {
                 <span className="text-sm text-slate-500">{specialtyNames}</span>
               </div>
             </div>
-            <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+            <div className="flex gap-2">
+              <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+              <DeleteIconButton withLabel kind="doctors" id={current.id} name={fullName(current)} onDeleted={() => navigate('/app/doctors')} />
+            </div>
           </div>
           <section className={cn(cardClass, 'p-5')}>
             <h2 className="text-base font-semibold">{t('doctors.bio')}</h2>

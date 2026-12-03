@@ -1,5 +1,6 @@
 import { BOOKING_SOURCE } from '../../constants/roles.js'
 import { sendSuccess } from '../../utils/response.js'
+import { audit } from '../audit-logs/audit-log.service.js'
 import { sendReminder } from '../reminders/reminder.service.js'
 import * as appointmentService from './appointment.service.js'
 
@@ -63,4 +64,10 @@ export async function remind(req, res) {
 export async function availability(req, res) {
   const data = await appointmentService.getAvailability(req.clinicId, req.query)
   return sendSuccess(res, { message: 'Availability retrieved', data })
+}
+
+export async function remove(req, res) {
+  const data = await appointmentService.deleteAppointment(req.clinicId, req.params.appointmentId)
+  await audit(req, 'appointment.delete', { entityId: data.id, patientId: data.patientId })
+  return sendSuccess(res, { message: 'Appointment deleted', data })
 }

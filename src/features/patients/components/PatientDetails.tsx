@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { DeleteIconButton } from '../../../components/shared/RowActions.tsx'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
@@ -36,6 +37,7 @@ type PatientDetailsProps = {
 
 export function PatientDetails({ patient, appointments, records, doctors, plans, enrollments, packages }: PatientDetailsProps) {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
   const visits = appointments.filter((item) => item.patientId === patient.id)
   const history = records.filter((item) => item.patientId === patient.id)
@@ -68,7 +70,10 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
             <span>{formatPhone(patient.phone)}</span>
           </div>
         </div>
-        <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+        <div className="flex gap-2">
+          <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+          <DeleteIconButton withLabel kind="patients" id={patient.id} name={fullName(patient)} onDeleted={() => navigate('/app/patients')} />
+        </div>
       </div>
       {isIncomplete(patient) ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

@@ -129,3 +129,19 @@ export async function updateStaff(clinicId, membershipId, input) {
 
   return toStaffMember(membership, user)
 }
+
+// Removes someone from this clinic only; their user account stays.
+export async function removeStaff(clinicId, membershipId, currentUserId) {
+  const membership = await Membership.findOne({ _id: membershipId, clinicId })
+  if (!membership) {
+    throw new ApiError(404, 'Staff member not found')
+  }
+  if (membership.role === CLINIC_ROLE.OWNER) {
+    throw new ApiError(409, 'The clinic owner cannot be removed')
+  }
+  if (membership.userId.toString() === currentUserId.toString()) {
+    throw new ApiError(409, 'You cannot remove your own account')
+  }
+  await membership.deleteOne()
+  return { id: membership._id.toString(), userId: membership.userId.toString() }
+}

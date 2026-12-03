@@ -25,6 +25,7 @@ import type { EnrollmentFormValues, PackageFormValues, SessionPackage } from '..
 import { fieldError } from '../../../utils/forms.ts'
 import { formatDate, formatMoney } from '../../../utils/formatDate.ts'
 import { findName, fullName } from '../../../utils/people.ts'
+import { DeleteIconButton, EditIconButton } from '../../../components/shared/RowActions.tsx'
 
 const packageSchema = z.object({
   department: z.enum(departments),
@@ -184,14 +185,14 @@ export function PackagesPage() {
                   <Td>{formatMoney(item.price, i18n.language)}</Td>
                   <Td>{t('packages.days', { count: item.validityDays })}</Td>
                   <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
-                  <Td><Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button></Td>
+                  <Td><div className="flex items-center gap-1"><EditIconButton onClick={() => setEditing(item)} /><DeleteIconButton kind="packages" id={item.id} name={item.name} /></div></Td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
           <MobileCards>
             {filtered.map((item) => (
-              <RecordCard key={item.id} title={item.name} meta={<span>{formatMoney(item.price, i18n.language)}</span>} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
+              <RecordCard key={item.id} title={item.name} meta={<span>{formatMoney(item.price, i18n.language)}</span>} action={<div className="flex items-center gap-1"><EditIconButton onClick={() => setEditing(item)} /><DeleteIconButton kind="packages" id={item.id} name={item.name} /></div>} />
             ))}
           </MobileCards>
         </>

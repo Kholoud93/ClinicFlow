@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { refreshClinicData } from '../lib/query-client.ts'
-import { clinicApi, publicMeasureApi } from '../services/clinic-api.ts'
+import { clinicApi, publicMeasureApi, type DeletableKind } from '../services/clinic-api.ts'
 import { platformApi } from '../services/platform-api.ts'
 import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
 import type { InvoiceFormValues, PaymentFormValues } from '../types/billing.types.ts'
@@ -42,6 +42,12 @@ export function useMarkNotificationsRead() {
 
 export function useCurrentClinic() {
   return useQuery({ queryKey: ['clinic'], queryFn: () => clinicApi.currentClinic() })
+}
+
+export function useDeleteItem() {
+  return useMutation({
+    mutationFn: ({ kind, id }: { kind: DeletableKind; id: string }) => saved(() => clinicApi.deleteItem(kind, id)),
+  })
 }
 
 export function usePatients() {

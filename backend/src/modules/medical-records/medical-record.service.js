@@ -238,3 +238,19 @@ export async function addAddendum(ctx, recordId, { text }) {
   await record.save()
   return present(record, ctx)
 }
+
+// Only an unsigned draft can be deleted, by the clinician who wrote it.
+export async function deleteRecord(ctx, recordId) {
+  const record = await findReadable(ctx, recordId)
+  if (!isAuthor(record, ctx)) {
+    throw new ApiError(403, 'Only the clinician who wrote this note can delete it')
+  }
+  if (record.status === RECORD_STATUS.SIGNED) {
+    throw new ApiError(409, 'Signed notes cannot be deleted. Add an addendum instead.')
+  }
+  if (record.patientPackageId) {
+    throw new ApiError(409, 'This note used a package session and cannot be deleted.')
+  }
+  await record.deleteOne()
+  return { id: record._id.toString(), patientId: record.patientId.toString() }
+}

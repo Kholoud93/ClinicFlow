@@ -25,6 +25,14 @@ export const AUDIT_ACTIONS = [
   'measure.view',
   'measure.create',
   'measure.request',
+  'patient.delete',
+  'appointment.delete',
+  'doctor.delete',
+  'staff.remove',
+  'package.delete',
+  'invoice.delete',
+  'payment.delete',
+  'record.delete',
 ]
 
 const auditLogSchema = new mongoose.Schema(

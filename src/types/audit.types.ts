@@ -23,6 +23,14 @@ export const auditActions = [
   'measure.view',
   'measure.create',
   'measure.request',
+  'patient.delete',
+  'appointment.delete',
+  'doctor.delete',
+  'staff.remove',
+  'package.delete',
+  'invoice.delete',
+  'payment.delete',
+  'record.delete',
 ] as const
 
 export type AuditAction = (typeof auditActions)[number]

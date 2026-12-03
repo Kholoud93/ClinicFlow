@@ -17,6 +17,7 @@ import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fullName } from '../../../utils/people.ts'
 import { DoctorForm } from '../components/DoctorForm.tsx'
+import { DeleteIconButton, EditIconButton } from '../../../components/shared/RowActions.tsx'
 
 export function DoctorsPage() {
   const { t, i18n } = useTranslation()
@@ -80,9 +81,10 @@ export function DoctorsPage() {
                     <Td>{doctor.phone}</Td>
                     <Td><StatusBadge status={doctor.status} /></Td>
                     <Td>
-                      <div className="flex gap-2">
-                        <Link className="text-sm font-medium text-teal-700" to={`/app/doctors/${doctor.id}`}>{t('common.view')}</Link>
-                        <Button variant="ghost" size="sm" onClick={() => setEditing(doctor)}>{t('common.edit')}</Button>
+                      <div className="flex items-center gap-1">
+                        <Link className="me-1 text-sm font-medium text-teal-700" to={`/app/doctors/${doctor.id}`}>{t('common.view')}</Link>
+                        <EditIconButton onClick={() => setEditing(doctor)} />
+                        <DeleteIconButton kind="doctors" id={doctor.id} name={fullName(doctor)} />
                       </div>
                     </Td>
                   </tr>
@@ -102,7 +104,7 @@ export function DoctorsPage() {
                     {unbookableSpecialties(doctor) ? <p className="w-full text-xs text-amber-700 dark:text-amber-300">{t('doctors.notBookable', { names: unbookableSpecialties(doctor) })}</p> : null}
                   </div>
                 }
-                action={<Link className="text-sm font-medium text-teal-700" to={`/app/doctors/${doctor.id}`}>{t('common.view')}</Link>}
+                action={<div className="flex items-center gap-1"><Link className="me-1 text-sm font-medium text-teal-700" to={`/app/doctors/${doctor.id}`}>{t('common.view')}</Link><EditIconButton onClick={() => setEditing(doctor)} /><DeleteIconButton kind="doctors" id={doctor.id} name={fullName(doctor)} /></div>}
               />
             ))}
           </MobileCards>

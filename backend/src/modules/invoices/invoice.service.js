@@ -5,6 +5,8 @@ import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { Service } from '../services/service.model.js'
+import { PatientPackage } from '../packages/package.model.js'
+import { Payment } from '../payments/payment.model.js'
 import { Invoice } from './invoice.model.js'
 
 async function nextInvoiceNumber(clinicId, date) {
@@ -177,4 +179,21 @@ export async function updateInvoice(clinicId, invoiceId, input) {
   if (input.items !== undefined) invoice.items = input.items
   await invoice.save()
   return invoice.toSafeObject()
+}
+
+// Only an invoice raised by mistake can go: once money is recorded against it,
+// or it belongs to a package, it stays and can be marked void instead.
+export async function deleteInvoice(clinicId, invoiceId) {
+  const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
+  if (!invoice) {
+    throw new ApiError(404, 'Invoice not found')
+  }
+  if (await Payment.exists({ clinicId, invoiceId })) {
+    throw new ApiError(409, 'This invoice has payments. Delete the payments first or void the invoice.')
+  }
+  if (await PatientPackage.exists({ clinicId, invoiceId })) {
+    throw new ApiError(409, 'This invoice belongs to a package enrollment. Void it instead.')
+  }
+  await invoice.deleteOne()
+  return { id: invoice._id.toString(), patientId: invoice.patientId.toString() }
 }

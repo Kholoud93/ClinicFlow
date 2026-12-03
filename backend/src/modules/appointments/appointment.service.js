@@ -369,3 +369,23 @@ export async function getBookingByReference(reference) {
   }
   return appointment
 }
+
+/**
+ * Deletes an appointment entered by mistake. Appointments with a clinical
+ * note, an invoice or a package session are kept; cancel those instead.
+ */
+export async function deleteAppointment(clinicId, appointmentId) {
+  const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
+  if (!appointment) {
+    throw new ApiError(404, 'Appointment not found')
+  }
+  const [note, invoice] = await Promise.all([
+    MedicalRecord.exists({ clinicId, appointmentId }),
+    mongoose.model('Invoice').exists({ clinicId, appointmentId }),
+  ])
+  if (note || invoice || appointment.patientPackageId) {
+    throw new ApiError(409, 'This appointment has a note, an invoice or a package session, so it is kept. Cancel it instead.')
+  }
+  await appointment.deleteOne()
+  return { id: appointmentId, patientId: appointment.patientId.toString() }
+}

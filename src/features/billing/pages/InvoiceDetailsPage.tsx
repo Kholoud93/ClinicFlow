@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
+import { DeleteIconButton } from '../../../components/shared/RowActions.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
@@ -16,6 +17,7 @@ import { findName } from '../../../utils/people.ts'
 export function InvoiceDetailsPage() {
   const { t, i18n } = useTranslation()
   const { invoiceId = '' } = useParams()
+  const navigate = useNavigate()
   const invoice = useInvoice(invoiceId)
   const payments = usePayments()
   const patients = usePatients()
@@ -35,7 +37,10 @@ export function InvoiceDetailsPage() {
                 <Link className="mt-1 inline-block text-sm font-medium text-teal-700" to={`/app/appointments/${current.appointmentId}`}>{t('billing.forSession')}</Link>
               ) : null}
             </div>
-            <StatusBadge status={invoiceStatus(current, payments.data ?? [])} />
+            <div className="flex items-center gap-2">
+              <StatusBadge status={invoiceStatus(current, payments.data ?? [])} />
+              <DeleteIconButton withLabel kind="invoices" id={current.id} name={current.number} onDeleted={() => navigate('/app/billing')} />
+            </div>
           </div>
           <section className={cn(cardClass, 'grid gap-4 p-5 sm:grid-cols-4')}>
             <p><span className="block text-xs text-slate-500">{t('billing.issued')}</span>{formatDate(current.issuedOn, i18n.language)}</p>
@@ -72,9 +77,12 @@ export function InvoiceDetailsPage() {
             {related.length === 0 ? <p className="text-sm text-slate-500">{t('billing.emptyPayments')}</p> : (
               <ul className="space-y-2 text-sm">
                 {related.map((payment) => (
-                  <li key={payment.id} className="flex justify-between gap-3">
+                  <li key={payment.id} className="flex items-center justify-between gap-3">
                     <span>{formatDate(payment.paidOn, i18n.language)} · {t(`methods.${payment.method}`)}</span>
-                    <span>{formatMoney(payment.amount, i18n.language)}</span>
+                    <span className="flex items-center gap-1">
+                      {formatMoney(payment.amount, i18n.language)}
+                      <DeleteIconButton kind="payments" id={payment.id} name={formatMoney(payment.amount, i18n.language)} />
+                    </span>
                   </li>
                 ))}
               </ul>

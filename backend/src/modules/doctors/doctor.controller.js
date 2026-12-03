@@ -1,4 +1,5 @@
 import { sendSuccess } from '../../utils/response.js'
+import { audit } from '../audit-logs/audit-log.service.js'
 import * as doctorService from './doctor.service.js'
 
 export async function create(req, res) {
@@ -24,4 +25,10 @@ export async function update(req, res) {
 export async function me(req, res) {
   const data = await doctorService.getMyClinicianProfile(req.clinicId, req.user)
   return sendSuccess(res, { message: 'Clinician profile', data })
+}
+
+export async function remove(req, res) {
+  const data = await doctorService.deleteDoctor(req.clinicId, req.params.doctorId)
+  await audit(req, 'doctor.delete', { entityId: data.id })
+  return sendSuccess(res, { message: 'Doctor deleted', data })
 }

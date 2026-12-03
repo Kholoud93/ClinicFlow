@@ -185,3 +185,13 @@ export async function useEnrollment(clinicId, enrollmentId) {
   if (!enrollment) throw new ApiError(404, 'Package assignment not found')
   return consumeEnrollment(clinicId, enrollmentId, enrollment.patientId.toString())
 }
+
+export async function deletePackage(clinicId, packageId) {
+  const current = await SessionPackage.findOne({ _id: packageId, clinicId })
+  if (!current) throw new ApiError(404, 'Package not found')
+  if (await PatientPackage.exists({ clinicId, packageId })) {
+    throw new ApiError(409, 'Patients are enrolled in this package. Deactivate it instead.')
+  }
+  await current.deleteOne()
+  return { id: current._id.toString() }
+}

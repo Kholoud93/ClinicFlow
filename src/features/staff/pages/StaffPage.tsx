@@ -23,6 +23,7 @@ import { fieldError } from '../../../utils/forms.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { fullName } from '../../../utils/people.ts'
 import { permissionKeys, rolePermissions } from '../permissions.ts'
+import { DeleteIconButton, EditIconButton } from '../../../components/shared/RowActions.tsx'
 
 const schema = z.object({
   firstName: z.string().trim().min(2, 'min'),
@@ -129,14 +130,14 @@ export function StaffPage() {
                   <Td>{t(`roles.${member.role}.name`)}</Td>
                   <Td>{member.email}</Td>
                   <Td><StatusBadge status={member.status} /></Td>
-                  <Td><Button variant="ghost" size="sm" onClick={() => setEditing(member)}>{t('common.edit')}</Button></Td>
+                  <Td><div className="flex items-center gap-1"><EditIconButton onClick={() => setEditing(member)} />{String(member.role) === 'owner' ? null : <DeleteIconButton kind="staff" id={member.id} name={fullName(member)} />}</div></Td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
           <MobileCards>
             {filtered.map((member) => (
-              <RecordCard key={member.id} title={fullName(member)} meta={<p>{t(`roles.${member.role}.name`)}</p>} action={<StatusBadge status={member.status} />} />
+              <RecordCard key={member.id} title={fullName(member)} meta={<p>{t(`roles.${member.role}.name`)}</p>} action={<div className="flex items-center gap-1"><StatusBadge status={member.status} /><EditIconButton onClick={() => setEditing(member)} />{String(member.role) === 'owner' ? null : <DeleteIconButton kind="staff" id={member.id} name={fullName(member)} />}</div>} />
             ))}
           </MobileCards>
         </>

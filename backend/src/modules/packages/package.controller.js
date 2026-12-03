@@ -1,4 +1,5 @@
 import { sendSuccess } from '../../utils/response.js'
+import { audit } from '../audit-logs/audit-log.service.js'
 import * as packageService from './package.service.js'
 
 export async function create(req, res) {
@@ -29,4 +30,10 @@ export async function listEnrollments(req, res) {
 export async function useEnrollment(req, res) {
   const data = await packageService.useEnrollment(req.clinicId, req.params.enrollmentId)
   return sendSuccess(res, { message: 'Session used', data })
+}
+
+export async function remove(req, res) {
+  const data = await packageService.deletePackage(req.clinicId, req.params.packageId)
+  await audit(req, 'package.delete', { entityId: data.id })
+  return sendSuccess(res, { message: 'Package deleted', data })
 }
