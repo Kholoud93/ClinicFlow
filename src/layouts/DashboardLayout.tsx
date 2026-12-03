@@ -1,17 +1,23 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
+import { EmptyState } from '../components/ui/EmptyState.tsx'
 import { useTranslation } from 'react-i18next'
 import { useCurrentClinic } from '../hooks/use-clinic.ts'
 import { clinicTypeProfile } from '../types/clinic-type.ts'
 import { Header } from './Header.tsx'
 import { MobileNavigation } from './MobileNavigation.tsx'
-import { clinicNav } from './navigation.tsx'
+import { clinicNav, navItemFor } from './navigation.tsx'
 import { Sidebar } from './Sidebar.tsx'
 
 export function DashboardLayout() {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const clinic = useCurrentClinic()
+  const location = useLocation()
+  const myRole = clinic.data?.myRole
+  const section = navItemFor(location.pathname)
+  // The server refuses these pages too; this avoids showing a page that cannot load.
+  const forbidden = Boolean(myRole && section?.roles && !section.roles.includes(myRole))
   const profile = clinicTypeProfile(clinic.data?.type)
   const items = clinicNav.filter(
     (item) =>
@@ -33,7 +39,7 @@ export function DashboardLayout() {
           <Header onMenu={() => setOpen(true)} settingsTo="/app/settings" />
           <main id="main" className="px-4 py-6 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-7xl">
-              <Outlet />
+              {forbidden ? <EmptyState title={t('common.noAccessTitle')} description={t('common.noAccess')} /> : <Outlet />}
             </div>
           </main>
         </div>

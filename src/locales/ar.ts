@@ -37,6 +37,8 @@ export const ar = {
     overview: 'نظرة عامة',
   },
   common: {
+    noAccessTitle: 'غير متاح لدورك',
+    noAccess: 'دورك في العيادة لا يشمل هذه الصفحة. اطلب من مالك العيادة لو محتاجها.',
     showPassword: 'إظهار كلمة المرور',
     hidePassword: 'إخفاء كلمة المرور',
     search: 'بحث',
