@@ -215,7 +215,7 @@ export const ar = {
   },
   auth: {
     loginTitle: 'تسجيل الدخول',
-    loginDescription: 'سجّل الدخول بحساب Eyadix. الحسابات التجريبية بالأسفل تتصل بالـ API مباشرة.',
+    loginDescription: 'سجّل الدخول بحساب Eyadix الخاص بعيادتك.',
     forgot: 'نسيت كلمة المرور',
     demoTitle: 'دخول تجريبي',
     clinicDemo: 'صاحب العيادة',

@@ -209,7 +209,7 @@ export const en = {
   },
   auth: {
     loginTitle: 'Sign in',
-    loginDescription: 'Sign in with your Eyadix account. Demo accounts below talk to the live API.',
+    loginDescription: 'Sign in with your clinic’s Eyadix account.',
     forgot: 'Forgot password',
     demoTitle: 'Demo access',
     clinicDemo: 'Clinic owner',
