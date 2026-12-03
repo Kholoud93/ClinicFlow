@@ -163,11 +163,11 @@ export async function requestPasswordReset({ email }) {
   const link = `${env.appUrl}/reset-password?token=${token}`
   await sendMail({
     to: user.email,
-    subject: 'Reset your ClinicFlow password',
+    subject: 'Reset your Eyadix password',
     text: [
       `Hello ${user.fullName},`,
       '',
-      'We received a request to reset your ClinicFlow password. Open this link to choose a new one:',
+      'We received a request to reset your Eyadix password. Open this link to choose a new one:',
       link,
       '',
       `The link works once and expires in ${env.passwordResetMinutes} minutes.`,

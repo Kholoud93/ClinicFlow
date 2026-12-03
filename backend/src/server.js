@@ -14,7 +14,7 @@ connectDatabase(env.mongodbUri)
       { $set: { type: CLINIC_TYPE.MENTAL_HEALTH } },
     )
     app.listen(env.port, () => {
-      console.log(`ClinicFlow API listening on port ${env.port}`)
+      console.log(`Eyadix API listening on port ${env.port}`)
     })
     if (env.remindersEnabled) {
       startReminderScheduler()
