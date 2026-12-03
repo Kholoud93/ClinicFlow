@@ -123,6 +123,7 @@ export const en = {
     password: 'Use at least 8 characters.',
     years: 'Enter a whole number from 0 to 80.',
     passwordMismatch: 'Passwords do not match.',
+    staffPassword: 'Set a temporary password of at least 10 characters.',
     time: 'Complete every working-hours time (hour, minutes and AM/PM).',
     slug: 'Use lowercase letters, numbers, and hyphens only.',
     specialties: 'Select at least one specialty.',
@@ -165,7 +166,9 @@ export const en = {
   methods: {
     cash: 'Cash',
     card: 'Card',
-    transfer: 'Transfer',
+    transfer: 'Bank transfer',
+    instapay: 'InstaPay',
+    wallet: 'Mobile wallet (e.g. Vodafone Cash)',
   },
   plans: {
     starter: 'Starter',
@@ -550,6 +553,9 @@ export const en = {
     search: 'Search services',
   },
   staff: {
+    created: 'Account created. Send them the clinic sign-in link (eyadix.app/login), their email and the temporary password, and ask them to change it from Settings.',
+    tempPassword: 'Temporary password',
+    tempPasswordHint: 'At least 10 characters. Share it privately; they change it after signing in. Not needed if this email already has an Eyadix account.',
     title: 'Staff & permissions',
     description: 'People who can sign in to this clinic, and what each role is for.',
     add: 'Add staff member',

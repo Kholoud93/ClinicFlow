@@ -1,4 +1,5 @@
-export type PaymentMethod = 'cash' | 'card' | 'transfer'
+export const paymentMethods = ['cash', 'card', 'transfer', 'instapay', 'wallet'] as const
+export type PaymentMethod = (typeof paymentMethods)[number]
 
 export type InvoiceStatus = 'paid' | 'partial' | 'unpaid' | 'overdue'
 

@@ -20,6 +20,7 @@ import { staffRolesFor } from '../../../types/clinic-type.ts'
 import type { StaffFormValues, StaffMember } from '../../../types/staff.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
+import { getApiErrorMessage } from '../../../lib/api.ts'
 import { fullName } from '../../../utils/people.ts'
 import { permissionKeys, rolePermissions } from '../permissions.ts'
 
@@ -30,6 +31,7 @@ const schema = z.object({
   phone: z.string().trim().min(8, 'phone'),
   role: z.enum(['clinic-admin', 'doctor', 'psychiatrist', 'therapist', 'receptionist', 'accountant']),
   status: z.enum(['active', 'invited']),
+  password: z.string().optional(),
 })
 
 function StaffForm({ member, onDone }: { member?: StaffMember; onDone: () => void }) {
@@ -45,18 +47,55 @@ function StaffForm({ member, onDone }: { member?: StaffMember; onDone: () => voi
       email: '',
       phone: '',
       role: 'receptionist',
-      status: 'invited',
+      status: 'active',
+      password: '',
     },
   })
 
+  function onSubmit(values: StaffFormValues) {
+    if (!member && values.password && values.password.length < 10) {
+      form.setError('password', { message: 'staffPassword' })
+      return
+    }
+    save.mutate(
+      { values, id: member?.id },
+      {
+        onSuccess: () => {
+          toast.success(member ? t('staff.saved') : t('staff.created'), { duration: member ? 4000 : 10_000 })
+          onDone()
+        },
+        onError: (error) => {
+          const message = getApiErrorMessage(error, t('common.errorMessage'))
+          if (/temporary password/i.test(message)) {
+            form.setError('password', { message: 'staffPassword' })
+            return
+          }
+          toast.error(message)
+        },
+      },
+    )
+  }
+
   return (
-    <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: member?.id }, { onSuccess: () => { toast.success(t('staff.saved')); onDone() } }))} noValidate>
+    <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <Input label={t('patients.firstName')} error={fieldError(t, form.formState.errors.firstName?.message)} {...form.register('firstName')} />
       <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} {...form.register('lastName')} />
       <Input label={t('common.email')} type="email" error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
       <Input label={t('common.phone')} error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
       <Select label={t('common.role')} options={roles.map((role) => ({ value: role, label: t(`roles.${role}.name`) }))} {...form.register('role')} />
       <Select label={t('common.status')} options={[{ value: 'active', label: t('status.active') }, { value: 'invited', label: t('status.invited') }]} {...form.register('status')} />
+      {member ? null : (
+        <div className="sm:col-span-2">
+          <Input
+            label={t('staff.tempPassword')}
+            type="password"
+            autoComplete="new-password"
+            hint={t('staff.tempPasswordHint')}
+            error={fieldError(t, form.formState.errors.password?.message)}
+            {...form.register('password')}
+          />
+        </div>
+      )}
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
         <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>

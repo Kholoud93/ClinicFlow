@@ -300,7 +300,7 @@ export const clinicApi = {
       phone: values.phone,
       role: toApiStaffRole(values.role),
       status: values.status,
-      password: 'ChangeMe123!',
+      password: values.password || undefined,
     }))
     return mapStaff(raw)
   },
