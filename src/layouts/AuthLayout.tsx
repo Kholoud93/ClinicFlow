@@ -1,7 +1,8 @@
 import { HeartPulse } from 'lucide-react'
-import { Link, Outlet } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
+import { LegalLinks } from '../features/legal/LegalPage.tsx'
 
 export function AuthLayout() {
   const { t } = useTranslation()
@@ -28,12 +29,7 @@ export function AuthLayout() {
         <div className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8">
           <div className="w-full max-w-md">
             <Outlet />
-            <p className="mt-6 text-sm text-slate-500">
-              {t('auth.noAccount')}{' '}
-              <Link to="/book/smile-clinic" className="font-medium text-teal-700 hover:underline">
-                {t('auth.bookVisit')}
-              </Link>
-            </p>
+            <LegalLinks className="mt-8 text-xs text-slate-500" />
           </div>
         </div>
       </section>

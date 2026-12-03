@@ -1,3 +1,4 @@
+import { LegalLinks } from '../../legal/LegalPage.tsx'
 import { addDays, getDay, parseISO } from 'date-fns'
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -351,6 +352,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
           )}
         </QueryState>
       </main>
+      <LegalLinks className="pb-8 text-center text-xs text-slate-500" />
     </div>
   )
 }

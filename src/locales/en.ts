@@ -233,8 +233,6 @@ export const en = {
     resetLinkInvalid: 'This reset link is invalid or has expired.',
     requestNewLink: 'Request a new link',
     backToLogin: 'Back to sign in',
-    bookVisit: 'Book a visit',
-    noAccount: 'Looking for a clinic?',
   },
   dashboard: {
     title: 'Overview',
@@ -1237,6 +1235,13 @@ export const en = {
       title: 'Invoice due',
       body: '{{name}} has an invoice coming due.',
     },
+  },
+  legal: {
+    label: 'Legal',
+    privacy: 'Privacy policy',
+    terms: 'Terms of use',
+    contact: 'Contact us',
+    updated: 'Last updated {{date}}',
   },
   notFound: {
     title: 'Page not found',
