@@ -65,13 +65,11 @@ ADMIN_EMAIL=you@example.com ADMIN_NAME="اسمك" ADMIN_PHONE=01000000000 npm ru
 2. الإعدادات:
    - Build command: `npm run build`
    - Deploy command: `npx wrangler deploy`
-   - **Build variables:**
-     - `VITE_API_URL=https://api.example.com/api/v1`
-     - `NODE_VERSION=22`
+   - عنوان الخادم مكتوب في ملف `.env.production` (`VITE_API_URL`). عدّله لو تغيّر رابط Render أو أضفت دومين.
 3. ملف `wrangler.jsonc` في جذر المستودع يحدد اسم الـ Worker ومجلد `dist`. ويجعل روابط مثل `/book/...` و`/q/...` و`/app/...` تفتح مباشرة.
 4. من **Settings → Domains & Routes** أضف `app.example.com`.
 
-> **مهم:** `VITE_API_URL` يُقرأ وقت البناء. أي تعديل فيه يحتاج بناءً جديدًا (**Retry build**).
+> **مهم:** `VITE_API_URL` يُقرأ وقت البناء، فأي تعديل فيه يحتاج commit جديدًا أو **Retry build**.
 
 ## 5) النسخ الاحتياطي
 
