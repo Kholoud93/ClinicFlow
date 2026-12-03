@@ -6,6 +6,7 @@ export const AUDIT_ACTIONS = [
   'patient.update',
   'patient.consent',
   'patient.risk-flag',
+  'patient.import',
   'record.list',
   'record.view',
   'record.create',

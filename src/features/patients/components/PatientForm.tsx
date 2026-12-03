@@ -13,13 +13,13 @@ import { referralSources, type Patient, type PatientFormValues } from '../../../
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 
-const schema = z.object({
+const baseSchema = z.object({
   firstName: z.string().trim().min(2, 'min'),
   lastName: z.string().trim().min(2, 'min'),
   email: z.string().trim().email('email').or(z.literal('')),
   phone: z.string().trim().min(8, 'phone'),
-  dateOfBirth: z.string().min(1, 'required'),
-  gender: z.enum(['female', 'male']),
+  dateOfBirth: z.string(),
+  gender: z.enum(['', 'female', 'male']),
   status: z.enum(['active', 'inactive']),
   notes: z.string(),
   address: z.string().trim().max(300),
@@ -32,6 +32,19 @@ const schema = z.object({
   referralSource: z.enum(['', ...referralSources]),
 })
 
+// Birth date and gender are required, except that an imported patient who
+// has none yet can still be edited without them.
+function schemaFor(patient: Patient | undefined) {
+  return baseSchema.superRefine((values, context) => {
+    if (!values.dateOfBirth && !(patient && !patient.dateOfBirth)) {
+      context.addIssue({ code: 'custom', path: ['dateOfBirth'], message: 'required' })
+    }
+    if (!values.gender && !(patient && !patient.gender)) {
+      context.addIssue({ code: 'custom', path: ['gender'], message: 'required' })
+    }
+  })
+}
+
 function defaults(patient: Patient | undefined, translate: TFunction): PatientFormValues {
   return {
     firstName: patient?.firstName ?? '',
@@ -39,7 +52,7 @@ function defaults(patient: Patient | undefined, translate: TFunction): PatientFo
     email: patient?.email ?? '',
     phone: patient?.phone ?? '',
     dateOfBirth: patient?.dateOfBirth ?? '',
-    gender: patient?.gender ?? 'female',
+    gender: patient ? patient.gender : 'female',
     status: patient?.status ?? 'active',
     notes: patient ? contentText(translate, patient.notesKey, patient.notes) : '',
     address: patient?.address ?? '',
@@ -59,7 +72,7 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
   const { t } = useTranslation()
   const save = useSavePatient()
   const form = useForm<PatientFormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(schemaFor(patient)),
     defaultValues: defaults(patient, t),
   })
 
@@ -86,9 +99,11 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
       <Select
         label={t('common.gender')}
         options={[
+          ...(patient && !patient.gender ? [{ value: '', label: '—' }] : []),
           { value: 'female', label: t('common.female') },
           { value: 'male', label: t('common.male') },
         ]}
+        error={fieldError(t, form.formState.errors.gender?.message)}
         {...form.register('gender')}
       />
       <Select

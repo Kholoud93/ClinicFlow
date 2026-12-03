@@ -6,7 +6,7 @@ import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.ty
 import type { ClinicProfileValues, ClinicReminders } from '../types/clinic.types.ts'
 import type { DoctorFormValues, WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
-import type { ConsentType, PatientFormValues, RiskFlagLevel } from '../types/patient.types.ts'
+import type { ConsentType, PatientFormValues, PatientImportResult, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
@@ -126,8 +126,9 @@ export const clinicApi = {
       lastName: values.lastName,
       email: values.email,
       phone: values.phone,
-      dateOfBirth: values.dateOfBirth,
-      gender: values.gender,
+      // Left out while still unknown (imported patients), so the rest can be saved.
+      ...(values.dateOfBirth ? { dateOfBirth: values.dateOfBirth } : {}),
+      ...(values.gender ? { gender: values.gender } : {}),
       status: values.status,
       notes: values.notes,
       address: values.address,
@@ -139,6 +140,10 @@ export const clinicApi = {
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/patients/${id}`, payload))
       : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/patients', payload))
     return mapPatient(raw)
+  },
+
+  async importPatients(rows: PatientImportRow[], dryRun: boolean) {
+    return unwrapData(await api.post<ApiEnvelope<PatientImportResult>>('/patients/import', { rows, dryRun }))
   },
 
   async addConsent(patientId: string, type: ConsentType, givenOn: string) {

@@ -25,6 +25,7 @@ import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 
 function age(dateOfBirth: string) {
+  if (!dateOfBirth) return null
   const born = new Date(dateOfBirth)
   if (Number.isNaN(born.getTime())) return null
   const now = new Date()

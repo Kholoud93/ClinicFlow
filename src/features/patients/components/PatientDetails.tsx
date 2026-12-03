@@ -10,7 +10,7 @@ import type { Appointment } from '../../../types/appointment.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import type { PatientPackage, SessionPackage } from '../../../types/package.types.ts'
 import type { MedicalRecord } from '../../../types/record.types.ts'
-import type { Patient } from '../../../types/patient.types.ts'
+import { isIncomplete, type Patient } from '../../../types/patient.types.ts'
 import type { TreatmentPlan } from '../../../types/treatment-plan.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -64,17 +64,22 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{fullName(patient)}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500">
             <StatusBadge status={patient.status} />
-            <span>{t(`common.${patient.gender}`)}</span>
+            {patient.gender ? <span>{t(`common.${patient.gender}`)}</span> : null}
             <span>{formatPhone(patient.phone)}</span>
           </div>
         </div>
         <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
       </div>
+      {isIncomplete(patient) ? (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          {t('patients.incompleteNotice')}
+        </p>
+      ) : null}
       <RiskFlagPanel patient={patient} canEdit={canEditRisk} />
       <SummaryGrid
         items={[
           { label: t('common.email'), value: patient.email || '—' },
-          { label: t('patients.dateOfBirth'), value: formatDate(patient.dateOfBirth, i18n.language) },
+          { label: t('patients.dateOfBirth'), value: patient.dateOfBirth ? formatDate(patient.dateOfBirth, i18n.language) : '—' },
           { label: t('patients.registered'), value: formatDate(patient.createdAt, i18n.language) },
           { label: t('patients.nationalId'), value: patient.nationalId || '—' },
           { label: t('patients.referralSource'), value: patient.referralSource ? t(`patients.referral.${patient.referralSource}`) : '—' },

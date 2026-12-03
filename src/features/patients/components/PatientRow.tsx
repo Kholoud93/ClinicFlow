@@ -7,6 +7,7 @@ import type { Patient } from '../../../types/patient.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { formatPhone } from '../../../utils/formatPhone.ts'
 import { fullName } from '../../../utils/people.ts'
+import { IncompleteBadge } from './IncompleteBadge.tsx'
 import { RiskFlagBadge } from './RiskFlagBadge.tsx'
 
 type PatientRowProps = {
@@ -28,7 +29,7 @@ export function PatientRow({ patient, onEdit }: PatientRowProps) {
       </Td>
       <Td>{formatPhone(patient.phone)}</Td>
       <Td>{patient.email}</Td>
-      <Td>{formatDate(patient.dateOfBirth, i18n.language)}</Td>
+      <Td>{patient.dateOfBirth ? formatDate(patient.dateOfBirth, i18n.language) : <IncompleteBadge />}</Td>
       <Td>
         <StatusBadge status={patient.status} />
       </Td>
@@ -55,7 +56,7 @@ export function PatientCard({ patient, onEdit }: PatientRowProps) {
       meta={
         <>
           <p>{formatPhone(patient.phone)}</p>
-          <p>{formatDate(patient.dateOfBirth, i18n.language)}</p>
+          <p>{patient.dateOfBirth ? formatDate(patient.dateOfBirth, i18n.language) : <IncompleteBadge />}</p>
           <span className="flex flex-wrap gap-2">
             <StatusBadge status={patient.status} />
             <RiskFlagBadge level={patient.riskFlag.level} compact />

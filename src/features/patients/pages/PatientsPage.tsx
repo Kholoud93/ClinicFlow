@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { Pagination } from '../../../components/shared/Pagination.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
+import { buttonClassName } from '../../../components/ui/styles.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
-import { usePatients } from '../../../hooks/use-clinic.ts'
+import { useCanImportPatients, usePatients } from '../../../hooks/use-clinic.ts'
 import type { Patient } from '../../../types/patient.types.ts'
 import { fullName } from '../../../utils/people.ts'
 import { PatientFilters } from '../components/PatientFilters.tsx'
@@ -17,6 +19,7 @@ import { PatientsTable } from '../components/PatientsTable.tsx'
 export function PatientsPage() {
   const { t } = useTranslation()
   const query = usePatients()
+  const canImport = useCanImportPatients()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
   const [editing, setEditing] = useState<Patient | null>(null)
@@ -34,7 +37,16 @@ export function PatientsPage() {
       <PageHeader
         title={t('patients.title')}
         description={t('patients.description')}
-        actions={<Button onClick={() => setCreating(true)}>{t('patients.add')}</Button>}
+        actions={
+          <>
+            {canImport ? (
+              <Link to="/app/patients/import" className={buttonClassName('secondary')}>
+                {t('patients.import.open')}
+              </Link>
+            ) : null}
+            <Button onClick={() => setCreating(true)}>{t('patients.add')}</Button>
+          </>
+        }
       />
       <PatientFilters search={search} status={status} onSearch={setSearch} onStatus={setStatus} />
       <p className="mb-3 text-sm text-slate-500">{t('common.results', { count: filtered.length })}</p>

@@ -82,7 +82,7 @@ export function mapPatient(raw: Record<string, unknown>): Patient {
     email: String(raw.email ?? ''),
     phone: String(raw.phone ?? ''),
     dateOfBirth: dateOnly(raw.dateOfBirth),
-    gender: (raw.gender as Patient['gender']) ?? 'female',
+    gender: raw.gender === 'male' || raw.gender === 'female' ? raw.gender : '',
     status: (raw.status as Patient['status']) ?? 'active',
     notesKey: '',
     notes: String(raw.notes ?? ''),

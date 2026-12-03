@@ -10,7 +10,7 @@ import type { ClinicProfileValues, ClinicReminders, ClinicStatus } from '../type
 import type { DoctorFormValues } from '../types/doctor.types.ts'
 import type { WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
-import type { ConsentType, PatientFormValues, RiskFlagLevel } from '../types/patient.types.ts'
+import type { ConsentType, PatientFormValues, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
 import type { PlatformClinicFormValues } from '../types/platform.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
@@ -56,6 +56,20 @@ export function useSavePatient() {
   return useMutation({
     mutationFn: ({ values, id }: { values: PatientFormValues; id?: string }) => saved(() => clinicApi.savePatient(values, id)),
   })
+}
+
+/** Bulk import is limited to owners and admins. */
+export function useCanImportPatients() {
+  const role = useMyClinicRole()
+  return role === 'owner' || role === 'admin'
+}
+
+export function usePatientImportCheck() {
+  return useMutation({ mutationFn: (rows: PatientImportRow[]) => clinicApi.importPatients(rows, true) })
+}
+
+export function useImportPatients() {
+  return useMutation({ mutationFn: (rows: PatientImportRow[]) => saved(() => clinicApi.importPatients(rows, false)) })
 }
 
 export function useAppointments() {
