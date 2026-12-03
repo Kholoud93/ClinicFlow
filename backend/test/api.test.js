@@ -379,6 +379,7 @@ test('platform admin can create a clinic with owner and specialties', async () =
     body: {
       name: 'Second Clinic',
       slug: 'second-clinic',
+      type: 'mental-health',
       phone: '+966114440002',
       email: 'second@smile.test',
       country: 'Egypt',
@@ -401,6 +402,7 @@ test('platform admin can create a clinic with owner and specialties', async () =
     body: {
       name: 'Second Clinic',
       slug: 'second-clinic',
+      type: 'mental-health',
       phone: '+966114440002',
       email: 'second@smile.test',
       country: 'Egypt',
@@ -423,6 +425,7 @@ test('platform admin can create a clinic with owner and specialties', async () =
       name: 'Blocked',
       slug: 'blocked-clinic',
       phone: '+966114440003',
+      type: 'mental-health',
       email: 'blocked@smile.test',
       country: 'Egypt',
       city: 'Riyadh',
