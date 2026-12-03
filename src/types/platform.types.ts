@@ -51,7 +51,7 @@ export type PlatformClinic = {
   timezone: string
   status: ClinicStatus
   plan: ClinicPlan
-  monthlyFee: number
+  annualFee: number
   subscriptionStatus: SubscriptionStatus
   subscriptionStartsAt: string | null
   subscriptionEndsAt: string | null
@@ -101,7 +101,7 @@ export type PlatformClinicFormValues = {
   reuseExistingOwner: boolean
   workingHours: WorkingHours[]
   plan: ClinicPlan
-  monthlyFee: number
+  annualFee: number
   subscriptionStatus: SubscriptionStatus
   subscriptionStartsAt: string
   subscriptionEndsAt: string
@@ -121,6 +121,6 @@ export type PlatformStats = {
   activeClinics: number
   trialClinics: number
   suspendedClinics: number
-  mrr: number
+  arr: number
   clinics: PlatformClinic[]
 }

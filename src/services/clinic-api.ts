@@ -566,7 +566,7 @@ export const bookingApi = {
         clinic: mapClinic({
           ...clinicRaw,
           plan: 'starter',
-          monthlyFee: 0,
+          annualFee: 0,
           renewalDate: '',
           createdAt: '',
           descriptionKey: '',

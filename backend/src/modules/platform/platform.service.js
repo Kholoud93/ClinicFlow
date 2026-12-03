@@ -189,7 +189,7 @@ function clinicPayloadFromInput(input) {
     type: input.type || 'general',
     status: input.status || CLINIC_STATUS.ACTIVE,
     plan: input.plan || 'starter',
-    monthlyFee: input.monthlyFee ?? 0,
+    annualFee: input.annualFee ?? 0,
     subscriptionStatus: input.subscriptionStatus || SUBSCRIPTION_STATUS.TRIAL,
     subscriptionStartsAt: parseOptionalDate(input.subscriptionStartsAt) || new Date(),
     subscriptionEndsAt: parseOptionalDate(input.subscriptionEndsAt),
@@ -263,9 +263,9 @@ export async function platformStats() {
     Clinic.find().sort({ createdAt: -1 }).limit(8),
   ])
 
-  const mrr = await Clinic.aggregate([
+  const arr = await Clinic.aggregate([
     { $match: { status: CLINIC_STATUS.ACTIVE } },
-    { $group: { _id: null, total: { $sum: '$monthlyFee' } } },
+    { $group: { _id: null, total: { $sum: '$annualFee' } } },
   ])
 
   return {
@@ -273,7 +273,7 @@ export async function platformStats() {
     activeClinics,
     trialClinics,
     suspendedClinics,
-    mrr: mrr[0]?.total || 0,
+    arr: arr[0]?.total || 0,
     clinics: clinics.map((item) => item.toSafeObject()),
   }
 }
@@ -444,7 +444,7 @@ export async function updatePlatformClinic(clinicId, input) {
     'timezone',
     'status',
     'plan',
-    'monthlyFee',
+    'annualFee',
     'subscriptionStatus',
     'workingHours',
   ]

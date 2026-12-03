@@ -47,7 +47,7 @@ const clinicSchema = new mongoose.Schema(
       enum: ['starter', 'growth', 'enterprise'],
       default: 'starter',
     },
-    monthlyFee: { type: Number, default: 0, min: 0 },
+    annualFee: { type: Number, default: 0, min: 0 },
     subscriptionStatus: {
       type: String,
       enum: Object.values(SUBSCRIPTION_STATUS),
@@ -90,7 +90,7 @@ clinicSchema.methods.toSafeObject = function toSafeObject() {
     timezone: this.timezone,
     status: this.status,
     plan: this.plan,
-    monthlyFee: this.monthlyFee,
+    annualFee: this.annualFee,
     subscriptionStatus: this.subscriptionStatus,
     subscriptionStartsAt: this.subscriptionStartsAt,
     subscriptionEndsAt: this.subscriptionEndsAt,

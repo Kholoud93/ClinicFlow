@@ -361,7 +361,7 @@ export function useAdminOverview() {
         total: data.totalClinics ?? 0,
         active: data.activeClinics ?? 0,
         trial: data.trialClinics ?? 0,
-        mrr: data.mrr ?? 0,
+        arr: data.arr ?? 0,
       }
     },
   })
