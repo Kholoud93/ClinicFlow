@@ -210,3 +210,18 @@ system at **Patients → Import from Excel** (`POST /api/v1/patients/import`).
   "Incomplete" until staff fill them in.
 - Each import is written to the audit log (`patient.import`). The normalising
   rules are unit tested in `test/patient-import.test.js`.
+
+## Production
+
+See [`docs/DEPLOY.ar.md`](../docs/DEPLOY.ar.md) for the step-by-step guide
+(Render + MongoDB Atlas + Cloudflare Pages). In short:
+
+- Never run `npm run seed` against a live database: it deletes everything,
+  and refuses to run when `NODE_ENV=production`.
+- Create the first platform admin with `npm run create-admin`
+  (`ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PHONE`, optional `ADMIN_PASSWORD`).
+- Behind a proxy (Render, Railway, Nginx) set `TRUST_PROXY=1`.
+- `JWT_SECRET` must be at least 32 random characters in production.
+- `scripts/backup.sh` takes a compressed `mongodump`, keeping 14 days.
+- CI (`.github/workflows/ci.yml`) lints and builds the app and runs these
+  API tests against MongoDB on every push.
