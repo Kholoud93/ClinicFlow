@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { DEPARTMENTS } from '../../constants/roles.js'
+import { APPOINTMENT_MODE, DEPARTMENTS } from '../../constants/roles.js'
 
 const serviceSchema = new mongoose.Schema(
   {
@@ -9,6 +9,9 @@ const serviceSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     durationMinutes: { type: Number, required: true, min: 5 },
     price: { type: Number, required: true, min: 0 },
+    // Where the visit happens; an online and an in-clinic session are separate
+    // services so each can have its own price and length.
+    mode: { type: String, enum: Object.values(APPOINTMENT_MODE), default: APPOINTMENT_MODE.IN_PERSON },
     active: { type: Boolean, default: true },
   },
   { timestamps: true },
@@ -25,6 +28,7 @@ serviceSchema.methods.toSafeObject = function toSafeObject() {
     name: this.name,
     durationMinutes: this.durationMinutes,
     price: this.price,
+    mode: this.mode || 'in-person',
     active: this.active,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

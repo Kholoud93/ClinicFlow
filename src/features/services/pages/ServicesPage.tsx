@@ -17,6 +17,7 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useSaveService, useServices, useSpecialties } from '../../../hooks/use-clinic.ts'
+import { appointmentModes } from '../../../types/appointment.types.ts'
 import type { ClinicService, ServiceFormValues } from '../../../types/catalog.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
@@ -27,6 +28,7 @@ const schema = z.object({
   name: z.string().trim().min(2, 'min'),
   durationMinutes: z.number().min(10, 'required'),
   price: z.number().min(1, 'required'),
+  mode: z.enum(appointmentModes),
   active: z.boolean(),
 })
 
@@ -41,6 +43,7 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
       name: service ? contentText(t, service.nameKey, service.name) : '',
       durationMinutes: service?.durationMinutes ?? 30,
       price: service?.price ?? 150,
+      mode: service?.mode ?? 'in-person',
       active: service?.active ?? true,
     },
   })
@@ -49,6 +52,14 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: service?.id }, { onSuccess: () => { toast.success(t('services.saved')); onDone() } }))} noValidate>
       <div className="sm:col-span-2">
         <Select label={t('common.specialty')} options={(specialties.data ?? []).map((item) => ({ value: item.id, label: `${contentText(t, item.nameKey, item.name)} · ${t(`departments.${item.department}`)}` }))} {...form.register('specialtyId')} />
+      </div>
+      <div className="sm:col-span-2">
+        <Select
+          label={t('services.mode')}
+          options={appointmentModes.map((item) => ({ value: item, label: t(`appointments.modes.${item}`) }))}
+          {...form.register('mode')}
+        />
+        <p className="mt-1 text-xs text-slate-500">{t('services.modeHint')}</p>
       </div>
       <div className="sm:col-span-2">
         <Input label={t('services.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
@@ -92,6 +103,7 @@ export function ServicesPage() {
                 <Th>{t('common.name')}</Th>
                 <Th>{t('departments.label')}</Th>
                 <Th>{t('common.specialty')}</Th>
+                <Th>{t('services.mode')}</Th>
                 <Th>{t('common.duration')}</Th>
                 <Th>{t('common.price')}</Th>
                 <Th>{t('common.status')}</Th>
@@ -106,6 +118,7 @@ export function ServicesPage() {
                     <Td className="font-medium">{contentText(t, item.nameKey, item.name)}</Td>
                     <Td><DepartmentBadge department={item.department} /></Td>
                     <Td>{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</Td>
+                    <Td>{t(`appointments.modes.${item.mode}`)}</Td>
                     <Td>{t('common.minutes', { count: item.durationMinutes })}</Td>
                     <Td>{formatMoney(item.price, i18n.language)}</Td>
                     <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
@@ -117,7 +130,7 @@ export function ServicesPage() {
           </DataTable>
           <MobileCards>
             {filtered.map((item) => (
-              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2"><DepartmentBadge department={item.department} /><span>{formatMoney(item.price, i18n.language)}</span></div>} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
+              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2"><DepartmentBadge department={item.department} /><span>{t(`appointments.modes.${item.mode}`)}</span><span>{formatMoney(item.price, i18n.language)}</span></div>} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
             ))}
           </MobileCards>
         </>

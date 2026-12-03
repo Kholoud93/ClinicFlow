@@ -21,6 +21,7 @@ import { MentalHealthLanding } from '../components/MentalHealthLanding.tsx'
 import { DateSelector } from '../components/DateSelector.tsx'
 import { DoctorCard } from '../components/DoctorCard.tsx'
 import { PatientInformationForm } from '../components/PatientInformationForm.tsx'
+import { SessionTypeSelector } from '../components/SessionTypeSelector.tsx'
 import { SpecialtyCard } from '../components/SpecialtyCard.tsx'
 import { TimeSlotSelector } from '../components/TimeSlotSelector.tsx'
 import { WorkingHoursList } from '../components/WorkingHoursList.tsx'
@@ -67,15 +68,19 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   )
   const specialty = data?.specialties.find((item) => item.id === specialtyId)
   const doctor = data?.doctors.find((item) => item.id === doctorId)
-  const serviceId = useMemo(() => {
+  // The session types this clinician offers in the chosen specialty, e.g. an
+  // in-clinic and an online session at different prices.
+  const sessionOptions = useMemo(() => {
     if (!data || !doctor) {
-      return undefined
+      return []
     }
-    const matched = data.services.filter(
-      (item) => item.active && doctor.serviceIds.includes(item.id),
-    )
-    return matched.find((item) => item.specialtyId === specialtyId)?.id
+    return data.services
+      .filter((item) => item.active && item.specialtyId === specialtyId && doctor.serviceIds.includes(item.id))
+      .sort((a, b) => (a.mode === b.mode ? a.price - b.price : a.mode === 'in-person' ? -1 : 1))
   }, [data, doctor, specialtyId])
+  const [chosenServiceId, setChosenServiceId] = useState('')
+  const service = sessionOptions.find((item) => item.id === chosenServiceId) ?? sessionOptions[0]
+  const serviceId = service?.id
 
   const days = useMemo(() => {
     if (!doctor) {
@@ -139,6 +144,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   function startDoctor(nextDoctorId: string, nextSpecialtyId: string) {
     setSpecialtyId(nextSpecialtyId)
     setDoctorId(nextDoctorId)
+    setChosenServiceId('')
     setDate('')
     setTime('')
     setStep('schedule')
@@ -154,6 +160,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
         clinicId: data.clinic.id,
         specialtyId,
         doctorId: doctor.id,
+        serviceId,
         date,
         time,
         ...values,
@@ -288,6 +295,16 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                       <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('booking.stepSchedule')}</h1>
                       <p className="mt-1 text-sm text-slate-500">{fullName(doctor)}</p>
                     </div>
+                    {sessionOptions.length > 1 ? (
+                      <SessionTypeSelector
+                        services={sessionOptions}
+                        value={serviceId ?? ''}
+                        onChange={(next) => {
+                          setChosenServiceId(next)
+                          setTime('')
+                        }}
+                      />
+                    ) : null}
                     <DateSelector
                       dates={days}
                       value={date}
@@ -322,6 +339,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                         doctorName={fullName(doctor)}
                         date={date}
                         time={time}
+                        service={service}
                       />
                     ) : null}
                   </div>
@@ -346,6 +364,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                     doctorName={fullName(doctor)}
                     date={date}
                     time={time}
+                    service={service}
                   />
                 </section>
               ) : null}

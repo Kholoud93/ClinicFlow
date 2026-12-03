@@ -538,6 +538,8 @@ export const en = {
     search: 'Search specialties',
   },
   services: {
+    mode: 'Session type',
+    modeHint: 'For in-clinic and online sessions at different prices, add one service of each type.',
     title: 'Services',
     description: 'Visit types and prices used for booking and billing.',
     add: 'Add service',
@@ -909,6 +911,7 @@ export const en = {
     slotTaken: 'This time could not be booked. It may have just been taken; please choose another time.',
     pickDate: 'Choose a date',
     pickTime: 'Choose a time',
+    pickSessionType: 'Choose the session type',
     doctorHours: 'Doctor schedule',
     availableSoon: 'Open times this week',
     consultationFee: 'Consultation fee',

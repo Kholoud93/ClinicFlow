@@ -1,3 +1,4 @@
+import type { AppointmentMode } from './appointment.types.ts'
 import type { Department } from './department.types.ts'
 
 export type Specialty = {
@@ -27,6 +28,8 @@ export type ClinicService = {
   name: string
   durationMinutes: number
   price: number
+  /** Where the visit happens. */
+  mode: AppointmentMode
   active: boolean
 }
 
@@ -35,5 +38,6 @@ export type ServiceFormValues = {
   name: string
   durationMinutes: number
   price: number
+  mode: AppointmentMode
   active: boolean
 }

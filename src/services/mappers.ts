@@ -200,6 +200,7 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
     name: String(raw.name ?? ''),
     durationMinutes: Number(raw.durationMinutes ?? 30),
     price: Number(raw.price ?? 0),
+    mode: raw.mode === 'online' ? 'online' : 'in-person',
     active: Boolean(raw.active ?? true),
   }
 }

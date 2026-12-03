@@ -17,6 +17,7 @@ export async function createService(clinicId, input) {
     name: input.name,
     durationMinutes: input.durationMinutes,
     price: input.price,
+    mode: input.mode,
     active: input.active ?? true,
   })
   return service.toSafeObject()
