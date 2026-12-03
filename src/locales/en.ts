@@ -1,5 +1,5 @@
 export const en = {
-  appName: 'ClinicFlow',
+  appName: 'Eyadix',
   tagline: 'Multi-clinic management. Each clinic keeps its own specialties and workflow.',
   clinicTypes: {
     label: 'Clinic type',
@@ -207,7 +207,7 @@ export const en = {
   },
   auth: {
     loginTitle: 'Sign in',
-    loginDescription: 'Sign in with your ClinicFlow account. Demo accounts below talk to the live API.',
+    loginDescription: 'Sign in with your Eyadix account. Demo accounts below talk to the live API.',
     forgot: 'Forgot password',
     demoTitle: 'Demo access',
     clinicDemo: 'Clinic owner',
@@ -227,7 +227,7 @@ export const en = {
     resetAction: 'Save password',
     resetDone: 'Password updated. Sign in with your new password.',
     checkEmailTitle: 'Check your email',
-    checkEmailDescription: 'If {{email}} has a ClinicFlow account, a reset link is on its way. The link works once and expires soon.',
+    checkEmailDescription: 'If {{email}} has a Eyadix account, a reset link is on its way. The link works once and expires soon.',
     resetLinkInvalid: 'This reset link is invalid or has expired.',
     requestNewLink: 'Request a new link',
     backToLogin: 'Back to sign in',
@@ -800,7 +800,7 @@ export const en = {
   },
   admin: {
     title: 'Platform overview',
-    description: 'Clinics using ClinicFlow and their subscriptions.',
+    description: 'Clinics using Eyadix and their subscriptions.',
     clinics: 'Clinics',
     clinicsDescription: 'Manage every clinic on the platform.',
     clinicsEmpty: 'No clinics match these filters yet.',
@@ -875,7 +875,7 @@ export const en = {
   booking: {
     title: 'Book a visit',
     description: 'Choose a specialty, a doctor, and an open time.',
-    poweredBy: 'Booking powered by ClinicFlow',
+    poweredBy: 'Booking powered by Eyadix',
     clinicNotFound: 'Clinic not found',
     clinicNotFoundDescription: 'Check the booking link and try again.',
     suspended: 'Online booking is paused',
@@ -1238,7 +1238,7 @@ export const en = {
   },
   notFound: {
     title: 'Page not found',
-    description: 'That page is not part of ClinicFlow.',
+    description: 'That page is not part of Eyadix.',
     home: 'Go to sign in',
   },
   content: {

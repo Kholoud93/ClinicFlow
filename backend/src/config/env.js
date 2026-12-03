@@ -43,6 +43,6 @@ export const env = {
     port: Number(process.env.SMTP_PORT || 587),
     user: process.env.SMTP_USER || '',
     password: process.env.SMTP_PASSWORD || '',
-    from: process.env.MAIL_FROM || 'ClinicFlow <no-reply@clinicflow.local>',
+    from: process.env.MAIL_FROM || 'Eyadix <no-reply@eyadix.local>',
   },
 }

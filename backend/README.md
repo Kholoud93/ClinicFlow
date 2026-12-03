@@ -1,6 +1,6 @@
-# ClinicFlow Backend
+# Eyadix Backend
 
-Multi-tenant API for ClinicFlow clinic dashboards, platform admin, and public patient booking.
+Multi-tenant API for Eyadix clinic dashboards, platform admin, and public patient booking.
 
 ## Stack
 
@@ -49,7 +49,7 @@ Clinic membership roles: `owner`, `admin`, `psychiatrist`, `therapist`, `recepti
 
 ## Departments
 
-ClinicFlow is built for mental health clinics with two fixed departments: `psychiatry` and `therapy`.
+Eyadix is built for mental health clinics with two fixed departments: `psychiatry` and `therapy`.
 
 - Every specialty has a `department`. Services, clinicians (`/doctors`) and appointments copy the department from their specialty.
 - A clinician can only offer services from their own department.

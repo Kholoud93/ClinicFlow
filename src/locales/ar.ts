@@ -5,7 +5,7 @@ type DeepString<T> = {
 }
 
 export const ar = {
-  appName: 'ClinicFlow',
+  appName: 'Eyadix',
   tagline: 'إدارة عدة عيادات. كل عيادة تحتفظ بتخصصاتها وطريقة عملها.',
   clinicTypes: {
     label: 'نوع العيادة',
@@ -213,7 +213,7 @@ export const ar = {
   },
   auth: {
     loginTitle: 'تسجيل الدخول',
-    loginDescription: 'سجّل الدخول بحساب ClinicFlow. الحسابات التجريبية بالأسفل تتصل بالـ API مباشرة.',
+    loginDescription: 'سجّل الدخول بحساب Eyadix. الحسابات التجريبية بالأسفل تتصل بالـ API مباشرة.',
     forgot: 'نسيت كلمة المرور',
     demoTitle: 'دخول تجريبي',
     clinicDemo: 'صاحب العيادة',
@@ -233,7 +233,7 @@ export const ar = {
     resetAction: 'حفظ كلمة المرور',
     resetDone: 'تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.',
     checkEmailTitle: 'راجع بريدك الإلكتروني',
-    checkEmailDescription: 'إذا كان للبريد {{email}} حساب على ClinicFlow، فرابط إعادة التعيين في طريقه إليك. الرابط يعمل مرة واحدة وتنتهي صلاحيته قريبًا.',
+    checkEmailDescription: 'إذا كان للبريد {{email}} حساب على Eyadix، فرابط إعادة التعيين في طريقه إليك. الرابط يعمل مرة واحدة وتنتهي صلاحيته قريبًا.',
     resetLinkInvalid: 'رابط إعادة التعيين غير صالح أو انتهت صلاحيته.',
     requestNewLink: 'اطلب رابطًا جديدًا',
     backToLogin: 'العودة لتسجيل الدخول',
@@ -806,7 +806,7 @@ export const ar = {
   },
   admin: {
     title: 'نظرة عامة على المنصة',
-    description: 'العيادات المستخدمة لـ ClinicFlow واشتراكاتها.',
+    description: 'العيادات المستخدمة لـ Eyadix واشتراكاتها.',
     clinics: 'العيادات',
     clinicsDescription: 'إدارة كل العيادات على المنصة.',
     clinicsEmpty: 'لا توجد عيادات مطابقة لهذه المرشحات.',
@@ -881,7 +881,7 @@ export const ar = {
   booking: {
     title: 'احجز زيارة',
     description: 'اختر التخصص والطبيب والوقت المتاح.',
-    poweredBy: 'الحجز عبر ClinicFlow',
+    poweredBy: 'الحجز عبر Eyadix',
     clinicNotFound: 'العيادة غير موجودة',
     clinicNotFoundDescription: 'تحقق من رابط الحجز ثم أعد المحاولة.',
     suspended: 'الحجز عبر الإنترنت متوقف',
@@ -1244,7 +1244,7 @@ export const ar = {
   },
   notFound: {
     title: 'الصفحة غير موجودة',
-    description: 'هذه الصفحة ليست جزءًا من ClinicFlow.',
+    description: 'هذه الصفحة ليست جزءًا من Eyadix.',
     home: 'الذهاب لتسجيل الدخول',
   },
   content: {
