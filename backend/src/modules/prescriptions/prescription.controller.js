@@ -23,6 +23,12 @@ export async function getById(req, res) {
   return sendSuccess(res, { message: 'Prescription details', data })
 }
 
+export async function remove(req, res) {
+  const data = await prescriptionService.deletePrescription(req.clinicId, req.user, req.params.prescriptionId)
+  await audit(req, 'prescription.delete', { entityId: data.id, patientId: data.patientId })
+  return sendSuccess(res, { message: 'Prescription deleted', data })
+}
+
 export async function cancel(req, res) {
   const data = await prescriptionService.cancelPrescription(req.clinicId, req.user, req.params.prescriptionId, req.body)
   await audit(req, 'prescription.cancel', { entityId: data.id, patientId: data.patientId })

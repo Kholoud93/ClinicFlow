@@ -58,8 +58,11 @@ export function LoginPage() {
   }
 
   return (
-    <div>
-      <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('auth.loginTitle')}</h1>
+    <div className={cn(cardClass, 'p-6 sm:p-8')}>
+      <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">
+        <span className="mb-2 block h-1.5 w-14 rounded-full bg-gradient-to-r from-teal-500 via-sky-500 to-amber-400 rtl:bg-gradient-to-l" />
+        {t('auth.loginTitle')}
+      </h1>
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t('auth.loginDescription')}</p>
       <form className="mt-6 space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <Input label={t('common.email')} type="email" autoComplete="username" error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
@@ -73,14 +76,14 @@ export function LoginPage() {
         </div>
       </form>
       {showDemoAccounts ? (
-        <section className={cn(cardClass, 'mt-6 p-4')}>
+        <section className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">{t('auth.demoTitle')}</h2>
         <div className="mt-3 space-y-3">
           {demoAccounts.map((account) => (
             <button
               key={account.email}
               type="button"
-              className="block w-full rounded-xl border border-slate-200 px-3 py-2 text-start hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+              className="block w-full rounded-xl border border-slate-200 px-3 py-2 text-start transition duration-200 hover:-translate-y-0.5 hover:border-teal-300 hover:bg-teal-50 motion-reduce:transform-none dark:border-slate-700 dark:hover:border-teal-700 dark:hover:bg-slate-800"
               onClick={() => form.reset({ email: account.email, password: account.password })}
             >
               <span className="block text-sm font-medium text-slate-800 dark:text-slate-100">{t(account.labelKey)}</span>

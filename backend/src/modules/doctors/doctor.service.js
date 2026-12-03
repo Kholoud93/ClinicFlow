@@ -1,5 +1,6 @@
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { Appointment } from '../appointments/appointment.model.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { Doctor, doctorSpecialtyFilter } from './doctor.model.js'
@@ -122,6 +123,19 @@ export async function updateDoctor(clinicId, doctorId, input) {
   }
   await doctor.save()
   return doctor.toSafeObject()
+}
+
+export async function deleteDoctor(clinicId, doctorId) {
+  const doctor = await Doctor.findOne({ _id: doctorId, clinicId })
+  if (!doctor) {
+    throw new ApiError(404, 'Doctor not found')
+  }
+  const appointmentCount = await Appointment.countDocuments({ clinicId, doctorId })
+  if (appointmentCount > 0) {
+    throw new ApiError(409, 'Doctor is used by appointments')
+  }
+  await doctor.deleteOne()
+  return { id: doctorId }
 }
 
 // Finds the clinician profile of a signed-in user in this clinic. A profile is

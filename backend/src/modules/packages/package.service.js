@@ -180,6 +180,31 @@ export async function consumeEnrollment(clinicId, enrollmentId, patientId, depar
   return updated.toSafeObject()
 }
 
+export async function deletePackage(clinicId, packageId) {
+  const item = await SessionPackage.findOne({ _id: packageId, clinicId })
+  if (!item) {
+    throw new ApiError(404, 'Package not found')
+  }
+  const assigned = await PatientPackage.countDocuments({ clinicId, packageId })
+  if (assigned > 0) {
+    throw new ApiError(409, 'Package is assigned to patients')
+  }
+  await item.deleteOne()
+  return { id: packageId }
+}
+
+export async function deleteEnrollment(clinicId, enrollmentId) {
+  const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
+  if (!enrollment) {
+    throw new ApiError(404, 'Package assignment not found')
+  }
+  if (enrollment.sessionsUsed > 0 || enrollment.invoiceId) {
+    throw new ApiError(409, 'Package assignment is in use')
+  }
+  await enrollment.deleteOne()
+  return { id: enrollmentId }
+}
+
 export async function useEnrollment(clinicId, enrollmentId) {
   const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
   if (!enrollment) throw new ApiError(404, 'Package assignment not found')

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { SearchInput } from '../../../components/common/SearchInput.tsx'
 import { Pagination } from '../../../components/shared/Pagination.tsx'
@@ -9,12 +9,15 @@ import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { buttonClassName } from '../../../components/ui/styles.ts'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useAdminClinics } from '../../../hooks/use-clinic.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 
 export function ClinicsPage() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const remove = useRecordDelete()
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [status, setStatus] = useState('all')
@@ -118,9 +121,12 @@ export function ClinicsPage() {
                   <Td><StatusBadge status={clinic.status} /></Td>
                   <Td>{formatDate(clinic.createdAt, i18n.language)}</Td>
                   <Td>
-                    <Link className="text-sm font-medium text-teal-700" to={`/admin/clinics/${clinic.id}`}>
-                      {t('common.view')}
-                    </Link>
+                    <div className="flex items-center gap-2">
+                      <Link className="text-sm font-medium text-teal-700" to={`/admin/clinics/${clinic.id}`}>
+                        {t('common.view')}
+                      </Link>
+                      <RecordActions onEdit={() => navigate(`/admin/clinics/${clinic.id}/edit`)} onDelete={() => remove(`/platform/clinics/${clinic.id}`)} />
+                    </div>
                   </Td>
                 </tr>
               ))}
@@ -139,9 +145,12 @@ export function ClinicsPage() {
                   </div>
                 )}
                 action={(
-                  <Link className="text-sm font-medium text-teal-700" to={`/admin/clinics/${clinic.id}`}>
-                    {t('common.view')}
-                  </Link>
+                  <div className="flex flex-col items-end gap-2">
+                    <Link className="text-sm font-medium text-teal-700" to={`/admin/clinics/${clinic.id}`}>
+                      {t('common.view')}
+                    </Link>
+                    <RecordActions onEdit={() => navigate(`/admin/clinics/${clinic.id}/edit`)} onDelete={() => remove(`/platform/clinics/${clinic.id}`)} />
+                  </div>
                 )}
               />
             ))}

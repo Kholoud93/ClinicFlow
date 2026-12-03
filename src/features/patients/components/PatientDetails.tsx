@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
-import { Button } from '../../../components/ui/Button.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
@@ -35,6 +35,8 @@ type PatientDetailsProps = {
 }
 
 export function PatientDetails({ patient, appointments, records, doctors, plans, enrollments, packages }: PatientDetailsProps) {
+  const navigate = useNavigate()
+  const remove = useRecordDelete(() => navigate('/app/patients'))
   const { t, i18n } = useTranslation()
   const [editing, setEditing] = useState(false)
   const visits = appointments.filter((item) => item.patientId === patient.id)
@@ -68,7 +70,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
             <span>{formatPhone(patient.phone)}</span>
           </div>
         </div>
-        <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+        <RecordActions onEdit={() => setEditing(true)} onDelete={() => remove(`/patients/${patient.id}`)} />
       </div>
       {isIncomplete(patient) ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

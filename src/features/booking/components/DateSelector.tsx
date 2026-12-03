@@ -31,9 +31,9 @@ export function DateSelector({ dates, value, onChange }: DateSelectorProps) {
               type="button"
               aria-pressed={selected}
               className={cn(
-                'flex flex-col items-center rounded-xl border px-2 py-2.5 text-center transition-colors',
+                'flex flex-col items-center rounded-xl border px-2 py-2.5 text-center transition duration-200 hover:-translate-y-0.5 motion-reduce:transform-none',
                 selected
-                  ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
+                  ? 'border-transparent bg-gradient-to-br from-teal-600 to-cyan-700 text-white shadow-md shadow-teal-800/20'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-teal-600 hover:bg-teal-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800',
               )}
               onClick={() => onChange(date)}

@@ -14,3 +14,4 @@ paymentRouter.use(authenticate, requireClinicContext, requireClinicRoles(...BILL
 paymentRouter.get('/', validate(listPaymentsSchema), asyncHandler(paymentController.list))
 paymentRouter.post('/', validate(createPaymentSchema), asyncHandler(paymentController.create))
 paymentRouter.get('/:paymentId', validate(paymentIdSchema), asyncHandler(paymentController.getById))
+paymentRouter.delete('/:paymentId', validate(paymentIdSchema), asyncHandler(paymentController.remove))

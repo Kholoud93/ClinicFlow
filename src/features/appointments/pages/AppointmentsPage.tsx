@@ -4,6 +4,7 @@ import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { Pagination } from '../../../components/shared/Pagination.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
+import { useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
@@ -29,6 +30,7 @@ export function AppointmentsPage() {
   const [date, setDate] = useState('')
   const [editing, setEditing] = useState<Appointment | null>(null)
   const [creating, setCreating] = useState(false)
+  const remove = useRecordDelete()
   const isLoading = appointments.isLoading || patients.isLoading || doctors.isLoading || services.isLoading
   const isError = appointments.isError || patients.isError || doctors.isError || services.isError
   const filtered = (appointments.data ?? []).filter((item) => {
@@ -84,6 +86,7 @@ export function AppointmentsPage() {
                 doctors={doctors.data ?? []}
                 services={services.data ?? []}
                 onEdit={setEditing}
+                onDelete={(appointment) => remove(`/appointments/${appointment.id}`)}
               />
               <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
             </>

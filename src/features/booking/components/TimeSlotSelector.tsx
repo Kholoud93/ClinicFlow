@@ -26,8 +26,8 @@ export function TimeSlotSelector({ slots, value, onChange }: TimeSlotSelectorPro
             type="button"
             disabled={!slot.available}
             className={cn(
-              'rounded-xl border px-2 py-2 text-sm font-medium transition-colors',
-              value === slot.time && slot.available && 'border-teal-700 bg-teal-700 text-white',
+              'rounded-xl border px-2 py-2 text-sm font-medium transition duration-200 hover:-translate-y-0.5 disabled:hover:translate-y-0 motion-reduce:transform-none',
+              value === slot.time && slot.available && 'border-transparent bg-gradient-to-br from-teal-600 to-cyan-700 text-white shadow-md shadow-teal-800/20',
               slot.available && value !== slot.time && 'border-slate-300 bg-white hover:border-teal-600 dark:border-slate-700 dark:bg-slate-900',
               !slot.available && 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through dark:border-slate-800 dark:bg-slate-950',
             )}

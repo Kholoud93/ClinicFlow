@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
-import { Button } from '../../../components/ui/Button.tsx'
+import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { RecordCard, Td } from '../../../components/ui/Table.tsx'
 import type { Patient } from '../../../types/patient.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
@@ -13,9 +13,10 @@ import { RiskFlagBadge } from './RiskFlagBadge.tsx'
 type PatientRowProps = {
   patient: Patient
   onEdit: (patient: Patient) => void
+  onDelete: (patient: Patient) => void
 }
 
-export function PatientRow({ patient, onEdit }: PatientRowProps) {
+export function PatientRow({ patient, onEdit, onDelete }: PatientRowProps) {
   const { t, i18n } = useTranslation()
   const name = fullName(patient)
 
@@ -34,20 +35,18 @@ export function PatientRow({ patient, onEdit }: PatientRowProps) {
         <StatusBadge status={patient.status} />
       </Td>
       <Td>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <Link to={`/app/patients/${patient.id}`} className="text-sm font-medium text-teal-700">
             {t('common.view')}
           </Link>
-          <Button variant="ghost" size="sm" onClick={() => onEdit(patient)}>
-            {t('common.edit')}
-          </Button>
+          <RecordActions onEdit={() => onEdit(patient)} onDelete={() => onDelete(patient)} />
         </div>
       </Td>
     </tr>
   )
 }
 
-export function PatientCard({ patient, onEdit }: PatientRowProps) {
+export function PatientCard({ patient, onEdit, onDelete }: PatientRowProps) {
   const { t, i18n } = useTranslation()
 
   return (
@@ -68,9 +67,7 @@ export function PatientCard({ patient, onEdit }: PatientRowProps) {
           <Link to={`/app/patients/${patient.id}`} className="text-sm font-medium text-teal-700">
             {t('common.view')}
           </Link>
-          <Button variant="ghost" size="sm" onClick={() => onEdit(patient)}>
-            {t('common.edit')}
-          </Button>
+          <RecordActions onEdit={() => onEdit(patient)} onDelete={() => onDelete(patient)} />
         </div>
       }
     />

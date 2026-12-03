@@ -8,12 +8,12 @@ export function DashboardStats({ summary }: { summary: DashboardSummary }) {
   const { t, i18n } = useTranslation()
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <StatCard icon={<Users className="h-5 w-5" />} label={t('dashboard.totalPatients')} value={formatNumber(summary.totalPatients, i18n.language)} />
-      <StatCard icon={<CalendarDays className="h-5 w-5" />} label={t('dashboard.todayAppointments')} value={formatNumber(summary.todayAppointments, i18n.language)} />
-      <StatCard icon={<Stethoscope className="h-5 w-5" />} label={t('dashboard.totalDoctors')} value={formatNumber(summary.totalDoctors, i18n.language)} />
+    <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCard tone="teal" icon={<Users className="h-5 w-5" />} label={t('dashboard.totalPatients')} value={formatNumber(summary.totalPatients, i18n.language)} />
+      <StatCard tone="sky" icon={<CalendarDays className="h-5 w-5" />} label={t('dashboard.todayAppointments')} value={formatNumber(summary.todayAppointments, i18n.language)} />
+      <StatCard tone="violet" icon={<Stethoscope className="h-5 w-5" />} label={t('dashboard.totalDoctors')} value={formatNumber(summary.totalDoctors, i18n.language)} />
       {summary.monthRevenue !== null ? (
-        <StatCard icon={<Wallet className="h-5 w-5" />} label={t('dashboard.monthRevenue')} value={formatMoney(summary.monthRevenue, i18n.language)} />
+        <StatCard tone="amber" icon={<Wallet className="h-5 w-5" />} label={t('dashboard.monthRevenue')} value={formatMoney(summary.monthRevenue, i18n.language)} />
       ) : null}
     </div>
   )

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Header } from './Header.tsx'
 import { MobileNavigation } from './MobileNavigation.tsx'
@@ -8,16 +8,17 @@ import { Sidebar } from './Sidebar.tsx'
 
 export function AdminLayout() {
   const { t } = useTranslation()
+  const location = useLocation()
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="app-canvas min-h-screen text-slate-900 dark:text-slate-100">
       <div className="lg:flex">
         <Sidebar items={adminNav} tone="ink" eyebrow={t('appName')} title={t('auth.platformDemo')} />
         <div className="min-w-0 flex-1">
           <Header onMenu={() => setOpen(true)} settingsTo="/admin" />
           <main id="main" className="px-4 py-6 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-7xl">
+            <div key={location.pathname} className="page-enter mx-auto max-w-7xl">
               <Outlet />
             </div>
           </main>

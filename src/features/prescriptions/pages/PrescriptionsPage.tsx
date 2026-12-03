@@ -8,6 +8,7 @@ import { Badge } from '../../../components/ui/Badge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useDoctors, useMyClinicianProfile, usePatients, usePrescriptions } from '../../../hooks/use-clinic.ts'
 import type { Prescription } from '../../../types/prescription.types.ts'
@@ -32,6 +33,7 @@ export function PrescriptionsPage() {
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
   const canPrescribe = me.data?.department === 'psychiatry'
+  const remove = useRecordDelete()
   const term = search.trim().toLowerCase()
   const filtered = (prescriptions.data ?? []).filter((item) =>
     `${findName(patients.data, item.patientId)} ${item.reference} ${item.items.map((entry) => entry.drugName).join(' ')}`
@@ -69,7 +71,12 @@ export function PrescriptionsPage() {
                   <Td>{item.items.map((entry) => entry.drugName).join(', ')}</Td>
                   <Td>{findName(doctors.data, item.doctorId)}</Td>
                   <Td><StatusTag prescription={item} /></Td>
-                  <Td><Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link></Td>
+                  <Td>
+                    <div className="flex items-center gap-2">
+                      <Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link>
+                      {canPrescribe ? <RecordActions onDelete={() => remove(`/prescriptions/${item.id}`)} /> : null}
+                    </div>
+                  </Td>
                 </tr>
               ))}
             </tbody>
@@ -80,7 +87,7 @@ export function PrescriptionsPage() {
                 key={item.id}
                 title={findName(patients.data, item.patientId)}
                 meta={<div className="flex flex-wrap items-center gap-2"><span>{item.items.map((entry) => entry.drugName).join(', ')}</span><StatusTag prescription={item} /></div>}
-                action={<Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link>}
+                action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link>{canPrescribe ? <RecordActions onDelete={() => remove(`/prescriptions/${item.id}`)} /> : null}</div>}
               />
             ))}
           </MobileCards>

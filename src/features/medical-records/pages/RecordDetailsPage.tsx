@@ -5,6 +5,7 @@ import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
@@ -39,6 +40,7 @@ function Text({ value }: { value: string }) {
 export function RecordDetailsPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const remove = useRecordDelete(() => navigate('/app/records'))
   const { recordId = '' } = useParams()
   const record = useRecord(recordId)
   const patients = usePatients()
@@ -85,7 +87,7 @@ export function RecordDetailsPage() {
             <div className="flex gap-2">
               {canPrescribe && psychiatric ? <Button variant="secondary" onClick={() => setPrescribing(true)}>{t('prescriptions.add')}</Button> : null}
               {current.permissions.canEdit ? (
-                <Button variant="secondary" onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+                <RecordActions onEdit={() => setEditing(true)} onDelete={() => remove(`/medical-records/${current.id}`)} />
               ) : null}
               {current.permissions.canSign ? (
                 <Button onClick={() => setSigning(true)}>{t('records.sign')}</Button>

@@ -2,6 +2,7 @@ import { Bell, LogOut, Menu as MenuIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
+import { ThemeToggle } from '../components/shared/ThemeToggle.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { Menu, MenuItem } from '../components/ui/Menu.tsx'
 import { useAuth } from '../features/auth/use-auth.ts'
@@ -28,6 +29,7 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
         </Button>
         <p className="text-sm font-semibold text-teal-800 lg:hidden dark:text-teal-200">{t('appName')}</p>
         <div className="ms-auto flex items-center gap-2">
+          <ThemeToggle />
           <div className="hidden sm:block">
             <LanguageSwitcher />
           </div>
@@ -36,7 +38,7 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
             trigger={
               <Button variant="ghost" size="icon" aria-label={t('common.notifications')} className="relative">
                 <Bell className="h-5 w-5" />
-                {unread > 0 ? <span className="absolute end-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500" /> : null}
+                {unread > 0 ? <span className="pulse-dot absolute end-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-950" /> : null}
               </Button>
             }
           >
@@ -66,7 +68,7 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
             label={t('common.profile')}
             trigger={
               <button type="button" className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-start hover:bg-slate-100 dark:hover:bg-slate-800">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-700 text-sm font-semibold text-white">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-sky-600 text-sm font-semibold text-white shadow-md shadow-teal-700/30">
                   {session?.name.slice(0, 1)}
                 </span>
                 <span className="hidden sm:block">

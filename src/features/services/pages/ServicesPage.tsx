@@ -15,6 +15,7 @@ import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useSaveService, useServices, useSpecialties } from '../../../hooks/use-clinic.ts'
 import { appointmentModes } from '../../../types/appointment.types.ts'
@@ -86,6 +87,7 @@ export function ServicesPage() {
   const [department, setDepartment] = useState<DepartmentFilterValue>('all')
   const [editing, setEditing] = useState<ClinicService | null>(null)
   const [creating, setCreating] = useState(false)
+  const remove = useRecordDelete()
   const filtered = (services.data ?? []).filter((item) => department === 'all' || item.department === department).filter((item) => contentText(t, item.nameKey, item.name).toLowerCase().includes(search.trim().toLowerCase()))
 
   return (
@@ -122,7 +124,7 @@ export function ServicesPage() {
                     <Td>{t('common.minutes', { count: item.durationMinutes })}</Td>
                     <Td>{formatMoney(item.price, i18n.language)}</Td>
                     <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
-                    <Td><Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button></Td>
+                    <Td><RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/services/${item.id}`)} /></Td>
                   </tr>
                 )
               })}
@@ -130,7 +132,7 @@ export function ServicesPage() {
           </DataTable>
           <MobileCards>
             {filtered.map((item) => (
-              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2"><DepartmentBadge department={item.department} /><span>{t(`appointments.modes.${item.mode}`)}</span><span>{formatMoney(item.price, i18n.language)}</span></div>} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
+              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2"><DepartmentBadge department={item.department} /><span>{t(`appointments.modes.${item.mode}`)}</span><span>{formatMoney(item.price, i18n.language)}</span></div>} action={<RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/services/${item.id}`)} />} />
             ))}
           </MobileCards>
         </>

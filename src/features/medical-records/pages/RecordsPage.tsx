@@ -8,8 +8,10 @@ import { Badge } from '../../../components/ui/Badge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useDoctors, useMyClinicianProfile, usePatients, useRecords } from '../../../hooks/use-clinic.ts'
+import type { MedicalRecord } from '../../../types/record.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
@@ -25,6 +27,8 @@ export function RecordsPage() {
   const me = useMyClinicianProfile()
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<MedicalRecord | null>(null)
+  const remove = useRecordDelete()
   const filtered = (records.data ?? []).filter((record) => {
     const label = `${findName(patients.data, record.patientId)} ${contentText(t, record.diagnosisKey, record.diagnosis)}`.toLowerCase()
     return label.includes(search.trim().toLowerCase())
@@ -48,20 +52,25 @@ export function RecordsPage() {
                   <Td>{record.type === 'general' ? '—' : <RiskBadge risk={record.risk} />}</Td>
                   <Td>{findName(doctors.data, record.doctorId)}</Td>
                   <Td><RecordStatusBadge status={record.status} /></Td>
-                  <Td><Link className="text-sm font-medium text-teal-700" to={`/app/records/${record.id}`}>{t('common.view')}</Link></Td>
+                  <Td>
+                    <div className="flex items-center gap-2">
+                      <Link className="text-sm font-medium text-teal-700" to={`/app/records/${record.id}`}>{t('common.view')}</Link>
+                      {me.data ? <RecordActions onEdit={() => setEditing(record)} onDelete={() => remove(`/medical-records/${record.id}`)} /> : null}
+                    </div>
+                  </Td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
           <MobileCards>
             {filtered.map((record) => (
-              <RecordCard key={record.id} title={findName(patients.data, record.patientId)} meta={<p>{contentText(t, record.diagnosisKey, record.diagnosis)}</p>} action={<Link className="text-sm font-medium text-teal-700" to={`/app/records/${record.id}`}>{t('common.view')}</Link>} />
+              <RecordCard key={record.id} title={findName(patients.data, record.patientId)} meta={<p>{contentText(t, record.diagnosisKey, record.diagnosis)}</p>} action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/records/${record.id}`}>{t('common.view')}</Link>{me.data ? <RecordActions onEdit={() => setEditing(record)} onDelete={() => remove(`/medical-records/${record.id}`)} /> : null}</div>} />
             ))}
           </MobileCards>
         </>
       )}
-      <Modal wide open={creating} title={t('records.add')} onClose={() => setCreating(false)}>
-        {creating ? <RecordForm onDone={() => setCreating(false)} /> : null}
+      <Modal wide open={creating || Boolean(editing)} title={editing ? t('records.edit') : t('records.add')} onClose={() => { setCreating(false); setEditing(null) }}>
+        {creating || editing ? <RecordForm key={editing?.id ?? 'new'} record={editing ?? undefined} onDone={() => { setCreating(false); setEditing(null) }} /> : null}
       </Modal>
     </QueryState>
   )

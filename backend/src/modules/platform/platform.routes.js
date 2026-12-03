@@ -41,3 +41,8 @@ platformRouter.patch(
   validate(platformStatusSchema),
   asyncHandler(platformController.updateStatus),
 )
+platformRouter.delete(
+  '/clinics/:clinicId',
+  validate(clinicIdParamSchema),
+  asyncHandler(platformController.removeClinic),
+)

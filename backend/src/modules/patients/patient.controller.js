@@ -46,6 +46,12 @@ export async function update(req, res) {
   return sendSuccess(res, { message: 'Patient updated successfully', data })
 }
 
+export async function remove(req, res) {
+  const data = await patientService.deletePatient(req.clinicId, req.params.patientId)
+  await audit(req, 'patient.delete', { entityId: data.id, patientId: data.id })
+  return sendSuccess(res, { message: 'Patient deleted', data })
+}
+
 export async function addConsent(req, res) {
   const data = await patientService.addConsent(req.clinicId, req.params.patientId, req.user, req.body, view(req))
   await audit(req, 'patient.consent', { entityId: data.id, patientId: data.id })

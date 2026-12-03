@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
-import { Button } from '../../../components/ui/Button.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
@@ -16,6 +16,8 @@ import { TreatmentPlanForm } from '../components/TreatmentPlanForm.tsx'
 
 export function TreatmentPlanDetailsPage() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const remove = useRecordDelete(() => navigate('/app/treatment-plans'))
   const { planId = '' } = useParams()
   const plan = useTreatmentPlan(planId)
   const patients = usePatients()
@@ -38,7 +40,7 @@ export function TreatmentPlanDetailsPage() {
                 {findName(patients.data, current.patientId)} · {findName(doctors.data, current.doctorId)} · {current.frequency}
               </p>
             </div>
-            {canWrite ? <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button> : null}
+            {canWrite ? <RecordActions onEdit={() => setEditing(true)} onDelete={() => remove(`/treatment-plans/${current.id}`)} /> : null}
           </div>
           <section className={cn(cardClass, 'grid gap-4 p-5 sm:grid-cols-2')}>
             <p><span className="block text-xs text-slate-500">{t('treatmentPlans.startDate')}</span>{formatDate(current.startDate, i18n.language)}</p>

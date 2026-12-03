@@ -31,6 +31,7 @@ patientRouter.post(
 )
 patientRouter.get('/:patientId', validate(patientIdSchema), asyncHandler(patientController.getById))
 patientRouter.patch('/:patientId', validate(updatePatientSchema), asyncHandler(patientController.update))
+patientRouter.delete('/:patientId', validate(patientIdSchema), asyncHandler(patientController.remove))
 patientRouter.post('/:patientId/consents', validate(addConsentSchema), asyncHandler(patientController.addConsent))
 patientRouter.post(
   '/:patientId/consents/:consentId/withdraw',

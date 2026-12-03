@@ -21,5 +21,6 @@ medicalRecordRouter.get('/', validate(listRecordsSchema), asyncHandler(medicalRe
 medicalRecordRouter.post('/', validate(createRecordSchema), asyncHandler(medicalRecordController.create))
 medicalRecordRouter.get('/:recordId', validate(recordIdSchema), asyncHandler(medicalRecordController.getById))
 medicalRecordRouter.patch('/:recordId', validate(updateRecordSchema), asyncHandler(medicalRecordController.update))
+medicalRecordRouter.delete('/:recordId', validate(recordIdSchema), asyncHandler(medicalRecordController.remove))
 medicalRecordRouter.post('/:recordId/sign', validate(recordIdSchema), asyncHandler(medicalRecordController.sign))
 medicalRecordRouter.post('/:recordId/addenda', validate(addendumSchema), asyncHandler(medicalRecordController.addAddendum))

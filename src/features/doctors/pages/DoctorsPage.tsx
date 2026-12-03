@@ -10,6 +10,7 @@ import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useCurrentClinic, useDoctors, useServices, useSpecialties } from '../../../hooks/use-clinic.ts'
 import { clinicTypeProfile } from '../../../types/clinic-type.ts'
@@ -29,6 +30,7 @@ export function DoctorsPage() {
   const [department, setDepartment] = useState<DepartmentFilterValue>('all')
   const [editing, setEditing] = useState<Doctor | null>(null)
   const [creating, setCreating] = useState(false)
+  const remove = useRecordDelete()
   // Online booking needs an active service the clinician offers in each
   // specialty; list the specialties where that is missing.
   function unbookableSpecialties(doctor: Doctor) {
@@ -80,9 +82,9 @@ export function DoctorsPage() {
                     <Td>{doctor.phone}</Td>
                     <Td><StatusBadge status={doctor.status} /></Td>
                     <Td>
-                      <div className="flex gap-2">
+                      <div className="flex items-center gap-2">
                         <Link className="text-sm font-medium text-teal-700" to={`/app/doctors/${doctor.id}`}>{t('common.view')}</Link>
-                        <Button variant="ghost" size="sm" onClick={() => setEditing(doctor)}>{t('common.edit')}</Button>
+                        <RecordActions onEdit={() => setEditing(doctor)} onDelete={() => remove(`/doctors/${doctor.id}`)} />
                       </div>
                     </Td>
                   </tr>
@@ -102,7 +104,7 @@ export function DoctorsPage() {
                     {unbookableSpecialties(doctor) ? <p className="w-full text-xs text-amber-700 dark:text-amber-300">{t('doctors.notBookable', { names: unbookableSpecialties(doctor) })}</p> : null}
                   </div>
                 }
-                action={<Link className="text-sm font-medium text-teal-700" to={`/app/doctors/${doctor.id}`}>{t('common.view')}</Link>}
+                action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/doctors/${doctor.id}`}>{t('common.view')}</Link><RecordActions onEdit={() => setEditing(doctor)} onDelete={() => remove(`/doctors/${doctor.id}`)} /></div>}
               />
             ))}
           </MobileCards>

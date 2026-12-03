@@ -27,5 +27,6 @@ appointmentRouter.post('/series', validate(createSeriesSchema), asyncHandler(app
 appointmentRouter.get('/:appointmentId', validate(appointmentIdSchema), asyncHandler(appointmentController.getById))
 appointmentRouter.patch('/:appointmentId', validate(updateAppointmentSchema), asyncHandler(appointmentController.update))
 appointmentRouter.patch('/:appointmentId/status', validate(statusSchema), asyncHandler(appointmentController.changeStatus))
+appointmentRouter.delete('/:appointmentId', validate(appointmentIdSchema), asyncHandler(appointmentController.remove))
 appointmentRouter.post('/:appointmentId/cancel', validate(cancelAppointmentSchema), asyncHandler(appointmentController.cancel))
 appointmentRouter.post('/:appointmentId/remind', validate(appointmentIdSchema), asyncHandler(appointmentController.remind))

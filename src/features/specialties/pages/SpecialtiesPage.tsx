@@ -16,6 +16,7 @@ import { Input } from '../../../components/ui/Input.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useCurrentClinic, useSaveSpecialty, useSpecialties } from '../../../hooks/use-clinic.ts'
 import { clinicTypeProfile } from '../../../types/clinic-type.ts'
@@ -74,6 +75,7 @@ export function SpecialtiesPage() {
   const [department, setDepartment] = useState<DepartmentFilterValue>('all')
   const [editing, setEditing] = useState<Specialty | null>(null)
   const [creating, setCreating] = useState(false)
+  const remove = useRecordDelete()
   const filtered = (query.data ?? []).filter((item) => department === 'all' || item.department === department).filter((item) => contentText(t, item.nameKey, item.name).toLowerCase().includes(search.trim().toLowerCase()))
 
   return (
@@ -94,14 +96,14 @@ export function SpecialtiesPage() {
                   <Td><DepartmentBadge department={item.department} /></Td>
                   <Td>{contentText(t, item.descriptionKey, item.description)}</Td>
                   <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
-                  <Td><Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button></Td>
+                  <Td><RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/specialties/${item.id}`)} /></Td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
           <MobileCards>
             {filtered.map((item) => (
-              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex gap-2"><DepartmentBadge department={item.department} /><StatusBadge status={item.active ? 'active' : 'inactive'} /></div>} action={<Button variant="ghost" size="sm" onClick={() => setEditing(item)}>{t('common.edit')}</Button>} />
+              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex gap-2"><DepartmentBadge department={item.department} /><StatusBadge status={item.active ? 'active' : 'inactive'} /></div>} action={<RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/specialties/${item.id}`)} />} />
             ))}
           </MobileCards>
         </>

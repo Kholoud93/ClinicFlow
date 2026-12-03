@@ -1,5 +1,11 @@
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { Appointment } from '../appointments/appointment.model.js'
+import { Invoice } from '../invoices/invoice.model.js'
+import { MedicalRecord } from '../medical-records/medical-record.model.js'
+import { PatientPackage } from '../packages/package.model.js'
+import { Prescription } from '../prescriptions/prescription.model.js'
+import { TreatmentPlan } from '../treatment-plans/treatment-plan.model.js'
 import { normalizeImportRow } from './patient-import.js'
 import { Patient, RISK_FLAG_LEVELS } from './patient.model.js'
 
@@ -297,6 +303,27 @@ export async function raiseRiskFlagFromMeasure(clinicId, patientId, { level, dat
     updatedByName: byName,
   }
   await patient.save()
+}
+
+export async function deletePatient(clinicId, patientId) {
+  const patient = await Patient.findOne({ _id: patientId, clinicId })
+  if (!patient) {
+    throw new ApiError(404, 'Patient not found')
+  }
+  const filter = { clinicId, patientId }
+  const counts = await Promise.all([
+    Appointment.countDocuments(filter),
+    MedicalRecord.countDocuments(filter),
+    Invoice.countDocuments(filter),
+    Prescription.countDocuments(filter),
+    TreatmentPlan.countDocuments(filter),
+    PatientPackage.countDocuments(filter),
+  ])
+  if (counts.some((count) => count > 0)) {
+    throw new ApiError(409, 'Patient has related records')
+  }
+  await patient.deleteOne()
+  return { id: patientId }
 }
 
 export async function findOrCreateOnlinePatient(clinicId, input) {

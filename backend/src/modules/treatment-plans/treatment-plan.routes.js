@@ -35,3 +35,9 @@ treatmentPlanRouter.patch(
   validate(updatePlanSchema),
   asyncHandler(planController.update),
 )
+treatmentPlanRouter.delete(
+  '/:planId',
+  requireClinicRoles(CLINIC_ROLE.THERAPIST),
+  validate(planIdSchema),
+  asyncHandler(planController.remove),
+)

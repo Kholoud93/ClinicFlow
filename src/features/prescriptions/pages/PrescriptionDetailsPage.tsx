@@ -1,12 +1,13 @@
 import { Printer } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
@@ -36,6 +37,8 @@ function age(dateOfBirth: string) {
 
 export function PrescriptionDetailsPage() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const remove = useRecordDelete(() => navigate('/app/prescriptions'))
   const { prescriptionId = '' } = useParams()
   const prescription = usePrescription(prescriptionId)
   const clinic = useCurrentClinic()
@@ -76,6 +79,7 @@ export function PrescriptionDetailsPage() {
           <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
             {current.recordId ? <Link className="me-auto text-sm font-medium text-teal-700" to={`/app/records/${current.recordId}`}>{t('prescriptions.openRecord')}</Link> : null}
             {canCancel ? <Button variant="secondary" onClick={() => setCancelling(true)}>{t('prescriptions.cancel')}</Button> : null}
+            {canCancel ? <RecordActions onDelete={() => remove(`/prescriptions/${current.id}`)} /> : null}
             <Button onClick={() => window.print()} disabled={current.status === 'cancelled'}>
               <Printer className="size-4" aria-hidden />
               {t('prescriptions.print')}

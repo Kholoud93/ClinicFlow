@@ -26,7 +26,7 @@ export function DashboardLayout() {
   )
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="app-canvas min-h-screen text-slate-900 dark:text-slate-100">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-white focus:px-3 focus:py-2"
@@ -38,7 +38,7 @@ export function DashboardLayout() {
         <div className="min-w-0 flex-1">
           <Header onMenu={() => setOpen(true)} settingsTo="/app/settings" />
           <main id="main" className="px-4 py-6 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-7xl">
+            <div key={location.pathname} className="page-enter mx-auto max-w-7xl">
               {forbidden ? <EmptyState title={t('common.noAccessTitle')} description={t('common.noAccess')} /> : <Outlet />}
             </div>
           </main>

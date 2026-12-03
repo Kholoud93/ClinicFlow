@@ -11,6 +11,7 @@ import {
   enrollmentIdSchema,
   listEnrollmentsSchema,
   listPackagesSchema,
+  packageIdSchema,
   updatePackageSchema,
 } from './package.validation.js'
 
@@ -48,9 +49,21 @@ packageRouter.post(
   validate(enrollmentIdSchema),
   asyncHandler(packageController.useEnrollment),
 )
+packageRouter.delete(
+  '/enrollments/:enrollmentId',
+  requireClinicRoles(...BILLING_ROLES),
+  validate(enrollmentIdSchema),
+  asyncHandler(packageController.removeEnrollment),
+)
 packageRouter.patch(
   '/:packageId',
   requireClinicRoles(...STAFF_MANAGE_ROLES),
   validate(updatePackageSchema),
   asyncHandler(packageController.update),
+)
+packageRouter.delete(
+  '/:packageId',
+  requireClinicRoles(...STAFF_MANAGE_ROLES),
+  validate(packageIdSchema),
+  asyncHandler(packageController.remove),
 )

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
-import { Button } from '../../../components/ui/Button.tsx'
+import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
@@ -18,6 +18,8 @@ import { DoctorForm } from '../components/DoctorForm.tsx'
 const dayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
 
 export function DoctorDetailsPage() {
+  const navigate = useNavigate()
+  const remove = useRecordDelete(() => navigate('/app/doctors'))
   const { t, i18n } = useTranslation()
   const { doctorId = '' } = useParams()
   const doctor = useDoctor(doctorId)
@@ -43,7 +45,7 @@ export function DoctorDetailsPage() {
                 <span className="text-sm text-slate-500">{specialtyNames}</span>
               </div>
             </div>
-            <Button onClick={() => setEditing(true)}>{t('common.edit')}</Button>
+            <RecordActions onEdit={() => setEditing(true)} onDelete={() => remove(`/doctors/${current.id}`)} />
           </div>
           <section className={cn(cardClass, 'p-5')}>
             <h2 className="text-base font-semibold">{t('doctors.bio')}</h2>

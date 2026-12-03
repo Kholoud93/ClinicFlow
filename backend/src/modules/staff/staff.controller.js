@@ -15,3 +15,8 @@ export async function update(req, res) {
   const data = await staffService.updateStaff(req.clinicId, req.params.membershipId, req.body)
   return sendSuccess(res, { message: 'Staff member updated', data })
 }
+
+export async function remove(req, res) {
+  const data = await staffService.deleteStaff(req.clinicId, req.params.membershipId, req.user._id)
+  return sendSuccess(res, { message: 'Staff member deleted', data })
+}

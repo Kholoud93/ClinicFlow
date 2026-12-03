@@ -23,6 +23,12 @@ export async function getById(req, res) {
   return sendSuccess(res, { message: 'Treatment plan details', data })
 }
 
+export async function remove(req, res) {
+  const data = await planService.deletePlan(req.clinicId, req.user, req.params.planId)
+  await audit(req, 'plan.delete', { entityId: data.id, patientId: data.patientId })
+  return sendSuccess(res, { message: 'Treatment plan deleted', data })
+}
+
 export async function update(req, res) {
   const data = await planService.updatePlan(req.clinicId, req.user, req.params.planId, req.body)
   await audit(req, 'plan.update', { entityId: data.id, patientId: data.patientId })
