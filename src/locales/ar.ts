@@ -37,6 +37,8 @@ export const ar = {
     overview: 'نظرة عامة',
   },
   common: {
+    showPassword: 'إظهار كلمة المرور',
+    hidePassword: 'إخفاء كلمة المرور',
     search: 'بحث',
     save: 'حفظ',
     saving: 'جارٍ الحفظ',
