@@ -513,6 +513,7 @@ export const en = {
     search: 'Search clinicians',
     chooseSpecialty: 'Choose at least one specialty.',
     specialties: 'Specialties',
+    notBookable: 'Not bookable online in {{names}}: tick a service in that specialty for this clinician.',
     specialtiesHint: 'Choose every specialty this clinician practises. Patients can find them under each one.',
     noSpecialtiesHint: 'No specialties in this department yet. Add one first from',
   },
