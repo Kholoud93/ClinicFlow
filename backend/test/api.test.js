@@ -17,7 +17,7 @@ import { MeasureRequest, MeasureResponse } from '../src/modules/measures/measure
 import { MedicalRecord } from '../src/modules/medical-records/medical-record.model.js'
 import { Service } from '../src/modules/services/service.model.js'
 import { Specialty } from '../src/modules/specialties/specialty.model.js'
-import { sendDueReminders } from '../src/modules/reminders/reminder.service.js'
+import { cancellationMessage, sendDueReminders } from '../src/modules/reminders/reminder.service.js'
 import { User } from '../src/modules/users/user.model.js'
 
 const app = createApp()
@@ -1117,6 +1117,23 @@ test('sessions: recurring series, online visits, session invoices and reminders'
   assert.equal((await Appointment.findById(fourth.id)).status, 'cancelled')
   const lateReminder = await request(`/appointments/${fourth.id}/remind`, { method: 'POST', ...as })
   assert.equal(lateReminder.status, 409)
+
+  // The patient is told about cancelled sessions, unless the clinic turns it off.
+  const notice = cancellationMessage({
+    clinic: { name: 'Calm Clinic', phone: '01000000000' },
+    patient: { firstName: 'Salma' },
+    appointments: [await Appointment.findById(second.id), await Appointment.findById(fourth.id)],
+  })
+  assert.match(notice.subject, /Appointment cancelled/)
+  assert.match(notice.text, /The following appointments/)
+  assert.equal(notice.text.match(/^- /gm).length, 4)
+  const settings = await request('/clinics/current', {
+    method: 'PATCH',
+    ...as,
+    body: { reminders: { enabled: true, hoursBefore: 24, cancellationEmail: false } },
+  })
+  assert.equal(settings.status, 200)
+  assert.equal(settings.json.data.reminders.cancellationEmail, false)
 
   // Completed sessions wait to be invoiced, once each, at the service price.
   await request(`/appointments/${first.id}/status`, { method: 'PATCH', ...as, body: { status: 'completed' } })

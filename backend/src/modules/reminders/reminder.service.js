@@ -51,6 +51,59 @@ export function reminderMessage({ clinic, patient, doctor, appointment }) {
   }
 }
 
+/** The cancellation notice, in Arabic then English, for one or more sessions. */
+export function cancellationMessage({ clinic, patient, appointments }) {
+  const arabicDates = appointments.map((item) => `- ${when(item, 'ar-EG')}`)
+  const englishDates = appointments.map((item) => `- ${when(item, 'en-GB')}`)
+  const several = appointments.length > 1
+  const arabic = [
+    `مرحباً ${patient.firstName}،`,
+    several ? `نود إبلاغك بإلغاء مواعيدك التالية في ${clinic.name}:` : `نود إبلاغك بإلغاء موعدك في ${clinic.name}:`,
+    ...arabicDates,
+    `لحجز موعد جديد، يُرجى الاتصال بنا على ${clinic.phone}.`,
+  ]
+  const english = [
+    `Hello ${patient.firstName},`,
+    several
+      ? `The following appointments at ${clinic.name} have been cancelled:`
+      : `Your appointment at ${clinic.name} has been cancelled:`,
+    ...englishDates,
+    `To book a new time, call us on ${clinic.phone}.`,
+  ]
+  return {
+    subject: `إلغاء موعد · Appointment cancelled – ${clinic.name}`,
+    text: `${arabic.join('\n')}\n\n---\n\n${english.join('\n')}\n`,
+  }
+}
+
+/**
+ * Emails patients whose upcoming appointments were just cancelled, one email
+ * per patient. Past sessions are skipped. Runs in the background: a mail
+ * failure is logged and never fails the cancellation itself.
+ */
+export function notifyCancellation(clinicId, appointments) {
+  const run = async () => {
+    const clinic = await Clinic.findById(clinicId)
+    if (!clinic || clinic.reminders?.cancellationEmail === false) return
+    const now = clinicNow(clinic.timezone)
+    const upcoming = appointments.filter((item) => item.startAt > now)
+    const byPatient = new Map()
+    for (const item of upcoming) {
+      const key = item.patientId.toString()
+      byPatient.set(key, [...(byPatient.get(key) ?? []), item])
+    }
+    for (const [patientId, items] of byPatient) {
+      const patient = await Patient.findOne({ _id: patientId, clinicId: clinic._id })
+      if (!patient?.email) continue
+      items.sort((a, b) => a.startAt - b.startAt)
+      await sendMail({ to: patient.email, ...cancellationMessage({ clinic, patient, appointments: items }) })
+    }
+  }
+  return run().catch((error) => {
+    console.error(`[mail] cancellation notice for clinic ${clinicId} failed: ${error.message}`)
+  })
+}
+
 async function deliver(appointment, clinic) {
   const [patient, doctor] = await Promise.all([
     Patient.findOne({ _id: appointment.patientId, clinicId: clinic._id }),

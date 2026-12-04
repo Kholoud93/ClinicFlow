@@ -62,6 +62,8 @@ const clinicSchema = new mongoose.Schema(
     reminders: {
       enabled: { type: Boolean, default: true },
       hoursBefore: { type: Number, default: 24, min: 1, max: 72 },
+      // Email the patient when one of their upcoming appointments is cancelled.
+      cancellationEmail: { type: Boolean, default: true },
     },
   },
   { timestamps: true },
@@ -98,6 +100,7 @@ clinicSchema.methods.toSafeObject = function toSafeObject() {
     reminders: {
       enabled: this.reminders?.enabled !== false,
       hoursBefore: this.reminders?.hoursBefore ?? 24,
+      cancellationEmail: this.reminders?.cancellationEmail !== false,
     },
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

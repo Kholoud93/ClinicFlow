@@ -66,6 +66,7 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
     reminders: {
       enabled: (raw.reminders as Record<string, unknown> | undefined)?.enabled !== false,
       hoursBefore: Number((raw.reminders as Record<string, unknown> | undefined)?.hoursBefore ?? 24),
+      cancellationEmail: (raw.reminders as Record<string, unknown> | undefined)?.cancellationEmail !== false,
     },
     ...(typeof raw.myRole === 'string' ? { myRole: raw.myRole } : {}),
   }

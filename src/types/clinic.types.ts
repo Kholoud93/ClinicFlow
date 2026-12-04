@@ -31,6 +31,7 @@ export type Clinic = {
 export type ClinicReminders = {
   enabled: boolean
   hoursBefore: number
+  cancellationEmail: boolean
 }
 
 export type ClinicProfileValues = {
