@@ -35,7 +35,7 @@ After `npm run seed`:
 - Psychiatrist: `ahmed.samir@sakina.clinic` / `clinicflow`
 - Therapist: `mariam.adel@sakina.clinic` / `clinicflow`
 - Receptionist: `reception@sakina.clinic` / `clinicflow`
-- Platform admin: `khloudayman96@gmail.com` / `clinicflow`
+- Platform admin: `khloudayman97@gmail.com` / `clinicflow`
 - Clinics: `sakina`, `hadaa`
 
 ## Authentication
@@ -132,7 +132,7 @@ npm test
 
 1. Start MongoDB and `npm run seed` (or keep existing data).
 2. Start the API with `npm run dev`.
-3. Start the Vite app and sign in as `khloudayman96@gmail.com` / `clinicflow`.
+3. Start the Vite app and sign in as `khloudayman97@gmail.com` / `clinicflow`.
 4. Open `/admin/clinics` → **Add New Clinic**.
 5. Public booking URL for a clinic is always `/book/:clinicSlug`.
 

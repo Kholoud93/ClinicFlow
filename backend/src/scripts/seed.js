@@ -66,7 +66,7 @@ async function seed() {
 
   const platformAdmin = await User.create({
     fullName: 'Khloud Ayman',
-    email: 'khloudayman96@gmail.com',
+    email: 'khloudayman97@gmail.com',
     phone: '+201000000001',
     passwordHash: await hashPassword('clinicflow'),
     accountStatus: ACCOUNT_STATUS.ACTIVE,
