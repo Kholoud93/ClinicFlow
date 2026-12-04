@@ -4,22 +4,13 @@ import { useCurrentClinic } from '../../../hooks/use-clinic.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
 import type { Patient } from '../../../types/patient.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDateTime } from '../../../utils/formatDate.ts'
-import { whatsappLink } from '../../../utils/whatsapp.ts'
+import { cancellationWhatsappLink } from '../utils/cancellation-whatsapp.ts'
 
 /** For a cancelled visit: whether the patient was emailed, with a WhatsApp shortcut to tell them. */
 export function AppointmentCancellationCard({ appointment, patient }: { appointment: Appointment; patient?: Patient }) {
   const { t, i18n } = useTranslation()
   const clinic = useCurrentClinic().data
-  const message = patient && clinic
-    ? t('appointments.cancellation.whatsappMessage', {
-        name: patient.firstName,
-        clinic: clinic.name,
-        when: formatDateTime(appointment.date, appointment.time, i18n.language),
-        phone: clinic.phone,
-      })
-    : ''
-  const whatsapp = patient?.phone ? whatsappLink(patient.phone, message) : null
+  const whatsapp = cancellationWhatsappLink(t, i18n.language, appointment, patient, clinic)
 
   let status = t('appointments.cancellation.emailOff')
   if (clinic?.reminders.cancellationEmail) {
