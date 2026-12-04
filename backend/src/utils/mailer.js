@@ -13,6 +13,11 @@ function getTransport() {
       port: env.smtp.port,
       secure: env.smtp.port === 465,
       auth: env.smtp.user ? { user: env.smtp.user, pass: env.smtp.password } : undefined,
+      // Fail fast instead of hanging a request for minutes when the SMTP
+      // server cannot be reached (for example a blocked outbound port).
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
     })
   }
   return transport
