@@ -1135,6 +1135,21 @@ test('sessions: recurring series, online visits, session invoices and reminders'
   assert.equal(settings.status, 200)
   assert.equal(settings.json.data.reminders.cancellationEmail, false)
 
+  // A cancelled session can be brought back unless its slot was taken meanwhile.
+  const takeover = await request('/appointments', {
+    method: 'POST',
+    ...as,
+    body: { ...session, patientId: other.json.data.id, date: second.date, startTime: '11:00' },
+  })
+  assert.equal(takeover.status, 201)
+  const clash = await request(`/appointments/${second.id}/status`, { method: 'PATCH', ...as, body: { status: 'confirmed' } })
+  assert.equal(clash.status, 409)
+  await Appointment.updateOne({ _id: fourth.id }, { reminderSentAt: new Date() })
+  const restored = await request(`/appointments/${fourth.id}/status`, { method: 'PATCH', ...as, body: { status: 'confirmed' } })
+  assert.equal(restored.status, 200)
+  assert.equal(restored.json.data.reminderSentAt, null)
+  await request(`/appointments/${fourth.id}/status`, { method: 'PATCH', ...as, body: { status: 'cancelled' } })
+
   // Completed sessions wait to be invoiced, once each, at the service price.
   await request(`/appointments/${first.id}/status`, { method: 'PATCH', ...as, body: { status: 'completed' } })
   const unbilled = await request('/invoices/unbilled', as)

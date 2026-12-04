@@ -281,6 +281,7 @@ export async function updateAppointment(clinicId, appointmentId, input) {
   appointment.mode = next.mode
   appointment.meetingUrl = next.mode === APPOINTMENT_MODE.ONLINE ? next.meetingUrl : ''
   const newlyCancelled = isNewlyCancelled(appointment.status, next.status)
+  if (isRestored(appointment.status, next.status)) appointment.reminderSentAt = null
   await syncPackageForStatus(clinicId, appointment, next.status)
   appointment.status = next.status
   await appointment.save()
@@ -330,12 +331,31 @@ function isNewlyCancelled(previous, next) {
   return next === APPOINTMENT_STATUS.CANCELLED && OPEN_STATUSES.includes(previous)
 }
 
+/**
+ * A cancelled appointment being brought back. The patient was told it was
+ * cancelled, so they are reminded again as if it were newly booked.
+ */
+function isRestored(previous, next) {
+  return previous === APPOINTMENT_STATUS.CANCELLED && OPEN_STATUSES.includes(next)
+}
+
 export async function changeAppointmentStatus(clinicId, appointmentId, status) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
   }
   const newlyCancelled = isNewlyCancelled(appointment.status, status)
+  if (isRestored(appointment.status, status)) {
+    // The slot may have been booked by someone else since the cancellation.
+    await assertNoOverlap({
+      clinicId,
+      doctorId: appointment.doctorId,
+      startAt: appointment.startAt,
+      endAt: appointment.endAt,
+      ignoreId: appointment._id,
+    })
+    appointment.reminderSentAt = null
+  }
   await syncPackageForStatus(clinicId, appointment, status)
   appointment.status = status
   await appointment.save()

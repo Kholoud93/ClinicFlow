@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -90,7 +91,12 @@ export function AppointmentDetailsPage() {
       { id: current.id, status },
       {
         onSuccess: () => toast.success(t('appointments.statusUpdated')),
-        onError: () => toast.error(t('common.errorMessage')),
+        onError: (error) =>
+          toast.error(
+            isAxiosError(error) && error.response?.status === 409
+              ? t('appointments.restoreSlotTaken')
+              : t('common.errorMessage'),
+          ),
       },
     )
   }

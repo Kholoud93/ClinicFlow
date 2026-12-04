@@ -498,6 +498,7 @@ export const en = {
       whatsappOnlineNoLink: 'The session is online. We will send you the link before it starts.',
       whatsappAddress: 'Address: {{address}}',
     },
+    restoreSlotTaken: 'This appointment cannot be restored because the clinician has another appointment at that time. Change the time first.',
     cancellation: {
       title: 'Tell the patient',
       emailed: 'Patients are emailed automatically when an upcoming appointment is cancelled.',
