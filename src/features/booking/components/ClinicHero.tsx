@@ -7,7 +7,6 @@ import type { Clinic } from '../../../types/clinic.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { useTilt } from '../../../components/ui/use-tilt.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
 import { DoctorCard } from './DoctorCard.tsx'
 import { SpecialtyCard } from './SpecialtyCard.tsx'
@@ -33,7 +32,6 @@ export function ClinicHero({
   onDoctor,
 }: ClinicHeroProps) {
   const { t, i18n } = useTranslation()
-  const tilt = useTilt<HTMLDivElement>()
   const featured = doctors.slice(0, 3)
   const initials = clinic.name
     .split(/\s+/)
@@ -71,12 +69,7 @@ export function ClinicHero({
               </Button>
             </div>
           </div>
-          <div
-            ref={tilt.ref}
-            className="tilt-card rounded-3xl bg-white/10 p-5 backdrop-blur"
-            onPointerMove={tilt.onPointerMove}
-            onPointerLeave={tilt.onPointerLeave}
-          >
+          <div className="tilt-card rounded-3xl bg-white/10 p-5 backdrop-blur">
             <p className="text-sm font-semibold text-teal-50">{t('booking.contact')}</p>
             <ul className="mt-4 space-y-3 text-sm text-teal-50">
               <li className="flex items-start gap-2">

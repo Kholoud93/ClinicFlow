@@ -253,12 +253,18 @@ body {
 }
 
 .tilt-card {
-  --rx: 0deg;
-  --ry: 0deg;
   position: relative;
-  transform: perspective(800px) rotateX(var(--rx)) rotateY(var(--ry));
+  transform: perspective(800px) rotateX(0deg) rotateY(0deg);
   transform-style: preserve-3d;
-  transition: transform 0.12s linear, box-shadow 0.25s ease;
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
+}
+
+.tilt-card:hover {
+  transform: perspective(800px) rotateX(6deg) rotateY(-8deg) translateY(-4px);
+}
+
+:dir(rtl) .tilt-card:hover {
+  transform: perspective(800px) rotateX(6deg) rotateY(8deg) translateY(-4px);
 }
 
 .tilt-card::after {
@@ -355,6 +361,7 @@ body {
   }
 
   .tilt-card,
+  .tilt-card:hover,
   .login-card,
   .logo-3d,
   .group:hover .logo-3d {

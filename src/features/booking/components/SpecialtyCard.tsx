@@ -3,7 +3,6 @@ import { cardClass } from '../../../components/ui/styles.ts'
 import type { Specialty } from '../../../types/catalog.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { useTilt } from '../../../components/ui/use-tilt.ts'
 import { useBookingCopy } from '../hooks/use-booking-copy.ts'
 import { DepartmentIcon } from './DepartmentIcon.tsx'
 
@@ -17,15 +16,10 @@ type SpecialtyCardProps = {
 export function SpecialtyCard({ specialty, doctorCount, selected, onSelect }: SpecialtyCardProps) {
   const { t } = useTranslation()
   const { bt } = useBookingCopy()
-  const tilt = useTilt<HTMLButtonElement>()
-
   return (
     <button
-      ref={tilt.ref}
       type="button"
       onClick={onSelect}
-      onPointerMove={tilt.onPointerMove}
-      onPointerLeave={tilt.onPointerLeave}
       className={cn(
         cardClass,
         'tilt-card w-full p-4 text-start hover:border-teal-500',
