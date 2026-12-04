@@ -1,4 +1,4 @@
-import { HeartPulse } from 'lucide-react'
+import { CalendarDays, HeartPulse, Users } from 'lucide-react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
@@ -24,6 +24,20 @@ export function AuthLayout() {
             <p className="text-sm text-teal-100">{t('tagline')}</p>
           </div>
         </div>
+        <div className="stage-3d relative z-10 h-64 w-full">
+          <div className="glass-slab slab-a">
+            <CalendarDays className="h-5 w-5 shrink-0" />
+            <span>{t('nav.appointments')}</span>
+          </div>
+          <div className="glass-slab slab-b">
+            <Users className="h-5 w-5 shrink-0" />
+            <span>{t('nav.patients')}</span>
+          </div>
+          <div className="glass-slab slab-c">
+            <HeartPulse className="h-5 w-5 shrink-0" />
+            <span>{t('nav.dashboard')}</span>
+          </div>
+        </div>
         <p className="relative z-10 max-w-sm text-2xl font-semibold leading-snug">{t('auth.loginDescription')}</p>
       </section>
       <section className="flex min-h-screen flex-col">
@@ -35,7 +49,7 @@ export function AuthLayout() {
           </div>
         </div>
         <div className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8">
-          <div key={location.pathname} className="page-enter w-full max-w-md">
+          <div key={location.pathname} className="page-enter login-stage w-full max-w-md">
             <Outlet />
             <LegalLinks className="mt-8 text-xs text-slate-500" />
           </div>

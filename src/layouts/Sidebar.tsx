@@ -63,8 +63,8 @@ export function Sidebar({ items = clinicNav, tone = 'light', eyebrow, title }: S
           : 'border-slate-200 bg-gradient-to-b from-white via-white to-teal-50/80 dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950',
       )}
     >
-      <div className={cn('flex items-center gap-3 px-5 py-5', tone === 'ink' ? 'border-b border-white/10' : 'border-b border-slate-200 dark:border-slate-800')}>
-        <span className={cn('float-slow flex h-10 w-10 items-center justify-center rounded-2xl shadow-lg', tone === 'ink' ? 'bg-gradient-to-br from-teal-300 to-cyan-400 text-slate-950 shadow-teal-400/30' : 'bg-gradient-to-br from-teal-500 via-cyan-500 to-sky-600 text-white shadow-teal-700/30')}>
+      <div className={cn('group flex items-center gap-3 px-5 py-5', tone === 'ink' ? 'border-b border-white/10' : 'border-b border-slate-200 dark:border-slate-800')}>
+        <span className={cn('logo-3d flex h-10 w-10 items-center justify-center rounded-2xl shadow-lg', tone === 'ink' ? 'bg-gradient-to-br from-teal-300 to-cyan-400 text-slate-950 shadow-teal-400/30' : 'bg-gradient-to-br from-teal-500 via-cyan-500 to-sky-600 text-white shadow-teal-700/30')}>
           <HeartPulse className="h-5 w-5" />
         </span>
         <div className="min-w-0">

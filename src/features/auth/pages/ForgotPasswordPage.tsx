@@ -40,7 +40,7 @@ export function ForgotPasswordPage() {
 
   if (sentTo) {
     return (
-      <div className={cn(cardClass, 'p-6 sm:p-8')}>
+      <div className={cn(cardClass, 'login-card p-6 sm:p-8')}>
         <MailCheck className="h-10 w-10 text-teal-700" aria-hidden />
         <h1 className="mt-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('auth.checkEmailTitle')}</h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t('auth.checkEmailDescription', { email: sentTo })}</p>
@@ -52,7 +52,7 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className={cn(cardClass, 'p-6 sm:p-8')}>
+    <div className={cn(cardClass, 'login-card p-6 sm:p-8')}>
       <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('auth.forgotTitle')}</h1>
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t('auth.forgotDescription')}</p>
       <form className="mt-6 space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>

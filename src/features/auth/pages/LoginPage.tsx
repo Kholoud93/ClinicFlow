@@ -58,7 +58,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className={cn(cardClass, 'p-6 sm:p-8')}>
+    <div className={cn(cardClass, 'login-card p-6 sm:p-8')}>
       <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">
         <span className="mb-2 block h-1.5 w-14 rounded-full bg-gradient-to-r from-teal-500 via-sky-500 to-amber-400 rtl:bg-gradient-to-l" />
         {t('auth.loginTitle')}

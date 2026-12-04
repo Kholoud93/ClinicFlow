@@ -3,6 +3,7 @@ import type { ClinicService, Specialty } from '../../../types/catalog.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
+import { useTilt } from '../../../components/ui/use-tilt.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
 import { useBookingCopy } from '../hooks/use-booking-copy.ts'
@@ -18,14 +19,18 @@ type DoctorCardProps = {
 export function DoctorCard({ doctor, specialty, fee, selected, onSelect }: DoctorCardProps) {
   const { t, bt, i18n, isMentalHealth } = useBookingCopy()
   const feeLabel = isMentalHealth && doctor.department === 'therapy' ? bt('sessionFee') : bt('consultationFee')
+  const tilt = useTilt<HTMLButtonElement>()
 
   return (
     <button
+      ref={tilt.ref}
       type="button"
       onClick={onSelect}
+      onPointerMove={tilt.onPointerMove}
+      onPointerLeave={tilt.onPointerLeave}
       className={cn(
         cardClass,
-        'w-full p-4 text-start hover:-translate-y-0.5 hover:border-teal-500 motion-reduce:transform-none',
+        'tilt-card w-full p-4 text-start hover:border-teal-500',
         selected && 'border-teal-700 ring-2 ring-teal-100 dark:ring-teal-950',
       )}
     >

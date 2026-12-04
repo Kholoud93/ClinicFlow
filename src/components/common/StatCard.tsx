@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cardClass } from '../ui/styles.ts'
+import { useTilt } from '../ui/use-tilt.ts'
 import { cn } from '../../utils/cn.ts'
 
 export type StatTone = 'teal' | 'sky' | 'amber' | 'violet' | 'emerald' | 'rose'
@@ -41,9 +42,15 @@ const toneClasses: Record<StatTone, { icon: string; bar: string }> = {
 
 export function StatCard({ label, value, hint, icon, tone = 'teal' }: StatCardProps) {
   const colors = toneClasses[tone]
+  const tilt = useTilt<HTMLElement>()
 
   return (
-    <article className={cn(cardClass, 'group relative overflow-hidden p-4 ps-5 hover:-translate-y-0.5 motion-reduce:transform-none')}>
+    <article
+      ref={tilt.ref}
+      className={cn(cardClass, 'tilt-card group overflow-hidden p-4 ps-5')}
+      onPointerMove={tilt.onPointerMove}
+      onPointerLeave={tilt.onPointerLeave}
+    >
       <span className={cn('absolute inset-y-3 start-0 w-1 rounded-full', colors.bar)} />
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm text-slate-500 dark:text-slate-400">{label}</p>

@@ -49,7 +49,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <div className={cn(cardClass, 'p-6 sm:p-8')}>
+    <div className={cn(cardClass, 'login-card p-6 sm:p-8')}>
       <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('auth.resetTitle')}</h1>
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t('auth.resetDescription')}</p>
       {validLink ? (
