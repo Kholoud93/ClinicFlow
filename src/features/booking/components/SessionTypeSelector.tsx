@@ -11,6 +11,7 @@ type SessionTypeSelectorProps = {
   onChange: (serviceId: string) => void
 }
 
+/** Lets the patient choose between the clinician's session types, e.g. in clinic or online. */
 export function SessionTypeSelector({ services, value, onChange }: SessionTypeSelectorProps) {
   const { t, i18n } = useTranslation()
 

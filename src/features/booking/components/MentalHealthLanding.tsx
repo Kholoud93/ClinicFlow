@@ -80,6 +80,7 @@ export function MentalHealthLanding({
 
   return (
     <div className="space-y-10">
+      {/* Hero */}
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-800 via-emerald-700 to-cyan-800 px-6 py-10 text-white sm:px-10 sm:py-14">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.16),transparent_45%),radial-gradient(circle_at_bottom_left,rgba(251,191,36,0.28),transparent_50%)]" />
         <span className="float-slow pointer-events-none absolute -top-12 end-0 h-48 w-48 rounded-full bg-amber-300/30 blur-2xl" />

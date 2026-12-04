@@ -427,6 +427,7 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
+/* Printing a prescription prints only the prescription sheet. */
 @media print {
   body:has(#printable-prescription) * {
     visibility: hidden;
