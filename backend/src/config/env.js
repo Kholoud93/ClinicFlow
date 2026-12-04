@@ -38,6 +38,9 @@ export const env = {
   passwordResetMinutes: Number(process.env.PASSWORD_RESET_MINUTES || 30),
   // Emails patients a reminder before their appointment (checked every few minutes).
   remindersEnabled: process.env.REMINDERS_ENABLED !== 'false' && nodeEnv !== 'test',
+  // Resend's HTTPS API. Preferred over SMTP when set, because some hosts
+  // (Render's free plan among them) block outbound SMTP ports.
+  resendApiKey: process.env.RESEND_API_KEY || '',
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: Number(process.env.SMTP_PORT || 587),

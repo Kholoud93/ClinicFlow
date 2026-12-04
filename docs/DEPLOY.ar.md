@@ -37,6 +37,7 @@ api.example.com   ← الخادم (Render، منطقة Frankfurt)
 | `MONGODB_URI` | رابط Atlas من الخطوة السابقة |
 | `CLIENT_ORIGIN` | `https://app.example.com` |
 | `APP_URL` | `https://app.example.com` (تُستخدم في روابط الإيميلات) |
+| `RESEND_API_KEY` | مفتاح Resend (يُفضَّل، لأن خطة Render المجانية تقفل منافذ SMTP) |
 | `SMTP_HOST` / `SMTP_USER` / `SMTP_PASSWORD` / `MAIL_FROM` | من مزوّد الإيميل (مثل Brevo أو Resend) |
 
    `JWT_SECRET` يُنشأ تلقائيًا، و`TRUST_PROXY=1` مضبوط في الملف.
