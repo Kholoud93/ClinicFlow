@@ -16,9 +16,10 @@ import { Input } from '../../../components/ui/Input.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
-import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
+import { RecordActions } from '../../../components/ui/RecordActions.tsx'
+import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useInvoices, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
+import { useCanDelete, useInvoices, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
 import { paymentMethods, type Invoice, type InvoiceFormValues, type PaymentFormValues } from '../../../types/billing.types.ts'
 import { contentText } from '../../../utils/content.ts'
@@ -200,6 +201,7 @@ export function BillingPage() {
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null)
   const [creatingPayment, setCreatingPayment] = useState(false)
   const remove = useRecordDelete()
+  const canDelete = useCanDelete('billing')
   const filteredInvoices = (invoices.data ?? []).filter((invoice) => {
     const label = `${invoice.number} ${findName(patients.data, invoice.patientId)}`.toLowerCase()
     return label.includes(search.trim().toLowerCase())
@@ -246,7 +248,7 @@ export function BillingPage() {
                       <Td>
                         <div className="flex items-center gap-2">
                           <Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link>
-                          <RecordActions onEdit={() => setEditingInvoice(invoice)} onDelete={() => remove(`/invoices/${invoice.id}`)} />
+                          <RecordActions onEdit={() => setEditingInvoice(invoice)} onDelete={canDelete ? () => remove(`/invoices/${invoice.id}`) : undefined} />
                         </div>
                       </Td>
                     </tr>
@@ -255,7 +257,7 @@ export function BillingPage() {
               </DataTable>
               <MobileCards>
                 {page.items.map((invoice) => (
-                  <RecordCard key={invoice.id} title={invoice.number} meta={<p>{findName(patients.data, invoice.patientId)}</p>} action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link><RecordActions onEdit={() => setEditingInvoice(invoice)} onDelete={() => remove(`/invoices/${invoice.id}`)} /></div>} />
+                  <RecordCard key={invoice.id} title={invoice.number} meta={<p>{findName(patients.data, invoice.patientId)}</p>} action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link><RecordActions onEdit={() => setEditingInvoice(invoice)} onDelete={canDelete ? () => remove(`/invoices/${invoice.id}`) : undefined} /></div>} />
                 ))}
               </MobileCards>
               <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
@@ -278,7 +280,7 @@ export function BillingPage() {
                       <Td>{invoice?.number}</Td>
                       <Td>{t(`methods.${payment.method}`)}</Td>
                       <Td>{formatMoney(payment.amount, i18n.language)}</Td>
-                      <Td><RecordActions onDelete={() => remove(`/payments/${payment.id}`)} /></Td>
+                      <Td>{canDelete ? <RecordActions onDelete={() => remove(`/payments/${payment.id}`)} /> : null}</Td>
                     </tr>
                   )
                 })}

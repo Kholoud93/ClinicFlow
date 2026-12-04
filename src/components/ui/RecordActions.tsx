@@ -1,9 +1,6 @@
 import { Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
-import { useDeleteItem } from '../../hooks/use-clinic.ts'
-import { deleteErrorMessage } from '../../lib/api.ts'
 import { Button } from './Button.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 
@@ -44,19 +41,4 @@ export function RecordActions({ onEdit, onDelete }: RecordActionsProps) {
       ) : null}
     </div>
   )
-}
-
-export function useRecordDelete(after?: () => void) {
-  const { t } = useTranslation()
-  const remove = useDeleteItem()
-
-  return (path: string) => {
-    remove.mutate(path, {
-      onSuccess: () => {
-        toast.success(t('common.deleted'))
-        after?.()
-      },
-      onError: (error) => toast.error(deleteErrorMessage(error, t('common.deleteBlocked'), t('common.errorMessage'))),
-    })
-  }
 }

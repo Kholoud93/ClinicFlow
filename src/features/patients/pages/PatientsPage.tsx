@@ -7,10 +7,10 @@ import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
-import { useRecordDelete } from '../../../components/ui/RecordActions.tsx'
+import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { buttonClassName } from '../../../components/ui/styles.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
-import { useCanImportPatients, usePatients } from '../../../hooks/use-clinic.ts'
+import { useCanDelete, useCanImportPatients, usePatients } from '../../../hooks/use-clinic.ts'
 import type { Patient } from '../../../types/patient.types.ts'
 import { fullName } from '../../../utils/people.ts'
 import { PatientFilters } from '../components/PatientFilters.tsx'
@@ -26,6 +26,7 @@ export function PatientsPage() {
   const [editing, setEditing] = useState<Patient | null>(null)
   const [creating, setCreating] = useState(false)
   const remove = useRecordDelete()
+  const canDelete = useCanDelete('patients')
   const filtered = (query.data ?? []).filter((patient) => {
     const haystack = `${fullName(patient)} ${patient.email} ${patient.phone}`.toLowerCase()
     const matchesSearch = haystack.includes(search.trim().toLowerCase())
@@ -56,7 +57,7 @@ export function PatientsPage() {
         <EmptyState title={t('common.emptyTitle')} description={t('patients.empty')} />
       ) : (
         <>
-          <PatientsTable patients={page.items} onEdit={setEditing} onDelete={(patient) => remove(`/patients/${patient.id}`)} />
+          <PatientsTable patients={page.items} onEdit={setEditing} onDelete={canDelete ? (patient) => remove(`/patients/${patient.id}`) : undefined} />
           <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
         </>
       )}

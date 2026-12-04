@@ -161,6 +161,19 @@ export function useSaveStaff() {
 const clinicalRoles = ['owner', 'admin', 'doctor', 'psychiatrist', 'therapist']
 
 /** The signed-in member's role in the current clinic, once loaded. */
+// Who may delete each kind of entry; the API enforces the same rules.
+const DELETE_ROLES = {
+  patients: ['owner', 'admin'],
+  appointments: ['owner', 'admin', 'receptionist'],
+  billing: ['owner', 'admin', 'accountant'],
+} as const
+
+/** Whether the signed-in member may delete patients, appointments or billing entries. */
+export function useCanDelete(kind: keyof typeof DELETE_ROLES) {
+  const role = useMyClinicRole()
+  return role ? (DELETE_ROLES[kind] as readonly string[]).includes(role) : false
+}
+
 export function useMyClinicRole() {
   return useCurrentClinic().data?.myRole
 }

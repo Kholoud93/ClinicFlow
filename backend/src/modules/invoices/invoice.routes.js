@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { BILLING_ROLES } from '../../constants/roles.js'
+import { BILLING_ROLES, FINANCE_REPORT_ROLES } from '../../constants/roles.js'
 import { authenticate } from '../../middleware/authenticate.js'
 import { requireClinicContext, requireClinicRoles } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
@@ -23,4 +23,4 @@ invoiceRouter.get('/unbilled', asyncHandler(invoiceController.unbilled))
 invoiceRouter.post('/from-appointment', validate(invoiceFromAppointmentSchema), asyncHandler(invoiceController.createFromAppointment))
 invoiceRouter.get('/:invoiceId', validate(invoiceIdSchema), asyncHandler(invoiceController.getById))
 invoiceRouter.patch('/:invoiceId', validate(updateInvoiceSchema), asyncHandler(invoiceController.update))
-invoiceRouter.delete('/:invoiceId', validate(invoiceIdSchema), asyncHandler(invoiceController.remove))
+invoiceRouter.delete('/:invoiceId', requireClinicRoles(...FINANCE_REPORT_ROLES), validate(invoiceIdSchema), asyncHandler(invoiceController.remove))

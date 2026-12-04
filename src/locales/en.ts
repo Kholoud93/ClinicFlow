@@ -1228,6 +1228,10 @@ export const en = {
       'measure.view': 'Opened questionnaire',
       'measure.create': 'Recorded questionnaire',
       'measure.request': 'Sent questionnaire link',
+      'patient.delete': 'Deleted patient',
+      'record.delete': 'Deleted draft note',
+      'plan.delete': 'Deleted treatment plan',
+      'prescription.delete': 'Deleted prescription',
     },
     roles: {
       owner: 'Owner',

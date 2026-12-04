@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
-import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
+import { RecordActions } from '../../../components/ui/RecordActions.tsx'
+import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
@@ -17,7 +18,7 @@ import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatDateTime } from '../../../utils/formatDate.ts'
 import { formatPhone } from '../../../utils/formatPhone.ts'
 import { findName, fullName } from '../../../utils/people.ts'
-import { useMyClinicianProfile, useMyClinicRole } from '../../../hooks/use-clinic.ts'
+import { useCanDelete, useMyClinicianProfile, useMyClinicRole } from '../../../hooks/use-clinic.ts'
 import { OutcomeMeasuresCard } from '../../measures/components/OutcomeMeasuresCard.tsx'
 import { ConsentsCard } from './ConsentsCard.tsx'
 import { PatientForm } from './PatientForm.tsx'
@@ -37,6 +38,7 @@ type PatientDetailsProps = {
 export function PatientDetails({ patient, appointments, records, doctors, plans, enrollments, packages }: PatientDetailsProps) {
   const navigate = useNavigate()
   const remove = useRecordDelete(() => navigate('/app/patients'))
+  const canDelete = useCanDelete('patients')
   const { t, i18n } = useTranslation()
   const [editing, setEditing] = useState(false)
   const visits = appointments.filter((item) => item.patientId === patient.id)
@@ -70,7 +72,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
             <span>{formatPhone(patient.phone)}</span>
           </div>
         </div>
-        <RecordActions onEdit={() => setEditing(true)} onDelete={() => remove(`/patients/${patient.id}`)} />
+        <RecordActions onEdit={() => setEditing(true)} onDelete={canDelete ? () => remove(`/patients/${patient.id}`) : undefined} />
       </div>
       {isIncomplete(patient) ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

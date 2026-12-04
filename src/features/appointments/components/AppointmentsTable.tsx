@@ -12,7 +12,7 @@ type AppointmentsTableProps = {
   doctors: Doctor[]
   services: ClinicService[]
   onEdit: (appointment: Appointment) => void
-  onDelete: (appointment: Appointment) => void
+  onDelete?: (appointment: Appointment) => void
 }
 
 export function AppointmentsTable(props: AppointmentsTableProps) {

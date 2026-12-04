@@ -6,11 +6,12 @@ import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
-import { RecordActions, useRecordDelete } from '../../../components/ui/RecordActions.tsx'
+import { RecordActions } from '../../../components/ui/RecordActions.tsx'
+import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useAppointment, useAppointmentStatus, useAppointments, useCancelAppointment, useDoctors, useIsBillingRole, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
+import { useAppointment, useAppointmentStatus, useCanDelete, useAppointments, useCancelAppointment, useDoctors, useIsBillingRole, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -34,6 +35,7 @@ export function AppointmentDetailsPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const remove = useRecordDelete(() => navigate('/app/appointments'))
+  const canDelete = useCanDelete('appointments')
   const { appointmentId = '' } = useParams()
   const appointment = useAppointment(appointmentId)
   const appointments = useAppointments()
@@ -105,7 +107,7 @@ export function AppointmentDetailsPage() {
               </h1>
               <p className="mt-1 text-sm text-slate-500">{formatDateTime(current.date, current.time, i18n.language)}</p>
             </div>
-            <RecordActions onEdit={() => setEditing(true)} onDelete={() => remove(`/appointments/${current.id}`)} />
+            <RecordActions onEdit={() => setEditing(true)} onDelete={canDelete ? () => remove(`/appointments/${current.id}`) : undefined} />
           </div>
           <section className={cn(cardClass, 'grid gap-4 p-5 sm:grid-cols-2')}>
             <p><span className="block text-xs text-slate-500">{t('common.doctor')}</span>{findName(doctors.data, current.doctorId)}</p>
