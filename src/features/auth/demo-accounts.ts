@@ -40,7 +40,7 @@ export const demoAccounts: DemoAccount[] = [
   },
   {
     name: 'Khloud Ayman',
-    email: 'khloudayman96@gmail.com',
+    email: 'khloudayman97@gmail.com',
     password: 'clinicflow',
     role: 'platform',
     clinicId: null,
