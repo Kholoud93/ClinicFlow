@@ -10,6 +10,7 @@ import { Invoice } from '../invoices/invoice.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { consumeEnrollment, findActiveEnrollment, restoreEnrollment } from '../packages/package.service.js'
 import { Patient } from '../patients/patient.model.js'
+import { notifyCancellation } from '../reminders/reminder.service.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { Appointment } from './appointment.model.js'
@@ -279,9 +280,11 @@ export async function updateAppointment(clinicId, appointmentId, input) {
   appointment.notes = next.notes
   appointment.mode = next.mode
   appointment.meetingUrl = next.mode === APPOINTMENT_MODE.ONLINE ? next.meetingUrl : ''
+  const newlyCancelled = isNewlyCancelled(appointment.status, next.status)
   await syncPackageForStatus(clinicId, appointment, next.status)
   appointment.status = next.status
   await appointment.save()
+  if (newlyCancelled) notifyCancellation(clinicId, [appointment])
   return appointment.toSafeObject()
 }
 
@@ -320,18 +323,25 @@ async function syncPackageForStatus(clinicId, appointment, nextStatus) {
   }
 }
 
+const OPEN_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED]
+
+/** An open (pending or confirmed) appointment being cancelled now: the patient is told. */
+function isNewlyCancelled(previous, next) {
+  return next === APPOINTMENT_STATUS.CANCELLED && OPEN_STATUSES.includes(previous)
+}
+
 export async function changeAppointmentStatus(clinicId, appointmentId, status) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
   }
+  const newlyCancelled = isNewlyCancelled(appointment.status, status)
   await syncPackageForStatus(clinicId, appointment, status)
   appointment.status = status
   await appointment.save()
+  if (newlyCancelled) notifyCancellation(clinicId, [appointment])
   return appointment.toSafeObject()
 }
-
-const OPEN_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED]
 
 export async function deleteAppointment(clinicId, appointmentId) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
@@ -359,6 +369,8 @@ export async function cancelAppointment(clinicId, appointmentId, scope = 'one') 
     throw new ApiError(404, 'Appointment not found')
   }
   let cancelled = 0
+  const notify = []
+  if (isNewlyCancelled(appointment.status, APPOINTMENT_STATUS.CANCELLED)) notify.push(appointment)
   if (appointment.status !== APPOINTMENT_STATUS.CANCELLED) {
     await syncPackageForStatus(clinicId, appointment, APPOINTMENT_STATUS.CANCELLED)
     appointment.status = APPOINTMENT_STATUS.CANCELLED
@@ -376,9 +388,11 @@ export async function cancelAppointment(clinicId, appointmentId, scope = 'one') 
     for (const item of later) {
       item.status = APPOINTMENT_STATUS.CANCELLED
       await item.save()
+      notify.push(item)
       cancelled += 1
     }
   }
+  if (notify.length) notifyCancellation(clinicId, notify)
   return { appointment: appointment.toSafeObject(), cancelled }
 }
 

@@ -20,6 +20,7 @@ import { findName } from '../../../utils/people.ts'
 import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
 import { RecordForm } from '../../medical-records/components/RecordForm.tsx'
 import { AppointmentBillingCard } from '../components/AppointmentBillingCard.tsx'
+import { AppointmentCancellationCard } from '../components/AppointmentCancellationCard.tsx'
 import { AppointmentForm } from '../components/AppointmentForm.tsx'
 import { AppointmentReminderCard } from '../components/AppointmentReminderCard.tsx'
 
@@ -153,6 +154,12 @@ export function AppointmentDetailsPage() {
               appointment={current}
               patient={patients.data?.find((item) => item.id === current.patientId)}
               clinician={findName(doctors.data, current.doctorId)}
+            />
+          ) : null}
+          {current.status === 'cancelled' ? (
+            <AppointmentCancellationCard
+              appointment={current}
+              patient={patients.data?.find((item) => item.id === current.patientId)}
             />
           ) : null}
           {canBill ? <AppointmentBillingCard appointment={current} price={coveredName ? undefined : service?.price} /> : null}

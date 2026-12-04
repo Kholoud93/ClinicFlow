@@ -41,6 +41,7 @@ export const updateClinicSchema = z.object({
       .object({
         enabled: z.boolean(),
         hoursBefore: z.number().int().min(1).max(72),
+        cancellationEmail: z.boolean().optional(),
       })
       .optional(),
   }),

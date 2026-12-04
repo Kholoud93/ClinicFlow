@@ -108,7 +108,7 @@ export function SettingsPage() {
           </>
         ) : null}
         {canManageClinic ? (
-          <ReminderSettings key={`${current.reminders.enabled}-${current.reminders.hoursBefore}`} initial={current.reminders} />
+          <ReminderSettings key={`${current.reminders.enabled}-${current.reminders.hoursBefore}-${current.reminders.cancellationEmail}`} initial={current.reminders} />
         ) : null}
         <ProfileSettings />
         <ThemeSettings />
