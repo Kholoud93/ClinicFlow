@@ -34,8 +34,8 @@ export function BookingConfirmation({
 
   return (
     <div className="space-y-6">
-      <section className={cn(cardClass, 'p-6 text-center')}>
-        <CheckCircle2 className="mx-auto h-12 w-12 text-teal-700" />
+      <section className={cn(cardClass, 'depth-panel p-6 text-center')}>
+        <CheckCircle2 className="pulse-dot mx-auto h-12 w-12 text-teal-600" />
         <h2 className="mt-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('booking.successTitle')}</h2>
         <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600 dark:text-slate-300">
           {bt('successDescription')}
