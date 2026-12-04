@@ -18,14 +18,13 @@ type DoctorCardProps = {
 export function DoctorCard({ doctor, specialty, fee, selected, onSelect }: DoctorCardProps) {
   const { t, bt, i18n, isMentalHealth } = useBookingCopy()
   const feeLabel = isMentalHealth && doctor.department === 'therapy' ? bt('sessionFee') : bt('consultationFee')
-
   return (
     <button
       type="button"
       onClick={onSelect}
       className={cn(
         cardClass,
-        'w-full p-4 text-start hover:-translate-y-0.5 hover:border-teal-500 motion-reduce:transform-none',
+        'tilt-card w-full p-4 text-start hover:border-teal-500',
         selected && 'border-teal-700 ring-2 ring-teal-100 dark:ring-teal-950',
       )}
     >

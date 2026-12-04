@@ -21,13 +21,13 @@ export function DashboardPage() {
           <PageHeader title={t('dashboard.title')} description={t('dashboard.description', { name: query.data.clinicName })} />
           <DashboardStats summary={query.data} />
           <div className="grid gap-6 xl:grid-cols-2">
-            <section className={cn(cardClass, 'p-5')}>
+            <section className={cn(cardClass, 'depth-panel p-5')}>
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{t('dashboard.appointmentsChart')}</h2>
               <p className="mb-3 text-sm text-slate-500">{t('dashboard.appointmentsChartHint')}</p>
               <TrendChart data={query.data.appointmentTrend} language={i18n.language} kind="day" />
             </section>
             {query.data.revenueTrend ? (
-              <section className={cn(cardClass, 'p-5')}>
+              <section className={cn(cardClass, 'depth-panel p-5')}>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{t('dashboard.revenueChart')}</h2>
                 <p className="mb-3 text-sm text-slate-500">{t('dashboard.revenueChartHint')}</p>
                 <TrendChart data={query.data.revenueTrend} language={i18n.language} kind="month" variant="bar" />

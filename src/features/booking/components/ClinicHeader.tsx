@@ -12,8 +12,8 @@ export function ClinicHeader({ clinicName }: { clinicName?: string }) {
   return (
     <header className="border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-        <Link to="/login" className="flex min-w-0 items-center gap-2">
-          <span className="float-slow flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 via-cyan-500 to-sky-600 text-white shadow-md shadow-teal-700/30">
+        <Link to="/login" className="group flex min-w-0 items-center gap-2">
+          <span className="logo-3d flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 via-cyan-500 to-sky-600 text-white shadow-md shadow-teal-700/30">
             <Icon className="h-5 w-5" />
           </span>
           <span className="min-w-0">

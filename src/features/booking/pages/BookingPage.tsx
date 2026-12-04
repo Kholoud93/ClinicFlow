@@ -233,7 +233,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                             {t(`departments.${groupDepartment}`)}
                           </h2>
                         ) : null}
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="stagger grid gap-3 sm:grid-cols-2">
                           {items.map((item) => (
                             <SpecialtyCard
                               key={item.id}
@@ -290,7 +290,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
 
               {step === 'schedule' && doctor ? (
                 <section className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-                  <div className={cn(cardClass, 'min-w-0 space-y-6 p-5')}>
+                  <div className={cn(cardClass, 'depth-panel min-w-0 space-y-6 p-5')}>
                     <div>
                       <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('booking.stepSchedule')}</h1>
                       <p className="mt-1 text-sm text-slate-500">{fullName(doctor)}</p>
@@ -326,7 +326,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                     </div>
                   </div>
                   <div className="space-y-4">
-                    <div className={cn(cardClass, 'p-5')}>
+                    <div className={cn(cardClass, 'depth-panel p-5')}>
                       <h2 className="text-base font-semibold">{bt('doctorHours')}</h2>
                       <div className="mt-4">
                         <WorkingHoursList hours={doctor.workingHours} />
@@ -348,7 +348,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
 
               {step === 'details' && doctor && specialty ? (
                 <section className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-                  <div className={cn(cardClass, 'p-5')}>
+                  <div className={cn(cardClass, 'depth-panel p-5')}>
                     <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">
                       {bt('patientDetails')}
                     </h1>

@@ -42,7 +42,7 @@ export function ClinicHero({
 
   return (
     <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-800 via-cyan-700 to-sky-800 px-6 py-10 text-white sm:px-10">
+      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-800 via-cyan-700 to-sky-800 px-6 py-10 text-white shadow-2xl shadow-teal-900/25 sm:px-10">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.18),transparent_40%),radial-gradient(circle_at_bottom_right,rgba(245,158,11,0.28),transparent_45%)]" />
         <span className="float-slow pointer-events-none absolute -top-12 -start-8 h-48 w-48 rounded-full bg-amber-300/30 blur-2xl" />
         <span className="float-delayed pointer-events-none absolute -bottom-16 end-0 h-56 w-56 rounded-full bg-fuchsia-300/25 blur-3xl" />
@@ -69,7 +69,7 @@ export function ClinicHero({
               </Button>
             </div>
           </div>
-          <div className="rounded-3xl bg-white/10 p-5 backdrop-blur">
+          <div className="tilt-card rounded-3xl border border-white/30 bg-white/10 p-5 shadow-xl shadow-teal-950/30 backdrop-blur">
             <p className="text-sm font-semibold text-teal-50">{t('booking.contact')}</p>
             <ul className="mt-4 space-y-3 text-sm text-teal-50">
               <li className="flex items-start gap-2">

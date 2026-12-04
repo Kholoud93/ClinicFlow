@@ -80,7 +80,8 @@ export function MentalHealthLanding({
 
   return (
     <div className="space-y-10">
-      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-800 via-emerald-700 to-cyan-800 px-6 py-10 text-white sm:px-10 sm:py-14">
+      {/* Hero */}
+      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-800 via-emerald-700 to-cyan-800 px-6 py-10 text-white shadow-2xl shadow-teal-900/25 sm:px-10 sm:py-14">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.16),transparent_45%),radial-gradient(circle_at_bottom_left,rgba(251,191,36,0.28),transparent_50%)]" />
         <span className="float-slow pointer-events-none absolute -top-12 end-0 h-48 w-48 rounded-full bg-amber-300/30 blur-2xl" />
         <span className="float-delayed pointer-events-none absolute -bottom-16 start-0 h-56 w-56 rounded-full bg-sky-300/25 blur-3xl" />
@@ -96,7 +97,7 @@ export function MentalHealthLanding({
               {clinic.description || mh('heroDescription')}
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <button type="button" className={cn(heroButton, 'bg-white text-teal-900 hover:bg-teal-50')} onClick={onBook}>
+              <button type="button" className={cn(heroButton, 'bg-white text-teal-900 shadow-lg shadow-teal-950/25 hover:-translate-y-0.5 hover:bg-teal-50 motion-reduce:transform-none')} onClick={onBook}>
                 {mh('bookCta')}
               </button>
               {paths.length > 0 ? (
@@ -118,7 +119,7 @@ export function MentalHealthLanding({
               ))}
             </ul>
           </div>
-          <div className="rounded-3xl bg-white/10 p-5 backdrop-blur">
+          <div className="tilt-card rounded-3xl border border-white/30 bg-white/10 p-5 shadow-xl shadow-teal-950/30 backdrop-blur">
             <p className="text-sm font-semibold text-teal-50">{t('booking.contact')}</p>
             <ul className="mt-4 space-y-3 text-sm text-teal-50">
               <li className="flex items-start gap-2">
@@ -148,7 +149,7 @@ export function MentalHealthLanding({
       {/* Crisis notice: online booking is not an emergency service */}
       <section
         role="note"
-        className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100"
+        className="flex gap-3 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 p-4 text-sm text-amber-950 shadow-sm shadow-amber-900/10 dark:border-amber-900 dark:from-amber-950/50 dark:to-orange-950/30 dark:text-amber-100"
       >
         <LifeBuoy className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
         <div>
@@ -173,9 +174,9 @@ export function MentalHealthLanding({
             <h2 className={sectionTitle}>{mh('paths.title')}</h2>
             <p className="mt-1 text-sm text-slate-500">{mh('paths.description')}</p>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="stagger grid gap-4 md:grid-cols-2">
             {paths.map((path) => (
-              <article key={path.department} className={cn(cardClass, 'flex flex-col p-5')}>
+              <article key={path.department} className={cn(cardClass, 'tilt-card depth-panel flex flex-col p-5')}>
                 <div className="flex items-start gap-3">
                   <span
                     className={cn(
@@ -272,11 +273,11 @@ export function MentalHealthLanding({
           <h2 className={sectionTitle}>{mh('visit.title')}</h2>
           <p className="mt-1 text-sm text-slate-500">{mh('visit.description')}</p>
         </div>
-        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {visitSteps.map((step, index) => {
             const Icon = [CalendarCheck, Phone, Users, Sparkles][index]
             return (
-              <li key={step} className={cn(cardClass, 'p-4')}>
+              <li key={step} className={cn(cardClass, 'tilt-card depth-panel p-4')}>
                 <span className="flex items-center gap-2">
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-teal-700 text-sm font-semibold text-white">
                     {index + 1}
@@ -295,7 +296,7 @@ export function MentalHealthLanding({
 
       {/* Privacy + services + hours */}
       <section className="grid gap-4 lg:grid-cols-3">
-        <div className={cn(cardClass, 'p-5')}>
+        <div className={cn(cardClass, 'tilt-card depth-panel p-5')}>
           <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-50">
             <Lock className="h-4 w-4 text-teal-700 dark:text-teal-300" aria-hidden />
             {mh('privacy.title')}
@@ -309,7 +310,7 @@ export function MentalHealthLanding({
             ))}
           </ul>
         </div>
-        <div className={cn(cardClass, 'p-5')}>
+        <div className={cn(cardClass, 'tilt-card depth-panel p-5')}>
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{mh('servicesTitle')}</h2>
           {services.length === 0 ? (
             <p className="mt-3 text-sm text-slate-500">{mh('noServices')}</p>
@@ -335,7 +336,7 @@ export function MentalHealthLanding({
             </ul>
           )}
         </div>
-        <div className={cn(cardClass, 'p-5')}>
+        <div className={cn(cardClass, 'tilt-card depth-panel p-5')}>
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{t('booking.workingHours')}</h2>
           <div className="mt-3">
             <WorkingHoursList hours={clinic.workingHours} />
@@ -360,12 +361,14 @@ export function MentalHealthLanding({
       </section>
 
       {/* Closing CTA */}
-      <section className="rounded-[2rem] bg-teal-50 px-6 py-8 text-center dark:bg-teal-950/50">
-        <h2 className="text-xl font-semibold text-teal-950 dark:text-teal-50">{mh('closing.title')}</h2>
-        <p className="mx-auto mt-2 max-w-xl text-sm text-teal-900/80 dark:text-teal-100/80">{mh('closing.body')}</p>
-        <Button className="mt-5" onClick={onBook}>
+      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-700 via-cyan-700 to-sky-800 px-6 py-10 text-center text-white shadow-xl shadow-teal-900/20">
+        <span className="float-slow pointer-events-none absolute -top-10 start-0 h-32 w-32 rounded-full bg-amber-300/30 blur-2xl" />
+        <span className="float-delayed pointer-events-none absolute -bottom-12 end-0 h-36 w-36 rounded-full bg-fuchsia-300/25 blur-3xl" />
+        <h2 className="relative text-xl font-semibold">{mh('closing.title')}</h2>
+        <p className="relative mx-auto mt-2 max-w-xl text-sm text-teal-50">{mh('closing.body')}</p>
+        <button type="button" className={cn(heroButton, 'relative mt-5 bg-white text-teal-900 shadow-lg shadow-teal-950/25 hover:-translate-y-0.5 hover:bg-teal-50 motion-reduce:transform-none')} onClick={onBook}>
           {mh('bookCta')}
-        </Button>
+        </button>
       </section>
     </div>
   )
