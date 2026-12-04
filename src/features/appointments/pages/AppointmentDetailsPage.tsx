@@ -12,7 +12,7 @@ import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useAppointment, useAppointmentStatus, useCanDelete, useAppointments, useCancelAppointment, useDoctors, useIsBillingRole, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
+import { useAppointment, useAppointmentStatus, useCanDelete, useAppointments, useCancelAppointment, useCurrentClinic, useDoctors, useIsBillingRole, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -23,6 +23,7 @@ import { RecordForm } from '../../medical-records/components/RecordForm.tsx'
 import { AppointmentBillingCard } from '../components/AppointmentBillingCard.tsx'
 import { AppointmentCancellationCard } from '../components/AppointmentCancellationCard.tsx'
 import { AppointmentForm } from '../components/AppointmentForm.tsx'
+import { cancellationWhatsappLink } from '../utils/cancellation-whatsapp.ts'
 import { AppointmentReminderCard } from '../components/AppointmentReminderCard.tsx'
 
 const actions: Array<{ status: AppointmentStatus; label: string }> = [
@@ -50,6 +51,9 @@ export function AppointmentDetailsPage() {
   const [editing, setEditing] = useState(false)
   const [writing, setWriting] = useState(false)
   const [cancellingSeries, setCancellingSeries] = useState(false)
+  // Right after a cancellation, offer to tell the patient on WhatsApp.
+  const [justCancelled, setJustCancelled] = useState(false)
+  const clinic = useCurrentClinic().data
   const cancelAppointment = useCancelAppointment()
   const canBill = useIsBillingRole()
   const isLoading = appointment.isLoading || patients.isLoading || doctors.isLoading || services.isLoading || appointments.isLoading
@@ -65,6 +69,8 @@ export function AppointmentDetailsPage() {
     const pack = packages.data?.find((entry) => entry.id === item.packageId)
     return item.status === 'active' && item.sessionsUsed < item.sessionsTotal && pack?.department === 'therapy'
   })
+  const currentPatient = patients.data?.find((item) => item.id === current?.patientId)
+  const justCancelledLink = current ? cancellationWhatsappLink(t, i18n.language, current, currentPatient, clinic) : null
   const coveredName = packages.data?.find((item) => item.id === coveredEnrollment?.packageId)?.name
 
   function cancelSeries(scope: 'one' | 'following') {
@@ -75,6 +81,7 @@ export function AppointmentDetailsPage() {
         onSuccess: (result) => {
           setCancellingSeries(false)
           toast.success(t('appointments.seriesCancelled', { count: result.cancelled }))
+          if (result.cancelled > 0) setJustCancelled(true)
         },
         onError: () => toast.error(t('common.errorMessage')),
       },
@@ -90,7 +97,10 @@ export function AppointmentDetailsPage() {
     updateStatus.mutate(
       { id: current.id, status },
       {
-        onSuccess: () => toast.success(t('appointments.statusUpdated')),
+        onSuccess: () => {
+          toast.success(t('appointments.statusUpdated'))
+          if (status === 'cancelled') setJustCancelled(true)
+        },
         onError: (error) =>
           toast.error(
             isAxiosError(error) && error.response?.status === 409
@@ -177,6 +187,27 @@ export function AppointmentDetailsPage() {
               <Button variant="danger" disabled={cancelAppointment.isPending} onClick={() => cancelSeries('following')}>{t('appointments.cancelThisAndFollowing')}</Button>
             </div>
           </Modal>
+          {justCancelledLink ? (
+            <Modal open={justCancelled} title={t('appointments.cancellation.doneTitle')} onClose={() => setJustCancelled(false)}>
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                {clinic?.reminders.cancellationEmail && currentPatient?.email
+                  ? t('appointments.cancellation.doneEmailed')
+                  : t('appointments.cancellation.doneNoEmail')}
+              </p>
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
+                <Button variant="secondary" onClick={() => setJustCancelled(false)}>{t('appointments.cancellation.later')}</Button>
+                <a
+                  className="inline-flex items-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                  href={justCancelledLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setJustCancelled(false)}
+                >
+                  {t('appointments.cancellation.whatsapp')}
+                </a>
+              </div>
+            </Modal>
+          ) : null}
           <Modal wide open={writing} title={t('appointments.writeSessionNote')} onClose={() => setWriting(false)}>
             {writing ? (
               <RecordForm

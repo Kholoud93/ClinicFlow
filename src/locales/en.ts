@@ -505,6 +505,10 @@ export const en = {
       emailOff: 'Cancellation emails are turned off for this clinic.',
       noEmail: 'This patient has no email address. You can tell them on WhatsApp.',
       whatsapp: 'Send cancellation on WhatsApp',
+      doneTitle: 'Appointment cancelled',
+      doneEmailed: 'The patient is being emailed about the cancellation. Tell them on WhatsApp too?',
+      doneNoEmail: 'Tell the patient about the cancellation on WhatsApp?',
+      later: 'Not now',
       whatsappMessage: 'Hello {{name}}, your appointment at {{clinic}} on {{when}} has been cancelled. To book a new time, please call us on {{phone}}.',
     },
     billing: {
