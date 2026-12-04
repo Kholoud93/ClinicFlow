@@ -161,7 +161,9 @@ export async function requestPasswordReset({ email }) {
   await user.save()
 
   const link = `${env.appUrl}/reset-password?token=${token}`
-  await sendMail({
+  // Send in the background: the response must not wait on SMTP (slow servers
+  // would hang the form and the timing would reveal which emails exist).
+  sendMail({
     to: user.email,
     subject: 'Reset your Eyadix password',
     text: [
@@ -173,6 +175,8 @@ export async function requestPasswordReset({ email }) {
       `The link works once and expires in ${env.passwordResetMinutes} minutes.`,
       'If you did not ask for this, you can ignore this email; your password stays the same.',
     ].join('\n'),
+  }).catch((error) => {
+    console.error(`[mail] password reset email to user ${user._id} failed: ${error.message}`)
   })
 }
 
