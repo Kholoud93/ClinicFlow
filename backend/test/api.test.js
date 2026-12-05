@@ -1888,3 +1888,96 @@ test('patient balance: deposits, paying from balance, refunds back to balance an
   const missing = await request('/payments/balances/000000000000000000000000', as)
   assert.equal(missing.status, 404)
 })
+
+test('role permissions: defaults, owner changes, admin limits, reset and audit', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Perm Owner', email: 'perm-owner@example.com', phone: '+201000000500', password: 'password123' },
+  })
+  const owner = { token: register.json.data.token }
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: {
+      name: 'Perm Clinic',
+      slug: 'perm-clinic',
+      type: 'mental-health',
+      phone: '+201000000501',
+      email: 'perm@clinic.test',
+      address: 'Street 50',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })).json.data.clinic.id
+  const addStaff = async (role, email, phone) => {
+    const created = await request('/staff', {
+      method: 'POST',
+      ...owner,
+      body: { fullName: `Staff ${role}`, email, phone, role, status: 'active', password: 'password123' },
+    })
+    assert.equal(created.status, 201)
+    const login = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
+    return { token: login.json.data.token, clinicId: owner.clinicId }
+  }
+  const desk = await addStaff('receptionist', 'desk@perm.test', '+201000000502')
+  const admin = await addStaff('admin', 'admin@perm.test', '+201000000503')
+  const accountant = await addStaff('accountant', 'acc@perm.test', '+201000000504')
+
+  // The table lists only the roles this clinic type uses, with today's defaults.
+  const table = (await request('/clinics/current/permissions', owner)).json.data
+  const roles = table.roles.map((item) => item.role)
+  assert.ok(roles.includes('psychiatrist') && roles.includes('therapist'))
+  assert.ok(!roles.includes('doctor') && !roles.includes('owner'))
+  assert.equal((await request('/clinics/current/permissions', desk)).status, 403)
+  const current = (await request('/clinics/current', desk)).json.data
+  assert.ok(current.myPermissions.includes('billing.edit'))
+  assert.ok(!current.myPermissions.includes('billing.refund'))
+
+  // By default the accountant cannot see patients; the owner can allow it.
+  assert.equal((await request('/patients', accountant)).status, 403)
+  const grant = await request('/clinics/current/permissions/accountant', {
+    method: 'PUT',
+    ...owner,
+    body: { permissions: ['billing.view', 'billing.edit', 'billing.refund', 'finance.view', 'patients.view'] },
+  })
+  assert.equal(grant.status, 200)
+  assert.equal((await request('/patients', accountant)).status, 200)
+  assert.equal((await request('/patients', {
+    method: 'POST',
+    ...accountant,
+    body: { firstName: 'No', lastName: 'Edit', phone: '+201000000509', dateOfBirth: '1990-01-01', gender: 'male' },
+  })).status, 403)
+
+  // Taking billing away from reception closes invoices; edit permissions pull in view.
+  const narrowed = await request('/clinics/current/permissions/receptionist', {
+    method: 'PUT',
+    ...admin,
+    body: { permissions: ['patients.edit', 'appointments.edit'] },
+  })
+  assert.equal(narrowed.status, 200)
+  const deskRow = narrowed.json.data.roles.find((item) => item.role === 'receptionist')
+  assert.deepEqual(deskRow.permissions, ['patients.view', 'patients.edit', 'appointments.view', 'appointments.edit'])
+  assert.equal(deskRow.custom, true)
+  assert.equal((await request('/invoices', desk)).status, 403)
+  assert.equal((await request('/patients', desk)).status, 200)
+  const dashboard = await request('/reports/dashboard', desk)
+  assert.equal(dashboard.status, 200)
+
+  // Only the owner changes what admins can do; unknown roles and keys are refused.
+  assert.equal((await request('/clinics/current/permissions/admin', { method: 'PUT', ...admin, body: { permissions: [] } })).status, 403)
+  assert.equal((await request('/clinics/current/permissions/owner', { method: 'PUT', ...owner, body: { permissions: [] } })).status, 400)
+  assert.equal((await request('/clinics/current/permissions/accountant', { method: 'PUT', ...owner, body: { permissions: ['records.view'] } })).status, 400)
+  const adminLimited = await request('/clinics/current/permissions/admin', { method: 'PUT', ...owner, body: { permissions: ['patients.view'] } })
+  assert.equal(adminLimited.status, 200)
+  assert.equal((await request('/invoices', admin)).status, 403)
+  // Admins still manage staff and permissions, which are not grantable.
+  assert.equal((await request('/staff', admin)).status, 200)
+
+  // Reset puts a role back to its defaults.
+  const reset = await request('/clinics/current/permissions/receptionist', { method: 'PUT', ...owner, body: { permissions: null } })
+  assert.equal(reset.status, 200)
+  assert.equal(reset.json.data.roles.find((item) => item.role === 'receptionist').custom, false)
+  assert.equal((await request('/invoices', desk)).status, 200)
+
+  assert.equal(await AuditLog.countDocuments({ clinicId: owner.clinicId, action: 'permissions.update' }), 4)
+})

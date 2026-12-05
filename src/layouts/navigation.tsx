@@ -29,34 +29,33 @@ export type NavItem = {
   feature?: ClinicFeature
   /** Only shown to these clinic roles. */
   roles?: string[]
+  /** Only shown to members with this permission. */
+  permission?: string
 }
 
-// Clinic roles, matching the server's access rules (backend/src/constants/roles.js).
+// Clinical notes and staff stay tied to roles; everything else follows the clinic's
+// permission settings (backend/src/constants/permissions.js).
 const MANAGERS = ['owner', 'admin']
 const CLINICIANS = ['doctor', 'psychiatrist', 'therapist']
-/** Patients and appointments: everyone except the accountant. */
-const CLINICAL = [...MANAGERS, ...CLINICIANS, 'receptionist']
 /** Clinical notes, plans and prescriptions: never reception or accounts. */
 const MEDICAL = [...MANAGERS, ...CLINICIANS]
-/** Invoices and payments. */
-const BILLING = [...MANAGERS, 'accountant', 'receptionist']
 
 export const clinicNav: NavItem[] = [
   { to: '/app', labelKey: 'nav.dashboard', icon: LayoutDashboard, end: true },
-  { to: '/app/patients', labelKey: 'nav.patients', icon: Users, roles: CLINICAL },
-  { to: '/app/appointments', labelKey: 'nav.appointments', icon: CalendarDays, roles: CLINICAL },
-  { to: '/app/doctors', labelKey: 'nav.doctors', icon: Stethoscope, roles: MANAGERS },
-  { to: '/app/specialties', labelKey: 'nav.specialties', icon: Building2, roles: MANAGERS },
-  { to: '/app/services', labelKey: 'nav.services', icon: BriefcaseMedical, roles: MANAGERS },
+  { to: '/app/patients', labelKey: 'nav.patients', icon: Users, permission: 'patients.view' },
+  { to: '/app/appointments', labelKey: 'nav.appointments', icon: CalendarDays, permission: 'appointments.view' },
+  { to: '/app/doctors', labelKey: 'nav.doctors', icon: Stethoscope, permission: 'catalog.edit' },
+  { to: '/app/specialties', labelKey: 'nav.specialties', icon: Building2, permission: 'catalog.edit' },
+  { to: '/app/services', labelKey: 'nav.services', icon: BriefcaseMedical, permission: 'catalog.edit' },
   { to: '/app/staff', labelKey: 'nav.staff', icon: UserCog, roles: MANAGERS },
   { to: '/app/records', labelKey: 'nav.records', icon: ClipboardPlus, roles: MEDICAL },
   { to: '/app/treatment-plans', labelKey: 'nav.treatmentPlans', icon: ClipboardList, feature: 'treatment-plans', roles: MEDICAL },
   { to: '/app/prescriptions', labelKey: 'nav.prescriptions', icon: Pill, feature: 'prescriptions', roles: MEDICAL },
-  { to: '/app/packages', labelKey: 'nav.packages', icon: Package, feature: 'packages', roles: BILLING },
-  { to: '/app/billing', labelKey: 'nav.billing', icon: Receipt, roles: BILLING },
-  { to: '/app/finance', labelKey: 'nav.finance', icon: Wallet, roles: ['owner', 'admin', 'accountant'] },
-  { to: '/app/reports', labelKey: 'nav.reports', icon: ChartColumn, roles: ['owner', 'admin', 'accountant'] },
-  { to: '/app/audit-log', labelKey: 'nav.auditLog', icon: ShieldCheck, roles: MANAGERS },
+  { to: '/app/packages', labelKey: 'nav.packages', icon: Package, feature: 'packages', permission: 'billing.view' },
+  { to: '/app/billing', labelKey: 'nav.billing', icon: Receipt, permission: 'billing.view' },
+  { to: '/app/finance', labelKey: 'nav.finance', icon: Wallet, permission: 'finance.view' },
+  { to: '/app/reports', labelKey: 'nav.reports', icon: ChartColumn, permission: 'finance.view' },
+  { to: '/app/audit-log', labelKey: 'nav.auditLog', icon: ShieldCheck, permission: 'audit.view' },
   { to: '/app/settings', labelKey: 'nav.settings', icon: Settings },
 ]
 

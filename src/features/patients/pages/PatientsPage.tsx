@@ -10,7 +10,7 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { buttonClassName } from '../../../components/ui/styles.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
-import { useCanDelete, useCanImportPatients, usePatients } from '../../../hooks/use-clinic.ts'
+import { useCan, useCanDelete, useCanImportPatients, usePatients } from '../../../hooks/use-clinic.ts'
 import type { Patient } from '../../../types/patient.types.ts'
 import { fullName } from '../../../utils/people.ts'
 import { PatientFilters } from '../components/PatientFilters.tsx'
@@ -21,6 +21,7 @@ export function PatientsPage() {
   const { t } = useTranslation()
   const query = usePatients()
   const canImport = useCanImportPatients()
+  const canEdit = useCan('patients.edit')
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
   const [editing, setEditing] = useState<Patient | null>(null)
@@ -47,7 +48,7 @@ export function PatientsPage() {
                 {t('patients.import.open')}
               </Link>
             ) : null}
-            <Button onClick={() => setCreating(true)}>{t('patients.add')}</Button>
+            {canEdit ? <Button onClick={() => setCreating(true)}>{t('patients.add')}</Button> : null}
           </>
         }
       />
@@ -57,7 +58,7 @@ export function PatientsPage() {
         <EmptyState title={t('common.emptyTitle')} description={t('patients.empty')} />
       ) : (
         <>
-          <PatientsTable patients={page.items} onEdit={setEditing} onDelete={canDelete ? (patient) => remove(`/patients/${patient.id}`) : undefined} />
+          <PatientsTable patients={page.items} onEdit={canEdit ? setEditing : undefined} onDelete={canDelete ? (patient) => remove(`/patients/${patient.id}`) : undefined} />
           <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
         </>
       )}

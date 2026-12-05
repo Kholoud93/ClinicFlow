@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { EDITABLE_ROLES, PERMISSIONS } from '../../constants/permissions.js'
 import { CLINIC_TYPES } from '../../constants/clinic-types.js'
 import { CLINIC_STATUS } from '../../constants/roles.js'
 
@@ -65,5 +66,13 @@ export const platformStatusSchema = z.object({
   }),
   body: z.object({
     status: z.enum(Object.values(CLINIC_STATUS)),
+  }),
+})
+
+export const rolePermissionsSchema = z.object({
+  params: z.object({ role: z.enum(EDITABLE_ROLES) }),
+  body: z.object({
+    // null puts the role back to its default access.
+    permissions: z.array(z.enum(PERMISSIONS)).max(PERMISSIONS.length).nullable(),
   }),
 })

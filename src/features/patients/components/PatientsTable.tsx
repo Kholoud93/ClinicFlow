@@ -5,7 +5,7 @@ import { PatientCard, PatientRow } from './PatientRow.tsx'
 
 type PatientsTableProps = {
   patients: Patient[]
-  onEdit: (patient: Patient) => void
+  onEdit?: (patient: Patient) => void
   onDelete?: (patient: Patient) => void
 }
 

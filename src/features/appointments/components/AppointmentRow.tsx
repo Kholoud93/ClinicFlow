@@ -18,7 +18,7 @@ type AppointmentRowProps = {
   patients: Patient[]
   doctors: Doctor[]
   services: ClinicService[]
-  onEdit: (appointment: Appointment) => void
+  onEdit?: (appointment: Appointment) => void
   onDelete?: (appointment: Appointment) => void
 }
 
@@ -47,7 +47,7 @@ export function AppointmentRow({ appointment, patients, doctors, services, onEdi
       <Td>
         <div className="flex items-center gap-2">
           <Link to={`/app/appointments/${appointment.id}`} className="text-sm font-medium text-teal-700">{t('common.view')}</Link>
-          <RecordActions onEdit={() => onEdit(appointment)} onDelete={onDelete ? () => onDelete(appointment) : undefined} />
+          <RecordActions onEdit={onEdit ? () => onEdit(appointment) : undefined} onDelete={onDelete ? () => onDelete(appointment) : undefined} />
         </div>
       </Td>
     </tr>
@@ -74,7 +74,7 @@ export function AppointmentCard(props: AppointmentRowProps) {
       action={
         <div className="flex flex-col items-end gap-2">
           <Link to={`/app/appointments/${appointment.id}`} className="text-sm font-medium text-teal-700">{t('common.view')}</Link>
-          <RecordActions onEdit={() => onEdit(appointment)} onDelete={onDelete ? () => onDelete(appointment) : undefined} />
+          <RecordActions onEdit={onEdit ? () => onEdit(appointment) : undefined} onDelete={onDelete ? () => onDelete(appointment) : undefined} />
         </div>
       }
     />

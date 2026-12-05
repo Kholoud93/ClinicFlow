@@ -14,7 +14,6 @@ import { auditActions, type AuditAction, type AuditFilters } from '../../../type
 import { formatTimestamp } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
 
-const oversightRoles = ['owner', 'admin']
 
 function actionTone(action: AuditAction): BadgeTone {
   if (action.endsWith('.view') || action.endsWith('.list')) return 'neutral'
@@ -30,7 +29,7 @@ export function AuditLogPage() {
   const [filters, setFilters] = useState<AuditFilters>({ page: 1 })
   const log = useAuditLog(filters)
 
-  if (clinic.data && !oversightRoles.includes(clinic.data.myRole ?? '')) {
+  if (clinic.data && !clinic.data.myPermissions?.includes('audit.view')) {
     return <Navigate to="/app" replace />
   }
 

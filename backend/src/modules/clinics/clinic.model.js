@@ -65,6 +65,8 @@ const clinicSchema = new mongoose.Schema(
       // Email the patient when one of their upcoming appointments is cancelled.
       cancellationEmail: { type: Boolean, default: true },
     },
+    // Per-role access the clinic has changed from the defaults (role → permission keys).
+    rolePermissions: { type: Map, of: [String], default: undefined },
   },
   { timestamps: true },
 )

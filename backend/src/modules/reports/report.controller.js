@@ -1,12 +1,12 @@
-import { CLINICAL_ROLES, FINANCE_REPORT_ROLES } from '../../constants/roles.js'
+import { memberPermissions } from '../../middleware/clinic-context.js'
 import { sendSuccess } from '../../utils/response.js'
 import * as reportService from './report.service.js'
 
 export async function dashboard(req, res) {
-  const role = req.membership.role
+  const granted = memberPermissions(req)
   const data = await reportService.dashboard(req.clinic, {
-    revenue: FINANCE_REPORT_ROLES.includes(role),
-    upcoming: CLINICAL_ROLES.includes(role),
+    revenue: granted.includes('finance.view'),
+    upcoming: granted.includes('appointments.view'),
   })
   return sendSuccess(res, { message: 'Dashboard', data })
 }

@@ -44,8 +44,18 @@ export function useCurrentClinic() {
   return useQuery({ queryKey: ['clinic'], queryFn: () => clinicApi.currentClinic() })
 }
 
+/**
+ * Whether to load a list the member may not have access to. Until the clinic
+ * (and so the member's permissions) has loaded, the API decides.
+ */
+function useMayLoad(permission: string) {
+  const clinic = useCurrentClinic()
+  return !clinic.data?.myPermissions || clinic.data.myPermissions.includes(permission)
+}
+
 export function usePatients() {
-  return useQuery({ queryKey: ['patients'], queryFn: () => clinicApi.patients() })
+  const enabled = useMayLoad('patients.view')
+  return useQuery({ queryKey: ['patients'], queryFn: () => clinicApi.patients(), enabled })
 }
 
 export function usePatient(id: string) {
@@ -58,10 +68,9 @@ export function useSavePatient() {
   })
 }
 
-/** Bulk import is limited to owners and admins. */
+/** Bulk import goes with the right to delete patients. */
 export function useCanImportPatients() {
-  const role = useMyClinicRole()
-  return role === 'owner' || role === 'admin'
+  return useCan('patients.delete')
 }
 
 export function usePatientImportCheck() {
@@ -73,7 +82,8 @@ export function useImportPatients() {
 }
 
 export function useAppointments() {
-  return useQuery({ queryKey: ['appointments'], queryFn: () => clinicApi.appointments() })
+  const enabled = useMayLoad('appointments.view')
+  return useQuery({ queryKey: ['appointments'], queryFn: () => clinicApi.appointments(), enabled })
 }
 
 export function useAppointment(id: string) {
@@ -147,6 +157,17 @@ export function useSaveService() {
   })
 }
 
+export function useRolePermissions(enabled: boolean) {
+  return useQuery({ queryKey: ['role-permissions'], queryFn: () => clinicApi.rolePermissions(), enabled })
+}
+
+export function useSaveRolePermissions() {
+  return useMutation({
+    mutationFn: ({ role, permissions }: { role: string; permissions: string[] | null }) =>
+      saved(() => clinicApi.saveRolePermissions(role, permissions)),
+  })
+}
+
 export function useStaff() {
   return useQuery({ queryKey: ['staff'], queryFn: () => clinicApi.staff() })
 }
@@ -161,17 +182,20 @@ export function useSaveStaff() {
 const clinicalRoles = ['owner', 'admin', 'doctor', 'psychiatrist', 'therapist']
 
 /** The signed-in member's role in the current clinic, once loaded. */
-// Who may delete each kind of entry; the API enforces the same rules.
-const DELETE_ROLES = {
-  patients: ['owner', 'admin'],
-  appointments: ['owner', 'admin', 'receptionist'],
-  billing: ['owner', 'admin', 'accountant'],
+/** Whether the signed-in member has this permission in the current clinic. The API checks the same. */
+export function useCan(permission: string) {
+  return useCurrentClinic().data?.myPermissions?.includes(permission) ?? false
+}
+
+const DELETE_PERMISSION = {
+  patients: 'patients.delete',
+  appointments: 'appointments.delete',
+  billing: 'billing.refund',
 } as const
 
 /** Whether the signed-in member may delete patients, appointments or billing entries. */
-export function useCanDelete(kind: keyof typeof DELETE_ROLES) {
-  const role = useMyClinicRole()
-  return role ? (DELETE_ROLES[kind] as readonly string[]).includes(role) : false
+export function useCanDelete(kind: keyof typeof DELETE_PERMISSION) {
+  return useCan(DELETE_PERMISSION[kind])
 }
 
 export function useMyClinicRole() {
@@ -313,7 +337,8 @@ export function useMyClinicianProfile() {
 }
 
 export function useInvoices() {
-  return useQuery({ queryKey: ['invoices'], queryFn: () => clinicApi.invoices() })
+  const enabled = useMayLoad('billing.view')
+  return useQuery({ queryKey: ['invoices'], queryFn: () => clinicApi.invoices(), enabled })
 }
 
 export function useInvoice(id: string) {
@@ -321,15 +346,8 @@ export function useInvoice(id: string) {
 }
 
 export function usePayments() {
-  return useQuery({ queryKey: ['payments'], queryFn: () => clinicApi.payments() })
-}
-
-const BILLING_ROLES = ['owner', 'admin', 'accountant', 'receptionist']
-
-/** Whether the signed-in member can see invoices and payments. */
-export function useIsBillingRole() {
-  const role = useMyClinicRole()
-  return role ? BILLING_ROLES.includes(role) : false
+  const enabled = useMayLoad('billing.view')
+  return useQuery({ queryKey: ['payments'], queryFn: () => clinicApi.payments(), enabled })
 }
 
 export function useAppointmentInvoices(appointmentId: string | undefined, enabled: boolean) {
@@ -384,14 +402,6 @@ export function useVoidInvoice() {
   return useMutation({
     mutationFn: ({ invoiceId, reason }: { invoiceId: string; reason: string }) => saved(() => clinicApi.voidInvoice(invoiceId, reason)),
   })
-}
-
-const FINANCE_ROLES = ['owner', 'admin', 'accountant']
-
-/** Owners, admins and the accountant: refunds, cancelling invoices, expenses and pay. */
-export function useIsFinanceRole() {
-  const role = useMyClinicRole()
-  return role ? FINANCE_ROLES.includes(role) : false
 }
 
 export function useExpenses(from: string, to: string) {

@@ -1,7 +1,6 @@
 import { Router } from 'express'
-import { BILLING_ROLES, FINANCE_REPORT_ROLES } from '../../constants/roles.js'
 import { authenticate } from '../../middleware/authenticate.js'
-import { requireClinicContext, requireClinicRoles } from '../../middleware/clinic-context.js'
+import { requireAreaAccess, requireClinicContext, requirePermission } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as invoiceController from './invoice.controller.js'
@@ -16,7 +15,7 @@ import {
 
 export const invoiceRouter = Router()
 
-invoiceRouter.use(authenticate, requireClinicContext, requireClinicRoles(...BILLING_ROLES))
+invoiceRouter.use(authenticate, requireClinicContext, requireAreaAccess('billing'))
 
 invoiceRouter.get('/', validate(listInvoicesSchema), asyncHandler(invoiceController.list))
 invoiceRouter.post('/', validate(createInvoiceSchema), asyncHandler(invoiceController.create))
@@ -26,8 +25,8 @@ invoiceRouter.get('/:invoiceId', validate(invoiceIdSchema), asyncHandler(invoice
 invoiceRouter.patch('/:invoiceId', validate(updateInvoiceSchema), asyncHandler(invoiceController.update))
 invoiceRouter.post(
   '/:invoiceId/void',
-  requireClinicRoles(...FINANCE_REPORT_ROLES),
+  requirePermission('billing.refund'),
   validate(voidInvoiceSchema),
   asyncHandler(invoiceController.voidInvoice),
 )
-invoiceRouter.delete('/:invoiceId', requireClinicRoles(...FINANCE_REPORT_ROLES), validate(invoiceIdSchema), asyncHandler(invoiceController.remove))
+invoiceRouter.delete('/:invoiceId', requirePermission('billing.refund'), validate(invoiceIdSchema), asyncHandler(invoiceController.remove))

@@ -29,6 +29,7 @@ export const AUDIT_ACTIONS = [
   'record.delete',
   'plan.delete',
   'prescription.delete',
+  'permissions.update',
 ]
 
 const auditLogSchema = new mongoose.Schema(

@@ -13,18 +13,16 @@ import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
-import { cardClass } from '../../../components/ui/styles.ts'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useCurrentClinic, useSaveStaff, useStaff } from '../../../hooks/use-clinic.ts'
 import { staffRolesFor } from '../../../types/clinic-type.ts'
 import type { StaffFormValues, StaffMember } from '../../../types/staff.types.ts'
-import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { fullName } from '../../../utils/people.ts'
-import { permissionKeys, rolePermissions } from '../permissions.ts'
+import { RolePermissionsEditor } from '../components/RolePermissionsEditor.tsx'
 
 const schema = z.object({
   firstName: z.string().trim().min(2, 'min'),
@@ -109,8 +107,6 @@ function StaffForm({ member, onDone }: { member?: StaffMember; onDone: () => voi
 export function StaffPage() {
   const { t } = useTranslation()
   const query = useStaff()
-  const clinic = useCurrentClinic()
-  const roles = staffRolesFor(clinic.data?.type)
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<StaffMember | null>(null)
   const [creating, setCreating] = useState(false)
@@ -144,26 +140,7 @@ export function StaffPage() {
           </MobileCards>
         </>
       )}
-      <section className={cn(cardClass, 'mt-6 p-5')}>
-        <h2 className="text-base font-semibold">{t('staff.roleInfo')}</h2>
-        <p className="mt-1 text-sm text-slate-500">{t('staff.roleInfoDescription')}</p>
-        <div className="mt-4 space-y-4">
-          {roles.map((role) => (
-            <article key={role} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
-              <h3 className="font-medium">{t(`roles.${role}.name`)}</h3>
-              <p className="mt-1 text-sm text-slate-500">{t(`roles.${role}.description`)}</p>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {permissionKeys.map((key) => (
-                  <p key={key} className="flex items-center justify-between gap-3 text-sm">
-                    <span>{t(`permissions.${key}`)}</span>
-                    <span className="font-medium">{t(`permissions.${rolePermissions[role][key]}`)}</span>
-                  </p>
-                ))}
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+      <RolePermissionsEditor />
       <Modal open={creating || Boolean(editing)} title={editing ? t('staff.edit') : t('staff.add')} onClose={() => { setCreating(false); setEditing(null) }}>
         {creating || editing ? <StaffForm key={editing?.id ?? 'new'} member={editing ?? undefined} onDone={() => { setCreating(false); setEditing(null) }} /> : null}
       </Modal>

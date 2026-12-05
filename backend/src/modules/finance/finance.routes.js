@@ -1,7 +1,6 @@
 import { Router } from 'express'
-import { FINANCE_REPORT_ROLES } from '../../constants/roles.js'
 import { authenticate } from '../../middleware/authenticate.js'
-import { requireClinicContext, requireClinicRoles } from '../../middleware/clinic-context.js'
+import { requireClinicContext, requirePermission } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as financeController from './finance.controller.js'
@@ -9,8 +8,8 @@ import { createExpenseSchema, expenseIdSchema, periodSchema, shareSchema, update
 
 export const financeRouter = Router()
 
-// Expenses, profit and clinicians' pay: owners, admins and the accountant only.
-financeRouter.use(authenticate, requireClinicContext, requireClinicRoles(...FINANCE_REPORT_ROLES))
+// Expenses, profit and clinicians' pay.
+financeRouter.use(authenticate, requireClinicContext, requirePermission('finance.view'))
 
 financeRouter.get('/expenses', validate(periodSchema), asyncHandler(financeController.listExpenses))
 financeRouter.post('/expenses', validate(createExpenseSchema), asyncHandler(financeController.createExpense))

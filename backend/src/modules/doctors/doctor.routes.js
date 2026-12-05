@@ -1,7 +1,6 @@
 import { Router } from 'express'
-import { CLINICAL_ROLES, STAFF_MANAGE_ROLES } from '../../constants/roles.js'
 import { authenticate } from '../../middleware/authenticate.js'
-import { requireClinicContext, requireClinicRoles } from '../../middleware/clinic-context.js'
+import { requireClinicContext, requirePermission } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as doctorController from './doctor.controller.js'
@@ -19,28 +18,27 @@ doctorRouter.use(authenticate, requireClinicContext)
 // The signed-in user's own clinician profile, or null for non-clinicians.
 doctorRouter.get('/me', asyncHandler(doctorController.me))
 
-doctorRouter.get('/', requireClinicRoles(...CLINICAL_ROLES), validate(listDoctorsSchema), asyncHandler(doctorController.list))
+doctorRouter.get('/', validate(listDoctorsSchema), asyncHandler(doctorController.list))
 doctorRouter.post(
   '/',
-  requireClinicRoles(...STAFF_MANAGE_ROLES),
+  requirePermission('catalog.edit'),
   validate(createDoctorSchema),
   asyncHandler(doctorController.create),
 )
 doctorRouter.get(
   '/:doctorId',
-  requireClinicRoles(...CLINICAL_ROLES),
   validate(doctorIdSchema),
   asyncHandler(doctorController.getById),
 )
 doctorRouter.patch(
   '/:doctorId',
-  requireClinicRoles(...STAFF_MANAGE_ROLES),
+  requirePermission('catalog.edit'),
   validate(updateDoctorSchema),
   asyncHandler(doctorController.update),
 )
 doctorRouter.delete(
   '/:doctorId',
-  requireClinicRoles(...STAFF_MANAGE_ROLES),
+  requirePermission('catalog.edit'),
   validate(doctorIdSchema),
   asyncHandler(doctorController.remove),
 )

@@ -12,7 +12,7 @@ import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useAppointment, useAppointmentStatus, useCanDelete, useAppointments, useCancelAppointment, useCurrentClinic, useDoctors, useIsBillingRole, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
+import { useAppointment, useAppointmentStatus, useCanDelete, useAppointments, useCancelAppointment, useCurrentClinic, useDoctors, useCan, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -39,6 +39,7 @@ export function AppointmentDetailsPage() {
   const navigate = useNavigate()
   const remove = useRecordDelete(() => navigate('/app/appointments'))
   const canDelete = useCanDelete('appointments')
+  const canEditAppointment = useCan('appointments.edit')
   const { appointmentId = '' } = useParams()
   const appointment = useAppointment(appointmentId)
   const appointments = useAppointments()
@@ -55,7 +56,7 @@ export function AppointmentDetailsPage() {
   const [justCancelled, setJustCancelled] = useState(false)
   const clinic = useCurrentClinic().data
   const cancelAppointment = useCancelAppointment()
-  const canBill = useIsBillingRole()
+  const canBill = useCan('billing.edit')
   const isLoading = appointment.isLoading || patients.isLoading || doctors.isLoading || services.isLoading || appointments.isLoading
   const isError = appointment.isError || patients.isError || doctors.isError || services.isError || appointments.isError
   const current = appointment.data
@@ -124,7 +125,7 @@ export function AppointmentDetailsPage() {
               </h1>
               <p className="mt-1 text-sm text-slate-500">{formatDateTime(current.date, current.time, i18n.language)}</p>
             </div>
-            <RecordActions onEdit={() => setEditing(true)} onDelete={canDelete ? () => remove(`/appointments/${current.id}`) : undefined} />
+            <RecordActions onEdit={canEditAppointment ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(`/appointments/${current.id}`) : undefined} />
           </div>
           <section className={cn(cardClass, 'grid gap-4 p-5 sm:grid-cols-2')}>
             <p><span className="block text-xs text-slate-500">{t('common.doctor')}</span>{findName(doctors.data, current.doctorId)}</p>

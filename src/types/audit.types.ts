@@ -27,6 +27,7 @@ export const auditActions = [
   'record.delete',
   'plan.delete',
   'prescription.delete',
+  'permissions.update',
 ] as const
 
 export type AuditAction = (typeof auditActions)[number]

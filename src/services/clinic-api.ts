@@ -25,7 +25,7 @@ import type { MeasureFormValues, MeasureId, PublicMeasureRequest } from '../type
 import { psychiatricRecordTypes, type MedicalRecordFormValues } from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
-import type { StaffFormValues } from '../types/staff.types.ts'
+import type { RolePermissionTable, StaffFormValues } from '../types/staff.types.ts'
 import {
   appointmentPayload,
   mapAppointment,
@@ -292,6 +292,14 @@ export const clinicApi = {
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/services/${id}`, payload))
       : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/services', payload))
     return mapService(raw)
+  },
+
+  async rolePermissions() {
+    return unwrapData(await api.get<ApiEnvelope<RolePermissionTable>>('/clinics/current/permissions'))
+  },
+
+  async saveRolePermissions(role: string, permissions: string[] | null) {
+    return unwrapData(await api.put<ApiEnvelope<RolePermissionTable>>(`/clinics/current/permissions/${role}`, { permissions }))
   },
 
   async staff() {

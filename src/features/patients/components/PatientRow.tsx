@@ -12,7 +12,7 @@ import { RiskFlagBadge } from './RiskFlagBadge.tsx'
 
 type PatientRowProps = {
   patient: Patient
-  onEdit: (patient: Patient) => void
+  onEdit?: (patient: Patient) => void
   onDelete?: (patient: Patient) => void
 }
 
@@ -39,7 +39,7 @@ export function PatientRow({ patient, onEdit, onDelete }: PatientRowProps) {
           <Link to={`/app/patients/${patient.id}`} className="text-sm font-medium text-teal-700">
             {t('common.view')}
           </Link>
-          <RecordActions onEdit={() => onEdit(patient)} onDelete={onDelete ? () => onDelete(patient) : undefined} />
+          <RecordActions onEdit={onEdit ? () => onEdit(patient) : undefined} onDelete={onDelete ? () => onDelete(patient) : undefined} />
         </div>
       </Td>
     </tr>
@@ -67,7 +67,7 @@ export function PatientCard({ patient, onEdit, onDelete }: PatientRowProps) {
           <Link to={`/app/patients/${patient.id}`} className="text-sm font-medium text-teal-700">
             {t('common.view')}
           </Link>
-          <RecordActions onEdit={() => onEdit(patient)} onDelete={onDelete ? () => onDelete(patient) : undefined} />
+          <RecordActions onEdit={onEdit ? () => onEdit(patient) : undefined} onDelete={onDelete ? () => onDelete(patient) : undefined} />
         </div>
       }
     />

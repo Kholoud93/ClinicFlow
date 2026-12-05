@@ -1,7 +1,6 @@
 import { Router } from 'express'
-import { CLINIC_ROLES, FINANCE_REPORT_ROLES } from '../../constants/roles.js'
 import { authenticate } from '../../middleware/authenticate.js'
-import { requireClinicContext, requireClinicRoles } from '../../middleware/clinic-context.js'
+import { requireClinicContext, requirePermission } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as reportController from './report.controller.js'
@@ -12,12 +11,12 @@ export const reportRouter = Router()
 reportRouter.use(authenticate, requireClinicContext)
 
 // Every member sees the home page; what it contains depends on their role.
-reportRouter.get('/dashboard', requireClinicRoles(...CLINIC_ROLES), asyncHandler(reportController.dashboard))
+reportRouter.get('/dashboard', asyncHandler(reportController.dashboard))
 
-// Clinic-wide revenue and activity: owners, admins and the accountant.
+// Clinic-wide revenue and activity.
 reportRouter.get(
   '/summary',
-  requireClinicRoles(...FINANCE_REPORT_ROLES),
+  requirePermission('finance.view'),
   validate(summarySchema),
   asyncHandler(reportController.summary),
 )

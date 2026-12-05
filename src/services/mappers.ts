@@ -69,6 +69,7 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
       cancellationEmail: (raw.reminders as Record<string, unknown> | undefined)?.cancellationEmail !== false,
     },
     ...(typeof raw.myRole === 'string' ? { myRole: raw.myRole } : {}),
+    ...(Array.isArray(raw.myPermissions) ? { myPermissions: raw.myPermissions as string[] } : {}),
   }
 }
 

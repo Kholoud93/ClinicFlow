@@ -18,7 +18,7 @@ import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatDateTime } from '../../../utils/formatDate.ts'
 import { formatPhone } from '../../../utils/formatPhone.ts'
 import { findName, fullName } from '../../../utils/people.ts'
-import { useCanDelete, useMyClinicianProfile, useMyClinicRole } from '../../../hooks/use-clinic.ts'
+import { useCan, useCanDelete, useMyClinicianProfile, useMyClinicRole } from '../../../hooks/use-clinic.ts'
 import { OutcomeMeasuresCard } from '../../measures/components/OutcomeMeasuresCard.tsx'
 import { ConsentsCard } from './ConsentsCard.tsx'
 import { PatientBalanceCard } from './PatientBalanceCard.tsx'
@@ -40,6 +40,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
   const navigate = useNavigate()
   const remove = useRecordDelete(() => navigate('/app/patients'))
   const canDelete = useCanDelete('patients')
+  const canEdit = useCan('patients.edit')
   const { t, i18n } = useTranslation()
   const [editing, setEditing] = useState(false)
   const visits = appointments.filter((item) => item.patientId === patient.id)
@@ -73,7 +74,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
             <span>{formatPhone(patient.phone)}</span>
           </div>
         </div>
-        <RecordActions onEdit={() => setEditing(true)} onDelete={canDelete ? () => remove(`/patients/${patient.id}`) : undefined} />
+        <RecordActions onEdit={canEdit ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(`/patients/${patient.id}`) : undefined} />
       </div>
       {isIncomplete(patient) ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

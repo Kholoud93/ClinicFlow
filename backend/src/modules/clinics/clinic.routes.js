@@ -1,11 +1,11 @@
 import { Router } from 'express'
 import { CLINIC_ROLE } from '../../constants/roles.js'
 import { authenticate } from '../../middleware/authenticate.js'
-import { requireClinicContext, requireClinicRoles } from '../../middleware/clinic-context.js'
+import { requireClinicContext, requireClinicRoles, requirePermission } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as clinicController from './clinic.controller.js'
-import { createClinicSchema, updateClinicSchema } from './clinic.validation.js'
+import { createClinicSchema, rolePermissionsSchema, updateClinicSchema } from './clinic.validation.js'
 
 export const clinicRouter = Router()
 
@@ -17,7 +17,22 @@ clinicRouter.get('/current/settings', requireClinicContext, asyncHandler(clinicC
 clinicRouter.patch(
   '/current',
   requireClinicContext,
-  requireClinicRoles(CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN),
+  requirePermission('settings.edit'),
   validate(updateClinicSchema),
   asyncHandler(clinicController.updateCurrent),
+)
+
+// Who may do what. Managed by owners and admins only, so nobody can grant themselves access.
+clinicRouter.get(
+  '/current/permissions',
+  requireClinicContext,
+  requireClinicRoles(CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN),
+  asyncHandler(clinicController.getPermissions),
+)
+clinicRouter.put(
+  '/current/permissions/:role',
+  requireClinicContext,
+  requireClinicRoles(CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN),
+  validate(rolePermissionsSchema),
+  asyncHandler(clinicController.updateRolePermissions),
 )

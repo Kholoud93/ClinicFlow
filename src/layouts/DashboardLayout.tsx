@@ -17,12 +17,16 @@ export function DashboardLayout() {
   const myRole = clinic.data?.myRole
   const section = navItemFor(location.pathname)
   // The server refuses these pages too; this avoids showing a page that cannot load.
-  const forbidden = Boolean(myRole && section?.roles && !section.roles.includes(myRole))
+  const granted = clinic.data?.myPermissions ?? []
+  const forbidden = Boolean(
+    myRole && ((section?.roles && !section.roles.includes(myRole)) || (section?.permission && !granted.includes(section.permission))),
+  )
   const profile = clinicTypeProfile(clinic.data?.type)
   const items = clinicNav.filter(
     (item) =>
       (!item.feature || (clinic.data && profile.features.includes(item.feature)))
-      && (!item.roles || (clinic.data?.myRole && item.roles.includes(clinic.data.myRole))),
+      && (!item.roles || (clinic.data?.myRole && item.roles.includes(clinic.data.myRole)))
+      && (!item.permission || granted.includes(item.permission)),
   )
 
   return (
