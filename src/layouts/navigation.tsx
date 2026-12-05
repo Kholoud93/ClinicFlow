@@ -16,6 +16,7 @@ import {
   Stethoscope,
   UserCog,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -53,6 +54,7 @@ export const clinicNav: NavItem[] = [
   { to: '/app/prescriptions', labelKey: 'nav.prescriptions', icon: Pill, feature: 'prescriptions', roles: MEDICAL },
   { to: '/app/packages', labelKey: 'nav.packages', icon: Package, feature: 'packages', roles: BILLING },
   { to: '/app/billing', labelKey: 'nav.billing', icon: Receipt, roles: BILLING },
+  { to: '/app/finance', labelKey: 'nav.finance', icon: Wallet, roles: ['owner', 'admin', 'accountant'] },
   { to: '/app/reports', labelKey: 'nav.reports', icon: ChartColumn, roles: ['owner', 'admin', 'accountant'] },
   { to: '/app/audit-log', labelKey: 'nav.auditLog', icon: ShieldCheck, roles: MANAGERS },
   { to: '/app/settings', labelKey: 'nav.settings', icon: Settings },

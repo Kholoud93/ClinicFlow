@@ -339,7 +339,8 @@ export function mapInvoiceStatus(raw: Record<string, unknown>): InvoiceStatus {
   const status = String(raw.status ?? '')
   if (status === 'paid') return 'paid'
   if (status === 'partial') return 'partial'
-  if (status === 'void' || status === 'draft') return 'unpaid'
+  if (status === 'void') return 'cancelled'
+  if (status === 'draft') return 'unpaid'
   const dueOn = dateOnly(raw.dueOn)
   if (dueOn && dueOn < new Date().toISOString().slice(0, 10) && status === 'open') {
     return 'overdue'
@@ -367,6 +368,8 @@ export function mapInvoice(raw: Record<string, unknown>): Invoice & { status?: I
           }
         })
       : [],
+    discount: Number(raw.discount ?? 0),
+    voidReason: String(raw.voidReason ?? ''),
     status: mapInvoiceStatus(raw),
     voided: raw.status === 'void',
     total: Number(raw.total ?? 0),
@@ -381,6 +384,9 @@ export function mapPayment(raw: Record<string, unknown>): Payment {
     amount: Number(raw.amount ?? 0),
     method: (raw.method as Payment['method']) ?? 'cash',
     paidOn: dateOnly(raw.paidOn),
+    kind: raw.kind === 'refund' ? 'refund' : 'payment',
+    refundOf: raw.refundOf ? String(raw.refundOf) : null,
+    notes: String(raw.notes ?? ''),
   }
 }
 

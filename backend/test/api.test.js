@@ -1172,8 +1172,10 @@ test('sessions: recurring series, online visits, session invoices and reminders'
   const byAppointment = await request(`/invoices?appointmentId=${first.id}`, as)
   assert.equal(byAppointment.json.data.length, 1)
 
-  // Voiding the invoice puts the session back on the list.
-  await request(`/invoices/${invoice.json.data.id}`, { method: 'PATCH', ...as, body: { status: 'void' } })
+  // Cancelling the invoice (with a reason; a plain status change is refused) puts the session back on the list.
+  const plainVoid = await request(`/invoices/${invoice.json.data.id}`, { method: 'PATCH', ...as, body: { status: 'void' } })
+  assert.equal(plainVoid.status, 400)
+  await request(`/invoices/${invoice.json.data.id}/void`, { method: 'POST', ...as, body: { reason: 'Wrong session' } })
   assert.equal((await request('/invoices/unbilled', as)).json.data.length, 1)
 
   const manualInvoice = await request('/invoices', {

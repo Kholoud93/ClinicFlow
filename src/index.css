@@ -434,18 +434,22 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-/* Printing a prescription prints only the prescription sheet. */
+/* Printing a prescription or a receipt prints only that sheet. */
 @media print {
-  body:has(#printable-prescription) * {
+  body:has(#printable-prescription) *,
+  body:has(#printable-invoice) * {
     visibility: hidden;
   }
 
   body:has(#printable-prescription) #printable-prescription,
-  body:has(#printable-prescription) #printable-prescription * {
+  body:has(#printable-prescription) #printable-prescription *,
+  body:has(#printable-invoice) #printable-invoice,
+  body:has(#printable-invoice) #printable-invoice * {
     visibility: visible;
   }
 
-  #printable-prescription {
+  #printable-prescription,
+  #printable-invoice {
     position: absolute;
     inset: 0;
     background: #fff;

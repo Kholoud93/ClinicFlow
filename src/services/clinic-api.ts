@@ -1,7 +1,16 @@
 import { api } from '../lib/axios.ts'
 import { fetchAllPages, unwrapData, unwrapList, type ApiEnvelope } from '../lib/api.ts'
 import type { AppointmentFormValues, AppointmentStatus, SeriesResult } from '../types/appointment.types.ts'
-import type { InvoiceFormValues, PaymentFormValues } from '../types/billing.types.ts'
+import type {
+  ClinicianShare,
+  EarningsReport,
+  Expense,
+  ExpenseFormValues,
+  InvoiceFormValues,
+  PaymentFormValues,
+  ProfitSummary,
+  RefundFormValues,
+} from '../types/billing.types.ts'
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
 import type { ClinicProfileValues, ClinicReminders } from '../types/clinic.types.ts'
 import type { DoctorFormValues, WorkingHours } from '../types/doctor.types.ts'
@@ -538,6 +547,7 @@ export const clinicApi = {
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/invoices/${id}`, {
         dueOn: values.dueOn,
         items,
+        discount: values.discount || 0,
       }))
       : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/invoices', {
         patientId: values.patientId,
@@ -545,8 +555,42 @@ export const clinicApi = {
         dueOn: values.dueOn,
         status: 'open',
         items,
+        discount: values.discount || 0,
       }))
     return mapInvoice(raw)
+  },
+
+  async refundPayment(paymentId: string, values: RefundFormValues) {
+    return mapPayment(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/payments/${paymentId}/refund`, values)))
+  },
+
+  async voidInvoice(invoiceId: string, reason: string) {
+    return mapInvoice(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/invoices/${invoiceId}/void`, { reason })))
+  },
+
+  async expenses(from: string, to: string) {
+    return unwrapData(await api.get<ApiEnvelope<Expense[]>>('/finance/expenses', { params: { from, to } }))
+  },
+
+  async saveExpense(values: ExpenseFormValues, id?: string) {
+    const body = { ...values, notes: values.notes || undefined }
+    return unwrapData(
+      id
+        ? await api.patch<ApiEnvelope<Expense>>(`/finance/expenses/${id}`, body)
+        : await api.post<ApiEnvelope<Expense>>('/finance/expenses', body),
+    )
+  },
+
+  async profit(from: string, to: string) {
+    return unwrapData(await api.get<ApiEnvelope<ProfitSummary>>('/finance/profit', { params: { from, to } }))
+  },
+
+  async earnings(from: string, to: string) {
+    return unwrapData(await api.get<ApiEnvelope<EarningsReport>>('/finance/earnings', { params: { from, to } }))
+  },
+
+  async saveShare(doctorId: string, share: ClinicianShare) {
+    return unwrapData(await api.put<ApiEnvelope<unknown>>(`/finance/shares/${doctorId}`, share))
   },
 
   async savePayment(values: PaymentFormValues) {
