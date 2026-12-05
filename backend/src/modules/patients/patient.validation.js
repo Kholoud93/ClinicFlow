@@ -94,3 +94,10 @@ export const importPatientsSchema = z.object({
       .max(MAX_IMPORT_ROWS),
   }),
 })
+
+export const exportLogSchema = z.object({
+  body: z.object({
+    patients: z.number().int().min(0).max(100_000),
+    records: z.number().int().min(0).max(1_000_000).optional(),
+  }),
+})

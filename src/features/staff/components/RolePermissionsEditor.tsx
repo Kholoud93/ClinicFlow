@@ -11,7 +11,7 @@ import { cn } from '../../../utils/cn.ts'
 
 /** Permission groups, in the order they are shown. Keys match the server's list. */
 const GROUPS: Array<{ key: string; items: string[] }> = [
-  { key: 'patients', items: ['patients.view', 'patients.edit', 'patients.delete'] },
+  { key: 'patients', items: ['patients.view', 'patients.edit', 'patients.delete', 'patients.import'] },
   { key: 'appointments', items: ['appointments.view', 'appointments.edit', 'appointments.delete'] },
   { key: 'billing', items: ['billing.view', 'billing.edit', 'billing.refund'] },
   { key: 'management', items: ['finance.view', 'catalog.edit', 'settings.edit', 'audit.view'] },
@@ -21,6 +21,7 @@ const GROUPS: Array<{ key: string; items: string[] }> = [
 const REQUIRES: Record<string, string> = {
   'patients.edit': 'patients.view',
   'patients.delete': 'patients.view',
+  'patients.import': 'patients.view',
   'appointments.edit': 'appointments.view',
   'appointments.delete': 'appointments.view',
   'billing.edit': 'billing.view',

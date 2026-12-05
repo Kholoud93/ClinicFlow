@@ -119,6 +119,20 @@ export const patientImportFields = [
   'notes',
   'emergencyName',
   'emergencyPhone',
+  'fileNumber',
+  'secondPhone',
+  'title',
+  'maritalStatus',
+  'occupation',
+  'nationality',
+  'insuranceCompany',
+  'insuranceNumber',
+  'referralSource',
+  'referralDetails',
+  'emergencyLastName',
+  'emergencyRelation',
+  'inactive',
+  'doctorName',
 ] as const
 
 export type PatientImportField = (typeof patientImportFields)[number]
@@ -131,7 +145,7 @@ export type PatientImportRowResult = {
   status: 'ready' | 'created' | 'duplicate' | 'invalid'
   duplicateOf: '' | 'existing' | 'file'
   errors: ('name' | 'phone')[]
-  warnings: ('email' | 'dateOfBirth' | 'gender' | 'incomplete')[]
+  warnings: ('email' | 'dateOfBirth' | 'gender' | 'incomplete' | 'fileNumber' | 'fileNumberTaken' | 'doctor')[]
   firstName: string
   lastName: string
   phone: string

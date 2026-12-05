@@ -13,6 +13,8 @@ export const PERMISSIONS = [
   'patients.view',
   'patients.edit',
   'patients.delete',
+  // Bring patient lists and notes in from another system, and take them out.
+  'patients.import',
   'appointments.view',
   'appointments.edit',
   'appointments.delete',
@@ -29,6 +31,7 @@ export const PERMISSIONS = [
 export const PERMISSION_REQUIRES = {
   'patients.edit': 'patients.view',
   'patients.delete': 'patients.view',
+  'patients.import': 'patients.view',
   'appointments.edit': 'appointments.view',
   'appointments.delete': 'appointments.view',
   'billing.edit': 'billing.view',
@@ -37,7 +40,7 @@ export const PERMISSION_REQUIRES = {
 
 const { OWNER, ADMIN, DOCTOR, PSYCHIATRIST, THERAPIST, RECEPTIONIST, ACCOUNTANT } = CLINIC_ROLE
 
-const clinician = ['patients.view', 'patients.edit', 'appointments.view', 'appointments.edit']
+const clinician = ['patients.view', 'patients.edit', 'patients.import', 'appointments.view', 'appointments.edit']
 
 /** The access each role had before clinics could change it. */
 export const DEFAULT_ROLE_PERMISSIONS = {

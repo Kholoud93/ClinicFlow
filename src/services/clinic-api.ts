@@ -23,7 +23,13 @@ import type { PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
 import type { MeasureFormValues, MeasureId, PublicMeasureRequest } from '../types/measure.types.ts'
-import { psychiatricRecordTypes, type MedicalRecordFormValues } from '../types/record.types.ts'
+import {
+  psychiatricRecordTypes,
+  type MedicalRecordFormValues,
+  type RecordImportAuthor,
+  type RecordImportResult,
+  type RecordImportRow,
+} from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
 import type { RolePermissionTable, StaffFormValues } from '../types/staff.types.ts'
@@ -151,6 +157,14 @@ export const clinicApi = {
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/patients/${id}`, payload))
       : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/patients', payload))
     return mapPatient(raw)
+  },
+
+  async logExport(patients: number, records: number) {
+    await api.post('/patients/export-log', { patients, records })
+  },
+
+  async importRecords(rows: RecordImportRow[], authors: RecordImportAuthor[], dryRun: boolean) {
+    return unwrapData(await api.post<ApiEnvelope<RecordImportResult>>('/medical-records/import', { rows, authors, dryRun }))
   },
 
   async importPatients(rows: PatientImportRow[], dryRun: boolean) {

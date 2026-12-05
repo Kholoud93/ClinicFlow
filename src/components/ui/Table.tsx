@@ -35,7 +35,7 @@ export function RecordCard({
   meta,
   action,
 }: {
-  title: string
+  title: ReactNode
   meta: ReactNode
   action?: ReactNode
 }) {

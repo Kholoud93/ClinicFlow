@@ -84,3 +84,8 @@ export async function setRiskFlag(req, res) {
   await audit(req, 'patient.risk-flag', { entityId: data.id, patientId: data.id })
   return sendSuccess(res, { message: 'Risk flag updated', data })
 }
+
+export async function exportLog(req, res) {
+  await audit(req, 'patient.export')
+  return sendSuccess(res, { message: 'Export recorded', data: { patients: req.body.patients, records: req.body.records ?? 0 } })
+}

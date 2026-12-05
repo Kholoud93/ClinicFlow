@@ -14,14 +14,36 @@ type PatientRowProps = {
   patient: Patient
   onEdit?: (patient: Patient) => void
   onDelete?: (patient: Patient) => void
+  /** When given, a tick box picks the patient (e.g. for export). */
+  selected?: boolean
+  onSelect?: (patient: Patient) => void
 }
 
-export function PatientRow({ patient, onEdit, onDelete }: PatientRowProps) {
+function SelectBox({ patient, selected, onSelect }: Pick<PatientRowProps, 'patient' | 'selected' | 'onSelect'>) {
+  const { t } = useTranslation()
+  if (!onSelect) return null
+  return (
+    <input
+      type="checkbox"
+      className="size-4"
+      aria-label={t('patients.export.select', { name: fullName(patient) })}
+      checked={Boolean(selected)}
+      onChange={() => onSelect(patient)}
+    />
+  )
+}
+
+export function PatientRow({ patient, onEdit, onDelete, selected, onSelect }: PatientRowProps) {
   const { t, i18n } = useTranslation()
   const name = fullName(patient)
 
   return (
     <tr className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+      {onSelect ? (
+        <Td className="w-8">
+          <SelectBox patient={patient} selected={selected} onSelect={onSelect} />
+        </Td>
+      ) : null}
       <Td className="font-medium text-slate-900 dark:text-slate-50">
         <span className="flex flex-wrap items-center gap-2">
           {patient.fileNumber ? <span className="text-xs font-normal text-slate-500">#{patient.fileNumber}</span> : null}
@@ -47,12 +69,17 @@ export function PatientRow({ patient, onEdit, onDelete }: PatientRowProps) {
   )
 }
 
-export function PatientCard({ patient, onEdit, onDelete }: PatientRowProps) {
+export function PatientCard({ patient, onEdit, onDelete, selected, onSelect }: PatientRowProps) {
   const { t, i18n } = useTranslation()
 
   return (
     <RecordCard
-      title={patient.fileNumber ? `#${patient.fileNumber} · ${fullName(patient)}` : fullName(patient)}
+      title={
+        <span className="flex items-center gap-2">
+          <SelectBox patient={patient} selected={selected} onSelect={onSelect} />
+          {patient.fileNumber ? `#${patient.fileNumber} · ${fullName(patient)}` : fullName(patient)}
+        </span>
+      }
       meta={
         <>
           <p>{formatPhone(patient.phone)}</p>

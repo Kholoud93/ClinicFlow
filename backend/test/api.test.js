@@ -2219,3 +2219,119 @@ test('visit flow: check-in, session start and finish, day board, notifications a
   assert.equal(year.json.data.net, 200)
   assert.equal((await request('/finance/yearly?year=2027', desk)).status, 403)
 })
+
+test('moving from another system: patients keep file numbers, notes follow them, exports are logged', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Move Owner', email: 'move-owner@example.com', phone: '+201000000800', password: 'password123' },
+  })
+  const owner = { token: register.json.data.token }
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: {
+      name: 'Move Clinic',
+      slug: 'move-clinic',
+      type: 'mental-health',
+      phone: '+201000000801',
+      email: 'move@clinic.test',
+      address: 'Street 80',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })).json.data.clinic.id
+  const addStaff = async (role, email, phone) => {
+    await request('/staff', { method: 'POST', ...owner, body: { fullName: `Move ${role}`, email, phone, role, status: 'active', password: 'password123' } })
+    const login = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
+    return { token: login.json.data.token, clinicId: owner.clinicId }
+  }
+  const psychiatryId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Psychiatry', department: 'psychiatry' } })).json.data.id
+  const therapyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Therapy', department: 'therapy' } })).json.data.id
+  const hamza = (await request('/doctors', {
+    method: 'POST',
+    ...owner,
+    body: { firstName: 'Mohamed', lastName: 'Hamza', specialtyId: psychiatryId, email: 'hamza@move.test', phone: '+201000000802', serviceIds: [] },
+  })).json.data.id
+  const aya = (await request('/doctors', {
+    method: 'POST',
+    ...owner,
+    body: { firstName: 'Aya', lastName: 'Samir', specialtyId: therapyId, email: 'aya@move.test', phone: '+201000000803', serviceIds: [] },
+  })).json.data.id
+  const therapist = await addStaff('therapist', 'aya@move.test', '+201000000804')
+  const desk = await addStaff('receptionist', 'desk@move.test', '+201000000805')
+
+  // One patient already here holds file number 1.
+  await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Old', lastName: 'Patient', phone: '+201000000806', dateOfBirth: '1990-01-01', gender: 'male' } })
+
+  const rows = [
+    { line: 2, firstName: 'نجلاء', lastName: 'ابراهيم', fileNumber: '2847', phone: '+2_01204463193', dateOfBirth: '05/07/1994 00:00:00', gender: 'female', doctorName: 'Dr Mohamed Hamza', inactive: 'false' },
+    { line: 3, firstName: 'خالد', lastName: 'احمد', fileNumber: '500', phone: '+2 01097369342', gender: 'male', inactive: 'true' },
+    { line: 4, firstName: 'سارة', lastName: 'علي', fileNumber: '1', phone: '01000000807' },
+    { line: 5, firstName: 'منى', lastName: 'حسن', phone: '01000000808', doctorName: 'Someone Else' },
+  ]
+  assert.equal((await request('/patients/import', { method: 'POST', ...desk, body: { rows, dryRun: true } })).status, 403)
+  const imported = await request('/patients/import', { method: 'POST', ...therapist, body: { rows } })
+  assert.equal(imported.status, 201)
+  assert.equal(imported.json.data.created, 4)
+  const warn = (line) => imported.json.data.rows.find((row) => row.line === line).warnings
+  assert.ok(warn(4).includes('fileNumberTaken'))
+  assert.ok(warn(5).includes('doctor'))
+  const list = (await request('/patients?limit=100', owner)).json.data
+  const byPhone = (phone) => list.find((item) => item.phone === phone)
+  assert.equal(byPhone('01204463193').fileNumber, 2847)
+  assert.equal(byPhone('01204463193').primaryDoctorId, hamza)
+  assert.equal(byPhone('01204463193').dateOfBirth, '1994-07-05')
+  assert.equal(byPhone('01097369342').status, 'inactive')
+  // Patients without a usable number continue after the highest imported one.
+  assert.deepEqual([byPhone('01000000807').fileNumber, byPhone('01000000808').fileNumber].sort((a, b) => a - b), [2848, 2849])
+  const next = await request('/patients', { method: 'POST', ...owner, body: { firstName: 'New', lastName: 'One', phone: '+201000000809', dateOfBirth: '1990-01-01', gender: 'male' } })
+  assert.equal(next.json.data.fileNumber, 2850)
+
+  // Notes follow their patient by file number, or by phone.
+  const notes = [
+    { line: 2, fileNumber: '#2847', phone: '+2 01204463193', patientName: 'نجلاء ابراهيم', date: '05/11/2025 12:02:49', author: 'Psy Aya', text: 'جلسة أولى\nقلق' },
+    { line: 3, fileNumber: '', phone: '+2 01097369342', patientName: 'خالد احمد', date: '03/09/2025 14:00:29', author: 'Dr Mohamed Hamza', text: 'متابعة' },
+    { line: 4, fileNumber: '#9999', phone: '', patientName: 'Unknown', date: '01/01/2026 10:00:00', author: 'Psy Aya', text: 'x' },
+    { line: 5, fileNumber: '#500', phone: '', patientName: 'خالد', date: '01/01/2026 10:00:00', author: 'Psy Omnia', text: 'y' },
+    { line: 6, fileNumber: '#500', phone: '', patientName: 'خالد', date: '01/01/2026 10:00:00', author: 'Psy Aya', text: '' },
+  ]
+  const check = await request('/medical-records/import', { method: 'POST', ...owner, body: { rows: notes, dryRun: true } })
+  assert.equal(check.status, 200)
+  assert.deepEqual(check.json.data.rows.map((row) => row.status), ['ready', 'ready', 'no-patient', 'no-author', 'empty'])
+  assert.deepEqual(check.json.data.authors.find((item) => item.name === 'Psy Omnia'), { name: 'Psy Omnia', doctorId: null, count: 1 })
+  // A clinician may import only their own notes.
+  const mine = await request('/medical-records/import', { method: 'POST', ...therapist, body: { rows: notes, dryRun: true } })
+  assert.equal(mine.json.data.rows[1].status, 'not-yours')
+  assert.equal((await request('/medical-records/import', { method: 'POST', ...desk, body: { rows: notes } })).status, 403)
+
+  // Unknown authors can be pointed to a clinician on screen.
+  const run = await request('/medical-records/import', {
+    method: 'POST',
+    ...owner,
+    body: { rows: notes, authors: [{ name: 'Psy Omnia', doctorId: aya }] },
+  })
+  assert.equal(run.status, 201)
+  assert.equal(run.json.data.created, 3)
+  const patientId = byPhone('01204463193').id
+  const saved = (await request(`/medical-records?patientId=${patientId}`, owner)).json.data
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0].type, 'therapy-session')
+  assert.equal(saved[0].date, '2025-11-05')
+  assert.equal(saved[0].status, 'signed')
+  assert.equal(saved[0].notes, 'جلسة أولى\nقلق')
+  const khaled = (await request(`/medical-records?patientId=${byPhone('01097369342').id}`, owner)).json.data
+  assert.ok(khaled.some((item) => item.type === 'psychiatric-follow-up' && item.doctorId === hamza))
+  // The imported note puts the therapist on the patient's care team.
+  assert.equal((await request(`/medical-records?patientId=${patientId}`, therapist)).json.data.length, 1)
+
+  // Importing the same file again adds nothing.
+  const again = await request('/medical-records/import', { method: 'POST', ...owner, body: { rows: notes, authors: [{ name: 'Psy Omnia', doctorId: aya }] } })
+  assert.equal(again.json.data.created, 0)
+  assert.equal(again.json.data.duplicates, 3)
+  assert.equal(await AuditLog.countDocuments({ clinicId: owner.clinicId, action: 'record.import' }), 1)
+
+  // Exports are recorded in the audit log.
+  assert.equal((await request('/patients/export-log', { method: 'POST', ...desk, body: { patients: 2 } })).status, 403)
+  assert.equal((await request('/patients/export-log', { method: 'POST', ...therapist, body: { patients: 2, records: 5 } })).status, 200)
+  assert.equal(await AuditLog.countDocuments({ clinicId: owner.clinicId, action: 'patient.export' }), 1)
+})

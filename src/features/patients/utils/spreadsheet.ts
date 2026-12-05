@@ -38,11 +38,22 @@ function parseCsv(input: string): string[][] {
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index]
     if (quoted) {
-      if (char === '"' && text[index + 1] === '"') {
+      const next = text[index + 1]
+      if (char === '"' && next === '"') {
         cell += '"'
         index += 1
-      } else if (char === '"') {
+      } else if (
+        char === '"' &&
+        (next === undefined ||
+          next === delimiter ||
+          // A line break after a quote ends the row only on its last column; before that it is text.
+          ((next === '\n' || next === '\r') && (rows.length === 0 || row.length + 1 >= rows[0].length)))
+      ) {
         quoted = false
+      } else if (char === '"') {
+        // Some systems (Dentolize among them) leave quotes inside a quoted cell unescaped.
+        // A quote that is not followed by the end of the cell is kept as text.
+        cell += '"'
       } else {
         cell += char
       }

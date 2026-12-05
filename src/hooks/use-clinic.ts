@@ -84,9 +84,9 @@ export function useSavePatient() {
   })
 }
 
-/** Bulk import goes with the right to delete patients. */
+/** Bringing patients and notes in from a file, and exporting them. */
 export function useCanImportPatients() {
-  return useCan('patients.delete')
+  return useCan('patients.import')
 }
 
 export function usePatientImportCheck() {

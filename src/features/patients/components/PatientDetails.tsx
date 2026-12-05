@@ -22,6 +22,7 @@ import { useCan, useCanDelete, useIsClinicalRole, useMyClinicianProfile, useMyCl
 import { OutcomeMeasuresCard } from '../../measures/components/OutcomeMeasuresCard.tsx'
 import { ConsentsCard } from './ConsentsCard.tsx'
 import { PatientBalanceCard } from './PatientBalanceCard.tsx'
+import { PatientExportMenu } from './PatientExportMenu.tsx'
 import { PatientFollowUpCard } from './PatientFollowUpCard.tsx'
 import { PatientForm } from './PatientForm.tsx'
 import { RiskFlagPanel } from './RiskFlagPanel.tsx'
@@ -81,7 +82,10 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
             ))}
           </div>
         </div>
-        <RecordActions onEdit={canEdit ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(`/patients/${patient.id}`) : undefined} />
+        <div className="flex items-center gap-2">
+          <PatientExportMenu patients={[patient]} />
+          <RecordActions onEdit={canEdit ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(`/patients/${patient.id}`) : undefined} />
+        </div>
       </div>
       {isIncomplete(patient) ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

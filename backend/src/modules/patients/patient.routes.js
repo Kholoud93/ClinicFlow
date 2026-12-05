@@ -9,6 +9,7 @@ import {
   addConsentSchema,
   createPatientSchema,
   importPatientsSchema,
+  exportLogSchema,
   listPatientsSchema,
   patientIdSchema,
   riskFlagSchema,
@@ -24,12 +25,19 @@ patientRouter.use(authenticate, requireClinicContext, requirePermission('patient
 
 patientRouter.get('/', validate(listPatientsSchema), asyncHandler(patientController.list))
 patientRouter.post('/', canEdit, validate(createPatientSchema), asyncHandler(patientController.create))
-// Bulk import of another system's patient list: owners and admins only.
+// Bulk import of another system's patient list.
 patientRouter.post(
   '/import',
-  requirePermission('patients.delete'),
+  requirePermission('patients.import'),
   validate(importPatientsSchema),
   asyncHandler(patientController.importPatients),
+)
+// Exports are built in the browser from data the member can already see; this records that one happened.
+patientRouter.post(
+  '/export-log',
+  requirePermission('patients.import'),
+  validate(exportLogSchema),
+  asyncHandler(patientController.exportLog),
 )
 patientRouter.get('/:patientId', validate(patientIdSchema), asyncHandler(patientController.getById))
 patientRouter.patch('/:patientId', canEdit, validate(updatePatientSchema), asyncHandler(patientController.update))

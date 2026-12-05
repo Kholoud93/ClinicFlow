@@ -113,13 +113,49 @@ export async function createPatient(clinicId, input, view = {}) {
  * fix the file first. A phone number that already belongs to a patient in
  * this clinic (or appears earlier in the file) is skipped, never merged.
  */
+const nameKey = (value) =>
+  String(value ?? '')
+    .toLowerCase()
+    .replace(/^(dr|psy|prof|د|أ)\.?\s+/i, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/[^\p{L}]/gu, '')
+
+/** Finds the clinician a spreadsheet names ("Dr Mohamed Hamza", "Psy Aya"), or null. */
+export function matchDoctorByName(doctors, name) {
+  const key = nameKey(name)
+  if (!key) return null
+  const full = doctors.find((doctor) => nameKey(`${doctor.firstName} ${doctor.lastName}`) === key)
+  if (full) return full
+  // A first name alone counts only when it points to one clinician.
+  const byFirst = doctors.filter((doctor) => nameKey(doctor.firstName) === key)
+  return byFirst.length === 1 ? byFirst[0] : null
+}
+
 export async function importPatients(clinicId, rows, { dryRun = false } = {}) {
   const today = new Date().toISOString().slice(0, 10)
   const parsed = rows.map((row) => ({ line: row.line, ...normalizeImportRow(row, today) }))
   const phoneDigits = parsed.map((item) => item.value.phoneDigits).filter(Boolean)
-  const existing = new Set(
-    (await Patient.find({ clinicId, phoneDigits: { $in: phoneDigits } }, 'phoneDigits').lean()).map((item) => item.phoneDigits),
-  )
+  const fileNumbers = parsed.map((item) => item.value.fileNumber).filter(Boolean)
+  const [existingPatients, numbered, doctors] = await Promise.all([
+    Patient.find({ clinicId, phoneDigits: { $in: phoneDigits } }, 'phoneDigits').lean(),
+    Patient.find({ clinicId, fileNumber: { $in: fileNumbers } }, 'fileNumber').lean(),
+    Doctor.find({ clinicId }).select('firstName lastName'),
+  ])
+  const existing = new Set(existingPatients.map((item) => item.phoneDigits))
+  // A file number already used here is not reused: the patient gets a new one.
+  const takenNumbers = new Set(numbered.map((item) => item.fileNumber))
+  for (const item of parsed) {
+    const { value, warnings } = item
+    if (value.fileNumber && takenNumbers.has(value.fileNumber)) {
+      value.fileNumber = null
+      warnings.push('fileNumberTaken')
+    }
+    if (value.fileNumber) takenNumbers.add(value.fileNumber)
+    const doctor = value.doctorName ? matchDoctorByName(doctors, value.doctorName) : null
+    if (value.doctorName && !doctor) warnings.push('doctor')
+    value.primaryDoctorId = doctor?._id ?? null
+    delete value.doctorName
+  }
 
   const seen = new Set()
   const results = parsed.map(({ line, value, errors, warnings }) => {
@@ -140,9 +176,14 @@ export async function importPatients(clinicId, rows, { dryRun = false } = {}) {
 
   const ready = results.filter((item) => item.status === 'ready')
   if (!dryRun && ready.length > 0) {
-    const first = await nextFileNumbers(clinicId, ready.length)
+    // Numbers brought from the old system are kept; new numbers start after the highest of them.
+    await ensurePatientCounter(clinicId)
+    const highest = Math.max(0, ...ready.map(({ value }) => value.fileNumber ?? 0))
+    if (highest) await Clinic.updateOne({ _id: clinicId }, { $max: { patientCounter: highest } })
+    const unnumbered = ready.filter(({ value }) => !value.fileNumber).length
+    let next = unnumbered ? await nextFileNumbers(clinicId, unnumbered) : 0
     await Patient.insertMany(
-      ready.map(({ value }, index) => ({ ...value, clinicId, status: 'active', fileNumber: first + index })),
+      ready.map(({ value }) => ({ ...value, clinicId, fileNumber: value.fileNumber ?? next++ })),
       { ordered: true },
     )
     ready.forEach((item) => {
