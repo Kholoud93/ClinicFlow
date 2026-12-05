@@ -12,7 +12,7 @@ import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useAppointment, useAppointmentStatus, useCanDelete, useAppointments, useCancelAppointment, useCurrentClinic, useDoctors, useCan, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
+import { useAppointment, useAppointmentStatus, useCanDelete, useAppointments, useCancelAppointment, useCurrentClinic, useDoctors, useCan, useIsClinicalRole, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -42,6 +42,7 @@ export function AppointmentDetailsPage() {
   const remove = useRecordDelete(() => navigate('/app/appointments'))
   const canDelete = useCanDelete('appointments')
   const canEditAppointment = useCan('appointments.edit')
+  const canFinish = useIsClinicalRole()
   const { appointmentId = '' } = useParams()
   const appointment = useAppointment(appointmentId)
   const appointments = useAppointments()
@@ -155,7 +156,7 @@ export function AppointmentDetailsPage() {
             <p className="sm:col-span-2"><span className="block text-xs text-slate-500">{t('appointments.reason')}</span>{contentText(t, current.reasonKey, current.reason)}</p>
           </section>
           <div className="flex flex-wrap gap-2">
-            {actions.filter((action) => action.status !== current.status).map((action) => (
+            {actions.filter((action) => action.status !== current.status && (canFinish || action.status !== 'completed')).map((action) => (
               <Button key={action.status} variant="secondary" disabled={updateStatus.isPending} onClick={() => changeStatus(action.status)}>
                 {t(action.label)}
               </Button>
