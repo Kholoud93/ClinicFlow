@@ -230,9 +230,8 @@ export const ar = {
     },
   },
   plans: {
-    starter: 'البداية',
-    growth: 'النمو',
-    enterprise: 'المؤسسات',
+    monthly: 'شهري',
+    yearly: 'سنوي',
   },
   roles: {
     'clinic-admin': {
@@ -1218,7 +1217,7 @@ export const ar = {
     clinicsDescription: 'إدارة كل العيادات على المنصة.',
     clinicsEmpty: 'لا توجد عيادات مطابقة لهذه المرشحات.',
     subscriptions: 'الاشتراكات',
-    subscriptionsDescription: 'الخطط وتواريخ التجديد من كتالوج المعاينة.',
+    subscriptionsDescription: 'خطة واحدة لكل العيادات، بالشهر أو بالسنة، من غير رسوم تشغيل.',
     totalClinics: 'العيادات',
     activeClinics: 'النشطة',
     trialClinics: 'التجريبية',
@@ -1236,10 +1235,15 @@ export const ar = {
     patients: 'المرضى',
     doctors: 'الأطباء',
     planCatalog: 'الخطط',
-    starterHint: 'لعيادة بتخصص واحد.',
-    growthHint: 'للعيادات متعددة التخصصات.',
-    enterpriseHint: 'للمجموعات التي تحتاج عدة فروع.',
-    fee: 'الرسوم السنوية',
+    planHint: {
+      monthly: 'كل المميزات، وتقدر العيادة توقف في أي شهر.',
+      yearly: 'كل المميزات، والسنة بسعر 10 شهور (شهرين ببلاش).',
+    },
+    feePer: {
+      monthly: '{{fee}} / شهر',
+      yearly: '{{fee}} / سنة',
+    },
+    fee: 'سعر الاشتراك',
     renewal: 'التجديد',
     search: 'ابحث في العيادات',
     created: 'تاريخ الإنشاء',

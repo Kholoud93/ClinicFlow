@@ -85,7 +85,7 @@ export function ClinicDetailsPage() {
             <p><span className="block text-xs text-slate-500">{t('admin.website')}</span>{current.website || '—'}</p>
             <p><span className="block text-xs text-slate-500">{t('common.address')}</span>{[current.buildingNumber, current.address, current.area].filter(Boolean).join(', ')}</p>
             <p><span className="block text-xs text-slate-500">{t('common.plan')}</span>{t(`plans.${current.plan}`)}</p>
-            <p><span className="block text-xs text-slate-500">{t('admin.fee')}</span>{formatMoney(current.annualFee, i18n.language)}</p>
+            <p><span className="block text-xs text-slate-500">{t('admin.fee')}</span>{t(`admin.feePer.${current.plan}`, { fee: formatMoney(current.annualFee, i18n.language) })}</p>
             <p><span className="block text-xs text-slate-500">{t('admin.subscriptionStart')}</span>{current.subscriptionStartsAt ? formatDate(current.subscriptionStartsAt, i18n.language) : '—'}</p>
             <p><span className="block text-xs text-slate-500">{t('admin.subscriptionEnd')}</span>{current.subscriptionEndsAt ? formatDate(current.subscriptionEndsAt, i18n.language) : '—'}</p>
             <p><span className="block text-xs text-slate-500">{t('admin.created')}</span>{formatDate(current.createdAt, i18n.language)}</p>

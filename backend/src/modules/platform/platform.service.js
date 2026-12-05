@@ -5,6 +5,7 @@ import {
   CLINIC_STATUS,
   MEMBERSHIP_STATUS,
 } from '../../constants/roles.js'
+import { PLAN_PRICES } from '../../constants/plans.js'
 import { ApiError } from '../../utils/api-error.js'
 import { assertSpecialtiesForType } from '../clinics/clinic-type.js'
 import { defaultWorkingHours } from '../../utils/hours.js'
@@ -189,8 +190,8 @@ function clinicPayloadFromInput(input) {
     timezone: input.timezone || 'Africa/Cairo',
     type: input.type || 'general',
     status: input.status || CLINIC_STATUS.ACTIVE,
-    plan: input.plan || 'starter',
-    annualFee: input.annualFee ?? 0,
+    plan: input.plan || 'yearly',
+    annualFee: input.annualFee ?? PLAN_PRICES[input.plan || 'yearly'],
     subscriptionStatus: input.subscriptionStatus || SUBSCRIPTION_STATUS.TRIAL,
     subscriptionStartsAt: parseOptionalDate(input.subscriptionStartsAt) || new Date(),
     subscriptionEndsAt: parseOptionalDate(input.subscriptionEndsAt),
@@ -267,7 +268,8 @@ export async function platformStats() {
 
   const arr = await Clinic.aggregate([
     { $match: { status: CLINIC_STATUS.ACTIVE } },
-    { $group: { _id: null, total: { $sum: '$annualFee' } } },
+    // A monthly clinic's fee counts twelve times towards the year.
+    { $group: { _id: null, total: { $sum: { $cond: [{ $eq: ['$plan', 'monthly'] }, { $multiply: ['$annualFee', 12] }, '$annualFee'] } } } },
   ])
 
   return {

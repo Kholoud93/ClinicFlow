@@ -91,7 +91,7 @@ const en: Record<LegalKind, LegalDocument> = {
       {
         heading: 'Subscription and payment',
         paragraphs: [
-          'Clinics subscribe yearly at the price agreed with Eyadix. A trial period, where offered, is free for the agreed time. If a subscription is not renewed, access may be suspended.',
+          'Clinics subscribe monthly or yearly at the price agreed with Eyadix. A trial period, where offered, is free for the agreed time. If a subscription is not renewed, access may be suspended.',
         ],
       },
       {
@@ -196,7 +196,7 @@ const ar: Record<LegalKind, LegalDocument> = {
       {
         heading: 'الاشتراك والدفع',
         paragraphs: [
-          'تشترك العيادات سنويًا بالسعر المتفق عليه مع Eyadix. فترة التجربة، إن وُجدت، مجانية للمدة المتفق عليها. وإذا لم يُجدَّد الاشتراك، قد يُوقف الدخول.',
+          'تشترك العيادات شهريًا أو سنويًا بالسعر المتفق عليه مع Eyadix. فترة التجربة، إن وُجدت، مجانية للمدة المتفق عليها. وإذا لم يُجدَّد الاشتراك، قد يُوقف الدخول.',
         ],
       },
       {

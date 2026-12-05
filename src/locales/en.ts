@@ -224,9 +224,8 @@ export const en = {
     },
   },
   plans: {
-    starter: 'Starter',
-    growth: 'Growth',
-    enterprise: 'Enterprise',
+    monthly: 'Monthly',
+    yearly: 'Yearly',
   },
   roles: {
     'clinic-admin': {
@@ -1212,7 +1211,7 @@ export const en = {
     clinicsDescription: 'Manage every clinic on the platform.',
     clinicsEmpty: 'No clinics match these filters yet.',
     subscriptions: 'Subscriptions',
-    subscriptionsDescription: 'Plans and renewal dates from the preview catalog.',
+    subscriptionsDescription: 'One plan for every clinic, paid monthly or yearly, with no setup fee.',
     totalClinics: 'Clinics',
     activeClinics: 'Active',
     trialClinics: 'Trials',
@@ -1230,10 +1229,15 @@ export const en = {
     patients: 'Patients',
     doctors: 'Doctors',
     planCatalog: 'Plans',
-    starterHint: 'For a single-specialty clinic.',
-    growthHint: 'For multi-specialty clinics.',
-    enterpriseHint: 'For groups that need several branches.',
-    fee: 'Annual fee',
+    planHint: {
+      monthly: 'Every feature, and the clinic can stop in any month.',
+      yearly: 'Every feature, with the year at the price of 10 months (2 months free).',
+    },
+    feePer: {
+      monthly: '{{fee}} / month',
+      yearly: '{{fee}} / year',
+    },
+    fee: 'Subscription price',
     renewal: 'Renews',
     search: 'Search clinics',
     created: 'Created',

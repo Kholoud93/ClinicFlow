@@ -87,8 +87,8 @@ async function seed() {
     country: 'Egypt',
     timezone: 'Africa/Cairo',
     status: CLINIC_STATUS.ACTIVE,
-    plan: 'growth',
-    annualFee: 5000,
+    plan: 'yearly',
+    annualFee: 6000,
     subscriptionStatus: 'active',
     workingHours: defaultWorkingHours('12:00', '21:00'),
   })
@@ -107,8 +107,8 @@ async function seed() {
     country: 'Egypt',
     timezone: 'Africa/Cairo',
     status: CLINIC_STATUS.ACTIVE,
-    plan: 'starter',
-    annualFee: 4000,
+    plan: 'monthly',
+    annualFee: 600,
     subscriptionStatus: 'active',
     workingHours: defaultWorkingHours('10:00', '18:00'),
   })

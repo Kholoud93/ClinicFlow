@@ -333,8 +333,8 @@ test('platform admin can create a clinic with owner and specialties', async () =
       phone: '+966551112233',
       password: 'password123',
     },
-    plan: 'growth',
-    annualFee: 1200,
+    plan: 'monthly',
+    annualFee: 600,
     subscriptionStatus: 'active',
     subscriptionStartsAt: '2026-11-01',
     status: 'active',
@@ -357,6 +357,12 @@ test('platform admin can create a clinic with owner and specialties', async () =
   assert.equal(created.json.data.owner.membership.role, 'owner')
   assert.equal(created.json.data.specialties.length, 2)
   assert.equal(created.json.data.owner.passwordHash, undefined)
+  assert.equal(created.json.data.clinic.plan, 'monthly')
+  assert.equal(created.json.data.clinic.annualFee, 600)
+
+  // The old three-tier plan names are no longer offered.
+  const oldPlan = await request('/platform/clinics', { method: 'POST', token, body: { ...clinicBody, slug: 'old-plan', plan: 'growth' } })
+  assert.equal(oldPlan.status, 400)
 
   const duplicateSlug = await request('/platform/clinics', {
     method: 'POST',
@@ -419,6 +425,9 @@ test('platform admin can create a clinic with owner and specialties', async () =
   assert.equal(reusedOwner.status, 201)
   assert.equal(reusedOwner.json.data.owner.id, created.json.data.owner.id)
   assert.notEqual(reusedOwner.json.data.clinic.id, created.json.data.clinic.id)
+  // With no plan given, a clinic is on the yearly plan at its list price.
+  assert.equal(reusedOwner.json.data.clinic.plan, 'yearly')
+  assert.equal(reusedOwner.json.data.clinic.annualFee, 6000)
 
   const unauthorized = await request('/platform/clinics', {
     method: 'POST',

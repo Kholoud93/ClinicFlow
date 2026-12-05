@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { LEGACY_PLANS, PLANS } from '../../constants/plans.js'
 import { CLINIC_TYPE, CLINIC_TYPES } from '../../constants/clinic-types.js'
 import { CLINIC_STATUS } from '../../constants/roles.js'
 import { defaultWorkingHours } from '../../utils/hours.js'
@@ -44,9 +45,10 @@ const clinicSchema = new mongoose.Schema(
     },
     plan: {
       type: String,
-      enum: ['starter', 'growth', 'enterprise'],
-      default: 'starter',
+      enum: [...PLANS, ...LEGACY_PLANS],
+      default: 'yearly',
     },
+    // The price of one billing cycle: per month on the monthly plan, per year on the yearly one.
     annualFee: { type: Number, default: 0, min: 0 },
     subscriptionStatus: {
       type: String,
