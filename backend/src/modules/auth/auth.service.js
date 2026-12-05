@@ -4,7 +4,16 @@ import { ACCOUNT_STATUS, CLINIC_ROLE, MEMBERSHIP_STATUS } from '../../constants/
 import { ApiError } from '../../utils/api-error.js'
 import { comparePassword, hashPassword } from '../../utils/password.js'
 import { sendMail } from '../../utils/mailer.js'
-import { signAccessToken } from '../../utils/tokens.js'
+import { signAccessToken, signTwoFactorChallenge, verifyTwoFactorChallenge } from '../../utils/tokens.js'
+import {
+  decryptSecret,
+  encryptSecret,
+  generateRecoveryCodes,
+  generateSecret,
+  hashRecoveryCode,
+  otpauthUrl,
+  verifyTotp,
+} from '../../utils/totp.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { Membership } from '../memberships/membership.model.js'
 import { User } from '../users/user.model.js'
@@ -72,13 +81,113 @@ export async function loginUser(input) {
     throw new ApiError(403, 'Account is disabled')
   }
 
-  const token = signAccessToken({ sub: user._id.toString() })
-  const memberships = await membershipsForUser(user._id)
-  return {
-    token,
-    user: user.toSafeObject(),
-    memberships,
+  if (user.twoFactor?.enabled) {
+    // The password was right; the app code comes next, at /auth/login/two-factor.
+    return { twoFactorRequired: true, challengeToken: signTwoFactorChallenge(user._id.toString()) }
   }
+  return sessionFor(user)
+}
+
+async function sessionFor(user) {
+  return {
+    token: signAccessToken({ sub: user._id.toString() }),
+    user: user.toSafeObject(),
+    memberships: await membershipsForUser(user._id),
+  }
+}
+
+const TWO_FACTOR_FIELDS = '+twoFactor.secret +twoFactor.pendingSecret +twoFactor.recoveryCodes +twoFactor.lastStep'
+
+/**
+ * Checks an authenticator code, or a recovery code (used up on success).
+ * Saves the account when it changes; returns whether the code was right.
+ */
+async function checkSecondFactor(account, code) {
+  const step = verifyTotp(decryptSecret(account.twoFactor.secret), code, account.twoFactor.lastStep ?? -1)
+  if (step !== null) {
+    account.twoFactor.lastStep = step
+    await account.save()
+    return true
+  }
+  const hash = hashRecoveryCode(String(code))
+  const index = account.twoFactor.recoveryCodes.indexOf(hash)
+  if (index !== -1) {
+    account.twoFactor.recoveryCodes.splice(index, 1)
+    await account.save()
+    return true
+  }
+  return false
+}
+
+export async function completeTwoFactorLogin({ challengeToken, code }) {
+  let payload
+  try {
+    payload = verifyTwoFactorChallenge(challengeToken)
+  } catch {
+    throw new ApiError(401, 'Sign-in expired, please enter your password again')
+  }
+  const account = await User.findById(payload.sub).select(TWO_FACTOR_FIELDS)
+  if (!account || account.accountStatus !== ACCOUNT_STATUS.ACTIVE || !account.twoFactor?.enabled) {
+    throw new ApiError(401, 'Sign-in expired, please enter your password again')
+  }
+  if (!(await checkSecondFactor(account, code))) {
+    throw new ApiError(401, 'The code is not correct')
+  }
+  return sessionFor(account)
+}
+
+/** Starts setup: a new secret to scan, not active until a code from it is confirmed. */
+export async function startTwoFactorSetup(user) {
+  const account = await User.findById(user._id).select(TWO_FACTOR_FIELDS)
+  if (account.twoFactor?.enabled) {
+    throw new ApiError(409, 'Two-step verification is already on')
+  }
+  const secret = generateSecret()
+  account.twoFactor.pendingSecret = encryptSecret(secret)
+  await account.save()
+  return { secret, otpauthUrl: otpauthUrl({ secret, account: account.email, issuer: 'Eyadix' }) }
+}
+
+export async function enableTwoFactor(user, { code }) {
+  const account = await User.findById(user._id).select(TWO_FACTOR_FIELDS)
+  if (account.twoFactor?.enabled) {
+    throw new ApiError(409, 'Two-step verification is already on')
+  }
+  if (!account.twoFactor?.pendingSecret) {
+    throw new ApiError(400, 'Start the setup first')
+  }
+  const secret = decryptSecret(account.twoFactor.pendingSecret)
+  const step = verifyTotp(secret, code)
+  if (step === null) {
+    throw new ApiError(400, 'The code is not correct', [{ path: 'code', message: 'The code is not correct' }])
+  }
+  const recoveryCodes = generateRecoveryCodes()
+  account.twoFactor.enabled = true
+  account.twoFactor.secret = encryptSecret(secret)
+  account.twoFactor.pendingSecret = null
+  account.twoFactor.recoveryCodes = recoveryCodes.map(hashRecoveryCode)
+  account.twoFactor.lastStep = step
+  account.twoFactor.enabledAt = new Date()
+  await account.save()
+  // Shown once; only their hashes are kept.
+  return { recoveryCodes, user: account.toSafeObject() }
+}
+
+/** Turning it off needs the password and a current code (or a recovery code). */
+export async function disableTwoFactor(user, { password, code }) {
+  const account = await User.findById(user._id).select(`+passwordHash ${TWO_FACTOR_FIELDS}`)
+  if (!account.twoFactor?.enabled) {
+    throw new ApiError(409, 'Two-step verification is already off')
+  }
+  if (!(await comparePassword(password, account.passwordHash))) {
+    throw new ApiError(400, 'Current password is incorrect', [{ path: 'password', message: 'Current password is incorrect' }])
+  }
+  if (!(await checkSecondFactor(account, code))) {
+    throw new ApiError(400, 'The code is not correct', [{ path: 'code', message: 'The code is not correct' }])
+  }
+  account.twoFactor = { enabled: false, secret: null, pendingSecret: null, recoveryCodes: [], lastStep: -1, enabledAt: null }
+  await account.save()
+  return { user: account.toSafeObject() }
 }
 
 export async function getCurrentUser(user) {

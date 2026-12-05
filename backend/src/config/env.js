@@ -28,6 +28,9 @@ export const env = {
   mongodbUri: required('MONGODB_URI'),
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
   jwtSecret,
+  // Encrypts authenticator secrets. Set it separately so rotating JWT_SECRET
+  // does not lock out users who use two-step verification.
+  twoFactorKey: process.env.TWO_FACTOR_KEY || `${jwtSecret}:two-factor`,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   isProduction: nodeEnv === 'production',
   // Number of proxies in front of the API (1 on Render, Railway or behind

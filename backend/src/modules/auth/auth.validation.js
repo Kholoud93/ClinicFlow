@@ -48,3 +48,17 @@ export const changePasswordSchema = z.object({
     newPassword: password,
   }),
 })
+
+const code = z.string().trim().min(6).max(20)
+
+export const twoFactorLoginSchema = z.object({
+  body: z.object({ challengeToken: z.string().min(10), code }),
+})
+
+export const twoFactorCodeSchema = z.object({
+  body: z.object({ code }),
+})
+
+export const disableTwoFactorSchema = z.object({
+  body: z.object({ password: z.string().min(1), code }),
+})

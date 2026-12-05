@@ -18,6 +18,16 @@ const userSchema = new mongoose.Schema(
     passwordResetExpiresAt: { type: Date, default: null, select: false },
     // Tokens issued before this time are rejected (sign out everywhere).
     passwordChangedAt: { type: Date, default: null },
+    // Two-step verification with an authenticator app. Secrets are encrypted
+    // and recovery codes hashed; none of it is ever returned by the API.
+    twoFactor: {
+      enabled: { type: Boolean, default: false },
+      secret: { type: String, default: null, select: false },
+      pendingSecret: { type: String, default: null, select: false },
+      recoveryCodes: { type: [String], default: [], select: false },
+      lastStep: { type: Number, default: -1, select: false },
+      enabledAt: { type: Date, default: null },
+    },
   },
   { timestamps: true },
 )
@@ -30,6 +40,7 @@ userSchema.methods.toSafeObject = function toSafeObject() {
     phone: this.phone,
     accountStatus: this.accountStatus,
     isPlatformAdmin: this.isPlatformAdmin,
+    twoFactorEnabled: Boolean(this.twoFactor?.enabled),
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   }

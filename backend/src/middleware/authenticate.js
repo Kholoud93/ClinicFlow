@@ -12,6 +12,10 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
 
   const token = header.slice('Bearer '.length).trim()
   const payload = verifyAccessToken(token)
+  if (payload.purpose) {
+    // A two-factor challenge (or any special-purpose token) is not a session.
+    throw new ApiError(401, 'Authentication required')
+  }
   const user = await User.findById(payload.sub)
 
   if (!user || user.accountStatus !== ACCOUNT_STATUS.ACTIVE) {

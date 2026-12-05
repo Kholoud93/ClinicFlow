@@ -74,6 +74,8 @@ export const FINANCE_REPORT_ROLES = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN, CLINI
 
 /** How a payment was made. InstaPay and mobile wallets (e.g. Vodafone Cash) are common in Egypt. */
 export const PAYMENT_METHODS = ['cash', 'card', 'transfer', 'instapay', 'wallet']
+/** Invoice payments can also come from the patient's prepaid balance. */
+export const PAYMENT_SOURCES = [...PAYMENT_METHODS, 'balance']
 
 export const APPOINTMENT_MODE = {
   IN_PERSON: 'in-person',

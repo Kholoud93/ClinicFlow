@@ -2,6 +2,7 @@ import { INVOICE_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
+import { assertBalanceCovers } from './credit.service.js'
 import { Payment } from './payment.model.js'
 
 // Money is compared to the piastre, so float sums don't block an exact payment.
@@ -42,6 +43,9 @@ export async function createPayment(clinicId, input) {
   const balance = invoiceTotals(invoice).total - (await netPaid(clinicId, invoice._id))
   if (input.amount > balance + EPSILON) {
     throw new ApiError(409, 'Payment is more than the invoice balance')
+  }
+  if (input.method === 'balance') {
+    await assertBalanceCovers(clinicId, invoice.patientId, input.amount)
   }
 
   const payment = await Payment.create({
@@ -117,6 +121,11 @@ export async function deletePayment(clinicId, paymentId) {
   }
   if (payment.kind !== 'refund' && (await Payment.exists({ clinicId, refundOf: payment._id }))) {
     throw new ApiError(409, 'Delete the refunds of this payment first')
+  }
+  if (payment.kind === 'refund' && payment.method === 'balance') {
+    // Taking back a refund to the balance must not leave the balance negative.
+    const invoice = await Invoice.findOne({ _id: payment.invoiceId, clinicId }).select('patientId')
+    if (invoice) await assertBalanceCovers(clinicId, invoice.patientId, payment.amount)
   }
   const invoiceId = payment.invoiceId
   await payment.deleteOne()

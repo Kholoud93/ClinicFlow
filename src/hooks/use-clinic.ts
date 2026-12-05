@@ -3,7 +3,7 @@ import { refreshClinicData } from '../lib/query-client.ts'
 import { clinicApi, publicMeasureApi } from '../services/clinic-api.ts'
 import { platformApi } from '../services/platform-api.ts'
 import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
-import type { ClinicianShare, ExpenseFormValues, InvoiceFormValues, PaymentFormValues, RefundFormValues } from '../types/billing.types.ts'
+import type { BalanceEntryValues, ClinicianShare, ExpenseFormValues, InvoiceFormValues, PaymentFormValues, RefundFormValues } from '../types/billing.types.ts'
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
 import { clinicTypeProfile, type ClinicFeature } from '../types/clinic-type.ts'
 import type { ClinicProfileValues, ClinicReminders, ClinicStatus } from '../types/clinic.types.ts'
@@ -362,6 +362,21 @@ export function useRefundPayment() {
   return useMutation({
     mutationFn: ({ paymentId, values }: { paymentId: string; values: RefundFormValues }) =>
       saved(() => clinicApi.refundPayment(paymentId, values)),
+  })
+}
+
+export function usePatientBalance(patientId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['balance', patientId],
+    queryFn: () => clinicApi.patientBalance(patientId as string),
+    enabled: Boolean(patientId) && enabled,
+  })
+}
+
+export function useBalanceEntry() {
+  return useMutation({
+    mutationFn: ({ patientId, kind, values }: { patientId: string; kind: 'deposit' | 'withdraw'; values: BalanceEntryValues }) =>
+      saved(() => clinicApi.balanceEntry(patientId, kind, values)),
   })
 }
 

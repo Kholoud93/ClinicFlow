@@ -36,6 +36,7 @@ function RefundForm({ payment, max, onDone }: { payment: Payment; max: number; o
   const [amount, setAmount] = useState(max)
   const [paidOn, setPaidOn] = useState(todayIso())
   const [reason, setReason] = useState('')
+  const [toBalance, setToBalance] = useState(payment.method === 'balance')
   const valid = amount > 0 && amount <= max && reason.trim().length >= 2
 
   return (
@@ -46,7 +47,7 @@ function RefundForm({ payment, max, onDone }: { payment: Payment; max: number; o
         event.preventDefault()
         if (!valid) return
         refund.mutate(
-          { paymentId: payment.id, values: { amount, paidOn, reason: reason.trim() } },
+          { paymentId: payment.id, values: { amount, paidOn, reason: reason.trim(), ...(toBalance ? { method: 'balance' as const } : {}) } },
           {
             onSuccess: () => {
               toast.success(t('billing.refundSaved'))
@@ -63,6 +64,10 @@ function RefundForm({ payment, max, onDone }: { payment: Payment; max: number; o
       <Input label={t('common.amount')} type="number" min={1} max={max} value={amount} onChange={(event) => setAmount(Number(event.target.value))} />
       <Input label={t('common.date')} type="date" value={paidOn} onChange={(event) => setPaidOn(event.target.value)} />
       <Textarea label={t('billing.refundReason')} rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={toBalance} onChange={(event) => setToBalance(event.target.checked)} />
+        {t('balance.refundToBalance')}
+      </label>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
         <Button type="submit" disabled={!valid || refund.isPending}>{t('billing.confirmRefund')}</Button>

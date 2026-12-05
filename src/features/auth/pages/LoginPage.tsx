@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
@@ -8,7 +8,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
-import { platformApi } from '../../../services/platform-api.ts'
+import { platformApi, type LoginSession } from '../../../services/platform-api.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { useAuth } from '../use-auth.ts'
@@ -30,6 +30,10 @@ export function LoginPage() {
   const navigate = useNavigate()
   const { session, login } = useAuth()
   const [submitError, setSubmitError] = useState('')
+  // Set when the account uses two-step verification and the password was right.
+  const [challenge, setChallenge] = useState<string | null>(null)
+  const [code, setCode] = useState('')
+  const [verifying, setVerifying] = useState(false)
   const form = useForm<LoginValues>({
     resolver: zodResolver(schema),
     defaultValues: { email: '', password: '' },
@@ -39,22 +43,73 @@ export function LoginPage() {
     return <Navigate to={session.role === 'platform' ? '/admin' : '/app'} replace />
   }
 
+  function start(data: LoginSession) {
+    const role = data.user.isPlatformAdmin ? 'platform' : 'clinic'
+    login({
+      name: data.user.fullName,
+      email: data.user.email,
+      role,
+      clinicId: data.memberships[0]?.clinic.id ?? null,
+      token: data.token,
+    })
+    navigate(role === 'platform' ? '/admin' : '/app')
+  }
+
   async function onSubmit(values: LoginValues) {
     setSubmitError('')
     try {
       const data = await platformApi.login(values.email, values.password)
-      const role = data.user.isPlatformAdmin ? 'platform' : 'clinic'
-      login({
-        name: data.user.fullName,
-        email: data.user.email,
-        role,
-        clinicId: data.memberships[0]?.clinic.id ?? null,
-        token: data.token,
-      })
-      navigate(role === 'platform' ? '/admin' : '/app')
+      if ('twoFactorRequired' in data) {
+        setChallenge(data.challengeToken)
+        setCode('')
+        return
+      }
+      start(data)
     } catch (error) {
       setSubmitError(getApiErrorMessage(error, t('auth.invalid')))
     }
+  }
+
+  async function onVerify(event: FormEvent) {
+    event.preventDefault()
+    if (!challenge || code.trim().length < 6) return
+    setSubmitError('')
+    setVerifying(true)
+    try {
+      start(await platformApi.loginTwoFactor(challenge, code.trim()))
+    } catch {
+      setSubmitError(t('auth.twoFactor.wrongCode'))
+    } finally {
+      setVerifying(false)
+    }
+  }
+
+  if (challenge) {
+    return (
+      <div className={cn(cardClass, 'login-card p-6 sm:p-8')}>
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('auth.twoFactor.title')}</h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t('auth.twoFactor.prompt')}</p>
+        <form className="mt-6 space-y-4" onSubmit={onVerify} noValidate>
+          <Input
+            label={t('auth.twoFactor.code')}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            dir="ltr"
+            autoFocus
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            hint={t('auth.twoFactor.recoveryHint')}
+          />
+          {submitError ? <p className="text-sm text-rose-600">{submitError}</p> : null}
+          <div className="flex items-center justify-between gap-3">
+            <button type="button" className="text-sm font-medium text-teal-700 hover:underline" onClick={() => { setChallenge(null); setSubmitError('') }}>
+              {t('auth.twoFactor.back')}
+            </button>
+            <Button type="submit" disabled={verifying || code.trim().length < 6}>{t('auth.twoFactor.verify')}</Button>
+          </div>
+        </form>
+      </div>
+    )
   }
 
   return (
