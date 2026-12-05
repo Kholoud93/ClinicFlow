@@ -41,6 +41,8 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
       if (item.read) continue
       toast.info(text(item), {
         duration: 15_000,
+        // Visit notices come in at the side, away from the sidebar, so they don't cover the page header.
+        position: i18n.dir() === 'rtl' ? 'bottom-left' : 'bottom-right',
         action: item.appointmentId ? { label: t('common.view'), onClick: () => navigate(`/app/appointments/${item.appointmentId}`) } : undefined,
       })
     }
