@@ -152,6 +152,7 @@ export const clinicApi = {
       insuranceCompany: values.insuranceCompany,
       insuranceNumber: values.insuranceNumber,
       referralDetails: values.referralDetails,
+      referredByPatientId: values.referralSource === 'friend' ? values.referredByPatientId || null : null,
     }
     const raw = id
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/patients/${id}`, payload))

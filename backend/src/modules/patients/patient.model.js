@@ -2,7 +2,7 @@ import mongoose from 'mongoose'
 
 export const RISK_FLAG_LEVELS = ['none', 'low', 'moderate', 'high']
 export const CONSENT_TYPES = ['treatment', 'privacy', 'telehealth']
-export const REFERRAL_SOURCES = ['', 'self', 'family', 'physician', 'other-clinic', 'online', 'other']
+export const REFERRAL_SOURCES = ['', 'self', 'family', 'friend', 'physician', 'other-clinic', 'online', 'other']
 export const PATIENT_TITLES = ['', 'mr', 'mrs', 'ms', 'dr', 'eng']
 export const MARITAL_STATUSES = ['', 'single', 'engaged', 'married', 'divorced', 'widowed']
 
@@ -71,6 +71,7 @@ const patientSchema = new mongoose.Schema(
     insuranceCompany: { type: String, default: '', trim: true },
     insuranceNumber: { type: String, default: '', trim: true },
     referralDetails: { type: String, default: '', trim: true },
+    referredByPatientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', default: null },
     emergencyContact: { type: emergencyContactSchema, default: () => ({}) },
     referralSource: { type: String, enum: REFERRAL_SOURCES, default: '' },
     consents: { type: [consentSchema], default: [] },
@@ -112,6 +113,7 @@ patientSchema.methods.toSafeObject = function toSafeObject(options = {}) {
     insuranceCompany: this.insuranceCompany || '',
     insuranceNumber: this.insuranceNumber || '',
     referralDetails: this.referralDetails || '',
+    referredByPatientId: this.referredByPatientId ? this.referredByPatientId.toString() : null,
     emergencyContact: {
       name: this.emergencyContact?.name || '',
       relationship: this.emergencyContact?.relationship || '',
