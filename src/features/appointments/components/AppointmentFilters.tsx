@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { DateField } from '../../../components/ui/DateField.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import { appointmentStatuses } from '../../../types/appointment.types.ts'
@@ -36,15 +37,11 @@ export function AppointmentFilters({ status, doctorId, date, doctors, onStatus, 
         options={[{ value: 'all', label: t('common.all') }, ...doctors.map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}
         onChange={(event) => onDoctor(event.target.value)}
       />
-      <label className="text-sm">
-        <span className="sr-only">{t('appointments.dateFilter')}</span>
-        <input
-          type="date"
-          value={date}
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
-          onChange={(event) => onDate(event.target.value)}
-        />
-      </label>
+      <DateField
+        aria-label={t('appointments.dateFilter')}
+        value={date}
+        onChange={(event) => onDate(event.target.value)}
+      />
     </div>
   )
 }

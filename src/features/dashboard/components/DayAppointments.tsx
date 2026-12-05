@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '../../../components/ui/Button.tsx'
+import { DateField } from '../../../components/ui/DateField.tsx'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 import { Menu, MenuItem } from '../../../components/ui/Menu.tsx'
 import { controlClass, cardClass } from '../../../components/ui/styles.ts'
@@ -266,12 +267,14 @@ export function DayAppointments() {
           <Button variant="secondary" size="icon" aria-label={t('dayBoard.previousDay')} onClick={() => shift(-1)}>
             <ChevronRight className="h-4 w-4 ltr:-scale-x-100" />
           </Button>
-          <input
-            type="date"
+          <DateField
             aria-label={t('common.date')}
-            className={cn(controlClass, 'w-auto')}
+            className="w-44"
+            clearable={false}
             value={date}
-            onChange={(event) => event.target.value && setDate(event.target.value)}
+            onChange={(event) => {
+              if (event.target.value) setDate(event.target.value)
+            }}
           />
           <Button variant="secondary" size="icon" aria-label={t('dayBoard.nextDay')} onClick={() => shift(1)}>
             <ChevronLeft className="h-4 w-4 ltr:-scale-x-100" />

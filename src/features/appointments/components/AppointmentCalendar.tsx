@@ -1,4 +1,5 @@
 import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, startOfMonth, startOfWeek } from 'date-fns'
+import { ar, enUS } from 'date-fns/locale'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/ui/Button.tsx'
@@ -20,9 +21,12 @@ type AppointmentCalendarProps = {
 export function AppointmentCalendar({ appointments, patients, selected, onSelect }: AppointmentCalendarProps) {
   const { t, i18n } = useTranslation()
   const [cursor, setCursor] = useState(() => new Date())
+  const locale = i18n.language.startsWith('ar') ? ar : enUS
+  const weekStartsOn = locale.options?.weekStartsOn ?? 0
+  const orderedDays = [...dayKeys.slice(weekStartsOn), ...dayKeys.slice(0, weekStartsOn)]
   const days = eachDayOfInterval({
-    start: startOfWeek(startOfMonth(cursor), { weekStartsOn: 0 }),
-    end: endOfWeek(endOfMonth(cursor), { weekStartsOn: 0 }),
+    start: startOfWeek(startOfMonth(cursor), { weekStartsOn }),
+    end: endOfWeek(endOfMonth(cursor), { weekStartsOn }),
   })
   const monthLabel = new Intl.DateTimeFormat(i18n.language.startsWith('ar') ? 'ar' : 'en', {
     month: 'long',
@@ -37,7 +41,7 @@ export function AppointmentCalendar({ appointments, patients, selected, onSelect
         <Button variant="secondary" size="sm" onClick={() => setCursor(addMonths(cursor, 1))}>{t('common.next')}</Button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-slate-500">
-        {dayKeys.map((day) => (
+        {orderedDays.map((day) => (
           <div key={day} className="py-2">{t(`days.${day}`)}</div>
         ))}
       </div>
