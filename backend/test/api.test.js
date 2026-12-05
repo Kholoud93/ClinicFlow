@@ -2025,10 +2025,10 @@ test('patient file: file numbers, extra details, clinician and search', async ()
     ...owner,
     body: {
       name: 'File Clinic',
-      slug: 'file-clinic',
+      slug: 'filenumber-clinic',
       type: 'mental-health',
       phone: '+201000000601',
-      email: 'file@clinic.test',
+      email: 'filenumber@clinic.test',
       address: 'Street 60',
       city: 'Cairo',
       country: 'Egypt',
