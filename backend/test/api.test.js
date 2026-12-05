@@ -2017,7 +2017,7 @@ test('role permissions: defaults, owner changes, admin limits, reset and audit',
 test('patient file: file numbers, extra details, clinician and search', async () => {
   const register = await request('/auth/register', {
     method: 'POST',
-    body: { fullName: 'File Owner', email: 'file-owner@example.com', phone: '+201000000600', password: 'password123' },
+    body: { fullName: 'File Owner', email: 'filenumber-owner@example.com', phone: '+201000000600', password: 'password123' },
   })
   const owner = { token: register.json.data.token }
   owner.clinicId = (await request('/clinics', {
