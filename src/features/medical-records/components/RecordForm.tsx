@@ -12,9 +12,11 @@ import { useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, use
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import {
   emptyMentalStatus,
+  emptyOrganicHistory,
   emptyRisk,
   emptySession,
   mentalStatusFields,
+  organicHistoryFields,
   psychiatricRecordTypes,
   recordTypes,
   riskLevels,
@@ -34,7 +36,10 @@ const schema = z.object({
   type: z.enum(recordTypes),
   date: z.string().min(1, 'required'),
   reason: z.string().trim().min(2, 'min'),
+  complaintInformant: z.string(),
   historyOfPresentIllness: z.string(),
+  organicHistory: z.object(Object.fromEntries(organicHistoryFields.map((field) => [field, z.string()]))),
+  differentialDiagnosis: z.string(),
   mentalStatus: z.object(Object.fromEntries(mentalStatusFields.map((field) => [field, z.string()]))),
   risk: z.object({ suicide: riskLevel, selfHarm: riskLevel, harmToOthers: riskLevel, notes: z.string() }),
   session: z.object({
@@ -80,7 +85,10 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
       type: record?.type ?? (me.data?.department === 'therapy' ? 'therapy-session' : 'psychiatric-assessment'),
       date: record?.date ?? defaultDate ?? today(),
       reason: record ? contentText(t, record.reasonKey, record.reason) : '',
+      complaintInformant: record?.complaintInformant ?? '',
       historyOfPresentIllness: record?.historyOfPresentIllness ?? '',
+      organicHistory: record?.organicHistory ?? emptyOrganicHistory(),
+      differentialDiagnosis: record?.differentialDiagnosis ?? '',
       mentalStatus: record?.mentalStatus ?? emptyMentalStatus(),
       risk: record?.risk ?? emptyRisk(),
       session: record?.session ?? emptySession(),
@@ -102,6 +110,7 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
   const therapyClinician = doctor?.department === 'therapy'
   const psychiatric = psychiatricRecordTypes.includes(type)
   const therapy = type === 'therapy-session'
+  const assessment = type === 'psychiatric-assessment'
   const openPackages = (enrollments.data ?? []).filter((item) => {
     if (item.status !== 'active' || item.sessionsUsed >= item.sessionsTotal) return false
     if (!catalog.data) return true
@@ -184,19 +193,32 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
       <Select label={t('records.noteType')} options={options} {...form.register('type')} />
       <Input label={t('common.date')} type="date" error={fieldError(t, errors.date?.message)} {...form.register('date')} />
 
-      <div className="sm:col-span-2">
+      <div className={assessment ? undefined : 'sm:col-span-2'}>
         <Textarea
-          label={therapy ? t('records.sessionFocus') : t('records.chiefComplaint')}
-          rows={2}
+          label={therapy ? t('records.sessionFocus') : assessment ? t('records.complaintPatient') : t('records.chiefComplaint')}
+          rows={assessment ? 3 : 2}
           error={fieldError(t, errors.reason?.message)}
           {...form.register('reason')}
         />
       </div>
+      {assessment ? (
+        <Textarea label={t('records.complaintInformant')} rows={3} placeholder={t('records.complaintInformantHint')} {...form.register('complaintInformant')} />
+      ) : null}
 
-      {type === 'psychiatric-assessment' ? (
+      {assessment ? (
         <div className="sm:col-span-2">
           <Textarea label={t('records.historyOfPresentIllness')} {...form.register('historyOfPresentIllness')} />
         </div>
+      ) : null}
+
+      {assessment ? (
+        <fieldset className="grid gap-3 rounded-xl border border-slate-200 p-4 sm:col-span-2 sm:grid-cols-2 dark:border-slate-700">
+          <legend className="px-1 text-sm font-semibold">{t('records.organicHistory')}</legend>
+          <p className="text-xs text-slate-500 sm:col-span-2">{t('records.organicHistoryHint')}</p>
+          {organicHistoryFields.map((field) => (
+            <Input key={field} label={t(`records.organic.${field}`)} {...form.register(`organicHistory.${field}`)} />
+          ))}
+        </fieldset>
       ) : null}
 
       {psychiatric ? (
@@ -253,6 +275,11 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
 
       <Input label={t('records.diagnosis')} error={fieldError(t, errors.diagnosis?.message)} {...form.register('diagnosis')} />
       <Input label={t('records.diagnosisCode')} placeholder="F32.1" {...form.register('diagnosisCode')} />
+      {assessment ? (
+        <div className="sm:col-span-2">
+          <Textarea label={t('records.differentialDiagnosis')} rows={2} {...form.register('differentialDiagnosis')} />
+        </div>
+      ) : null}
       <div className="sm:col-span-2">
         <Textarea label={therapy ? t('records.sessionNotes') : t('records.clinicalNotes')} {...form.register('notes')} />
       </div>

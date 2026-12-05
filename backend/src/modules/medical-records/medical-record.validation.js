@@ -1,8 +1,12 @@
 import { z } from 'zod'
-import { MENTAL_STATUS_FIELDS, RECORD_STATUS, RECORD_TYPE, RISK_LEVELS } from './medical-record.model.js'
+import { MENTAL_STATUS_FIELDS, ORGANIC_HISTORY_FIELDS, RECORD_STATUS, RECORD_TYPE, RISK_LEVELS } from './medical-record.model.js'
 
 const mentalStatus = z.object(
   Object.fromEntries(MENTAL_STATUS_FIELDS.map((field) => [field, z.string().trim().max(1000).optional()])),
+)
+
+const organicHistory = z.object(
+  Object.fromEntries(ORGANIC_HISTORY_FIELDS.map((field) => [field, z.string().trim().max(1000).optional()])),
 )
 
 const risk = z.object({
@@ -28,7 +32,10 @@ export const createRecordSchema = z.object({
     type: z.enum(Object.values(RECORD_TYPE)).optional(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     reason: z.string().trim().max(500).optional(),
+    complaintInformant: z.string().trim().max(5000).optional(),
     historyOfPresentIllness: z.string().trim().max(5000).optional(),
+    organicHistory: organicHistory.optional(),
+    differentialDiagnosis: z.string().trim().max(5000).optional(),
     mentalStatus: mentalStatus.optional(),
     risk: risk.optional(),
     session: session.optional(),

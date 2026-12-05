@@ -611,6 +611,9 @@ test('psychiatric notes and prescriptions are limited to psychiatrists', async (
       type: 'psychiatric-assessment',
       date: '2026-12-01',
       reason: 'Low mood for two months',
+      complaintInformant: 'Wife says he stopped going to work',
+      organicHistory: { hypertension: 'Since 2019, on amlodipine', hypothyroidism: 'Treated' },
+      differentialDiagnosis: 'Adjustment disorder; hypothyroidism-related mood change',
       mentalStatus: { mood: 'Low', affect: 'Constricted' },
       risk: { suicide: 'low', notes: 'Passive thoughts, no plan' },
       diagnosis: 'Major depressive disorder',
@@ -620,6 +623,19 @@ test('psychiatric notes and prescriptions are limited to psychiatrists', async (
   assert.equal(note.status, 201)
   assert.equal(note.json.data.mentalStatus.mood, 'Low')
   assert.equal(note.json.data.risk.suicide, 'low')
+  assert.equal(note.json.data.complaintInformant, 'Wife says he stopped going to work')
+  assert.equal(note.json.data.organicHistory.hypertension, 'Since 2019, on amlodipine')
+  assert.equal(note.json.data.organicHistory.diabetes, '')
+  assert.match(note.json.data.differentialDiagnosis, /Adjustment disorder/)
+  // Updating one illness keeps the others.
+  const updatedNote = await request(`/medical-records/${note.json.data.id}`, {
+    method: 'PATCH',
+    ...psychiatrist,
+    body: { organicHistory: { diabetes: 'Type 2' } },
+  })
+  assert.equal(updatedNote.status, 200)
+  assert.equal(updatedNote.json.data.organicHistory.diabetes, 'Type 2')
+  assert.equal(updatedNote.json.data.organicHistory.hypertension, 'Since 2019, on amlodipine')
 
   const rxBody = {
     patientId,

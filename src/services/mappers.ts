@@ -19,6 +19,7 @@ import {
 import type { PatientPackage, SessionPackage } from '../types/package.types.ts'
 import {
   emptyMentalStatus,
+  emptyOrganicHistory,
   emptyRisk,
   emptySession,
   recordTypes,
@@ -223,7 +224,10 @@ export function mapRecord(raw: Record<string, unknown>): MedicalRecord {
     date: dateOnly(raw.date),
     reasonKey: '',
     reason: String(raw.reason ?? ''),
+    complaintInformant: String(raw.complaintInformant ?? ''),
     historyOfPresentIllness: String(raw.historyOfPresentIllness ?? ''),
+    organicHistory: { ...emptyOrganicHistory(), ...((raw.organicHistory as Record<string, string> | undefined) ?? {}) },
+    differentialDiagnosis: String(raw.differentialDiagnosis ?? ''),
     mentalStatus: { ...emptyMentalStatus(), ...mentalStatus },
     risk: { ...emptyRisk(), ...risk },
     session: { ...emptySession(), ...session },

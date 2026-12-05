@@ -113,7 +113,10 @@ export async function createRecord(ctx, input) {
     type: input.type,
     date: input.date,
     reason: input.reason || '',
+    complaintInformant: input.complaintInformant || '',
     historyOfPresentIllness: input.historyOfPresentIllness || '',
+    organicHistory: input.organicHistory || {},
+    differentialDiagnosis: input.differentialDiagnosis || '',
     mentalStatus: input.mentalStatus || {},
     risk: input.risk || {},
     session: input.session || {},
@@ -195,12 +198,13 @@ export async function updateRecord(ctx, recordId, input) {
     type: input.type || record.type,
   }
   await assertLinks(ctx.clinicId, next)
-  const { mentalStatus, risk, session, doctorId, patientPackageId, ...rest } = input
+  const { mentalStatus, organicHistory, risk, session, doctorId, patientPackageId, ...rest } = input
   if (next.type !== RECORD_TYPE.THERAPY_SESSION) {
     rest.privateNotes = ''
   }
   Object.assign(record, rest)
   if (mentalStatus) record.mentalStatus = { ...record.toSafeObject().mentalStatus, ...mentalStatus }
+  if (organicHistory) record.organicHistory = { ...record.toSafeObject().organicHistory, ...organicHistory }
   if (risk) record.risk = { ...record.toSafeObject().risk, ...risk }
   if (session) record.session = { ...record.toSafeObject().session, ...session }
   if (!record.authorUserId) record.authorUserId = ctx.user._id

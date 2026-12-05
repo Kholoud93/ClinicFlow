@@ -22,6 +22,26 @@ export const mentalStatusFields = [
 export type MentalStatusField = (typeof mentalStatusFields)[number]
 export type MentalStatus = Record<MentalStatusField, string>
 
+/** Physical illnesses asked about in a psychiatric assessment (matches the server). */
+export const organicHistoryFields = [
+  'hypertension',
+  'diabetes',
+  'hypothyroidism',
+  'hyperthyroidism',
+  'liver',
+  'kidney',
+  'cardiac',
+  'epilepsy',
+  'headInjury',
+  'other',
+] as const
+export type OrganicHistoryField = (typeof organicHistoryFields)[number]
+export type OrganicHistory = Record<OrganicHistoryField, string>
+
+export function emptyOrganicHistory(): OrganicHistory {
+  return Object.fromEntries(organicHistoryFields.map((field) => [field, ''])) as OrganicHistory
+}
+
 export type RiskAssessment = {
   suicide: RiskLevel
   selfHarm: RiskLevel
@@ -63,7 +83,10 @@ export type MedicalRecord = {
   date: string
   reasonKey: string
   reason: string
+  complaintInformant: string
   historyOfPresentIllness: string
+  organicHistory: OrganicHistory
+  differentialDiagnosis: string
   mentalStatus: MentalStatus
   risk: RiskAssessment
   session: TherapySession
@@ -90,7 +113,10 @@ export type MedicalRecordFormValues = {
   type: RecordType
   date: string
   reason: string
+  complaintInformant: string
   historyOfPresentIllness: string
+  organicHistory: OrganicHistory
+  differentialDiagnosis: string
   mentalStatus: MentalStatus
   risk: RiskAssessment
   session: TherapySession

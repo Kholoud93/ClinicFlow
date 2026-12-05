@@ -350,6 +350,13 @@ export const clinicApi = {
       date: values.date,
       reason: values.reason,
       historyOfPresentIllness: psychiatric ? values.historyOfPresentIllness : '',
+      ...(values.type === 'psychiatric-assessment'
+        ? {
+            complaintInformant: values.complaintInformant,
+            organicHistory: values.organicHistory,
+            differentialDiagnosis: values.differentialDiagnosis,
+          }
+        : {}),
       ...(psychiatric ? { mentalStatus: values.mentalStatus } : {}),
       ...(psychiatric || therapy ? { risk: values.risk } : {}),
       ...(therapy ? { session: values.session } : {}),
