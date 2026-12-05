@@ -6,8 +6,9 @@ import { Appointment } from '../appointments/appointment.model.js'
 import { PatientPackage } from '../packages/package.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { Payment } from '../payments/payment.model.js'
+import { netPaid, refreshInvoiceStatus } from '../payments/payment.service.js'
 import { Service } from '../services/service.model.js'
-import { Invoice } from './invoice.model.js'
+import { Invoice, invoiceTotals } from './invoice.model.js'
 
 async function nextInvoiceNumber(clinicId, date) {
   const prefix = `INV-${date.slice(0, 4)}-`
@@ -51,7 +52,18 @@ async function insertInvoice(clinicId, payload, issuedOn) {
   }
 }
 
+function assertDiscount(items, discount = 0) {
+  const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
+  if (discount > subtotal) {
+    throw new ApiError(400, 'Discount is more than the invoice total')
+  }
+}
+
 export async function createInvoice(clinicId, input) {
+  if (input.status === INVOICE_STATUS.VOID) {
+    throw new ApiError(400, 'Cancel an invoice from its page instead')
+  }
+  assertDiscount(input.items, input.discount)
   const patient = await Patient.findOne({ _id: input.patientId, clinicId })
   if (!patient) {
     throw new ApiError(400, 'Patient does not belong to this clinic')
@@ -73,6 +85,7 @@ export async function createInvoice(clinicId, input) {
       dueOn: input.dueOn,
       status: input.status || INVOICE_STATUS.OPEN,
       items: input.items,
+      discount: input.discount ?? 0,
     },
     input.issuedOn,
   )
@@ -174,9 +187,48 @@ export async function updateInvoice(clinicId, invoiceId, input) {
   if (!invoice) {
     throw new ApiError(404, 'Invoice not found')
   }
+  if (invoice.status === INVOICE_STATUS.VOID) {
+    throw new ApiError(409, 'This invoice is cancelled')
+  }
+  if (input.status === INVOICE_STATUS.VOID) {
+    throw new ApiError(400, 'Cancel an invoice with a reason instead')
+  }
   if (input.status !== undefined) invoice.status = input.status
   if (input.dueOn !== undefined) invoice.dueOn = input.dueOn
   if (input.items !== undefined) invoice.items = input.items
+  if (input.discount !== undefined) invoice.discount = input.discount
+  assertDiscount(invoice.items, invoice.discount)
+  const paid = await netPaid(clinicId, invoice._id)
+  if (invoiceTotals(invoice).total < paid - 0.005) {
+    throw new ApiError(409, 'The new total is less than what the patient already paid; refund first')
+  }
+  await invoice.save()
+  // A discount or price change can settle or reopen the invoice.
+  await refreshInvoiceStatus(clinicId, invoice._id)
+  return (await Invoice.findById(invoice._id)).toSafeObject()
+}
+
+/**
+ * Cancels an invoice with a reason. It stays on record (numbers are never
+ * reused) but no longer counts as owed. Money paid must be refunded first.
+ */
+export async function voidInvoice(clinicId, invoiceId, reason) {
+  const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
+  if (!invoice) {
+    throw new ApiError(404, 'Invoice not found')
+  }
+  if (invoice.status === INVOICE_STATUS.VOID) {
+    throw new ApiError(409, 'This invoice is already cancelled')
+  }
+  if ((await netPaid(clinicId, invoice._id)) > 0.005) {
+    throw new ApiError(409, 'Refund the payments on this invoice before cancelling it')
+  }
+  if (await PatientPackage.exists({ clinicId, invoiceId: invoice._id })) {
+    throw new ApiError(409, 'This invoice belongs to a package enrollment')
+  }
+  invoice.status = INVOICE_STATUS.VOID
+  invoice.voidReason = reason
+  invoice.voidedAt = new Date()
   await invoice.save()
   return invoice.toSafeObject()
 }

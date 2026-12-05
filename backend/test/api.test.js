@@ -1569,3 +1569,160 @@ test('deletes: role limits, history checks and audit', async () => {
   // Patient deletes are recorded in the activity log.
   assert.equal(await AuditLog.countDocuments({ clinicId, action: 'patient.delete' }), 1)
 })
+
+test('finance: discounts, refunds, cancelled invoices, expenses, profit and clinician earnings', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Finance Owner', email: 'finance-owner@example.com', phone: '+201000000300', password: 'password123' },
+  })
+  const token = register.json.data.token
+  const clinicId = (await request('/clinics', {
+    method: 'POST',
+    token,
+    body: {
+      name: 'Finance Clinic',
+      slug: 'finance-clinic',
+      type: 'mental-health',
+      phone: '+201000000301',
+      email: 'finance@clinic.test',
+      address: 'Street 30',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })).json.data.clinic.id
+  const as = { token, clinicId }
+
+  const specialtyId = (await request('/specialties', { method: 'POST', ...as, body: { name: 'Therapy', department: 'therapy' } })).json.data.id
+  const serviceId = (await request('/services', {
+    method: 'POST',
+    ...as,
+    body: { specialtyId, name: 'Session', durationMinutes: 50, price: 500 },
+  })).json.data.id
+  const doctorId = (await request('/doctors', {
+    method: 'POST',
+    ...as,
+    body: { firstName: 'Mona', lastName: 'Ali', specialtyId, email: 'mona@finance.clinic', phone: '+201000000302', serviceIds: [serviceId] },
+  })).json.data.id
+  const patientId = (await request('/patients', {
+    method: 'POST',
+    ...as,
+    body: { firstName: 'Omar', lastName: 'Hany', phone: '+201000000303', dateOfBirth: '1992-02-02', gender: 'male' },
+  })).json.data.id
+
+  // The clinician's share is set by finance roles and never shown on the doctor record.
+  const share = await request(`/finance/shares/${doctorId}`, { method: 'PUT', ...as, body: { type: 'percent', value: 40 } })
+  assert.equal(share.status, 200)
+  const doctorView = await request(`/doctors/${doctorId}`, as)
+  assert.equal(doctorView.json.data.share, undefined)
+
+  const book = async (date) => {
+    const created = await request('/appointments', {
+      method: 'POST',
+      ...as,
+      body: { patientId, doctorId, specialtyId, serviceId, date, startTime: '10:00', status: 'confirmed' },
+    })
+    assert.equal(created.status, 201)
+    await request(`/appointments/${created.json.data.id}/status`, { method: 'PATCH', ...as, body: { status: 'completed' } })
+    return created.json.data.id
+  }
+  const first = await book('2027-03-01')
+  const second = await book('2027-03-08')
+  await book('2027-03-15') // completed but never invoiced
+
+  // A discount lowers what is owed; payments can't exceed it.
+  const invoice = (await request('/invoices/from-appointment', { method: 'POST', ...as, body: { appointmentId: first } })).json.data
+  const discounted = await request(`/invoices/${invoice.id}`, { method: 'PATCH', ...as, body: { discount: 100 } })
+  assert.equal(discounted.status, 200)
+  assert.equal(discounted.json.data.subtotal, 500)
+  assert.equal(discounted.json.data.total, 400)
+  const tooMuchDiscount = await request(`/invoices/${invoice.id}`, { method: 'PATCH', ...as, body: { discount: 900 } })
+  assert.equal(tooMuchDiscount.status, 400)
+  const overpay = await request('/payments', { method: 'POST', ...as, body: { invoiceId: invoice.id, amount: 450, method: 'cash', paidOn: '2027-03-01' } })
+  assert.equal(overpay.status, 409)
+  const paid = await request('/payments', { method: 'POST', ...as, body: { invoiceId: invoice.id, amount: 400, method: 'cash', paidOn: '2027-03-01' } })
+  assert.equal(paid.status, 201)
+  assert.equal((await request(`/invoices/${invoice.id}`, as)).json.data.status, 'paid')
+
+  // A partial refund reopens the invoice and is subtracted from income.
+  const refund = await request(`/payments/${paid.json.data.id}/refund`, {
+    method: 'POST',
+    ...as,
+    body: { amount: 150, paidOn: '2027-03-02', reason: 'Session cut short' },
+  })
+  assert.equal(refund.status, 201)
+  assert.equal(refund.json.data.kind, 'refund')
+  assert.equal((await request(`/invoices/${invoice.id}`, as)).json.data.status, 'partial')
+  const overRefund = await request(`/payments/${paid.json.data.id}/refund`, {
+    method: 'POST',
+    ...as,
+    body: { amount: 300, paidOn: '2027-03-02', reason: 'Too much' },
+  })
+  assert.equal(overRefund.status, 409)
+  const deletePaid = await request(`/payments/${paid.json.data.id}`, { method: 'DELETE', ...as })
+  assert.equal(deletePaid.status, 409)
+
+  // An invoice with money on it can't be cancelled; an unpaid one can, with a reason, and stops counting.
+  const blocked = await request(`/invoices/${invoice.id}/void`, { method: 'POST', ...as, body: { reason: 'Mistake' } })
+  assert.equal(blocked.status, 409)
+  const secondInvoice = (await request('/invoices/from-appointment', { method: 'POST', ...as, body: { appointmentId: second } })).json.data
+  const voided = await request(`/invoices/${secondInvoice.id}/void`, { method: 'POST', ...as, body: { reason: 'Billed by mistake' } })
+  assert.equal(voided.status, 200)
+  assert.equal(voided.json.data.status, 'void')
+  assert.equal(voided.json.data.voidReason, 'Billed by mistake')
+  const payVoid = await request('/payments', { method: 'POST', ...as, body: { invoiceId: secondInvoice.id, amount: 100, method: 'cash', paidOn: '2027-03-09' } })
+  assert.equal(payVoid.status, 409)
+  const editVoid = await request(`/invoices/${secondInvoice.id}`, { method: 'PATCH', ...as, body: { discount: 10 } })
+  assert.equal(editVoid.status, 409)
+  // The session can be billed again once its invoice is cancelled.
+  const rebill = await request('/invoices/from-appointment', { method: 'POST', ...as, body: { appointmentId: second } })
+  assert.equal(rebill.status, 201)
+
+  // Expenses and profit.
+  const expense = await request('/finance/expenses', {
+    method: 'POST',
+    ...as,
+    body: { category: 'rent', description: 'March rent', amount: 120, paidOn: '2027-03-05' },
+  })
+  assert.equal(expense.status, 201)
+  await request('/finance/expenses', {
+    method: 'POST',
+    ...as,
+    body: { category: 'supplies', description: 'Paper', amount: 30, paidOn: '2027-04-01' },
+  })
+  const march = { from: '2027-03-01', to: '2027-03-31' }
+  const expenses = await request(`/finance/expenses?from=${march.from}&to=${march.to}`, as)
+  assert.deepEqual(expenses.json.data.map((item) => item.description), ['March rent'])
+  const profit = await request(`/finance/profit?from=${march.from}&to=${march.to}`, as)
+  assert.equal(profit.status, 200)
+  assert.equal(profit.json.data.received, 400)
+  assert.equal(profit.json.data.refunded, 150)
+  assert.equal(profit.json.data.income, 250)
+  assert.equal(profit.json.data.expenses, 120)
+  assert.equal(profit.json.data.net, 130)
+
+  // Earnings: 40% of invoiced sessions after discount; the uninvoiced one is counted but not paid.
+  const earnings = await request(`/finance/earnings?from=${march.from}&to=${march.to}`, as)
+  assert.equal(earnings.status, 200)
+  const mona = earnings.json.data.clinicians.find((row) => row.doctorId === doctorId)
+  assert.equal(mona.sessions, 3)
+  assert.equal(mona.unbilledSessions, 1)
+  assert.equal(mona.revenue, 900)
+  assert.equal(mona.earned, 360)
+  await request(`/finance/shares/${doctorId}`, { method: 'PUT', ...as, body: { type: 'fixed', value: 150 } })
+  const fixed = await request(`/finance/earnings?from=${march.from}&to=${march.to}`, as)
+  assert.equal(fixed.json.data.clinicians.find((row) => row.doctorId === doctorId).earned, 450)
+
+  // Receptionists see neither expenses nor earnings.
+  await request('/staff', {
+    method: 'POST',
+    ...as,
+    body: { fullName: 'Front Desk', email: 'desk@finance.clinic', phone: '+201000000304', role: 'receptionist', status: 'active', password: 'password123' },
+  })
+  const desk = {
+    token: (await request('/auth/login', { method: 'POST', body: { email: 'desk@finance.clinic', password: 'password123' } })).json.data.token,
+    clinicId,
+  }
+  assert.equal((await request(`/finance/expenses?from=${march.from}&to=${march.to}`, desk)).status, 403)
+  assert.equal((await request(`/finance/earnings?from=${march.from}&to=${march.to}`, desk)).status, 403)
+  assert.equal((await request(`/payments/${paid.json.data.id}/refund`, { method: 'POST', ...desk, body: { amount: 10, paidOn: '2027-03-03', reason: 'Try' } })).status, 403)
+})

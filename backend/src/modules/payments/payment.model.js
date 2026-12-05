@@ -9,6 +9,9 @@ const paymentSchema = new mongoose.Schema(
     method: { type: String, enum: PAYMENT_METHODS, required: true },
     paidOn: { type: String, required: true },
     notes: { type: String, default: '' },
+    // A refund gives money back from an earlier payment; reports subtract it.
+    kind: { type: String, enum: ['payment', 'refund'], default: 'payment' },
+    refundOf: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment', default: null },
   },
   { timestamps: true },
 )
@@ -24,6 +27,8 @@ paymentSchema.methods.toSafeObject = function toSafeObject() {
     method: this.method,
     paidOn: this.paidOn,
     notes: this.notes,
+    kind: this.kind ?? 'payment',
+    refundOf: this.refundOf ? this.refundOf.toString() : null,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   }

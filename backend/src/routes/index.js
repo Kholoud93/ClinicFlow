@@ -4,6 +4,7 @@ import { auditLogRouter } from '../modules/audit-logs/audit-log.routes.js'
 import { authRouter } from '../modules/auth/auth.routes.js'
 import { clinicRouter } from '../modules/clinics/clinic.routes.js'
 import { doctorRouter } from '../modules/doctors/doctor.routes.js'
+import { financeRouter } from '../modules/finance/finance.routes.js'
 import { healthRouter } from '../modules/health/health.routes.js'
 import { invoiceRouter } from '../modules/invoices/invoice.routes.js'
 import { measureRouter, publicMeasureRouter } from '../modules/measures/measure.routes.js'
@@ -37,6 +38,7 @@ apiRouter.use('/treatment-plans', treatmentPlanRouter)
 apiRouter.use('/packages', packageRouter)
 apiRouter.use('/invoices', invoiceRouter)
 apiRouter.use('/payments', paymentRouter)
+apiRouter.use('/finance', financeRouter)
 apiRouter.use('/measures', measureRouter)
 apiRouter.use('/reports', reportRouter)
 apiRouter.use('/audit-logs', auditLogRouter)

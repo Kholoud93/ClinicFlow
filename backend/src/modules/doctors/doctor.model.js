@@ -34,6 +34,12 @@ const doctorSchema = new mongoose.Schema(
       type: [workingHourSchema],
       default: () => defaultWorkingHours(),
     },
+    // The clinician's pay per completed session. Kept out of toSafeObject:
+    // only finance roles read it, through /finance/earnings.
+    share: {
+      type: { type: String, enum: ['none', 'percent', 'fixed'], default: 'none' },
+      value: { type: Number, default: 0, min: 0 },
+    },
   },
   { timestamps: true },
 )

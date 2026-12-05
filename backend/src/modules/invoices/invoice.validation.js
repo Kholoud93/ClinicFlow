@@ -17,7 +17,13 @@ export const createInvoiceSchema = z.object({
     dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     status: z.enum(Object.values(INVOICE_STATUS)).optional(),
     items: z.array(item).min(1),
+    discount: z.number().min(0).optional(),
   }),
+})
+
+export const voidInvoiceSchema = z.object({
+  params: z.object({ invoiceId: z.string().min(1) }),
+  body: z.object({ reason: z.string().trim().min(2).max(500) }),
 })
 
 export const updateInvoiceSchema = z.object({
@@ -26,6 +32,7 @@ export const updateInvoiceSchema = z.object({
     status: z.enum(Object.values(INVOICE_STATUS)).optional(),
     dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     items: z.array(item).min(1).optional(),
+    discount: z.number().min(0).optional(),
   }),
 })
 

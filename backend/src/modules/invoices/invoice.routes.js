@@ -11,6 +11,7 @@ import {
   invoiceIdSchema,
   listInvoicesSchema,
   updateInvoiceSchema,
+  voidInvoiceSchema,
 } from './invoice.validation.js'
 
 export const invoiceRouter = Router()
@@ -23,4 +24,10 @@ invoiceRouter.get('/unbilled', asyncHandler(invoiceController.unbilled))
 invoiceRouter.post('/from-appointment', validate(invoiceFromAppointmentSchema), asyncHandler(invoiceController.createFromAppointment))
 invoiceRouter.get('/:invoiceId', validate(invoiceIdSchema), asyncHandler(invoiceController.getById))
 invoiceRouter.patch('/:invoiceId', validate(updateInvoiceSchema), asyncHandler(invoiceController.update))
+invoiceRouter.post(
+  '/:invoiceId/void',
+  requireClinicRoles(...FINANCE_REPORT_ROLES),
+  validate(voidInvoiceSchema),
+  asyncHandler(invoiceController.voidInvoice),
+)
 invoiceRouter.delete('/:invoiceId', requireClinicRoles(...FINANCE_REPORT_ROLES), validate(invoiceIdSchema), asyncHandler(invoiceController.remove))

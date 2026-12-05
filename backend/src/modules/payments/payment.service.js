@@ -1,21 +1,29 @@
 import { INVOICE_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
-import { Invoice } from '../invoices/invoice.model.js'
+import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
 import { Payment } from './payment.model.js'
 
-async function refreshInvoiceStatus(clinicId, invoiceId) {
+// Money is compared to the piastre, so float sums don't block an exact payment.
+const EPSILON = 0.005
+
+/** What the patient has paid on an invoice, after refunds. */
+export async function netPaid(clinicId, invoiceId) {
+  const rows = await Payment.find({ clinicId, invoiceId })
+  return rows.reduce((sum, item) => sum + (item.kind === 'refund' ? -item.amount : item.amount), 0)
+}
+
+export async function refreshInvoiceStatus(clinicId, invoiceId) {
   const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
-  if (!invoice) {
+  if (!invoice || invoice.status === INVOICE_STATUS.VOID) {
     return
   }
-  const payments = await Payment.find({ clinicId, invoiceId })
-  const paid = payments.reduce((sum, item) => sum + item.amount, 0)
-  const total = invoice.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
+  const paid = await netPaid(clinicId, invoiceId)
+  const { total } = invoiceTotals(invoice)
 
-  if (paid <= 0) {
+  if (paid <= EPSILON) {
     invoice.status = INVOICE_STATUS.OPEN
-  } else if (paid >= total) {
+  } else if (paid >= total - EPSILON) {
     invoice.status = INVOICE_STATUS.PAID
   } else {
     invoice.status = INVOICE_STATUS.PARTIAL
@@ -27,6 +35,13 @@ export async function createPayment(clinicId, input) {
   const invoice = await Invoice.findOne({ _id: input.invoiceId, clinicId })
   if (!invoice) {
     throw new ApiError(400, 'Invoice does not belong to this clinic')
+  }
+  if (invoice.status === INVOICE_STATUS.VOID) {
+    throw new ApiError(409, 'This invoice is cancelled')
+  }
+  const balance = invoiceTotals(invoice).total - (await netPaid(clinicId, invoice._id))
+  if (input.amount > balance + EPSILON) {
+    throw new ApiError(409, 'Payment is more than the invoice balance')
   }
 
   const payment = await Payment.create({
@@ -42,13 +57,42 @@ export async function createPayment(clinicId, input) {
   return payment.toSafeObject()
 }
 
+/** Gives back all or part of a payment. The refund is dated, so reports count it on that day. */
+export async function refundPayment(clinicId, paymentId, input) {
+  const payment = await Payment.findOne({ _id: paymentId, clinicId })
+  if (!payment) {
+    throw new ApiError(404, 'Payment not found')
+  }
+  if (payment.kind === 'refund') {
+    throw new ApiError(409, 'A refund cannot be refunded')
+  }
+  const earlier = await Payment.find({ clinicId, refundOf: payment._id })
+  const refundable = payment.amount - earlier.reduce((sum, item) => sum + item.amount, 0)
+  if (input.amount > refundable + EPSILON) {
+    throw new ApiError(409, 'Refund is more than what is left of this payment')
+  }
+
+  const refund = await Payment.create({
+    clinicId,
+    invoiceId: payment.invoiceId,
+    amount: input.amount,
+    method: input.method || payment.method,
+    paidOn: input.paidOn,
+    notes: input.reason,
+    kind: 'refund',
+    refundOf: payment._id,
+  })
+  await refreshInvoiceStatus(clinicId, payment.invoiceId)
+  return refund.toSafeObject()
+}
+
 export async function listPayments(clinicId, query) {
   const { page, limit, skip } = parsePagination(query)
   const filter = { clinicId }
   if (query.invoiceId) filter.invoiceId = query.invoiceId
 
   const [items, total] = await Promise.all([
-    Payment.find(filter).sort({ paidOn: -1 }).skip(skip).limit(limit),
+    Payment.find(filter).sort({ paidOn: -1, createdAt: -1 }).skip(skip).limit(limit),
     Payment.countDocuments(filter),
   ])
 
@@ -70,6 +114,9 @@ export async function deletePayment(clinicId, paymentId) {
   const payment = await Payment.findOne({ _id: paymentId, clinicId })
   if (!payment) {
     throw new ApiError(404, 'Payment not found')
+  }
+  if (payment.kind !== 'refund' && (await Payment.exists({ clinicId, refundOf: payment._id }))) {
+    throw new ApiError(409, 'Delete the refunds of this payment first')
   }
   const invoiceId = payment.invoiceId
   await payment.deleteOne()
