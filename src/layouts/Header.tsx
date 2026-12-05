@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
+import { NoticeToast } from '../components/shared/NoticeToast.tsx'
 import { ThemeToggle } from '../components/shared/ThemeToggle.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { Menu, MenuItem } from '../components/ui/Menu.tsx'
@@ -26,7 +27,6 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
   const unread = notifications.data?.filter((item) => !item.read).length ?? 0
   const text = (item: AppNotification) => t(`notifications.${item.type}`, { patient: item.patientName, doctor: item.doctorName })
 
-  // Pop up notices that arrive while the app is open. The first load only sets the baseline.
   const seen = useRef<Set<string> | null>(null)
   useEffect(() => {
     const list = notifications.data
@@ -39,13 +39,26 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
       if (seen.current.has(item.id)) continue
       seen.current.add(item.id)
       if (item.read) continue
-      toast.info(text(item), {
-        duration: 15_000,
-        action: item.appointmentId ? { label: t('common.view'), onClick: () => navigate(`/app/appointments/${item.appointmentId}`) } : undefined,
-      })
+      const appointmentId = item.appointmentId
+      toast.custom(
+        (toastId) => (
+          <NoticeToast
+            item={item}
+            onView={
+              appointmentId
+                ? () => {
+                    toast.dismiss(toastId)
+                    navigate(`/app/appointments/${appointmentId}`)
+                  }
+                : undefined
+            }
+            onClose={() => toast.dismiss(toastId)}
+          />
+        ),
+        { id: item.id, duration: 15_000, unstyled: true },
+      )
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notifications.data])
+  }, [navigate, notifications.data])
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">

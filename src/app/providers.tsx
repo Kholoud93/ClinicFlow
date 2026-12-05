@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Toaster } from 'sonner'
 import { AuthProvider } from '../features/auth/auth-context.tsx'
@@ -8,7 +8,15 @@ import { queryClient } from '../lib/query-client.ts'
 
 function AppToaster() {
   const { i18n } = useTranslation()
-  return <Toaster dir={i18n.dir()} position="top-center" richColors closeButton />
+  return (
+    <Toaster
+      dir={i18n.dir()}
+      position="top-center"
+      richColors
+      closeButton
+      style={{ fontFamily: 'inherit', '--width': '420px' } as CSSProperties}
+    />
+  )
 }
 
 export function AppProviders({ children }: { children: ReactNode }) {
