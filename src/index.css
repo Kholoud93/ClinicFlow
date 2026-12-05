@@ -456,31 +456,3 @@ textarea:focus-visible {
     color: #000;
   }
 }
-
-/* Slides in from the end edge of the screen: the right in English, the left in Arabic. */
-@keyframes slide-in-end {
-  from {
-    opacity: 0;
-    transform: translateX(var(--slide-from, 100%));
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.slide-in-end {
-  --slide-from: 100%;
-  animation: slide-in-end 0.3s ease both;
-}
-
-[dir='rtl'] .slide-in-end {
-  --slide-from: -100%;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .slide-in-end {
-    animation: fade-in 0.2s ease both;
-  }
-}
