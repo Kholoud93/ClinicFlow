@@ -23,10 +23,14 @@ import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatTime, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
 
-/** What the day view shows: the stored status, plus "late" for a booked patient past their time. */
-type BoardStatus = AppointmentStatus | 'late'
+/**
+ * What the day view shows: the stored status, plus two for a booked patient who
+ * has not been checked in: "late" while their slot is still running, and
+ * "missed" once it is over, so the desk can check them in or mark them absent.
+ */
+type BoardStatus = AppointmentStatus | 'late' | 'missed'
 
-const BOARD_STATUSES: BoardStatus[] = ['pending', 'confirmed', 'arrived', 'in-session', 'completed', 'late', 'cancelled', 'no-show']
+const BOARD_STATUSES: BoardStatus[] = ['pending', 'confirmed', 'arrived', 'in-session', 'completed', 'late', 'missed', 'cancelled', 'no-show']
 
 /** Card and chip colours. Solid fills with white text read the same in light and dark themes. */
 const COLORS: Record<BoardStatus, string> = {
@@ -36,6 +40,7 @@ const COLORS: Record<BoardStatus, string> = {
   'in-session': 'bg-violet-700',
   completed: 'bg-emerald-700',
   late: 'bg-orange-600',
+  missed: 'bg-amber-800',
   cancelled: 'bg-rose-700',
   'no-show': 'bg-slate-600',
 }
@@ -46,10 +51,16 @@ function minutesSince(value: string | null | undefined, now: Date) {
   return value ? Math.max(differenceInMinutes(now, new Date(value)), 0) : 0
 }
 
+const LATE_AFTER_MINUTES = 5
+
+const startOf = (item: DayAppointment) => new Date(`${item.date}T${item.time}:00`)
+/** The end of the slot; a booking without one counts as half an hour. */
+const endOf = (item: DayAppointment) => (item.endTime ? new Date(`${item.date}T${item.endTime}:00`) : new Date(startOf(item).getTime() + 30 * 60_000))
+
 function boardStatus(item: DayAppointment, now: Date): BoardStatus {
   if (item.status === 'pending' || item.status === 'confirmed') {
-    const start = new Date(`${item.date}T${item.time}:00`)
-    if (now.getTime() - start.getTime() > 5 * 60_000) return 'late'
+    if (now.getTime() >= endOf(item).getTime()) return 'missed'
+    if (differenceInMinutes(now, startOf(item)) > LATE_AFTER_MINUTES) return 'late'
   }
   return item.status
 }
@@ -89,6 +100,8 @@ function AppointmentCard({ item, now, canEdit }: { item: DayAppointment; now: Da
   }
 
   let progress = ''
+  if (status === 'late') progress = t('dayBoard.lateBy', { count: minutesSince(startOf(item).toISOString(), now) })
+  if (status === 'missed') progress = t('dayBoard.missedHint')
   if (item.status === 'arrived') progress = t('dayBoard.waiting', { count: minutesSince(item.arrivedAt, now) })
   if (item.status === 'in-session') progress = t('dayBoard.inside', { count: minutesSince(item.startedAt, now) })
   if (item.status === 'completed' && item.startedAt && item.finishedAt) {
@@ -134,6 +147,11 @@ function AppointmentCard({ item, now, canEdit }: { item: DayAppointment; now: Da
               {t('dayBoard.markArrived')}
             </button>
           ) : null}
+          {status === 'missed' ? (
+            <button type="button" disabled={busy} onClick={() => move('no-show', 'dayBoard.noShowToast')} className="rounded-lg bg-white/20 px-3 py-1.5 text-sm font-medium hover:bg-white/30 disabled:opacity-60">
+              {t('dayBoard.markNoShow')}
+            </button>
+          ) : null}
           {item.status === 'arrived' ? (
             <button type="button" disabled={busy} onClick={() => move('in-session', 'dayBoard.startedToast')} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-white/90 disabled:opacity-60">
               {t('dayBoard.startSession')}
@@ -161,7 +179,7 @@ function AppointmentCard({ item, now, canEdit }: { item: DayAppointment; now: Da
               {item.status === 'arrived' || item.status === 'in-session' ? (
                 <MenuItem onSelect={() => move('confirmed', 'dayBoard.undoneToast')}>{t('dayBoard.undoArrival')}</MenuItem>
               ) : null}
-              {open ? <MenuItem onSelect={() => move('no-show', 'dayBoard.noShowToast')}>{t('dayBoard.markNoShow')}</MenuItem> : null}
+              {open && status !== 'missed' ? <MenuItem onSelect={() => move('no-show', 'dayBoard.noShowToast')}>{t('dayBoard.markNoShow')}</MenuItem> : null}
               <MenuItem onSelect={() => setConfirmCancel(true)}>
                 <span className="text-rose-600">{t('dayBoard.cancel')}</span>
               </MenuItem>
