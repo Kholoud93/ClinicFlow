@@ -1,8 +1,7 @@
 import { Bell, LogOut, Menu as MenuIcon } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
 import { ThemeToggle } from '../components/shared/ThemeToggle.tsx'
 import { Button } from '../components/ui/Button.tsx'
@@ -11,6 +10,7 @@ import { useAuth } from '../features/auth/use-auth.ts'
 import { useMarkNotificationsRead, useNotifications } from '../hooks/use-clinic.ts'
 import type { AppNotification } from '../types/common.types.ts'
 import { formatTimestamp } from '../utils/formatDate.ts'
+import { VisitPopups } from './VisitPopups.tsx'
 
 type HeaderProps = {
   onMenu: () => void
@@ -20,11 +20,13 @@ type HeaderProps = {
 export function Header({ onMenu, settingsTo }: HeaderProps) {
   const { t, i18n } = useTranslation()
   const { session, logout } = useAuth()
-  const navigate = useNavigate()
   const notifications = useNotifications(session?.role === 'clinic' && Boolean(session.clinicId))
   const markRead = useMarkNotificationsRead()
   const unread = notifications.data?.filter((item) => !item.read).length ?? 0
   const text = (item: AppNotification) => t(`notifications.${item.type}`, { patient: item.patientName, doctor: item.doctorName })
+
+  const [popups, setPopups] = useState<AppNotification[]>([])
+  const dismiss = (id: string) => setPopups((current) => current.filter((item) => item.id !== id))
 
   // Pop up notices that arrive while the app is open. The first load only sets the baseline.
   const seen = useRef<Set<string> | null>(null)
@@ -35,16 +37,12 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
       seen.current = new Set(list.map((item) => item.id))
       return
     }
-    for (const item of list) {
-      if (seen.current.has(item.id)) continue
-      seen.current.add(item.id)
-      if (item.read) continue
-      toast.info(text(item), {
-        duration: 15_000,
-        action: item.appointmentId ? { label: t('common.view'), onClick: () => navigate(`/app/appointments/${item.appointmentId}`) } : undefined,
-      })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const fresh = list.filter((item) => !seen.current?.has(item.id))
+    fresh.forEach((item) => seen.current?.add(item.id))
+    const shown = fresh.filter((item) => !item.read)
+    if (!shown.length) return
+    setPopups((current) => [...shown, ...current].slice(0, 3))
+    shown.forEach((item) => setTimeout(() => dismiss(item.id), 15_000))
   }, [notifications.data])
 
   return (
@@ -123,6 +121,7 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
           </Menu>
         </div>
       </div>
+      <VisitPopups items={popups} onDismiss={dismiss} />
     </header>
   )
 }
