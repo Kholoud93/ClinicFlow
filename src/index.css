@@ -427,6 +427,13 @@ textarea {
 
 a:focus-visible,
 button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 [data-sonner-toast][data-styled='false'] {
   width: var(--width);
 }
@@ -443,13 +450,6 @@ button:focus-visible,
     right: 0;
     width: 100%;
   }
-}
-
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 /* Printing a prescription or a receipt prints only that sheet. */
@@ -472,5 +472,28 @@ textarea:focus-visible {
     inset: 0;
     background: #fff;
     color: #000;
+  }
+}
+
+/* Visit notices glide in from the right edge of the screen. */
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(calc(100% + 2rem));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.slide-in-right {
+  animation: slide-in-right 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-in-right {
+    animation: fade-in 0.3s ease both;
   }
 }
