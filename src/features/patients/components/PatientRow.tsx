@@ -24,6 +24,7 @@ export function PatientRow({ patient, onEdit, onDelete }: PatientRowProps) {
     <tr className="border-b border-slate-100 last:border-0 dark:border-slate-800">
       <Td className="font-medium text-slate-900 dark:text-slate-50">
         <span className="flex flex-wrap items-center gap-2">
+          {patient.fileNumber ? <span className="text-xs font-normal text-slate-500">#{patient.fileNumber}</span> : null}
           {name}
           <RiskFlagBadge level={patient.riskFlag.level} compact />
         </span>
@@ -51,7 +52,7 @@ export function PatientCard({ patient, onEdit, onDelete }: PatientRowProps) {
 
   return (
     <RecordCard
-      title={fullName(patient)}
+      title={patient.fileNumber ? `#${patient.fileNumber} · ${fullName(patient)}` : fullName(patient)}
       meta={
         <>
           <p>{formatPhone(patient.phone)}</p>

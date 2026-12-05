@@ -9,10 +9,14 @@ import type { Doctor } from '../types/doctor.types.ts'
 import { isDepartment, type Department } from '../types/department.types.ts'
 import {
   consentTypes,
+  maritalStatuses,
+  patientTitles,
   referralSources,
   riskFlagLevels,
   type ConsentType,
+  type MaritalStatus,
   type Patient,
+  type PatientTitle,
   type ReferralSource,
   type RiskFlagLevel,
 } from '../types/patient.types.ts'
@@ -80,6 +84,17 @@ export function mapPatient(raw: Record<string, unknown>): Patient {
   return {
     id: String(raw.id),
     clinicId: String(raw.clinicId),
+    fileNumber: typeof raw.fileNumber === 'number' ? raw.fileNumber : null,
+    title: (patientTitles as readonly string[]).includes(String(raw.title)) ? (raw.title as PatientTitle) : '',
+    secondPhone: String(raw.secondPhone ?? ''),
+    nationality: String(raw.nationality ?? ''),
+    maritalStatus: (maritalStatuses as readonly string[]).includes(String(raw.maritalStatus)) ? (raw.maritalStatus as MaritalStatus) : '',
+    occupation: String(raw.occupation ?? ''),
+    primaryDoctorId: raw.primaryDoctorId ? String(raw.primaryDoctorId) : '',
+    tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+    insuranceCompany: String(raw.insuranceCompany ?? ''),
+    insuranceNumber: String(raw.insuranceNumber ?? ''),
+    referralDetails: String(raw.referralDetails ?? ''),
     firstName: String(raw.firstName ?? ''),
     lastName: String(raw.lastName ?? ''),
     email: String(raw.email ?? ''),

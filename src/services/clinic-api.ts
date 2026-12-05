@@ -124,6 +124,16 @@ export const clinicApi = {
       nationalId: values.nationalId,
       emergencyContact: values.emergencyContact,
       referralSource: values.referralSource,
+      title: values.title,
+      secondPhone: values.secondPhone,
+      nationality: values.nationality,
+      maritalStatus: values.maritalStatus,
+      occupation: values.occupation,
+      primaryDoctorId: values.primaryDoctorId || null,
+      tags: values.tags,
+      insuranceCompany: values.insuranceCompany,
+      insuranceNumber: values.insuranceNumber,
+      referralDetails: values.referralDetails,
     }
     const raw = id
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/patients/${id}`, payload))

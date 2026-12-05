@@ -1997,3 +1997,94 @@ test('role permissions: defaults, owner changes, admin limits, reset and audit',
 
   assert.equal(await AuditLog.countDocuments({ clinicId: owner.clinicId, action: 'permissions.update' }), 4)
 })
+
+test('patient file: file numbers, extra details, clinician and search', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'File Owner', email: 'file-owner@example.com', phone: '+201000000600', password: 'password123' },
+  })
+  const owner = { token: register.json.data.token }
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: {
+      name: 'File Clinic',
+      slug: 'file-clinic',
+      type: 'mental-health',
+      phone: '+201000000601',
+      email: 'file@clinic.test',
+      address: 'Street 60',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })).json.data.clinic.id
+
+  // A patient added before file numbers existed gets number 1 when numbering starts.
+  const older = await Patient.create({
+    clinicId: owner.clinicId,
+    firstName: 'Old',
+    lastName: 'Patient',
+    phone: '+201000000602',
+    phoneDigits: '201000000602',
+  })
+
+  const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Psychiatry', department: 'psychiatry' } })).json.data.id
+  const doctorId = (await request('/doctors', {
+    method: 'POST',
+    ...owner,
+    body: { firstName: 'Hala', lastName: 'Said', specialtyId, email: 'hala@file.test', phone: '+201000000603', serviceIds: [] },
+  })).json.data.id
+
+  const created = await request('/patients', {
+    method: 'POST',
+    ...owner,
+    body: {
+      title: 'mrs',
+      firstName: 'Nour',
+      lastName: 'Hassan',
+      phone: '+201000000604',
+      secondPhone: '+201000000605',
+      dateOfBirth: '1990-03-03',
+      gender: 'female',
+      nationality: 'Egyptian',
+      maritalStatus: 'married',
+      occupation: 'Teacher',
+      primaryDoctorId: doctorId,
+      tags: ['VIP', ' VIP ', 'Online'],
+      insuranceCompany: 'AXA',
+      insuranceNumber: 'P-123',
+      referralSource: 'physician',
+      referralDetails: 'Dr. Karim, neurologist',
+    },
+  })
+  assert.equal(created.status, 201)
+  const patient = created.json.data
+  assert.equal(patient.fileNumber, 2)
+  assert.equal((await Patient.findById(older._id)).fileNumber, 1)
+  assert.equal(patient.maritalStatus, 'married')
+  assert.equal(patient.primaryDoctorId, doctorId)
+  assert.deepEqual(patient.tags, ['VIP', 'Online'])
+  assert.equal(patient.referralDetails, 'Dr. Karim, neurologist')
+
+  const next = await request('/patients', {
+    method: 'POST',
+    ...owner,
+    body: { firstName: 'Ali', lastName: 'Fathy', phone: '+201000000606', dateOfBirth: '1985-01-01', gender: 'male' },
+  })
+  assert.equal(next.json.data.fileNumber, 3)
+
+  const badDoctor = await request(`/patients/${patient.id}`, {
+    method: 'PATCH',
+    ...owner,
+    body: { primaryDoctorId: '000000000000000000000000' },
+  })
+  assert.equal(badDoctor.status, 400)
+  const cleared = await request(`/patients/${patient.id}`, { method: 'PATCH', ...owner, body: { primaryDoctorId: null, occupation: 'Engineer' } })
+  assert.equal(cleared.status, 200)
+  assert.equal(cleared.json.data.primaryDoctorId, null)
+  assert.equal(cleared.json.data.occupation, 'Engineer')
+  assert.equal(cleared.json.data.insuranceCompany, 'AXA')
+
+  const found = await request('/patients?search=3', owner)
+  assert.ok(found.json.data.some((item) => item.id === next.json.data.id))
+})

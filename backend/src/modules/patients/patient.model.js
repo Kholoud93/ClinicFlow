@@ -3,6 +3,8 @@ import mongoose from 'mongoose'
 export const RISK_FLAG_LEVELS = ['none', 'low', 'moderate', 'high']
 export const CONSENT_TYPES = ['treatment', 'privacy', 'telehealth']
 export const REFERRAL_SOURCES = ['', 'self', 'family', 'physician', 'other-clinic', 'online', 'other']
+export const PATIENT_TITLES = ['', 'mr', 'mrs', 'ms', 'dr', 'eng']
+export const MARITAL_STATUSES = ['', 'single', 'engaged', 'married', 'divorced', 'widowed']
 
 const emergencyContactSchema = new mongoose.Schema(
   {
@@ -43,11 +45,15 @@ const riskFlagSchema = new mongoose.Schema(
 const patientSchema = new mongoose.Schema(
   {
     clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
+    // The clinic's own file number (1, 2, 3, ...), given when the patient is added.
+    fileNumber: { type: Number, default: null },
+    title: { type: String, enum: PATIENT_TITLES, default: '' },
     firstName: { type: String, required: true, trim: true },
     lastName: { type: String, required: true, trim: true },
     email: { type: String, default: '', lowercase: true, trim: true },
     phone: { type: String, required: true, trim: true },
     phoneDigits: { type: String, required: true, index: true },
+    secondPhone: { type: String, default: '', trim: true },
     // Required when staff add a patient; may be empty on imported patients
     // until someone completes the file.
     dateOfBirth: { type: String, default: '' },
@@ -56,6 +62,15 @@ const patientSchema = new mongoose.Schema(
     notes: { type: String, default: '' },
     address: { type: String, default: '', trim: true },
     nationalId: { type: String, default: '', trim: true },
+    nationality: { type: String, default: '', trim: true },
+    maritalStatus: { type: String, enum: MARITAL_STATUSES, default: '' },
+    occupation: { type: String, default: '', trim: true },
+    // The clinician who usually follows this patient.
+    primaryDoctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', default: null },
+    tags: { type: [String], default: [] },
+    insuranceCompany: { type: String, default: '', trim: true },
+    insuranceNumber: { type: String, default: '', trim: true },
+    referralDetails: { type: String, default: '', trim: true },
     emergencyContact: { type: emergencyContactSchema, default: () => ({}) },
     referralSource: { type: String, enum: REFERRAL_SOURCES, default: '' },
     consents: { type: [consentSchema], default: [] },
@@ -67,6 +82,7 @@ const patientSchema = new mongoose.Schema(
 patientSchema.index({ clinicId: 1, phoneDigits: 1 })
 patientSchema.index({ clinicId: 1, lastName: 1, firstName: 1 })
 patientSchema.index({ clinicId: 1, 'riskFlag.level': 1 })
+patientSchema.index({ clinicId: 1, fileNumber: 1 })
 
 // `options.clinical` adds the clinical reason behind the risk flag; other
 // staff (reception) only see the level so they know to alert a clinician.
@@ -75,16 +91,27 @@ patientSchema.methods.toSafeObject = function toSafeObject(options = {}) {
   return {
     id: this._id.toString(),
     clinicId: this.clinicId.toString(),
+    fileNumber: this.fileNumber ?? null,
+    title: this.title || '',
     firstName: this.firstName,
     lastName: this.lastName,
     email: this.email,
     phone: this.phone,
+    secondPhone: this.secondPhone || '',
     dateOfBirth: this.dateOfBirth,
     gender: this.gender,
     status: this.status,
     notes: this.notes,
     address: this.address || '',
     nationalId: this.nationalId || '',
+    nationality: this.nationality || '',
+    maritalStatus: this.maritalStatus || '',
+    occupation: this.occupation || '',
+    primaryDoctorId: this.primaryDoctorId ? this.primaryDoctorId.toString() : null,
+    tags: this.tags || [],
+    insuranceCompany: this.insuranceCompany || '',
+    insuranceNumber: this.insuranceNumber || '',
+    referralDetails: this.referralDetails || '',
     emergencyContact: {
       name: this.emergencyContact?.name || '',
       relationship: this.emergencyContact?.relationship || '',

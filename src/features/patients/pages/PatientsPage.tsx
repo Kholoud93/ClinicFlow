@@ -29,8 +29,9 @@ export function PatientsPage() {
   const remove = useRecordDelete()
   const canDelete = useCanDelete('patients')
   const filtered = (query.data ?? []).filter((patient) => {
-    const haystack = `${fullName(patient)} ${patient.email} ${patient.phone}`.toLowerCase()
-    const matchesSearch = haystack.includes(search.trim().toLowerCase())
+    const haystack = `${fullName(patient)} ${patient.email} ${patient.phone} ${patient.secondPhone} #${patient.fileNumber ?? ''} ${patient.tags.join(' ')}`.toLowerCase()
+    const fileMatch = /^#?\d+$/.test(search.trim()) && String(patient.fileNumber ?? '') === search.trim().replace('#', '')
+    const matchesSearch = fileMatch || haystack.includes(search.trim().toLowerCase())
     const matchesStatus = status === 'all' || patient.status === status
     return matchesSearch && matchesStatus
   })
@@ -62,7 +63,7 @@ export function PatientsPage() {
           <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
         </>
       )}
-      <Modal open={creating || Boolean(editing)} title={editing ? t('patients.edit') : t('patients.add')} onClose={() => { setCreating(false); setEditing(null) }}>
+      <Modal wide open={creating || Boolean(editing)} title={editing ? t('patients.edit') : t('patients.add')} onClose={() => { setCreating(false); setEditing(null) }}>
         {creating || editing ? (
           <PatientForm
             key={editing?.id ?? 'new'}

@@ -69,9 +69,14 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
         <div>
           <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{fullName(patient)}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+            {patient.fileNumber ? <span className="font-medium text-slate-700 dark:text-slate-200">#{patient.fileNumber}</span> : null}
             <StatusBadge status={patient.status} />
             {patient.gender ? <span>{t(`common.${patient.gender}`)}</span> : null}
-            <span>{formatPhone(patient.phone)}</span>
+            <span dir="ltr">{formatPhone(patient.phone)}</span>
+            {patient.secondPhone ? <span dir="ltr">{formatPhone(patient.secondPhone)}</span> : null}
+            {patient.tags.map((tag) => (
+              <span key={tag} className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800 dark:bg-teal-950 dark:text-teal-200">{tag}</span>
+            ))}
           </div>
         </div>
         <RecordActions onEdit={canEdit ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(`/patients/${patient.id}`) : undefined} />
@@ -88,8 +93,15 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           { label: t('patients.dateOfBirth'), value: patient.dateOfBirth ? formatDate(patient.dateOfBirth, i18n.language) : '—' },
           { label: t('patients.registered'), value: formatDate(patient.createdAt, i18n.language) },
           { label: t('patients.nationalId'), value: patient.nationalId || '—' },
-          { label: t('patients.referralSource'), value: patient.referralSource ? t(`patients.referral.${patient.referralSource}`) : '—' },
+          { label: t('patients.referralSource'), value: [patient.referralSource ? t(`patients.referral.${patient.referralSource}`) : '', patient.referralDetails].filter(Boolean).join(' · ') || '—' },
           { label: t('patients.address'), value: patient.address || '—' },
+          { label: t('patients.primaryDoctor'), value: patient.primaryDoctorId ? findName(doctors, patient.primaryDoctorId) : '—' },
+          { label: t('patients.maritalStatus'), value: patient.maritalStatus ? t(`patients.marital.${patient.maritalStatus}`) : '—' },
+          { label: t('patients.occupation'), value: patient.occupation || '—' },
+          { label: t('patients.nationality'), value: patient.nationality || '—' },
+          ...(patient.insuranceCompany || patient.insuranceNumber
+            ? [{ label: t('patients.insuranceCompany'), value: [patient.insuranceCompany, patient.insuranceNumber].filter(Boolean).join(' · ') }]
+            : []),
         ]}
       />
       <section className={cn(cardClass, 'p-5')}>
@@ -205,7 +217,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           </ul>
         )}
       </section>
-      <Modal open={editing} title={t('patients.edit')} onClose={() => setEditing(false)}>
+      <Modal wide open={editing} title={t('patients.edit')} onClose={() => setEditing(false)}>
         {editing ? <PatientForm key={patient.id} patient={patient} onCancel={() => setEditing(false)} onSaved={() => setEditing(false)} /> : null}
       </Modal>
     </div>

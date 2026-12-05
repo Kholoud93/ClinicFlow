@@ -67,6 +67,8 @@ const clinicSchema = new mongoose.Schema(
     },
     // Per-role access the clinic has changed from the defaults (role → permission keys).
     rolePermissions: { type: Map, of: [String], default: undefined },
+    // The last patient file number handed out. Unset until the first one is needed.
+    patientCounter: { type: Number },
   },
   { timestamps: true },
 )

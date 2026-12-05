@@ -10,6 +10,26 @@ export type ConsentType = (typeof consentTypes)[number]
 export const referralSources = ['self', 'family', 'physician', 'other-clinic', 'online', 'other'] as const
 export type ReferralSource = (typeof referralSources)[number]
 
+export const patientTitles = ['mr', 'mrs', 'ms', 'dr', 'eng'] as const
+export type PatientTitle = (typeof patientTitles)[number]
+
+export const maritalStatuses = ['single', 'engaged', 'married', 'divorced', 'widowed'] as const
+export type MaritalStatus = (typeof maritalStatuses)[number]
+
+/** Extra file details shared by the patient and its form. */
+export type PatientDetailsFields = {
+  title: PatientTitle | ''
+  secondPhone: string
+  nationality: string
+  maritalStatus: MaritalStatus | ''
+  occupation: string
+  primaryDoctorId: string
+  tags: string[]
+  insuranceCompany: string
+  insuranceNumber: string
+  referralDetails: string
+}
+
 export type EmergencyContact = {
   name: string
   relationship: string
@@ -37,9 +57,11 @@ export type RiskFlag = {
   sourceRecordId?: string | null
 }
 
-export type Patient = {
+export type Patient = PatientDetailsFields & {
   id: string
   clinicId: string
+  /** The clinic's own file number; null on old patients until numbering starts. */
+  fileNumber: number | null
   firstName: string
   lastName: string
   email: string
@@ -64,7 +86,7 @@ export function activeConsent(patient: Pick<Patient, 'consents'>, type: ConsentT
   return [...patient.consents].reverse().find((item) => item.type === type && !item.withdrawnAt)
 }
 
-export type PatientFormValues = {
+export type PatientFormValues = PatientDetailsFields & {
   firstName: string
   lastName: string
   email: string
