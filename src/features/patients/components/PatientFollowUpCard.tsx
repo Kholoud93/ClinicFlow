@@ -1,4 +1,5 @@
 import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, parseISO, startOfMonth, startOfWeek } from 'date-fns'
+import { ar, enUS } from 'date-fns/locale'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -48,9 +49,12 @@ function MiniCalendar({
 }) {
   const { t, i18n } = useTranslation()
   const [cursor, setCursor] = useState(() => (selected ? parseISO(selected) : new Date()))
+  const locale = i18n.language.startsWith('ar') ? ar : enUS
+  const weekStartsOn = locale.options?.weekStartsOn ?? 0
+  const orderedDays = [...dayKeys.slice(weekStartsOn), ...dayKeys.slice(0, weekStartsOn)]
   const days = eachDayOfInterval({
-    start: startOfWeek(startOfMonth(cursor), { weekStartsOn: 0 }),
-    end: endOfWeek(endOfMonth(cursor), { weekStartsOn: 0 }),
+    start: startOfWeek(startOfMonth(cursor), { weekStartsOn }),
+    end: endOfWeek(endOfMonth(cursor), { weekStartsOn }),
   })
   const monthLabel = new Intl.DateTimeFormat(i18n.language.startsWith('ar') ? 'ar' : 'en', { month: 'long', year: 'numeric' }).format(cursor)
   const today = todayIso()
@@ -67,7 +71,7 @@ function MiniCalendar({
         </button>
       </div>
       <div className="grid grid-cols-7 text-center text-[11px] text-slate-500">
-        {dayKeys.map((day) => <div key={day} className="py-1">{t(`days.${day}`).slice(0, 2)}</div>)}
+        {orderedDays.map((day) => <div key={day} className="py-1">{t(`days.${day}`).slice(0, 2)}</div>)}
       </div>
       <div className="grid grid-cols-7 gap-1">
         {days.map((day) => {
