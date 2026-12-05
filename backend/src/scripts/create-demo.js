@@ -234,7 +234,7 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
     const appointment = await call('/appointments', {
       method: 'POST',
       ...owner,
-      body: { patientId: who.id, doctorId: doctors[key], specialtyId: specialty[key], serviceId: chosen.id, date: iso(date), startTime: hhmm(start), status, source: pick(['reception', 'reception', 'phone', 'online']) },
+      body: { patientId: who.id, doctorId: doctors[key], specialtyId: specialty[key], serviceId: chosen.id, date: iso(date), startTime: hhmm(start), status, source: pick(['reception', 'reception', 'online']) },
     })
     return { appointment, service: chosen, patient: who, date }
   }
