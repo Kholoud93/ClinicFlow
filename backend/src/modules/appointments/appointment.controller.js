@@ -40,7 +40,7 @@ export async function getById(req, res) {
 }
 
 export async function update(req, res) {
-  const data = await appointmentService.updateAppointment(req.clinicId, req.params.appointmentId, req.body, req.user._id)
+  const data = await appointmentService.updateAppointment(req.clinicId, req.params.appointmentId, req.body, req.user._id, req.membership?.role)
   return sendSuccess(res, { message: 'Appointment updated successfully', data })
 }
 
@@ -50,6 +50,7 @@ export async function changeStatus(req, res) {
     req.params.appointmentId,
     req.body.status,
     req.user._id,
+    req.membership?.role,
   )
   return sendSuccess(res, { message: 'Appointment status updated', data })
 }

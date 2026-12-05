@@ -82,7 +82,7 @@ function useNow() {
   return now
 }
 
-function AppointmentCard({ item, now, canEdit }: { item: DayAppointment; now: Date; canEdit: boolean }) {
+function AppointmentCard({ item, now, canEdit, canRunSession }: { item: DayAppointment; now: Date; canEdit: boolean; canRunSession: boolean }) {
   const { t, i18n } = useTranslation()
   const setStatus = useAppointmentStatus()
   const cancel = useCancelAppointment()
@@ -153,12 +153,12 @@ function AppointmentCard({ item, now, canEdit }: { item: DayAppointment; now: Da
               {t('dayBoard.markNoShow')}
             </button>
           ) : null}
-          {item.status === 'arrived' ? (
+          {item.status === 'arrived' && canRunSession ? (
             <button type="button" disabled={busy} onClick={() => move('in-session', 'dayBoard.startedToast')} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-white/90 disabled:opacity-60">
               {t('dayBoard.startSession')}
             </button>
           ) : null}
-          {item.status === 'in-session' ? (
+          {item.status === 'in-session' && canRunSession ? (
             <button type="button" disabled={busy} onClick={() => move('completed', 'dayBoard.finishedToast')} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-white/90 disabled:opacity-60">
               {t('dayBoard.finishSession')}
             </button>
@@ -338,7 +338,7 @@ export function DayAppointments() {
       ) : (
         <ul className="mt-3 grid gap-3 lg:grid-cols-2">
           {visible.map((item) => (
-            <AppointmentCard key={item.id} item={item} now={now} canEdit={canEdit} />
+            <AppointmentCard key={item.id} item={item} now={now} canEdit={canEdit} canRunSession={role !== 'receptionist'} />
           ))}
         </ul>
       )}
