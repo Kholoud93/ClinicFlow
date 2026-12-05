@@ -6,7 +6,8 @@ export const clinicTypes = ['general', 'mental-health'] as const
 
 export type ClinicType = (typeof clinicTypes)[number]
 
-export type ClinicFeature = 'treatment-plans' | 'prescriptions' | 'packages'
+/** `mental-health-care`: risk flags and outcome measures (PHQ-9, GAD-7) on the patient file. */
+export type ClinicFeature = 'treatment-plans' | 'prescriptions' | 'packages' | 'mental-health-care'
 
 type ClinicTypeProfile = {
   departments: Department[]
@@ -26,7 +27,7 @@ export const clinicTypeProfiles: Record<ClinicType, ClinicTypeProfile> = {
     departments: ['psychiatry', 'therapy'],
     clinicianRoles: ['psychiatrist', 'therapist'],
     recordTypes: ['psychiatric-assessment', 'psychiatric-follow-up', 'therapy-session', 'general'],
-    features: ['treatment-plans', 'prescriptions', 'packages'],
+    features: ['treatment-plans', 'prescriptions', 'packages', 'mental-health-care'],
   },
 }
 

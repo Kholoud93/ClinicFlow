@@ -18,7 +18,7 @@ import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatDateTime } from '../../../utils/formatDate.ts'
 import { formatPhone } from '../../../utils/formatPhone.ts'
 import { findName, fullName } from '../../../utils/people.ts'
-import { useCan, useCanDelete, useIsClinicalRole, useMyClinicianProfile, useMyClinicRole, usePatients } from '../../../hooks/use-clinic.ts'
+import { useCan, useCanDelete, useClinicFeature, useIsClinicalRole, useMyClinicianProfile, useMyClinicRole, usePatients } from '../../../hooks/use-clinic.ts'
 import { OutcomeMeasuresCard } from '../../measures/components/OutcomeMeasuresCard.tsx'
 import { ConsentsCard } from './ConsentsCard.tsx'
 import { PatientBalanceCard } from './PatientBalanceCard.tsx'
@@ -44,6 +44,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
   const canDelete = useCanDelete('patients')
   const canEdit = useCan('patients.edit')
   const clinical = useIsClinicalRole()
+  const mentalHealthCare = useClinicFeature('mental-health-care')
   const { t, i18n } = useTranslation()
   const [editing, setEditing] = useState(false)
   const visits = appointments.filter((item) => item.patientId === patient.id)
@@ -96,7 +97,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           {t('patients.incompleteNotice')}
         </p>
       ) : null}
-      <RiskFlagPanel patient={patient} canEdit={canEditRisk} />
+      {mentalHealthCare ? <RiskFlagPanel patient={patient} canEdit={canEditRisk} /> : null}
       {clinical ? <PatientFollowUpCard patientId={patient.id} records={records} appointments={appointments} doctors={doctors} /> : null}
       <SummaryGrid
         items={[
@@ -132,7 +133,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{t('patients.noEmergencyContact')}</p>
         )}
       </section>
-      {oversight || onCareTeam ? <OutcomeMeasuresCard patient={patient} /> : null}
+      {mentalHealthCare && (oversight || onCareTeam) ? <OutcomeMeasuresCard patient={patient} /> : null}
       <ConsentsCard patient={patient} />
       <section className={cn(cardClass, 'p-5')}>
         <h2 className="text-base font-semibold">{t('common.notes')}</h2>
