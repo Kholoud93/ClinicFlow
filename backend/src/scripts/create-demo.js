@@ -19,12 +19,22 @@ const TIMEZONE = 'Africa/Cairo'
 
 let API = ''
 let calls = 0
+let waits = 0
 async function call(path, { method = 'GET', token, clinicId, body } = {}) {
   calls += 1
   const headers = { 'Content-Type': 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
   if (clinicId) headers['X-Clinic-Id'] = clinicId
   const response = await fetch(`${API}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
+  if (response.status === 429 && waits < 2) {
+    // The API allows 500 requests per 15 minutes from one address: wait for the window to reset.
+    waits += 1
+    const seconds = Number(response.headers.get('ratelimit-reset')) || 60
+    console.log(`Rate limited; waiting ${seconds}s`)
+    await new Promise((resolve) => setTimeout(resolve, (seconds + 2) * 1000))
+    calls -= 1
+    return call(path, { method, token, clinicId, body })
+  }
   const json = await response.json().catch(() => ({}))
   if (!response.ok) {
     const detail = json?.errors ? ` ${JSON.stringify(json.errors)}` : ''
@@ -141,6 +151,7 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
   if (!password || password.length < 8) throw new Error('The demo password needs 8 characters or more.')
   API = api.replace(/\/$/, '')
   calls = 0
+  waits = 0
   seed = 7
   TODAY = cairoToday()
   const EMAIL = email
@@ -241,18 +252,17 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
   const setStatus = (id, status) => call(`/appointments/${id}/status`, { method: 'PATCH', ...owner, body: { status } })
 
   const done = []
-  for (let offset = -35; offset <= -1; offset += 1) {
+  // Past visits are booked straight into how they ended, to keep the number of requests down.
+  for (let offset = -28; offset <= -1; offset += 1) {
     const date = day(offset)
     if (weekday(date) === 5) continue
     for (const key of Object.keys(doctors)) {
-      const visits = Math.floor(rand() * 3) // 0-2 per clinician per day keeps the API calls modest
+      const visits = Math.floor(rand() * 2.5) // 0-2 per clinician per day
       for (let n = 0; n < visits; n += 1) {
-        const booked = await book(key, date)
-        if (!booked) continue
         const roll = rand()
         const status = roll < 0.82 ? 'completed' : roll < 0.92 ? 'cancelled' : 'no-show'
-        await setStatus(booked.appointment.id, status)
-        if (status === 'completed') done.push(booked)
+        const booked = await book(key, date, { status })
+        if (booked && status === 'completed') done.push(booked)
       }
     }
   }
@@ -284,7 +294,7 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
     const date = day(offset)
     if (weekday(date) === 5) continue
     for (const key of Object.keys(doctors)) {
-      const visits = 1 + Math.floor(rand() * 3)
+      const visits = 1 + Math.floor(rand() * 2)
       for (let n = 0; n < visits; n += 1) await book(key, date, { status: rand() < 0.7 ? 'confirmed' : 'pending' })
     }
   }

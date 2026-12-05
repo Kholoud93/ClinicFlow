@@ -34,7 +34,7 @@ async function get(path, token, clinicId) {
 
 test('the demo clinic builds end to end and stays within the API rate limit', async () => {
   const summary = await createDemo({ api: baseUrl, password: 'demo-password-1' })
-  assert.ok(summary.requests < 480, `used ${summary.requests} requests`)
+  assert.ok(summary.requests < 420, `used ${summary.requests} requests`)
   assert.equal(summary.patients, 24)
   assert.ok(summary.finishedVisits > 20)
 
