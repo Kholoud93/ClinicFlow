@@ -18,7 +18,7 @@ import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatDateTime } from '../../../utils/formatDate.ts'
 import { formatPhone } from '../../../utils/formatPhone.ts'
 import { findName, fullName } from '../../../utils/people.ts'
-import { useCan, useCanDelete, useIsClinicalRole, useMyClinicianProfile, useMyClinicRole } from '../../../hooks/use-clinic.ts'
+import { useCan, useCanDelete, useIsClinicalRole, useMyClinicianProfile, useMyClinicRole, usePatients } from '../../../hooks/use-clinic.ts'
 import { OutcomeMeasuresCard } from '../../measures/components/OutcomeMeasuresCard.tsx'
 import { ConsentsCard } from './ConsentsCard.tsx'
 import { PatientBalanceCard } from './PatientBalanceCard.tsx'
@@ -50,6 +50,10 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
   const history = records.filter((item) => item.patientId === patient.id)
   const me = useMyClinicianProfile()
   const role = useMyClinicRole()
+  const clinicPatients = usePatients()
+  const referring = (clinicPatients.data ?? []).find((item) => item.id === patient.referredByPatientId)
+  const referralDetail = patient.referralSource === 'friend' ? (referring ? fullName(referring) : '') : patient.referralDetails
+  const referralText = [patient.referralSource ? t(`patients.referral.${patient.referralSource}`) : '', referralDetail].filter(Boolean).join(' · ') || '—'
   // Mirrors the API rule: a clinician on the care team (or a clinician who
   // also manages the clinic) may change the risk flag.
   const onCareTeam = Boolean(me.data) && (
@@ -100,7 +104,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           { label: t('patients.dateOfBirth'), value: patient.dateOfBirth ? formatDate(patient.dateOfBirth, i18n.language) : '—' },
           { label: t('patients.registered'), value: formatDate(patient.createdAt, i18n.language) },
           { label: t('patients.nationalId'), value: patient.nationalId || '—' },
-          { label: t('patients.referralSource'), value: [patient.referralSource ? t(`patients.referral.${patient.referralSource}`) : '', patient.referralDetails].filter(Boolean).join(' · ') || '—' },
+          { label: t('patients.referralSource'), value: referralText },
           { label: t('patients.address'), value: patient.address || '—' },
           { label: t('patients.primaryDoctor'), value: patient.primaryDoctorId ? findName(doctors, patient.primaryDoctorId) : '—' },
           { label: t('patients.maritalStatus'), value: patient.maritalStatus ? t(`patients.marital.${patient.maritalStatus}`) : '—' },

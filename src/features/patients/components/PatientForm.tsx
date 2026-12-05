@@ -8,7 +8,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
-import { useDoctors, useSavePatient } from '../../../hooks/use-clinic.ts'
+import { useDoctors, usePatients, useSavePatient } from '../../../hooks/use-clinic.ts'
 import { maritalStatuses, patientTitles, referralSources, type Patient, type PatientFormValues } from '../../../types/patient.types.ts'
 import { fullName } from '../../../utils/people.ts'
 import { contentText } from '../../../utils/content.ts'
@@ -41,6 +41,7 @@ const baseSchema = z.object({
   insuranceCompany: z.string().trim().max(120),
   insuranceNumber: z.string().trim().max(60),
   referralDetails: z.string().trim().max(300),
+  referredByPatientId: z.string(),
 })
 
 /** The form keeps tags as one comma-separated line. */
@@ -55,6 +56,9 @@ function schemaFor(patient: Patient | undefined) {
     }
     if (!values.gender && !(patient && !patient.gender)) {
       context.addIssue({ code: 'custom', path: ['gender'], message: 'required' })
+    }
+    if (values.referralSource === 'friend' && !values.referredByPatientId) {
+      context.addIssue({ code: 'custom', path: ['referredByPatientId'], message: 'required' })
     }
   })
 }
@@ -71,6 +75,7 @@ function defaults(patient: Patient | undefined, translate: TFunction): FormValue
     insuranceCompany: patient?.insuranceCompany ?? '',
     insuranceNumber: patient?.insuranceNumber ?? '',
     referralDetails: patient?.referralDetails ?? '',
+    referredByPatientId: patient?.referredByPatientId ?? '',
     firstName: patient?.firstName ?? '',
     lastName: patient?.lastName ?? '',
     email: patient?.email ?? '',
@@ -99,15 +104,23 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
   const { t } = useTranslation()
   const save = useSavePatient()
   const doctors = useDoctors()
+  const patients = usePatients()
   const form = useForm<FormValues>({
     resolver: zodResolver(schemaFor(patient)),
     defaultValues: defaults(patient, t),
   })
   const errors = form.formState.errors
+  const referralSource = form.watch('referralSource')
+  const friends = [...(patients.data ?? [])]
+    .filter((item) => item.id !== patient?.id)
+    .sort((a, b) => fullName(a).localeCompare(fullName(b)))
 
-  function onSubmit({ tagsText, ...rest }: FormValues) {
+  function onSubmit({ tagsText, referralDetails, referredByPatientId, referralSource: source, ...rest }: FormValues) {
     const values: PatientFormValues = {
       ...rest,
+      referralSource: source,
+      referralDetails: source === 'friend' ? '' : referralDetails,
+      referredByPatientId: source === 'friend' ? referredByPatientId : '',
       tags: tagsText.split(/[,،]/).map((tag) => tag.trim()).filter(Boolean),
     }
     save.mutate(
@@ -196,7 +209,22 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
           {...form.register('referralSource')}
         />
         <div className="sm:col-span-1 lg:col-span-2">
-          <Input label={t('patients.referralDetails')} placeholder={t('patients.referralDetailsHint')} {...form.register('referralDetails')} />
+          {referralSource === 'friend' ? (
+            <Select
+              label={t('patients.referringPatient')}
+              options={[
+                { value: '', label: t('common.select') },
+                ...friends.map((item) => ({
+                  value: item.id,
+                  label: item.fileNumber ? `#${item.fileNumber} ${fullName(item)}` : fullName(item),
+                })),
+              ]}
+              error={fieldError(t, errors.referredByPatientId?.message)}
+              {...form.register('referredByPatientId')}
+            />
+          ) : (
+            <Input label={t('patients.referralDetails')} placeholder={t('patients.referralDetailsHint')} {...form.register('referralDetails')} />
+          )}
         </div>
       </fieldset>
 

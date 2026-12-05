@@ -66,6 +66,17 @@ async function assertDoctor(clinicId, doctorId) {
   }
 }
 
+async function referringPatientId(clinicId, source, patientId, selfId) {
+  if (source !== 'friend' || !patientId) return null
+  if (!mongoose.Types.ObjectId.isValid(patientId) || (selfId && String(patientId) === String(selfId))) {
+    throw new ApiError(400, 'Referring patient does not belong to this clinic')
+  }
+  if (!(await Patient.exists({ _id: patientId, clinicId }))) {
+    throw new ApiError(400, 'Referring patient does not belong to this clinic')
+  }
+  return patientId
+}
+
 const cleanTags = (tags) => [...new Set((tags || []).map((tag) => tag.trim()).filter(Boolean))]
 
 export async function createPatient(clinicId, input, view = {}) {
@@ -89,6 +100,7 @@ export async function createPatient(clinicId, input, view = {}) {
     insuranceCompany: input.insuranceCompany || '',
     insuranceNumber: input.insuranceNumber || '',
     referralDetails: input.referralDetails || '',
+    referredByPatientId: await referringPatientId(clinicId, input.referralSource || '', input.referredByPatientId, null),
     firstName: input.firstName,
     lastName: input.lastName,
     email: input.email || '',
@@ -290,6 +302,11 @@ export async function updatePatient(clinicId, patientId, input, view = {}) {
   if (input.nationalId !== undefined) patient.nationalId = input.nationalId
   if (input.emergencyContact !== undefined) patient.emergencyContact = contactFrom(input.emergencyContact)
   if (input.referralSource !== undefined) patient.referralSource = input.referralSource
+  if (input.referralSource !== undefined || input.referredByPatientId !== undefined) {
+    const source = input.referralSource !== undefined ? input.referralSource : patient.referralSource
+    const chosen = input.referredByPatientId !== undefined ? input.referredByPatientId : patient.referredByPatientId
+    patient.referredByPatientId = await referringPatientId(clinicId, source, chosen, patient._id)
+  }
   if (input.primaryDoctorId !== undefined) {
     await assertDoctor(clinicId, input.primaryDoctorId)
     patient.primaryDoctorId = input.primaryDoctorId || null

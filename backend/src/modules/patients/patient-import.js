@@ -157,7 +157,8 @@ const MARITAL = {
 
 const REFERRALS = {
   self: ['self', 'walk in', 'walkin', 'نفسه', 'بنفسه', 'شخصي'],
-  family: ['family', 'friend', 'relative', 'عائلة', 'العائلة', 'صديق', 'قريب', 'اصدقاء', 'معارف'],
+  family: ['family', 'relative', 'عائلة', 'العائلة', 'قريب'],
+  friend: ['friend', 'friends', 'صديق', 'اصدقاء', 'معارف'],
   physician: ['physician', 'doctor', 'colleague', 'طبيب', 'دكتور', 'زميل'],
   'other-clinic': ['clinic', 'hospital', 'other clinic', 'عيادة', 'مستشفى'],
   online: ['online', 'internet', 'facebook', 'instagram', 'google', 'website', 'social media', 'tiktok', 'فيسبوك', 'فيس بوك', 'انستجرام', 'جوجل', 'الانترنت', 'سوشيال ميديا'],

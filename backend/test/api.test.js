@@ -2183,8 +2183,7 @@ test('visit flow: check-in, session start and finish, day board, notifications a
   assert.equal(therapistNotes[0].read, false)
   assert.equal((await request('/notifications', desk)).json.data.length, 0)
 
-  // Starting and finishing a session is the clinician's call, not the front desk's.
-  assert.equal((await setStatus(desk, 'in-session')).status, 403)
+  // Finishing a session is the clinician's call, not the front desk's.
   assert.equal((await setStatus(desk, 'completed')).status, 403)
 
   // The clinician starts and finishes the session; the front desk is told each time.

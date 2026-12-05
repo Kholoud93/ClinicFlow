@@ -7,7 +7,7 @@ export type RiskFlagLevel = (typeof riskFlagLevels)[number]
 export const consentTypes = ['treatment', 'privacy', 'telehealth'] as const
 export type ConsentType = (typeof consentTypes)[number]
 
-export const referralSources = ['self', 'family', 'physician', 'other-clinic', 'online', 'other'] as const
+export const referralSources = ['self', 'family', 'friend', 'physician', 'other-clinic', 'online', 'other'] as const
 export type ReferralSource = (typeof referralSources)[number]
 
 export const patientTitles = ['mr', 'mrs', 'ms', 'dr', 'eng'] as const
@@ -28,6 +28,7 @@ export type PatientDetailsFields = {
   insuranceCompany: string
   insuranceNumber: string
   referralDetails: string
+  referredByPatientId: string
 }
 
 export type EmergencyContact = {

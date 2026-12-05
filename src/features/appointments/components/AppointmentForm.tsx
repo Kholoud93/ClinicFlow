@@ -7,7 +7,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
-import { useCreateSeries, useMyClinicRole, useSaveAppointment } from '../../../hooks/use-clinic.ts'
+import { useCreateSeries, useIsClinicalRole, useSaveAppointment } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { appointmentModes, appointmentStatuses, repeatOptions, type Appointment, type AppointmentFormValues } from '../../../types/appointment.types.ts'
 import type { ClinicService } from '../../../types/catalog.types.ts'
@@ -57,9 +57,10 @@ export function AppointmentForm({
   onCancel,
 }: AppointmentFormProps) {
   const { t, i18n } = useTranslation()
-  const role = useMyClinicRole()
   const save = useSaveAppointment()
   const createSeries = useCreateSeries()
+  const canFinish = useIsClinicalRole()
+  const statuses = appointmentStatuses.filter((status) => canFinish || status !== 'completed' || appointment?.status === 'completed')
   const form = useForm<AppointmentFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -203,10 +204,7 @@ export function AppointmentForm({
 
       <Select
         label={t('common.status')}
-        options={appointmentStatuses
-          // The front desk can't start or finish a session, but keeps whatever the visit already is.
-          .filter((status) => role !== 'receptionist' || !['in-session', 'completed'].includes(status) || status === appointment?.status)
-          .map((status) => ({ value: status, label: t(`status.${status}`) }))}
+        options={statuses.map((status) => ({ value: status, label: t(`status.${status}`) }))}
         {...form.register('status')}
       />
       <Select

@@ -16,6 +16,12 @@ import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { Appointment } from './appointment.model.js'
 
+function rejectReceptionFinish(role, previous, next) {
+  if (role === CLINIC_ROLE.RECEPTIONIST && next === APPOINTMENT_STATUS.COMPLETED && previous !== APPOINTMENT_STATUS.COMPLETED) {
+    throw new ApiError(403, 'Reception cannot end a session')
+  }
+}
+
 function bookingReference() {
   return `CF-${crypto.randomBytes(4).toString('hex').toUpperCase()}`
 }
@@ -255,21 +261,11 @@ export async function getAppointment(clinicId, appointmentId) {
   return appointment.toSafeObject()
 }
 
-/** Steps of a visit that only the clinician (or the clinic's managers) can take, not the front desk. */
-const CLINICIAN_STEPS = [APPOINTMENT_STATUS.IN_SESSION, APPOINTMENT_STATUS.COMPLETED]
-
-function assertMayMoveTo(actorRole, from, to) {
-  if (actorRole === CLINIC_ROLE.RECEPTIONIST && to !== from && CLINICIAN_STEPS.includes(to)) {
-    throw new ApiError(403, 'Only the clinician can start or finish a session')
-  }
-}
-
-export async function updateAppointment(clinicId, appointmentId, input, actorId = null, actorRole = null) {
+export async function updateAppointment(clinicId, appointmentId, input, actorId = null, role = null) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
   }
-  if (input.status) assertMayMoveTo(actorRole, appointment.status, input.status)
 
   const next = {
     patientId: input.patientId || appointment.patientId.toString(),
@@ -318,6 +314,7 @@ export async function updateAppointment(clinicId, appointmentId, input, actorId 
   appointment.mode = next.mode
   appointment.meetingUrl = next.mode === APPOINTMENT_MODE.ONLINE ? next.meetingUrl : ''
   const newlyCancelled = isNewlyCancelled(appointment.status, next.status)
+  rejectReceptionFinish(role, appointment.status, next.status)
   if (isRestored(appointment.status, next.status)) appointment.reminderSentAt = null
   const statusChanged = appointment.status !== next.status
   await syncPackageForStatus(clinicId, appointment, next.status)
@@ -403,12 +400,12 @@ function isRestored(previous, next) {
   return previous === APPOINTMENT_STATUS.CANCELLED && OPEN_STATUSES.includes(next)
 }
 
-export async function changeAppointmentStatus(clinicId, appointmentId, status, actorId = null, actorRole = null) {
+export async function changeAppointmentStatus(clinicId, appointmentId, status, actorId = null, role = null) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
   }
-  assertMayMoveTo(actorRole, appointment.status, status)
+  rejectReceptionFinish(role, appointment.status, status)
   const newlyCancelled = isNewlyCancelled(appointment.status, status)
   if (isRestored(appointment.status, status)) {
     // The slot may have been booked by someone else since the cancellation.

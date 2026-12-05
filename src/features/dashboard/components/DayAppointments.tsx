@@ -15,6 +15,7 @@ import {
   useCancelAppointment,
   useDayAppointments,
   useDoctors,
+  useIsClinicalRole,
   useMyClinicRole,
   useMyClinicianProfile,
 } from '../../../hooks/use-clinic.ts'
@@ -82,7 +83,7 @@ function useNow() {
   return now
 }
 
-function AppointmentCard({ item, now, canEdit, canRunSession }: { item: DayAppointment; now: Date; canEdit: boolean; canRunSession: boolean }) {
+function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointment; now: Date; canEdit: boolean; canFinish: boolean }) {
   const { t, i18n } = useTranslation()
   const setStatus = useAppointmentStatus()
   const cancel = useCancelAppointment()
@@ -153,12 +154,12 @@ function AppointmentCard({ item, now, canEdit, canRunSession }: { item: DayAppoi
               {t('dayBoard.markNoShow')}
             </button>
           ) : null}
-          {item.status === 'arrived' && canRunSession ? (
+          {item.status === 'arrived' ? (
             <button type="button" disabled={busy} onClick={() => move('in-session', 'dayBoard.startedToast')} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-white/90 disabled:opacity-60">
               {t('dayBoard.startSession')}
             </button>
           ) : null}
-          {item.status === 'in-session' && canRunSession ? (
+          {item.status === 'in-session' && canFinish ? (
             <button type="button" disabled={busy} onClick={() => move('completed', 'dayBoard.finishedToast')} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-white/90 disabled:opacity-60">
               {t('dayBoard.finishSession')}
             </button>
@@ -222,6 +223,7 @@ export function DayAppointments() {
   const me = useMyClinicianProfile()
   const doctors = useDoctors()
   const canEdit = useCan('appointments.edit')
+  const canFinish = useIsClinicalRole()
   // null means "not chosen yet": a clinician starts on their own list, everyone else on all.
   const [chosenDoctor, setChosenDoctor] = useState<string | null>(null)
   const doctorId = chosenDoctor ?? (role && CLINICIAN_ROLES.includes(role) ? (me.data?.id ?? '') : '')
@@ -338,7 +340,7 @@ export function DayAppointments() {
       ) : (
         <ul className="mt-3 grid gap-3 lg:grid-cols-2">
           {visible.map((item) => (
-            <AppointmentCard key={item.id} item={item} now={now} canEdit={canEdit} canRunSession={role !== 'receptionist'} />
+            <AppointmentCard key={item.id} item={item} now={now} canEdit={canEdit} canFinish={canFinish} />
           ))}
         </ul>
       )}

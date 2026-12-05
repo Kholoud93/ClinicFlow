@@ -96,6 +96,7 @@ export function mapPatient(raw: Record<string, unknown>): Patient {
     insuranceCompany: String(raw.insuranceCompany ?? ''),
     insuranceNumber: String(raw.insuranceNumber ?? ''),
     referralDetails: String(raw.referralDetails ?? ''),
+    referredByPatientId: raw.referredByPatientId ? String(raw.referredByPatientId) : '',
     firstName: String(raw.firstName ?? ''),
     lastName: String(raw.lastName ?? ''),
     email: String(raw.email ?? ''),
