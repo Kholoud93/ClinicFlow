@@ -30,6 +30,7 @@ export function AppointmentsPage() {
   const [date, setDate] = useState('')
   const [editing, setEditing] = useState<Appointment | null>(null)
   const [creating, setCreating] = useState(false)
+  const [bookOn, setBookOn] = useState<string | undefined>(undefined)
   const remove = useRecordDelete()
   const canDelete = useCanDelete('appointments')
   const canEdit = useCan('appointments.edit')
@@ -57,7 +58,7 @@ export function AppointmentsPage() {
       <PageHeader
         title={t('appointments.title')}
         description={t('appointments.description')}
-        actions={canEdit ? <Button onClick={() => setCreating(true)}>{t('appointments.add')}</Button> : undefined}
+        actions={canEdit ? <Button onClick={() => { setBookOn(undefined); setCreating(true) }}>{t('appointments.add')}</Button> : undefined}
       />
       <Tabs
         label={t('appointments.title')}
@@ -104,6 +105,7 @@ export function AppointmentsPage() {
                 setDate(value)
                 setTab('list')
               }}
+              onBook={canEdit ? (value) => { setBookOn(value); setCreating(true) } : undefined}
             />
           </section>
         </TabPanel>
@@ -111,8 +113,9 @@ export function AppointmentsPage() {
       <Modal wide open={creating || Boolean(editing)} title={editing ? t('appointments.edit') : t('appointments.add')} onClose={() => { setCreating(false); setEditing(null) }}>
         {creating || editing ? (
           <AppointmentForm
-            key={editing?.id ?? 'new'}
+            key={editing?.id ?? `new-${bookOn ?? ''}`}
             appointment={editing ?? undefined}
+            initialDate={editing ? undefined : bookOn}
             patients={patients.data ?? []}
             doctors={doctors.data ?? []}
             services={services.data ?? []}

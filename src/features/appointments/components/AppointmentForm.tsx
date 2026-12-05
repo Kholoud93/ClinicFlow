@@ -36,6 +36,8 @@ const schema = z.object({
 
 type AppointmentFormProps = {
   appointment?: Appointment
+  /** The day to start a new booking on, e.g. the day picked on the calendar. */
+  initialDate?: string
   patients: Patient[]
   doctors: Doctor[]
   services: ClinicService[]
@@ -46,6 +48,7 @@ type AppointmentFormProps = {
 
 export function AppointmentForm({
   appointment,
+  initialDate,
   patients,
   doctors,
   services,
@@ -64,7 +67,7 @@ export function AppointmentForm({
       patientId: appointment?.patientId ?? patients[0]?.id ?? '',
       doctorId: appointment?.doctorId ?? doctors[0]?.id ?? '',
       serviceId: appointment?.serviceId ?? '',
-      date: appointment?.date ?? '',
+      date: appointment?.date ?? initialDate ?? '',
       time: appointment?.time ?? '',
       status: appointment?.status ?? 'confirmed',
       source: appointment?.source ?? 'reception',
