@@ -1,7 +1,7 @@
 /**
  * Creates a demo clinic to show Eyadix to clinics: a multi-specialty centre
  * with doctors, patients, a few weeks of visits, invoices, payments, expenses
- * and notes. Everything is made up.
+ * and visit notes. Everything is made up.
  *
  * It works through the public API, like a new clinic signing up, so it only
  * ever creates its own clinic and touches nothing else. It stops if the demo
@@ -331,11 +331,11 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
     }
   }
 
-  // Notes and prescriptions from the internal medicine visits (the owner's own patients).
+  // Notes from the internal medicine visits (the owner's own patients).
   const ownVisits = done.filter((visit) => visit.appointment.doctorId === doctors.internal).slice(-8)
   for (const visit of ownVisits) {
     const note = pick(NOTES)
-    const record = await call('/medical-records', {
+    await call('/medical-records', {
       method: 'POST',
       ...owner,
       body: {
@@ -350,20 +350,6 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
         temperature: 37,
       },
     })
-    if (rand() < 0.6) {
-      await call('/prescriptions', {
-        method: 'POST',
-        ...owner,
-        body: {
-          patientId: visit.patient.id,
-          recordId: record.id,
-          date: iso(visit.date),
-          items: [
-            { drugName: pick(['Concor', 'Glucophage', 'Nexium', 'Augmentin', 'Ferrotron']), strength: pick(['5 mg', '500 mg', '40 mg', '1 g']), form: 'أقراص', dose: 'قرص', frequency: pick(['مرة يوميًا', 'مرتين يوميًا']), duration: pick(['شهر', 'أسبوعين', '5 أيام']) },
-          ],
-        },
-      })
-    }
   }
 
   return { clinicId: owner.clinicId, requests: calls, patients: patients.length, finishedVisits: done.length, ownerEmail: EMAIL, receptionEmail: RECEPTION_EMAIL }
