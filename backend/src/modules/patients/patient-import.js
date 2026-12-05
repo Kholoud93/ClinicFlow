@@ -17,6 +17,21 @@ export const IMPORT_FIELDS = [
   'notes',
   'emergencyName',
   'emergencyPhone',
+  // Extra columns other systems (e.g. Dentolize) export.
+  'fileNumber',
+  'secondPhone',
+  'title',
+  'maritalStatus',
+  'occupation',
+  'nationality',
+  'insuranceCompany',
+  'insuranceNumber',
+  'referralSource',
+  'referralDetails',
+  'emergencyLastName',
+  'emergencyRelation',
+  'inactive',
+  'doctorName',
 ]
 
 export const MAX_IMPORT_ROWS = 2000
@@ -73,9 +88,9 @@ export function normalizeDate(value, today = new Date().toISOString().slice(0, 1
   let match
   if ((match = raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T ].*)?$/))) {
     ;[, year, month, day] = match
-  } else if ((match = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/))) {
+  } else if ((match = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[T ]\d{1,2}:\d{2}(?::\d{2})?)?$/))) {
     ;[, day, month, year] = match
-  } else if ((match = raw.match(/^(\d{3,5})(?:\.0+)?$/))) {
+  } else if ((match = raw.match(/^(\d{3,5})(?:\.\d+)?$/))) {
     // Excel counts days from 1899-12-30.
     const date = new Date(Date.UTC(1899, 11, 30) + Number(match[1]) * 86_400_000)
     year = date.getUTCFullYear()
@@ -112,6 +127,56 @@ export function normalizeGender(value) {
     if (words.some((word) => arabicKey(word) === key)) return gender
   }
   return ''
+}
+
+/** Picks the stored value whose words match the cell, e.g. "متزوجة" -> "married". */
+function pick(value, table) {
+  const key = arabicKey(value)
+  if (!key) return ''
+  for (const [result, words] of Object.entries(table)) {
+    if (words.some((word) => arabicKey(word) === key)) return result
+  }
+  return null
+}
+
+const TITLES = {
+  mr: ['mr', 'mr.', 'أ', 'أستاذ', 'استاذ', 'السيد', 'سيد'],
+  mrs: ['mrs', 'mrs.', 'السيدة', 'مدام', 'madam'],
+  ms: ['ms', 'ms.', 'miss', 'آنسة', 'انسه'],
+  dr: ['dr', 'dr.', 'د', 'دكتور', 'دكتورة', 'doctor'],
+  eng: ['eng', 'eng.', 'م', 'مهندس', 'مهندسة', 'engineer'],
+}
+
+const MARITAL = {
+  single: ['single', 'أعزب', 'عزباء', 'اعزب', 'آنسة'],
+  engaged: ['engaged', 'مخطوب', 'مخطوبة'],
+  married: ['married', 'متزوج', 'متزوجة', 'متجوز', 'متجوزة'],
+  divorced: ['divorced', 'مطلق', 'مطلقة'],
+  widowed: ['widowed', 'widow', 'widower', 'أرمل', 'أرملة'],
+}
+
+const REFERRALS = {
+  self: ['self', 'walk in', 'walkin', 'نفسه', 'بنفسه', 'شخصي'],
+  family: ['family', 'friend', 'relative', 'عائلة', 'العائلة', 'صديق', 'قريب', 'اصدقاء', 'معارف'],
+  physician: ['physician', 'doctor', 'colleague', 'طبيب', 'دكتور', 'زميل'],
+  'other-clinic': ['clinic', 'hospital', 'other clinic', 'عيادة', 'مستشفى'],
+  online: ['online', 'internet', 'facebook', 'instagram', 'google', 'website', 'social media', 'tiktok', 'فيسبوك', 'فيس بوك', 'انستجرام', 'جوجل', 'الانترنت', 'سوشيال ميديا'],
+  other: ['other', 'others', 'أخرى', 'اخرى', 'غير ذلك'],
+}
+
+const NATIONALITIES = {
+  EG: 'مصري', SA: 'سعودي', SD: 'سوداني', SY: 'سوري', LY: 'ليبي', JO: 'أردني', PS: 'فلسطيني', IQ: 'عراقي',
+  YE: 'يمني', KW: 'كويتي', AE: 'إماراتي', QA: 'قطري', LB: 'لبناني', MA: 'مغربي', TN: 'تونسي', DZ: 'جزائري',
+}
+
+const YES = ['true', 'yes', '1', 'نعم', 'معطل', 'مؤرشف', 'archived', 'inactive', 'disabled']
+
+/** "#500", "500" or "ملف 500" -> 500; anything else -> null. */
+export function normalizeFileNumber(value) {
+  const raw = latinDigits(value).trim()
+  const match = raw.match(/^(?:#|no\.?|ملف)?\s*(\d{1,9})(?:\.0+)?$/i)
+  const number = match ? Number(match[1]) : NaN
+  return Number.isInteger(number) && number > 0 ? number : null
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -161,6 +226,20 @@ export function normalizeImportRow(row, today) {
 
   if (!dateOfBirth || !gender) warnings.push('incomplete')
 
+  const fileNumber = normalizeFileNumber(row.fileNumber)
+  if (clean(row.fileNumber, 40) && !fileNumber) warnings.push('fileNumber')
+  const title = pick(row.title, TITLES) ?? ''
+  const maritalStatus = pick(row.maritalStatus, MARITAL) ?? ''
+  let referralSource = pick(row.referralSource, REFERRALS)
+  let referralDetails = clean(row.referralDetails, 300)
+  if (referralSource === null) {
+    // An unknown source is kept as "other", with its text in the details.
+    referralDetails = [clean(row.referralSource, 100), referralDetails].filter(Boolean).join(' - ')
+    referralSource = 'other'
+  }
+  const nationalityRaw = clean(row.nationality, 60)
+  const emergencyName = [clean(row.emergencyName, 80), clean(row.emergencyLastName, 80)].filter(Boolean).join(' ')
+
   return {
     value: {
       firstName,
@@ -173,9 +252,21 @@ export function normalizeImportRow(row, today) {
       address: clean(row.address, 300),
       nationalId: clean(row.nationalId, 30),
       notes: latinDigits(row.notes).trim().slice(0, 2000),
+      fileNumber,
+      secondPhone: row.secondPhone ? normalizePhone(row.secondPhone) || clean(row.secondPhone, 30) : '',
+      title,
+      maritalStatus,
+      occupation: clean(row.occupation, 120),
+      nationality: NATIONALITIES[nationalityRaw.toUpperCase()] ?? nationalityRaw,
+      insuranceCompany: clean(row.insuranceCompany, 120),
+      insuranceNumber: clean(row.insuranceNumber, 60),
+      referralSource,
+      referralDetails,
+      status: YES.includes(latinDigits(row.inactive).trim().toLowerCase()) ? 'inactive' : 'active',
+      doctorName: clean(row.doctorName, 120),
       emergencyContact: {
-        name: clean(row.emergencyName, 120),
-        relationship: '',
+        name: emergencyName.slice(0, 120),
+        relationship: clean(row.emergencyRelation, 60),
         phone: row.emergencyPhone ? normalizePhone(row.emergencyPhone) || clean(row.emergencyPhone, 30) : '',
       },
     },

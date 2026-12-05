@@ -7,6 +7,8 @@ export const AUDIT_ACTIONS = [
   'patient.consent',
   'patient.risk-flag',
   'patient.import',
+  'patient.export',
+  'record.import',
   'record.list',
   'record.view',
   'record.create',
@@ -29,6 +31,7 @@ export const AUDIT_ACTIONS = [
   'record.delete',
   'plan.delete',
   'prescription.delete',
+  'permissions.update',
 ]
 
 const auditLogSchema = new mongoose.Schema(

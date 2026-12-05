@@ -11,7 +11,7 @@ type AppointmentsTableProps = {
   patients: Patient[]
   doctors: Doctor[]
   services: ClinicService[]
-  onEdit: (appointment: Appointment) => void
+  onEdit?: (appointment: Appointment) => void
   onDelete?: (appointment: Appointment) => void
 }
 

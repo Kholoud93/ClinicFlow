@@ -1,4 +1,10 @@
 import { sendSuccess } from '../../utils/response.js'
+import { DEFAULT_ROLE_PERMISSIONS, EDITABLE_ROLES, PERMISSIONS, normalizePermissions, permissionsFor } from '../../constants/permissions.js'
+import { CLINIC_ROLE } from '../../constants/roles.js'
+import { memberPermissions } from '../../middleware/clinic-context.js'
+import { ApiError } from '../../utils/api-error.js'
+import { audit } from '../audit-logs/audit-log.service.js'
+import { clinicProfile } from '../../constants/clinic-types.js'
 import * as clinicService from './clinic.service.js'
 
 export async function create(req, res) {
@@ -9,7 +15,7 @@ export async function create(req, res) {
 export async function getCurrent(req, res) {
   const clinic = await clinicService.getClinic(req.clinic)
   // The signed-in member's role, so the app can show role-specific pages.
-  const data = { ...clinic, myRole: req.membership.role }
+  const data = { ...clinic, myRole: req.membership.role, myPermissions: memberPermissions(req) }
   return sendSuccess(res, { message: 'Clinic details', data })
 }
 
@@ -21,4 +27,42 @@ export async function updateCurrent(req, res) {
 export async function getSettings(req, res) {
   const data = await clinicService.getClinic(req.clinic)
   return sendSuccess(res, { message: 'Clinic settings', data })
+}
+
+function permissionTable(clinic) {
+  const shared = [CLINIC_ROLE.ADMIN, CLINIC_ROLE.RECEPTIONIST, CLINIC_ROLE.ACCOUNTANT]
+  const clinicianRoles = clinicProfile(clinic.type).clinicianRoles ?? []
+  const roles = EDITABLE_ROLES.filter((role) => shared.includes(role) || clinicianRoles.includes(role))
+  return {
+    permissions: PERMISSIONS,
+    roles: roles.map((role) => ({
+      role,
+      permissions: permissionsFor(clinic, role),
+      defaults: DEFAULT_ROLE_PERMISSIONS[role],
+      custom: Boolean(clinic.rolePermissions?.get(role)),
+    })),
+  }
+}
+
+export async function getPermissions(req, res) {
+  return sendSuccess(res, { message: 'Role permissions', data: permissionTable(req.clinic) })
+}
+
+export async function updateRolePermissions(req, res) {
+  const { role } = req.params
+  // An admin cannot change what admins may do; only the owner can.
+  if (role === CLINIC_ROLE.ADMIN && req.membership.role !== CLINIC_ROLE.OWNER) {
+    throw new ApiError(403, 'Only the clinic owner can change admin permissions')
+  }
+  const clinic = req.clinic
+  if (!clinic.rolePermissions) clinic.rolePermissions = new Map()
+  if (req.body.permissions === null) {
+    clinic.rolePermissions.delete(role)
+  } else {
+    clinic.rolePermissions.set(role, normalizePermissions(req.body.permissions))
+  }
+  clinic.markModified('rolePermissions')
+  await clinic.save()
+  await audit(req, 'permissions.update')
+  return sendSuccess(res, { message: 'Role permissions saved', data: permissionTable(clinic) })
 }

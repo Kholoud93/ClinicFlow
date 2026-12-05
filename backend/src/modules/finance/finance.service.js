@@ -144,3 +144,32 @@ export async function earnings(clinicId, { from, to }) {
     totalEarned: round(list.reduce((sum, row) => sum + row.earned, 0)),
   }
 }
+
+/** Money in, money out and what is left for each month of a year, counted the same way as profit(). */
+export async function yearly(clinicId, year) {
+  const range = { $gte: `${year}-01-01`, $lte: `${year}-12-31` }
+  const month = { $substrBytes: ['$paidOn', 0, 7] }
+  const [payments, expenses] = await Promise.all([
+    Payment.aggregate([
+      { $match: { clinicId, paidOn: range } },
+      {
+        $group: {
+          _id: month,
+          received: { $sum: { $cond: [{ $eq: ['$kind', 'refund'] }, 0, '$amount'] } },
+          refunded: { $sum: { $cond: [{ $eq: ['$kind', 'refund'] }, '$amount', 0] } },
+        },
+      },
+    ]),
+    Expense.aggregate([{ $match: { clinicId, paidOn: range } }, { $group: { _id: month, value: { $sum: '$amount' } } }]),
+  ])
+  const income = new Map(payments.map((row) => [row._id, row.received - row.refunded]))
+  const spent = new Map(expenses.map((row) => [row._id, row.value]))
+  const months = Array.from({ length: 12 }, (_, index) => {
+    const key = `${year}-${String(index + 1).padStart(2, '0')}`
+    const monthIncome = income.get(key) ?? 0
+    const monthExpenses = spent.get(key) ?? 0
+    return { month: key, income: round(monthIncome), expenses: round(monthExpenses), net: round(monthIncome - monthExpenses) }
+  })
+  const total = (field) => round(months.reduce((sum, row) => sum + row[field], 0))
+  return { year, months, income: total('income'), expenses: total('expenses'), net: total('net') }
+}

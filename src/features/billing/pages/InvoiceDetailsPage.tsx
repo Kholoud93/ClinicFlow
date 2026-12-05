@@ -16,7 +16,7 @@ import { DataTable, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import {
   useCurrentClinic,
   useInvoice,
-  useIsFinanceRole,
+  useCan,
   usePatients,
   usePayments,
   useRefundPayment,
@@ -83,7 +83,7 @@ export function InvoiceDetailsPage() {
   const payments = usePayments()
   const patients = usePatients()
   const clinic = useCurrentClinic().data
-  const canManage = useIsFinanceRole()
+  const canManage = useCan('billing.refund')
   const voidInvoice = useVoidInvoice()
   const [refunding, setRefunding] = useState<Payment | null>(null)
   const [cancelling, setCancelling] = useState(false)

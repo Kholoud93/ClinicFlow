@@ -4,6 +4,8 @@ import { Badge, type BadgeTone } from '../ui/Badge.tsx'
 const tones: Record<string, BadgeTone> = {
   active: 'success',
   confirmed: 'info',
+  arrived: 'warning',
+  'in-session': 'info',
   completed: 'success',
   paid: 'success',
   pending: 'warning',

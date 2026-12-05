@@ -9,7 +9,7 @@ import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useAppointments, useCanDelete, useDoctors, usePatients, useServices } from '../../../hooks/use-clinic.ts'
+import { useAppointments, useCan, useCanDelete, useDoctors, usePatients, useServices } from '../../../hooks/use-clinic.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -32,6 +32,7 @@ export function AppointmentsPage() {
   const [creating, setCreating] = useState(false)
   const remove = useRecordDelete()
   const canDelete = useCanDelete('appointments')
+  const canEdit = useCan('appointments.edit')
   const isLoading = appointments.isLoading || patients.isLoading || doctors.isLoading || services.isLoading
   const isError = appointments.isError || patients.isError || doctors.isError || services.isError
   const filtered = (appointments.data ?? []).filter((item) => {
@@ -56,7 +57,7 @@ export function AppointmentsPage() {
       <PageHeader
         title={t('appointments.title')}
         description={t('appointments.description')}
-        actions={<Button onClick={() => setCreating(true)}>{t('appointments.add')}</Button>}
+        actions={canEdit ? <Button onClick={() => setCreating(true)}>{t('appointments.add')}</Button> : undefined}
       />
       <Tabs
         label={t('appointments.title')}
@@ -86,7 +87,7 @@ export function AppointmentsPage() {
                 patients={patients.data ?? []}
                 doctors={doctors.data ?? []}
                 services={services.data ?? []}
-                onEdit={setEditing}
+                onEdit={canEdit ? setEditing : undefined}
                 onDelete={canDelete ? (appointment) => remove(`/appointments/${appointment.id}`) : undefined}
               />
               <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />

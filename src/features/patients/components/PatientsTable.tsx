@@ -5,11 +5,15 @@ import { PatientCard, PatientRow } from './PatientRow.tsx'
 
 type PatientsTableProps = {
   patients: Patient[]
-  onEdit: (patient: Patient) => void
+  onEdit?: (patient: Patient) => void
   onDelete?: (patient: Patient) => void
+  selected?: Set<string>
+  onSelect?: (patient: Patient) => void
+  /** Ticks or clears every patient on the page. */
+  onSelectPage?: (checked: boolean) => void
 }
 
-export function PatientsTable({ patients, onEdit, onDelete }: PatientsTableProps) {
+export function PatientsTable({ patients, onEdit, onDelete, selected, onSelect, onSelectPage }: PatientsTableProps) {
   const { t } = useTranslation()
 
   return (
@@ -17,6 +21,17 @@ export function PatientsTable({ patients, onEdit, onDelete }: PatientsTableProps
       <DataTable>
         <THead>
           <tr>
+            {onSelect ? (
+              <Th>
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  aria-label={t('patients.export.selectPage')}
+                  checked={patients.length > 0 && patients.every((patient) => selected?.has(patient.id))}
+                  onChange={(event) => onSelectPage?.(event.target.checked)}
+                />
+              </Th>
+            ) : null}
             <Th>{t('common.name')}</Th>
             <Th>{t('common.phone')}</Th>
             <Th>{t('common.email')}</Th>
@@ -27,13 +42,13 @@ export function PatientsTable({ patients, onEdit, onDelete }: PatientsTableProps
         </THead>
         <tbody>
           {patients.map((patient) => (
-            <PatientRow key={patient.id} patient={patient} onEdit={onEdit} onDelete={onDelete} />
+            <PatientRow key={patient.id} patient={patient} onEdit={onEdit} onDelete={onDelete} selected={selected?.has(patient.id)} onSelect={onSelect} />
           ))}
         </tbody>
       </DataTable>
       <MobileCards>
         {patients.map((patient) => (
-          <PatientCard key={patient.id} patient={patient} onEdit={onEdit} onDelete={onDelete} />
+          <PatientCard key={patient.id} patient={patient} onEdit={onEdit} onDelete={onDelete} selected={selected?.has(patient.id)} onSelect={onSelect} />
         ))}
       </MobileCards>
     </>

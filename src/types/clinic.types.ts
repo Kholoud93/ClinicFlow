@@ -26,6 +26,8 @@ export type Clinic = {
   reminders: ClinicReminders
   /** The signed-in member's role in this clinic (current clinic only). */
   myRole?: string
+  /** What the signed-in member may do here (see backend/src/constants/permissions.js). */
+  myPermissions?: string[]
 }
 
 export type ClinicReminders = {

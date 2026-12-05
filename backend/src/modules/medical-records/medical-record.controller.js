@@ -2,6 +2,7 @@ import { sendSuccess } from '../../utils/response.js'
 import { audit } from '../audit-logs/audit-log.service.js'
 import { clinicalScope } from '../clinical-access/clinical-access.js'
 import * as medicalRecordService from './medical-record.service.js'
+import { importRecords } from './record-import.service.js'
 
 async function context(req) {
   return { clinicId: req.clinicId, user: req.user, scope: await clinicalScope(req) }
@@ -49,4 +50,10 @@ export async function addAddendum(req, res) {
   const data = await medicalRecordService.addAddendum(await context(req), req.params.recordId, req.body)
   await audit(req, 'record.addendum', { entityId: data.id, patientId: data.patientId })
   return sendSuccess(res, { status: 201, message: 'Addendum added', data })
+}
+
+export async function importNotes(req, res) {
+  const data = await importRecords(req, req.body)
+  if (!req.body.dryRun && data.created > 0) await audit(req, 'record.import')
+  return sendSuccess(res, { status: req.body.dryRun ? 200 : 201, message: req.body.dryRun ? 'Import checked' : 'Notes imported', data })
 }

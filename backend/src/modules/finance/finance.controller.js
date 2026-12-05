@@ -35,3 +35,8 @@ export async function setShare(req, res) {
   const data = await financeService.setShare(req.clinicId, req.params.doctorId, req.body)
   return sendSuccess(res, { message: 'Share saved', data })
 }
+
+export async function yearly(req, res) {
+  const data = await financeService.yearly(req.clinicId, Number(req.query.year))
+  return sendSuccess(res, { message: 'Year summary', data })
+}

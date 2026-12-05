@@ -76,3 +76,44 @@ test('a row without a name or phone is rejected; unreadable extras only warn', (
   assert.deepEqual(complete.warnings, [])
   assert.equal(complete.value.emergencyContact.phone, '01098765432')
 })
+
+test('Dentolize export columns: file numbers, titles, status and dates with times', () => {
+  const { value, warnings } = normalizeImportRow(
+    {
+      firstName: 'نجلاء',
+      lastName: 'ابراهيم محمد',
+      phone: '+2_01204463193',
+      dateOfBirth: '05/07/1994 00:00:00',
+      gender: 'female',
+      fileNumber: '#2847',
+      nationality: 'EG',
+      referralSource: 'Other',
+      referralDetails: 'زميل',
+      maritalStatus: 'متزوجة',
+      title: 'د',
+      inactive: 'true',
+      emergencyName: 'محمد',
+      emergencyLastName: 'ابراهيم',
+      emergencyRelation: 'زوج',
+    },
+    '2026-12-05',
+  )
+  assert.deepEqual(warnings, [])
+  assert.equal(value.phone, '01204463193')
+  assert.equal(value.dateOfBirth, '1994-07-05')
+  assert.equal(value.fileNumber, 2847)
+  assert.equal(value.nationality, 'مصري')
+  assert.equal(value.referralSource, 'other')
+  assert.equal(value.maritalStatus, 'married')
+  assert.equal(value.title, 'dr')
+  assert.equal(value.status, 'inactive')
+  assert.deepEqual(value.emergencyContact, { name: 'محمد ابراهيم', relationship: 'زوج', phone: '' })
+  assert.equal(normalizeImportRow({ firstName: 'a', lastName: 'b', phone: '01000000000', inactive: 'false' }).value.status, 'active')
+  assert.equal(normalizeImportRow({ firstName: 'a', lastName: 'b', phone: '01000000000', inactive: '1' }).value.status, 'inactive')
+  assert.equal(normalizeImportRow({ firstName: 'a', lastName: 'b', phone: '01000000000', inactive: '0' }).value.status, 'active')
+  // An unknown referral source is kept as text.
+  const referral = normalizeImportRow({ firstName: 'a', lastName: 'b', phone: '01000000000', referralSource: 'Radio' }).value
+  assert.equal(referral.referralSource, 'other')
+  assert.equal(referral.referralDetails, 'Radio')
+  assert.equal(normalizeImportRow({ firstName: 'a', lastName: 'b', phone: '01000000000', fileNumber: 'abc' }).warnings.includes('fileNumber'), true)
+})

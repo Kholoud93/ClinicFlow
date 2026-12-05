@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import { clinicProfile } from '../constants/clinic-types.js'
+import { permissionsFor } from '../constants/permissions.js'
 import { CLINIC_STATUS, MEMBERSHIP_STATUS } from '../constants/roles.js'
 import { Clinic } from '../modules/clinics/clinic.model.js'
 import { Membership } from '../modules/memberships/membership.model.js'
@@ -44,6 +45,31 @@ export function requireClinicRoles(...roles) {
       return
     }
     next()
+  }
+}
+
+/** The signed-in member's permissions in the active clinic. */
+export function memberPermissions(req) {
+  return permissionsFor(req.clinic, req.membership?.role)
+}
+
+/** Lets the request through when the member has any of these permissions. */
+export function requirePermission(...permissions) {
+  return (req, _res, next) => {
+    const granted = req.membership ? memberPermissions(req) : []
+    if (!permissions.some((item) => granted.includes(item))) {
+      next(new ApiError(403, 'Insufficient clinic permissions'))
+      return
+    }
+    next()
+  }
+}
+
+/** Reads need `<area>.view`, changes need `<area>.edit`. */
+export function requireAreaAccess(area) {
+  return (req, res, next) => {
+    const permission = req.method === 'GET' ? `${area}.view` : `${area}.edit`
+    requirePermission(permission)(req, res, next)
   }
 }
 

@@ -1,21 +1,31 @@
 import { z } from 'zod'
 import { IMPORT_FIELDS, MAX_IMPORT_ROWS } from './patient-import.js'
-import { CONSENT_TYPES, REFERRAL_SOURCES, RISK_FLAG_LEVELS } from './patient.model.js'
+import { CONSENT_TYPES, MARITAL_STATUSES, PATIENT_TITLES, REFERRAL_SOURCES, RISK_FLAG_LEVELS } from './patient.model.js'
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
 export const createPatientSchema = z.object({
   body: z.object({
+    title: z.enum(PATIENT_TITLES).optional(),
     firstName: z.string().trim().min(2).max(80),
     lastName: z.string().trim().min(2).max(80),
     email: z.string().trim().email().or(z.literal('')).optional(),
     phone: z.string().trim().min(8).max(30),
+    secondPhone: z.string().trim().max(30).optional(),
     dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     gender: z.enum(['female', 'male']),
     status: z.enum(['active', 'inactive']).optional(),
     notes: z.string().trim().max(2000).optional(),
     address: z.string().trim().max(300).optional(),
     nationalId: z.string().trim().max(30).optional(),
+    nationality: z.string().trim().max(60).optional(),
+    maritalStatus: z.enum(MARITAL_STATUSES).optional(),
+    occupation: z.string().trim().max(120).optional(),
+    primaryDoctorId: z.string().min(1).nullable().optional(),
+    tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    insuranceCompany: z.string().trim().max(120).optional(),
+    insuranceNumber: z.string().trim().max(60).optional(),
+    referralDetails: z.string().trim().max(300).optional(),
     emergencyContact: z
       .object({
         name: z.string().trim().max(120).optional(),
@@ -82,5 +92,12 @@ export const importPatientsSchema = z.object({
       )
       .min(1)
       .max(MAX_IMPORT_ROWS),
+  }),
+})
+
+export const exportLogSchema = z.object({
+  body: z.object({
+    patients: z.number().int().min(0).max(100_000),
+    records: z.number().int().min(0).max(1_000_000).optional(),
   }),
 })

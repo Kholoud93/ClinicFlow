@@ -1,6 +1,6 @@
 import { api } from '../lib/axios.ts'
 import { fetchAllPages, unwrapData, unwrapList, type ApiEnvelope } from '../lib/api.ts'
-import type { AppointmentFormValues, AppointmentStatus, SeriesResult } from '../types/appointment.types.ts'
+import type { AppointmentFormValues, AppointmentStatus, DayAppointment, SeriesResult } from '../types/appointment.types.ts'
 import type {
   ClinicianShare,
   EarningsReport,
@@ -11,6 +11,7 @@ import type {
   InvoiceFormValues,
   PaymentFormValues,
   ProfitSummary,
+  YearSummary,
   RefundFormValues,
 } from '../types/billing.types.ts'
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
@@ -22,13 +23,21 @@ import type { PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
 import type { MeasureFormValues, MeasureId, PublicMeasureRequest } from '../types/measure.types.ts'
-import { psychiatricRecordTypes, type MedicalRecordFormValues } from '../types/record.types.ts'
+import {
+  psychiatricRecordTypes,
+  type MedicalRecordFormValues,
+  type RecordImportAuthor,
+  type RecordImportResult,
+  type RecordImportRow,
+} from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
-import type { StaffFormValues } from '../types/staff.types.ts'
+import type { RolePermissionTable, StaffFormValues } from '../types/staff.types.ts'
 import {
   appointmentPayload,
   mapAppointment,
+  mapDayAppointment,
+  mapNotification,
   mapClinic,
   mapDoctor,
   mapInvoice,
@@ -84,11 +93,20 @@ export const clinicApi = {
   },
 
   async notifications(): Promise<AppNotification[]> {
-    return []
+    const raw = unwrapData(await api.get<ApiEnvelope<Array<Record<string, unknown>>>>('/notifications'))
+    return raw.map(mapNotification)
   },
 
   async markNotificationsRead(): Promise<AppNotification[]> {
-    return []
+    const raw = unwrapData(await api.post<ApiEnvelope<Array<Record<string, unknown>>>>('/notifications/read'))
+    return raw.map(mapNotification)
+  },
+
+  async dayAppointments(date: string, doctorId?: string): Promise<DayAppointment[]> {
+    const raw = unwrapData(
+      await api.get<ApiEnvelope<Array<Record<string, unknown>>>>('/appointments/day', { params: { date, ...(doctorId ? { doctorId } : {}) } }),
+    )
+    return raw.map(mapDayAppointment)
   },
 
   async currentClinic() {
@@ -124,11 +142,29 @@ export const clinicApi = {
       nationalId: values.nationalId,
       emergencyContact: values.emergencyContact,
       referralSource: values.referralSource,
+      title: values.title,
+      secondPhone: values.secondPhone,
+      nationality: values.nationality,
+      maritalStatus: values.maritalStatus,
+      occupation: values.occupation,
+      primaryDoctorId: values.primaryDoctorId || null,
+      tags: values.tags,
+      insuranceCompany: values.insuranceCompany,
+      insuranceNumber: values.insuranceNumber,
+      referralDetails: values.referralDetails,
     }
     const raw = id
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/patients/${id}`, payload))
       : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/patients', payload))
     return mapPatient(raw)
+  },
+
+  async logExport(patients: number, records: number) {
+    await api.post('/patients/export-log', { patients, records })
+  },
+
+  async importRecords(rows: RecordImportRow[], authors: RecordImportAuthor[], dryRun: boolean) {
+    return unwrapData(await api.post<ApiEnvelope<RecordImportResult>>('/medical-records/import', { rows, authors, dryRun }))
   },
 
   async importPatients(rows: PatientImportRow[], dryRun: boolean) {
@@ -294,6 +330,14 @@ export const clinicApi = {
     return mapService(raw)
   },
 
+  async rolePermissions() {
+    return unwrapData(await api.get<ApiEnvelope<RolePermissionTable>>('/clinics/current/permissions'))
+  },
+
+  async saveRolePermissions(role: string, permissions: string[] | null) {
+    return unwrapData(await api.put<ApiEnvelope<RolePermissionTable>>(`/clinics/current/permissions/${role}`, { permissions }))
+  },
+
   async staff() {
     const raw = unwrapList(await api.get<ApiEnvelope<Record<string, unknown>[]>>('/staff'))
     return raw.map(mapStaff)
@@ -342,6 +386,13 @@ export const clinicApi = {
       date: values.date,
       reason: values.reason,
       historyOfPresentIllness: psychiatric ? values.historyOfPresentIllness : '',
+      ...(values.type === 'psychiatric-assessment'
+        ? {
+            complaintInformant: values.complaintInformant,
+            organicHistory: values.organicHistory,
+            differentialDiagnosis: values.differentialDiagnosis,
+          }
+        : {}),
       ...(psychiatric ? { mentalStatus: values.mentalStatus } : {}),
       ...(psychiatric || therapy ? { risk: values.risk } : {}),
       ...(therapy ? { session: values.session } : {}),
@@ -357,6 +408,16 @@ export const clinicApi = {
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/medical-records/${id}`, payload))
       : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/medical-records', payload))
     return mapRecord(raw)
+  },
+
+  /** A short follow-up or session note: date, notes and optionally the appointment it belongs to. */
+  async quickRecord(input: { patientId: string; type: 'psychiatric-follow-up' | 'therapy-session'; date: string; notes: string; appointmentId?: string }) {
+    const body = { ...input, ...(input.appointmentId ? {} : { appointmentId: undefined }) }
+    return mapRecord(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/medical-records', body)))
+  },
+
+  async updateRecordNotes(id: string, notes: string) {
+    return mapRecord(unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/medical-records/${id}`, { notes })))
   },
 
   async signRecord(id: string) {
@@ -593,6 +654,10 @@ export const clinicApi = {
 
   async profit(from: string, to: string) {
     return unwrapData(await api.get<ApiEnvelope<ProfitSummary>>('/finance/profit', { params: { from, to } }))
+  },
+
+  async yearly(year: number) {
+    return unwrapData(await api.get<ApiEnvelope<YearSummary>>('/finance/yearly', { params: { year: String(year) } }))
   },
 
   async earnings(from: string, to: string) {

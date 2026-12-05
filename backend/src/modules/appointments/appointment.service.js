@@ -10,6 +10,7 @@ import { Invoice } from '../invoices/invoice.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { consumeEnrollment, findActiveEnrollment, restoreEnrollment } from '../packages/package.service.js'
 import { Patient } from '../patients/patient.model.js'
+import { notifyVisitStep } from '../notifications/notification.service.js'
 import { notifyCancellation } from '../reminders/reminder.service.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
@@ -220,6 +221,32 @@ export async function listAppointments(clinicId, query) {
   }
 }
 
+/**
+ * One day's appointments with the names the front desk needs, for the
+ * dashboard's day view. Cancelled visits are included so they can be shown.
+ */
+export async function dayBoard(clinicId, { date, doctorId }) {
+  const filter = { clinicId, date }
+  if (doctorId) filter.doctorId = doctorId
+  const items = await Appointment.find(filter)
+    .sort({ startAt: 1 })
+    .populate('patientId', 'firstName lastName phone fileNumber')
+    .populate('doctorId', 'firstName lastName')
+    .populate('serviceId', 'name')
+  const name = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
+  return items.map((item) => ({
+    ...item.toSafeObject(),
+    patientId: item.patientId?._id?.toString() ?? String(item.patientId),
+    doctorId: item.doctorId?._id?.toString() ?? String(item.doctorId),
+    serviceId: item.serviceId?._id?.toString() ?? String(item.serviceId),
+    patientName: name(item.patientId),
+    patientPhone: item.patientId?.phone ?? '',
+    patientFileNumber: item.patientId?.fileNumber ?? null,
+    doctorName: name(item.doctorId),
+    serviceName: item.serviceId?.name ?? '',
+  }))
+}
+
 export async function getAppointment(clinicId, appointmentId) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
@@ -228,7 +255,7 @@ export async function getAppointment(clinicId, appointmentId) {
   return appointment.toSafeObject()
 }
 
-export async function updateAppointment(clinicId, appointmentId, input) {
+export async function updateAppointment(clinicId, appointmentId, input, actorId = null) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
@@ -282,10 +309,13 @@ export async function updateAppointment(clinicId, appointmentId, input) {
   appointment.meetingUrl = next.mode === APPOINTMENT_MODE.ONLINE ? next.meetingUrl : ''
   const newlyCancelled = isNewlyCancelled(appointment.status, next.status)
   if (isRestored(appointment.status, next.status)) appointment.reminderSentAt = null
+  const statusChanged = appointment.status !== next.status
   await syncPackageForStatus(clinicId, appointment, next.status)
+  stampVisit(appointment, next.status)
   appointment.status = next.status
   await appointment.save()
   if (newlyCancelled) notifyCancellation(clinicId, [appointment])
+  if (statusChanged) await notifyVisitStep(clinicId, appointment, next.status, actorId)
   return appointment.toSafeObject()
 }
 
@@ -326,6 +356,30 @@ async function syncPackageForStatus(clinicId, appointment, nextStatus) {
 
 const OPEN_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED]
 
+/**
+ * Records when the patient arrived, went in and came out. Moving back to an
+ * earlier step clears the later times, so the front desk sees the visit as it is.
+ */
+function stampVisit(appointment, status, now = new Date()) {
+  const previous = appointment.status
+  if (previous === status) return
+  if (status === APPOINTMENT_STATUS.ARRIVED) {
+    appointment.arrivedAt = appointment.arrivedAt || now
+    appointment.startedAt = null
+    appointment.finishedAt = null
+  } else if (status === APPOINTMENT_STATUS.IN_SESSION) {
+    appointment.arrivedAt = appointment.arrivedAt || now
+    appointment.startedAt = now
+    appointment.finishedAt = null
+  } else if (status === APPOINTMENT_STATUS.COMPLETED) {
+    appointment.finishedAt = now
+  } else if (OPEN_STATUSES.includes(status)) {
+    appointment.arrivedAt = null
+    appointment.startedAt = null
+    appointment.finishedAt = null
+  }
+}
+
 /** An open (pending or confirmed) appointment being cancelled now: the patient is told. */
 function isNewlyCancelled(previous, next) {
   return next === APPOINTMENT_STATUS.CANCELLED && OPEN_STATUSES.includes(previous)
@@ -339,7 +393,7 @@ function isRestored(previous, next) {
   return previous === APPOINTMENT_STATUS.CANCELLED && OPEN_STATUSES.includes(next)
 }
 
-export async function changeAppointmentStatus(clinicId, appointmentId, status) {
+export async function changeAppointmentStatus(clinicId, appointmentId, status, actorId = null) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
@@ -356,10 +410,13 @@ export async function changeAppointmentStatus(clinicId, appointmentId, status) {
     })
     appointment.reminderSentAt = null
   }
+  const statusChanged = appointment.status !== status
   await syncPackageForStatus(clinicId, appointment, status)
+  stampVisit(appointment, status)
   appointment.status = status
   await appointment.save()
   if (newlyCancelled) notifyCancellation(clinicId, [appointment])
+  if (statusChanged) await notifyVisitStep(clinicId, appointment, status, actorId)
   return appointment.toSafeObject()
 }
 

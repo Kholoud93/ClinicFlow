@@ -1,0 +1,35 @@
+import mongoose from 'mongoose'
+
+export const NOTIFICATION_TYPES = ['patient-arrived', 'session-started', 'session-finished']
+
+// In-app notices for one member of a clinic, e.g. "your patient has arrived".
+const notificationSchema = new mongoose.Schema(
+  {
+    clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    type: { type: String, enum: NOTIFICATION_TYPES, required: true },
+    appointmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Appointment', default: null },
+    patientName: { type: String, default: '' },
+    doctorName: { type: String, default: '' },
+    readAt: { type: Date, default: null },
+  },
+  { timestamps: true },
+)
+
+notificationSchema.index({ clinicId: 1, userId: 1, createdAt: -1 })
+// Old notices are removed after 30 days.
+notificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 })
+
+notificationSchema.methods.toSafeObject = function toSafeObject() {
+  return {
+    id: this._id.toString(),
+    type: this.type,
+    appointmentId: this.appointmentId ? this.appointmentId.toString() : null,
+    patientName: this.patientName,
+    doctorName: this.doctorName,
+    read: Boolean(this.readAt),
+    createdAt: this.createdAt,
+  }
+}
+
+export const Notification = mongoose.model('Notification', notificationSchema)

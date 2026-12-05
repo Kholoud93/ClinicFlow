@@ -1,13 +1,16 @@
 import { Bell, LogOut, Menu as MenuIcon } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
 import { ThemeToggle } from '../components/shared/ThemeToggle.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { Menu, MenuItem } from '../components/ui/Menu.tsx'
 import { useAuth } from '../features/auth/use-auth.ts'
 import { useMarkNotificationsRead, useNotifications } from '../hooks/use-clinic.ts'
-import { formatDateTime } from '../utils/formatDate.ts'
+import type { AppNotification } from '../types/common.types.ts'
+import { formatTimestamp } from '../utils/formatDate.ts'
 
 type HeaderProps = {
   onMenu: () => void
@@ -17,9 +20,32 @@ type HeaderProps = {
 export function Header({ onMenu, settingsTo }: HeaderProps) {
   const { t, i18n } = useTranslation()
   const { session, logout } = useAuth()
-  const notifications = useNotifications()
+  const navigate = useNavigate()
+  const notifications = useNotifications(session?.role === 'clinic' && Boolean(session.clinicId))
   const markRead = useMarkNotificationsRead()
   const unread = notifications.data?.filter((item) => !item.read).length ?? 0
+  const text = (item: AppNotification) => t(`notifications.${item.type}`, { patient: item.patientName, doctor: item.doctorName })
+
+  // Pop up notices that arrive while the app is open. The first load only sets the baseline.
+  const seen = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    const list = notifications.data
+    if (!list) return
+    if (seen.current === null) {
+      seen.current = new Set(list.map((item) => item.id))
+      return
+    }
+    for (const item of list) {
+      if (seen.current.has(item.id)) continue
+      seen.current.add(item.id)
+      if (item.read) continue
+      toast.info(text(item), {
+        duration: 15_000,
+        action: item.appointmentId ? { label: t('common.view'), onClick: () => navigate(`/app/appointments/${item.appointmentId}`) } : undefined,
+      })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notifications.data])
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
@@ -51,13 +77,14 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
             <div className="mt-1 max-h-80 space-y-1 overflow-y-auto">
               {notifications.data?.length ? (
                 notifications.data.map((item) => (
-                  <div key={item.id} className="rounded-xl px-3 py-2">
-                    <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{t(item.titleKey)}</p>
-                    <p className="text-sm text-slate-500">{t(item.bodyKey, { name: item.name })}</p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      {formatDateTime(item.createdAt.slice(0, 10), item.createdAt.slice(11, 16), i18n.language)}
-                    </p>
-                  </div>
+                  <Link
+                    key={item.id}
+                    to={item.appointmentId ? `/app/appointments/${item.appointmentId}` : '/app'}
+                    className={`block rounded-xl px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${item.read ? '' : 'bg-teal-50/70 dark:bg-teal-950/40'}`}
+                  >
+                    <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{text(item)}</p>
+                    <p className="mt-1 text-xs text-slate-400">{formatTimestamp(item.createdAt, i18n.language)}</p>
+                  </Link>
                 ))
               ) : (
                 <p className="px-3 py-4 text-sm text-slate-500">{t('notifications.empty')}</p>

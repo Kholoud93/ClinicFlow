@@ -30,6 +30,25 @@ export const MENTAL_STATUS_FIELDS = [
   'judgment',
 ]
 
+/** Physical illnesses asked about in a psychiatric assessment. Each holds free text (e.g. "on treatment since 2019"). */
+export const ORGANIC_HISTORY_FIELDS = [
+  'hypertension',
+  'diabetes',
+  'hypothyroidism',
+  'hyperthyroidism',
+  'liver',
+  'kidney',
+  'cardiac',
+  'epilepsy',
+  'headInjury',
+  'other',
+]
+
+const organicHistorySchema = new mongoose.Schema(
+  Object.fromEntries(ORGANIC_HISTORY_FIELDS.map((field) => [field, { type: String, default: '', trim: true }])),
+  { _id: false },
+)
+
 const mentalStatusSchema = new mongoose.Schema(
   Object.fromEntries(MENTAL_STATUS_FIELDS.map((field) => [field, { type: String, default: '', trim: true }])),
   { _id: false },
@@ -76,12 +95,17 @@ const medicalRecordSchema = new mongoose.Schema(
     type: { type: String, enum: Object.values(RECORD_TYPE), default: RECORD_TYPE.GENERAL },
     date: { type: String, required: true },
     reason: { type: String, default: '' },
+    // What someone accompanying the patient (family, friend) reports.
+    complaintInformant: { type: String, default: '' },
     historyOfPresentIllness: { type: String, default: '' },
+    organicHistory: { type: organicHistorySchema, default: () => ({}) },
+    differentialDiagnosis: { type: String, default: '' },
     mentalStatus: { type: mentalStatusSchema, default: () => ({}) },
     risk: { type: riskSchema, default: () => ({}) },
     session: { type: sessionSchema, default: () => ({}) },
     patientPackageId: { type: mongoose.Schema.Types.ObjectId, ref: 'PatientPackage', default: null },
-    diagnosis: { type: String, required: true, trim: true },
+    // Required on assessments; follow-ups and sessions carry over the latest one when left empty.
+    diagnosis: { type: String, default: '', trim: true },
     diagnosisCode: { type: String, default: '', trim: true },
     notes: { type: String, default: '' },
     // Psychotherapy process notes: only the author can ever read them.
@@ -112,7 +136,10 @@ medicalRecordSchema.methods.toSafeObject = function toSafeObject(options = {}) {
     type: this.type,
     date: this.date,
     reason: this.reason,
+    complaintInformant: this.complaintInformant ?? '',
     historyOfPresentIllness: this.historyOfPresentIllness,
+    organicHistory: Object.fromEntries(ORGANIC_HISTORY_FIELDS.map((field) => [field, this.organicHistory?.[field] ?? ''])),
+    differentialDiagnosis: this.differentialDiagnosis ?? '',
     mentalStatus: Object.fromEntries(MENTAL_STATUS_FIELDS.map((field) => [field, this.mentalStatus?.[field] ?? ''])),
     session: {
       modality: this.session?.modality ?? '',

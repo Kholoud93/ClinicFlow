@@ -1,0 +1,142 @@
+import { DEPARTMENT } from '../../constants/roles.js'
+import { ApiError } from '../../utils/api-error.js'
+import { OVERSIGHT_ROLES } from '../clinical-access/clinical-access.js'
+import { findClinicianForUser } from '../doctors/doctor.service.js'
+import { Doctor } from '../doctors/doctor.model.js'
+import { latinDigits, normalizeDate, normalizeFileNumber, normalizePhone } from '../patients/patient-import.js'
+import { matchDoctorByName } from '../patients/patient.service.js'
+import { Patient } from '../patients/patient.model.js'
+import { MedicalRecord, RECORD_STATUS, RECORD_TYPE } from './medical-record.model.js'
+
+export const MAX_RECORD_IMPORT_ROWS = 300
+export const MAX_RECORD_TEXT = 20_000
+
+const TYPE_FOR_DEPARTMENT = {
+  [DEPARTMENT.PSYCHIATRY]: RECORD_TYPE.PSYCHIATRIC_FOLLOW_UP,
+  [DEPARTMENT.THERAPY]: RECORD_TYPE.THERAPY_SESSION,
+}
+
+/** "05/12/2026 12:02:49" -> a Date at that clinic time (stored in the UTC fields, like appointments). */
+function parseTimestamp(value) {
+  const match = latinDigits(value).trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/)
+  if (!match) return null
+  const [, day, month, year, hour = 0, minute = 0, second = 0] = match.map((part) => (part === undefined ? undefined : Number(part)))
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second))
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+const noteKey = (patientId, date, text) => `${patientId}|${date}|${text.replace(/\s+/g, ' ').trim()}`
+
+/**
+ * Brings clinical notes from another system (e.g. a Dentolize "medical
+ * records" export) into patients' files. Each row is matched to a patient by
+ * file number, then by phone, and to a clinician by the author's name (or the
+ * mapping chosen on screen). Notes are saved signed, dated as in the old
+ * system, and a note already imported is never added twice.
+ */
+export async function importRecords(req, { rows, authors = [], dryRun = false }) {
+  const clinicId = req.clinicId
+  const today = new Date().toISOString().slice(0, 10)
+  const oversight = OVERSIGHT_ROLES.includes(req.membership?.role)
+  const me = oversight ? null : await findClinicianForUser(clinicId, req.user)
+  if (!oversight && !me) throw new ApiError(403, 'Only clinicians can import notes')
+
+  const doctors = await Doctor.find({ clinicId }).select('firstName lastName department userId')
+  const doctorById = new Map(doctors.map((doctor) => [doctor._id.toString(), doctor]))
+  const chosen = new Map(authors.map((item) => [item.name.trim(), item.doctorId || null]))
+  const authorDoctor = (name) => {
+    const key = name.trim()
+    if (chosen.has(key)) return chosen.get(key) ? doctorById.get(chosen.get(key)) ?? null : null
+    return matchDoctorByName(doctors, key)
+  }
+
+  const parsed = rows.map((row) => {
+    const text = latinDigits(row.text ?? '').trim().slice(0, MAX_RECORD_TEXT)
+    const createdAt = parseTimestamp(row.date ?? '')
+    const date = createdAt ? createdAt.toISOString().slice(0, 10) : normalizeDate(row.date ?? '', today)
+    return {
+      line: row.line,
+      fileNumber: normalizeFileNumber(row.fileNumber ?? ''),
+      phone: normalizePhone(row.phone ?? ''),
+      patientName: String(row.patientName ?? '').trim().slice(0, 160),
+      author: String(row.author ?? '').trim().slice(0, 120),
+      text,
+      date: date && date <= today ? date : today,
+      createdAt,
+    }
+  })
+
+  const [byNumber, byPhone] = await Promise.all([
+    Patient.find({ clinicId, fileNumber: { $in: parsed.map((item) => item.fileNumber).filter(Boolean) } }).select('fileNumber firstName lastName'),
+    Patient.find({ clinicId, phoneDigits: { $in: parsed.map((item) => item.phone.replace(/\D/g, '')).filter(Boolean) } }).select('phoneDigits firstName lastName fileNumber'),
+  ])
+  const patientByNumber = new Map(byNumber.map((item) => [item.fileNumber, item]))
+  const patientByPhone = new Map(byPhone.map((item) => [item.phoneDigits, item]))
+  const patientIds = [...new Set([...byNumber, ...byPhone].map((item) => item._id.toString()))]
+  const existingNotes = await MedicalRecord.find({ clinicId, patientId: { $in: patientIds } }).select('patientId date notes')
+  const seen = new Set(existingNotes.map((item) => noteKey(item.patientId.toString(), item.date, item.notes)))
+
+  const authorCounts = new Map()
+  const results = parsed.map((item) => {
+    const patient = (item.fileNumber && patientByNumber.get(item.fileNumber)) || patientByPhone.get(item.phone.replace(/\D/g, '')) || null
+    const doctor = item.author ? authorDoctor(item.author) : null
+    if (item.author) {
+      const entry = authorCounts.get(item.author) ?? { name: item.author, doctorId: doctor?._id.toString() ?? null, count: 0 }
+      entry.count += 1
+      authorCounts.set(item.author, entry)
+    }
+    let status = 'ready'
+    if (!item.text) status = 'empty'
+    else if (!patient) status = 'no-patient'
+    else if (!doctor) status = 'no-author'
+    else if (!oversight && doctor._id.toString() !== me._id.toString()) status = 'not-yours'
+    else {
+      const key = noteKey(patient._id.toString(), item.date, item.text)
+      if (seen.has(key)) status = 'duplicate'
+      seen.add(key)
+    }
+    return { ...item, patient, doctor, status }
+  })
+
+  const ready = results.filter((item) => item.status === 'ready')
+  if (!dryRun && ready.length) {
+    await MedicalRecord.insertMany(
+      ready.map((item) => ({
+        clinicId,
+        patientId: item.patient._id,
+        doctorId: item.doctor._id,
+        type: TYPE_FOR_DEPARTMENT[item.doctor.department] ?? RECORD_TYPE.GENERAL,
+        date: item.date,
+        notes: item.text,
+        authorUserId: item.doctor.userId ?? null,
+        // Notes from the old system arrive finished: they can be added to, not rewritten.
+        status: RECORD_STATUS.SIGNED,
+        signedAt: item.createdAt ?? new Date(),
+        signedByUserId: item.doctor.userId ?? null,
+      })),
+      { ordered: true },
+    )
+    ready.forEach((item) => {
+      item.status = 'created'
+    })
+  }
+
+  const count = (status) => results.filter((item) => item.status === status).length
+  return {
+    dryRun,
+    total: results.length,
+    ready: dryRun ? ready.length : 0,
+    created: dryRun ? 0 : ready.length,
+    duplicates: count('duplicate'),
+    skipped: results.length - ready.length - count('duplicate'),
+    authors: [...authorCounts.values()],
+    rows: results.map((item) => ({
+      line: item.line,
+      status: item.status,
+      patientName: item.patient ? `${item.patient.firstName} ${item.patient.lastName}`.trim() : item.patientName,
+      fileNumber: item.patient?.fileNumber ?? item.fileNumber,
+      date: item.date,
+      author: item.author,
+    })),
+  }
+}

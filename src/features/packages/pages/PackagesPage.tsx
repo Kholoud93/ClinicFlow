@@ -19,7 +19,7 @@ import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useAssignPackage, useCurrentClinic, usePackageSession, usePackages, usePatientPackages, usePatients, useSavePackage } from '../../../hooks/use-clinic.ts'
+import { useAssignPackage, useCan, useCurrentClinic, usePackageSession, usePackages, usePatientPackages, usePatients, useSavePackage } from '../../../hooks/use-clinic.ts'
 import { clinicTypeProfile } from '../../../types/clinic-type.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { departments } from '../../../types/department.types.ts'
@@ -136,6 +136,8 @@ function AssignForm({ onDone }: { onDone: () => void }) {
 
 export function PackagesPage() {
   const { t, i18n } = useTranslation()
+  const canManage = useCan('catalog.edit')
+  const canAssign = useCan('billing.edit')
   const packages = usePackages()
   const enrollments = usePatientPackages()
   const patients = usePatients()
@@ -158,8 +160,8 @@ export function PackagesPage() {
         description={t('packages.description')}
         actions={(
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setAssigning(true)}>{t('packages.assign')}</Button>
-            <Button onClick={() => setCreating(true)}>{t('packages.add')}</Button>
+            {canAssign ? <Button variant="secondary" onClick={() => setAssigning(true)}>{t('packages.assign')}</Button> : null}
+            {canManage ? <Button onClick={() => setCreating(true)}>{t('packages.add')}</Button> : null}
           </div>
         )}
       />
@@ -187,14 +189,14 @@ export function PackagesPage() {
                   <Td>{formatMoney(item.price, i18n.language)}</Td>
                   <Td>{t('packages.days', { count: item.validityDays })}</Td>
                   <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
-                  <Td><RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/packages/${item.id}`)} /></Td>
+                  <Td>{canManage ? <RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/packages/${item.id}`)} /> : null}</Td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
           <MobileCards>
             {filtered.map((item) => (
-              <RecordCard key={item.id} title={item.name} meta={<span>{formatMoney(item.price, i18n.language)}</span>} action={<RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/packages/${item.id}`)} />} />
+              <RecordCard key={item.id} title={item.name} meta={<span>{formatMoney(item.price, i18n.language)}</span>} action={canManage ? <RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/packages/${item.id}`)} /> : null} />
             ))}
           </MobileCards>
         </>
@@ -228,7 +230,7 @@ export function PackagesPage() {
                   <Td>
                     <div className="flex items-center gap-2">
                     {item.invoiceId ? <Link className="text-sm font-medium text-teal-700" to={`/app/billing/${item.invoiceId}`}>{t('packages.openInvoice')}</Link> : null}
-                    <RecordActions onDelete={() => remove(`/packages/enrollments/${item.id}`)} />
+                    {canAssign ? <RecordActions onDelete={() => remove(`/packages/enrollments/${item.id}`)} /> : null}
                     </div>
                     {item.status === 'active' && left > 0 ? (
                       <Button
@@ -258,7 +260,7 @@ export function PackagesPage() {
                 key={item.id}
                 title={findName(patients.data, item.patientId)}
                 meta={<p>{pack?.name} · {t('packages.usedOf', { used: item.sessionsUsed, total: item.sessionsTotal })} {item.invoiceId ? <Link className="font-medium text-teal-700" to={`/app/billing/${item.invoiceId}`}>{t('packages.openInvoice')}</Link> : null}</p>}
-                action={<div className="flex flex-col items-end gap-2"><RecordActions onDelete={() => remove(`/packages/enrollments/${item.id}`)} />{item.status === 'active' && left > 0 ? (
+                action={<div className="flex flex-col items-end gap-2">{canAssign ? <RecordActions onDelete={() => remove(`/packages/enrollments/${item.id}`)} /> : null}{item.status === 'active' && left > 0 ? (
                   <Button
                     variant="ghost"
                     size="sm"

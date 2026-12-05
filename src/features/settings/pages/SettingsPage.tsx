@@ -38,7 +38,7 @@ export function SettingsPage() {
   const saveProfile = useSaveClinicProfile()
   const saveHours = useSaveClinicHours()
   const current = clinic.data
-  const canManageClinic = current?.myRole === 'owner' || current?.myRole === 'admin'
+  const canManageClinic = Boolean(current?.myPermissions?.includes('settings.edit'))
   const form = useForm<ClinicProfileValues>({
     resolver: zodResolver(schema),
     values: current
@@ -59,7 +59,7 @@ export function SettingsPage() {
     <QueryState isLoading={clinic.isLoading} isError={clinic.isError} onRetry={() => void clinic.refetch()}>
       <PageHeader title={t('settings.title')} description={t('settings.description')} />
       <div className="grid gap-6 xl:grid-cols-2">
-        {canManageClinic ? (
+        {canManageClinic && current ? (
           <>
             <section className={cn(cardClass, 'p-5')}>
               <h2 className="text-base font-semibold">{t('settings.clinic')}</h2>
@@ -108,7 +108,7 @@ export function SettingsPage() {
             </section>
           </>
         ) : null}
-        {canManageClinic ? (
+        {canManageClinic && current ? (
           <ReminderSettings key={`${current.reminders.enabled}-${current.reminders.hoursBefore}-${current.reminders.cancellationEmail}`} initial={current.reminders} />
         ) : null}
         <ProfileSettings />

@@ -1,5 +1,6 @@
 import type { AuditAction, AuditEntry } from '../types/audit.types.ts'
-import type { Appointment, AppointmentFormValues } from '../types/appointment.types.ts'
+import type { Appointment, AppointmentFormValues, DayAppointment } from '../types/appointment.types.ts'
+import type { AppNotification } from '../types/common.types.ts'
 import type { Invoice, InvoiceStatus, Payment, UnbilledSession } from '../types/billing.types.ts'
 import { measureIds, type MeasureId, type MeasureRequest, type MeasureResponse, type MeasureSeverity } from '../types/measure.types.ts'
 import type { ClinicService, Specialty } from '../types/catalog.types.ts'
@@ -9,16 +10,21 @@ import type { Doctor } from '../types/doctor.types.ts'
 import { isDepartment, type Department } from '../types/department.types.ts'
 import {
   consentTypes,
+  maritalStatuses,
+  patientTitles,
   referralSources,
   riskFlagLevels,
   type ConsentType,
+  type MaritalStatus,
   type Patient,
+  type PatientTitle,
   type ReferralSource,
   type RiskFlagLevel,
 } from '../types/patient.types.ts'
 import type { PatientPackage, SessionPackage } from '../types/package.types.ts'
 import {
   emptyMentalStatus,
+  emptyOrganicHistory,
   emptyRisk,
   emptySession,
   recordTypes,
@@ -69,6 +75,7 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
       cancellationEmail: (raw.reminders as Record<string, unknown> | undefined)?.cancellationEmail !== false,
     },
     ...(typeof raw.myRole === 'string' ? { myRole: raw.myRole } : {}),
+    ...(Array.isArray(raw.myPermissions) ? { myPermissions: raw.myPermissions as string[] } : {}),
   }
 }
 
@@ -78,6 +85,17 @@ export function mapPatient(raw: Record<string, unknown>): Patient {
   return {
     id: String(raw.id),
     clinicId: String(raw.clinicId),
+    fileNumber: typeof raw.fileNumber === 'number' ? raw.fileNumber : null,
+    title: (patientTitles as readonly string[]).includes(String(raw.title)) ? (raw.title as PatientTitle) : '',
+    secondPhone: String(raw.secondPhone ?? ''),
+    nationality: String(raw.nationality ?? ''),
+    maritalStatus: (maritalStatuses as readonly string[]).includes(String(raw.maritalStatus)) ? (raw.maritalStatus as MaritalStatus) : '',
+    occupation: String(raw.occupation ?? ''),
+    primaryDoctorId: raw.primaryDoctorId ? String(raw.primaryDoctorId) : '',
+    tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+    insuranceCompany: String(raw.insuranceCompany ?? ''),
+    insuranceNumber: String(raw.insuranceNumber ?? ''),
+    referralDetails: String(raw.referralDetails ?? ''),
     firstName: String(raw.firstName ?? ''),
     lastName: String(raw.lastName ?? ''),
     email: String(raw.email ?? ''),
@@ -140,6 +158,33 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     meetingUrl: String(raw.meetingUrl ?? ''),
     seriesId: raw.seriesId ? String(raw.seriesId) : null,
     reminderSentAt: raw.reminderSentAt ? String(raw.reminderSentAt) : null,
+    arrivedAt: raw.arrivedAt ? String(raw.arrivedAt) : null,
+    startedAt: raw.startedAt ? String(raw.startedAt) : null,
+    finishedAt: raw.finishedAt ? String(raw.finishedAt) : null,
+  }
+}
+
+export function mapDayAppointment(raw: Record<string, unknown>): DayAppointment {
+  return {
+    ...mapAppointment(raw),
+    endTime: String(raw.endTime ?? ''),
+    patientName: String(raw.patientName ?? ''),
+    patientPhone: String(raw.patientPhone ?? ''),
+    patientFileNumber: typeof raw.patientFileNumber === 'number' ? raw.patientFileNumber : null,
+    doctorName: String(raw.doctorName ?? ''),
+    serviceName: String(raw.serviceName ?? ''),
+  }
+}
+
+export function mapNotification(raw: Record<string, unknown>): AppNotification {
+  return {
+    id: String(raw.id),
+    type: String(raw.type ?? '') as AppNotification['type'],
+    appointmentId: raw.appointmentId ? String(raw.appointmentId) : null,
+    patientName: String(raw.patientName ?? ''),
+    doctorName: String(raw.doctorName ?? ''),
+    read: Boolean(raw.read),
+    createdAt: String(raw.createdAt ?? ''),
   }
 }
 
@@ -222,7 +267,10 @@ export function mapRecord(raw: Record<string, unknown>): MedicalRecord {
     date: dateOnly(raw.date),
     reasonKey: '',
     reason: String(raw.reason ?? ''),
+    complaintInformant: String(raw.complaintInformant ?? ''),
     historyOfPresentIllness: String(raw.historyOfPresentIllness ?? ''),
+    organicHistory: { ...emptyOrganicHistory(), ...((raw.organicHistory as Record<string, string> | undefined) ?? {}) },
+    differentialDiagnosis: String(raw.differentialDiagnosis ?? ''),
     mentalStatus: { ...emptyMentalStatus(), ...mentalStatus },
     risk: { ...emptyRisk(), ...risk },
     session: { ...emptySession(), ...session },

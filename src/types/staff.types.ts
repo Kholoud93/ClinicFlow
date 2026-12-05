@@ -29,3 +29,16 @@ export type StaffFormValues = {
   /** Temporary password for a new account. */
   password?: string
 }
+
+/** One role's row in the clinic's permission settings (server role names, e.g. 'admin'). */
+export type RolePermissionRow = {
+  role: string
+  permissions: string[]
+  defaults: string[]
+  custom: boolean
+}
+
+export type RolePermissionTable = {
+  permissions: string[]
+  roles: RolePermissionRow[]
+}

@@ -30,6 +30,10 @@ export const CLINIC_STATUS = {
 export const APPOINTMENT_STATUS = {
   PENDING: 'pending',
   CONFIRMED: 'confirmed',
+  // The patient is at the clinic, waiting to go in.
+  ARRIVED: 'arrived',
+  // The clinician has started the session.
+  IN_SESSION: 'in-session',
   COMPLETED: 'completed',
   CANCELLED: 'cancelled',
   NO_SHOW: 'no-show',

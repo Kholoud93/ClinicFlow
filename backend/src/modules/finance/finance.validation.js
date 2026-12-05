@@ -36,3 +36,7 @@ export const shareSchema = z.object({
     z.object({ type: z.literal('fixed'), value: z.number().min(0) }),
   ]),
 })
+
+export const yearSchema = z.object({
+  query: z.object({ year: z.string().regex(/^\d{4}$/) }),
+})

@@ -1,18 +1,19 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { Pagination } from '../../../components/shared/Pagination.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
+import { Menu, MenuItem } from '../../../components/ui/Menu.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
-import { buttonClassName } from '../../../components/ui/styles.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
-import { useCanDelete, useCanImportPatients, usePatients } from '../../../hooks/use-clinic.ts'
+import { useCan, useCanDelete, useCanImportPatients, usePatients } from '../../../hooks/use-clinic.ts'
 import type { Patient } from '../../../types/patient.types.ts'
 import { fullName } from '../../../utils/people.ts'
+import { PatientExportMenu } from '../components/PatientExportMenu.tsx'
 import { PatientFilters } from '../components/PatientFilters.tsx'
 import { PatientForm } from '../components/PatientForm.tsx'
 import { PatientsTable } from '../components/PatientsTable.tsx'
@@ -21,6 +22,7 @@ export function PatientsPage() {
   const { t } = useTranslation()
   const query = usePatients()
   const canImport = useCanImportPatients()
+  const canEdit = useCan('patients.edit')
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
   const [editing, setEditing] = useState<Patient | null>(null)
@@ -28,12 +30,33 @@ export function PatientsPage() {
   const remove = useRecordDelete()
   const canDelete = useCanDelete('patients')
   const filtered = (query.data ?? []).filter((patient) => {
-    const haystack = `${fullName(patient)} ${patient.email} ${patient.phone}`.toLowerCase()
-    const matchesSearch = haystack.includes(search.trim().toLowerCase())
+    const haystack = `${fullName(patient)} ${patient.email} ${patient.phone} ${patient.secondPhone} #${patient.fileNumber ?? ''} ${patient.tags.join(' ')}`.toLowerCase()
+    const fileMatch = /^#?\d+$/.test(search.trim()) && String(patient.fileNumber ?? '') === search.trim().replace('#', '')
+    const matchesSearch = fileMatch || haystack.includes(search.trim().toLowerCase())
     const matchesStatus = status === 'all' || patient.status === status
     return matchesSearch && matchesStatus
   })
   const page = usePagedItems(filtered, `${search}:${status}`)
+  const navigate = useNavigate()
+  // Patients ticked for export; with none ticked, the export takes the whole filtered list.
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const picked = filtered.filter((patient) => selected.has(patient.id))
+  const toggle = (patient: Patient) =>
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(patient.id)) next.delete(patient.id)
+      else next.add(patient.id)
+      return next
+    })
+  const selectPage = (checked: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current)
+      for (const patient of page.items) {
+        if (checked) next.add(patient.id)
+        else next.delete(patient.id)
+      }
+      return next
+    })
 
   return (
     <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>
@@ -43,25 +66,50 @@ export function PatientsPage() {
         actions={
           <>
             {canImport ? (
-              <Link to="/app/patients/import" className={buttonClassName('secondary')}>
-                {t('patients.import.open')}
-              </Link>
+              <Menu label={t('patients.import.open')} trigger={<Button variant="secondary">{t('patients.import.open')}</Button>}>
+                <MenuItem onSelect={() => navigate('/app/patients/import')}>{t('patients.import.patientsOption')}</MenuItem>
+                <MenuItem onSelect={() => navigate('/app/patients/import-records')}>{t('patients.import.recordsOption')}</MenuItem>
+              </Menu>
             ) : null}
-            <Button onClick={() => setCreating(true)}>{t('patients.add')}</Button>
+            <PatientExportMenu
+              patients={picked.length ? picked : filtered}
+              label={picked.length ? t('patients.export.selected', { count: picked.length }) : undefined}
+            />
+            {canEdit ? <Button onClick={() => setCreating(true)}>{t('patients.add')}</Button> : null}
           </>
         }
       />
       <PatientFilters search={search} status={status} onSearch={setSearch} onStatus={setStatus} />
-      <p className="mb-3 text-sm text-slate-500">{t('common.results', { count: filtered.length })}</p>
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-slate-500">
+        <p>{t('common.results', { count: filtered.length })}</p>
+        {canImport && picked.length ? (
+          <>
+            <span>{t('patients.export.pickedCount', { count: picked.length })}</span>
+            <button type="button" className="font-medium text-teal-700 dark:text-teal-300" onClick={() => setSelected(new Set(filtered.map((patient) => patient.id)))}>
+              {t('patients.export.selectAll', { count: filtered.length })}
+            </button>
+            <button type="button" className="font-medium text-teal-700 dark:text-teal-300" onClick={() => setSelected(new Set())}>
+              {t('patients.export.clear')}
+            </button>
+          </>
+        ) : null}
+      </div>
       {filtered.length === 0 ? (
         <EmptyState title={t('common.emptyTitle')} description={t('patients.empty')} />
       ) : (
         <>
-          <PatientsTable patients={page.items} onEdit={setEditing} onDelete={canDelete ? (patient) => remove(`/patients/${patient.id}`) : undefined} />
+          <PatientsTable
+            patients={page.items}
+            onEdit={canEdit ? setEditing : undefined}
+            onDelete={canDelete ? (patient) => remove(`/patients/${patient.id}`) : undefined}
+            selected={selected}
+            onSelect={canImport ? toggle : undefined}
+            onSelectPage={selectPage}
+          />
           <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
         </>
       )}
-      <Modal open={creating || Boolean(editing)} title={editing ? t('patients.edit') : t('patients.add')} onClose={() => { setCreating(false); setEditing(null) }}>
+      <Modal wide open={creating || Boolean(editing)} title={editing ? t('patients.edit') : t('patients.add')} onClose={() => { setCreating(false); setEditing(null) }}>
         {creating || editing ? (
           <PatientForm
             key={editing?.id ?? 'new'}

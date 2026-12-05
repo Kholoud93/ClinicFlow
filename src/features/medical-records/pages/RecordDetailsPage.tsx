@@ -14,7 +14,7 @@ import { toast } from 'sonner'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 import { useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, usePrescriptions, useRecord, useSignRecord } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
-import { mentalStatusFields, psychiatricRecordTypes } from '../../../types/record.types.ts'
+import { mentalStatusFields, organicHistoryFields, psychiatricRecordTypes } from '../../../types/record.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatTimestamp } from '../../../utils/formatDate.ts'
@@ -96,9 +96,25 @@ export function RecordDetailsPage() {
             </div>
           </div>
 
-          <Section title={therapy ? t('records.sessionFocus') : t('records.chiefComplaint')}><Text value={contentText(t, current.reasonKey, current.reason)} /></Section>
+          <Section title={therapy ? t('records.sessionFocus') : current.type === 'psychiatric-assessment' ? t('records.complaintPatient') : t('records.chiefComplaint')}><Text value={contentText(t, current.reasonKey, current.reason)} /></Section>
           {current.type === 'psychiatric-assessment' ? (
-            <Section title={t('records.historyOfPresentIllness')}><Text value={current.historyOfPresentIllness} /></Section>
+            <>
+              {current.complaintInformant ? <Section title={t('records.complaintInformant')}><Text value={current.complaintInformant} /></Section> : null}
+              <Section title={t('records.historyOfPresentIllness')}><Text value={current.historyOfPresentIllness} /></Section>
+              {organicHistoryFields.some((field) => current.organicHistory[field]) ? (
+                <Section title={t('records.organicHistory')}>
+                  <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                    {organicHistoryFields.filter((field) => current.organicHistory[field]).map((field) => (
+                      <div key={field}>
+                        <dt className="text-xs text-slate-500">{t(`records.organic.${field}`)}</dt>
+                        <dd dir="auto">{current.organicHistory[field]}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Section>
+              ) : null}
+              {current.differentialDiagnosis ? <Section title={t('records.differentialDiagnosis')}><Text value={current.differentialDiagnosis} /></Section> : null}
+            </>
           ) : null}
 
           {psychiatric ? (

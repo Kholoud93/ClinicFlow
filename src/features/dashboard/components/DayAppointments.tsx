@@ -1,0 +1,327 @@
+import { addDays, differenceInMinutes, format } from 'date-fns'
+import { CalendarDays, ChevronLeft, ChevronRight, MoreVertical, Pencil, Plus } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
+import { Button } from '../../../components/ui/Button.tsx'
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
+import { Menu, MenuItem } from '../../../components/ui/Menu.tsx'
+import { controlClass, cardClass } from '../../../components/ui/styles.ts'
+import {
+  useAppointmentStatus,
+  useCan,
+  useCancelAppointment,
+  useDayAppointments,
+  useDoctors,
+  useMyClinicRole,
+  useMyClinicianProfile,
+} from '../../../hooks/use-clinic.ts'
+import { getApiErrorMessage } from '../../../lib/api.ts'
+import type { AppointmentStatus, DayAppointment } from '../../../types/appointment.types.ts'
+import { cn } from '../../../utils/cn.ts'
+import { formatDate, formatTime, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
+import { fullName } from '../../../utils/people.ts'
+
+/** What the day view shows: the stored status, plus "late" for a booked patient past their time. */
+type BoardStatus = AppointmentStatus | 'late'
+
+const BOARD_STATUSES: BoardStatus[] = ['pending', 'confirmed', 'arrived', 'in-session', 'completed', 'late', 'cancelled', 'no-show']
+
+/** Card and chip colours. Solid fills with white text read the same in light and dark themes. */
+const COLORS: Record<BoardStatus, string> = {
+  pending: 'bg-sky-600',
+  confirmed: 'bg-blue-800',
+  arrived: 'bg-teal-600',
+  'in-session': 'bg-violet-700',
+  completed: 'bg-emerald-700',
+  late: 'bg-orange-600',
+  cancelled: 'bg-rose-700',
+  'no-show': 'bg-slate-600',
+}
+
+const CLINICIAN_ROLES = ['doctor', 'psychiatrist', 'therapist']
+
+function minutesSince(value: string | null | undefined, now: Date) {
+  return value ? Math.max(differenceInMinutes(now, new Date(value)), 0) : 0
+}
+
+function boardStatus(item: DayAppointment, now: Date): BoardStatus {
+  if (item.status === 'pending' || item.status === 'confirmed') {
+    const start = new Date(`${item.date}T${item.time}:00`)
+    if (now.getTime() - start.getTime() > 5 * 60_000) return 'late'
+  }
+  return item.status
+}
+
+/** Whether the visit is over and its time has passed, so it can be hidden. */
+function isPast(item: DayAppointment, now: Date) {
+  const closed = item.status === 'completed' || item.status === 'cancelled' || item.status === 'no-show'
+  return closed && new Date(`${item.date}T${item.endTime || item.time}:00`).getTime() < now.getTime()
+}
+
+/** Ticks once a minute so waiting times stay current. */
+function useNow() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return now
+}
+
+function AppointmentCard({ item, now, canEdit }: { item: DayAppointment; now: Date; canEdit: boolean }) {
+  const { t, i18n } = useTranslation()
+  const setStatus = useAppointmentStatus()
+  const cancel = useCancelAppointment()
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const status = boardStatus(item, now)
+  const busy = setStatus.isPending || cancel.isPending
+
+  function move(next: AppointmentStatus, message: string) {
+    setStatus.mutate(
+      { id: item.id, status: next },
+      {
+        onSuccess: () => toast.success(t(message, { name: item.patientName })),
+        onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
+      },
+    )
+  }
+
+  let progress = ''
+  if (item.status === 'arrived') progress = t('dayBoard.waiting', { count: minutesSince(item.arrivedAt, now) })
+  if (item.status === 'in-session') progress = t('dayBoard.inside', { count: minutesSince(item.startedAt, now) })
+  if (item.status === 'completed' && item.startedAt && item.finishedAt) {
+    progress = t('dayBoard.lasted', { count: Math.max(differenceInMinutes(new Date(item.finishedAt), new Date(item.startedAt)), 0) })
+  }
+
+  const open = item.status === 'pending' || item.status === 'confirmed'
+
+  return (
+    <li className={cn('rounded-xl p-3 text-white shadow-sm', COLORS[status])}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Link to={`/app/patients/${item.patientId}`} className="block truncate text-base font-semibold hover:underline">
+            {item.patientFileNumber ? <span className="me-1 text-xs font-normal opacity-80">#{item.patientFileNumber}</span> : null}
+            {item.patientName}
+          </Link>
+          <span className="mt-1 inline-block rounded-md bg-white/20 px-2 py-0.5 text-xs font-medium">{item.doctorName}</span>
+          {item.serviceName ? <span className="ms-2 text-xs opacity-80">{item.serviceName}</span> : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-slate-800">{t(`dayBoard.status.${status}`)}</span>
+          <Link
+            to={`/app/appointments/${item.id}`}
+            className="rounded-md p-1 hover:bg-white/20"
+            aria-label={t('dayBoard.openAppointment')}
+            title={t('dayBoard.openAppointment')}
+          >
+            <Pencil className="h-4 w-4" />
+          </Link>
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium" dir="ltr">
+          {formatTime(item.time, i18n.language)}
+          {item.endTime ? ` - ${formatTime(item.endTime, i18n.language)}` : ''}
+        </p>
+        {progress ? <p className="text-xs font-medium opacity-90">{progress}</p> : null}
+      </div>
+      {canEdit && item.status !== 'cancelled' && item.status !== 'no-show' ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {open ? (
+            <button type="button" disabled={busy} onClick={() => move('arrived', 'dayBoard.arrivedToast')} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-white/90 disabled:opacity-60">
+              {t('dayBoard.markArrived')}
+            </button>
+          ) : null}
+          {item.status === 'arrived' ? (
+            <button type="button" disabled={busy} onClick={() => move('in-session', 'dayBoard.startedToast')} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-white/90 disabled:opacity-60">
+              {t('dayBoard.startSession')}
+            </button>
+          ) : null}
+          {item.status === 'in-session' ? (
+            <button type="button" disabled={busy} onClick={() => move('completed', 'dayBoard.finishedToast')} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-white/90 disabled:opacity-60">
+              {t('dayBoard.finishSession')}
+            </button>
+          ) : null}
+          {item.status === 'completed' ? (
+            <Link to={`/app/appointments/${item.id}`} className="rounded-lg bg-white/20 px-3 py-1.5 text-sm font-medium hover:bg-white/30">
+              {t('dayBoard.billing')}
+            </Link>
+          ) : null}
+          {item.status !== 'completed' ? (
+            <Menu
+              label={t('dayBoard.more')}
+              trigger={
+                <button type="button" disabled={busy} className="ms-auto rounded-lg p-1.5 hover:bg-white/20" aria-label={t('dayBoard.more')}>
+                  <MoreVertical className="h-4 w-4" />
+                </button>
+              }
+            >
+              {item.status === 'arrived' || item.status === 'in-session' ? (
+                <MenuItem onSelect={() => move('confirmed', 'dayBoard.undoneToast')}>{t('dayBoard.undoArrival')}</MenuItem>
+              ) : null}
+              {open ? <MenuItem onSelect={() => move('no-show', 'dayBoard.noShowToast')}>{t('dayBoard.markNoShow')}</MenuItem> : null}
+              <MenuItem onSelect={() => setConfirmCancel(true)}>
+                <span className="text-rose-600">{t('dayBoard.cancel')}</span>
+              </MenuItem>
+            </Menu>
+          ) : null}
+        </div>
+      ) : null}
+      <ConfirmDialog
+        open={confirmCancel}
+        title={t('dayBoard.cancelTitle')}
+        message={t('dayBoard.cancelMessage', { name: item.patientName })}
+        confirmLabel={t('dayBoard.cancel')}
+        cancelLabel={t('common.back')}
+        onCancel={() => setConfirmCancel(false)}
+        onConfirm={() => {
+          setConfirmCancel(false)
+          cancel.mutate(
+            { id: item.id, scope: 'one' },
+            {
+              onSuccess: () => toast.success(t('dayBoard.cancelledToast', { name: item.patientName })),
+              onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
+            },
+          )
+        }}
+      />
+    </li>
+  )
+}
+
+/**
+ * The day's appointments as coloured cards: the front desk checks patients in,
+ * clinicians start and finish sessions, and both see each other's changes.
+ */
+export function DayAppointments() {
+  const { t, i18n } = useTranslation()
+  const now = useNow()
+  const [date, setDate] = useState(todayIso())
+  const role = useMyClinicRole()
+  const me = useMyClinicianProfile()
+  const doctors = useDoctors()
+  const canEdit = useCan('appointments.edit')
+  // null means "not chosen yet": a clinician starts on their own list, everyone else on all.
+  const [chosenDoctor, setChosenDoctor] = useState<string | null>(null)
+  const doctorId = chosenDoctor ?? (role && CLINICIAN_ROLES.includes(role) ? (me.data?.id ?? '') : '')
+  const [statuses, setStatuses] = useState<BoardStatus[]>([])
+  const [showPast, setShowPast] = useState(true)
+  const day = useDayAppointments(date, doctorId || undefined)
+
+  const list = day.data ?? []
+  const counts = new Map<BoardStatus, number>()
+  for (const item of list) {
+    const status = boardStatus(item, now)
+    counts.set(status, (counts.get(status) ?? 0) + 1)
+  }
+  const visible = list.filter(
+    (item) => (statuses.length === 0 || statuses.includes(boardStatus(item, now))) && (showPast || !isPast(item, now)),
+  )
+  const shift = (days: number) => setDate(format(addDays(parseDateOnly(date), days), 'yyyy-MM-dd'))
+  const toggle = (status: BoardStatus) =>
+    setStatuses((current) => (current.includes(status) ? current.filter((item) => item !== status) : [...current, status]))
+
+  return (
+    <section className={cn(cardClass, 'p-4 sm:p-5')}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-50">
+          <CalendarDays className="h-5 w-5 text-teal-600" />
+          {t('dayBoard.title')}
+        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          {canEdit ? (
+            <Link to="/app/appointments" className="inline-flex items-center gap-1 text-sm font-medium text-teal-700 dark:text-teal-300">
+              <Plus className="h-4 w-4" />
+              {t('dayBoard.book')}
+            </Link>
+          ) : null}
+          <Link to="/app/appointments" className="text-sm font-medium text-teal-700 dark:text-teal-300">
+            {t('dashboard.viewAll')}
+          </Link>
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-[auto_1fr]">
+        <div className="flex items-center gap-1">
+          <Button variant="secondary" size="icon" aria-label={t('dayBoard.previousDay')} onClick={() => shift(-1)}>
+            <ChevronRight className="h-4 w-4 ltr:-scale-x-100" />
+          </Button>
+          <input
+            type="date"
+            aria-label={t('common.date')}
+            className={cn(controlClass, 'w-auto')}
+            value={date}
+            onChange={(event) => event.target.value && setDate(event.target.value)}
+          />
+          <Button variant="secondary" size="icon" aria-label={t('dayBoard.nextDay')} onClick={() => shift(1)}>
+            <ChevronLeft className="h-4 w-4 ltr:-scale-x-100" />
+          </Button>
+          {date !== todayIso() ? (
+            <Button variant="ghost" onClick={() => setDate(todayIso())}>{t('dayBoard.today')}</Button>
+          ) : null}
+        </div>
+        <select
+          aria-label={t('dayBoard.doctor')}
+          className={cn(controlClass, 'sm:max-w-xs sm:justify-self-end')}
+          value={doctorId}
+          onChange={(event) => setChosenDoctor(event.target.value)}
+        >
+          <option value="">{t('dayBoard.allDoctors')}</option>
+          {(doctors.data ?? []).map((doctor) => (
+            <option key={doctor.id} value={doctor.id}>{fullName(doctor)}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        {BOARD_STATUSES.map((status) => {
+          const active = statuses.includes(status)
+          return (
+            <button
+              key={status}
+              type="button"
+              aria-pressed={active}
+              onClick={() => toggle(status)}
+              className={cn(
+                'rounded-md px-2 py-1 text-xs font-semibold text-white transition',
+                COLORS[status],
+                statuses.length > 0 && !active && 'opacity-40',
+                active && 'ring-2 ring-slate-900 ring-offset-1 dark:ring-white dark:ring-offset-slate-900',
+              )}
+            >
+              {t(`dayBoard.status.${status}`)} ({counts.get(status) ?? 0})
+            </button>
+          )
+        })}
+        <label className="ms-auto flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+          <input type="checkbox" checked={showPast} onChange={(event) => setShowPast(event.target.checked)} />
+          {t('dayBoard.showPast')}
+        </label>
+      </div>
+
+      <p className="mt-3 text-sm text-slate-500">
+        {formatDate(date, i18n.language)} · {t('dayBoard.count', { count: list.filter((item) => item.status !== 'cancelled').length })}
+      </p>
+
+      {day.isLoading ? (
+        <p className="py-6 text-center text-sm text-slate-500">{t('common.loading')}</p>
+      ) : day.isError ? (
+        <div className="py-6 text-center">
+          <p className="text-sm text-rose-600">{t('common.errorMessage')}</p>
+          <Button variant="secondary" className="mt-2" onClick={() => void day.refetch()}>{t('common.retry')}</Button>
+        </div>
+      ) : visible.length === 0 ? (
+        <p className="py-6 text-center text-sm text-slate-500">{t('dayBoard.empty')}</p>
+      ) : (
+        <ul className="mt-3 grid gap-3 lg:grid-cols-2">
+          {visible.map((item) => (
+            <AppointmentCard key={item.id} item={item} now={now} canEdit={canEdit} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+

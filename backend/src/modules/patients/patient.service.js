@@ -1,6 +1,8 @@
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Appointment } from '../appointments/appointment.model.js'
+import { Clinic } from '../clinics/clinic.model.js'
+import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { PatientPackage } from '../packages/package.model.js'
@@ -30,15 +32,63 @@ function contactFrom(input) {
   }
 }
 
+/**
+ * Starts the clinic's file-number counter the first time it is needed,
+ * numbering the patients it already has in the order they were added.
+ */
+async function ensurePatientCounter(clinicId) {
+  const clinic = await Clinic.findById(clinicId).select('patientCounter')
+  if (!clinic || typeof clinic.patientCounter === 'number') return
+  const unnumbered = await Patient.find({ clinicId, fileNumber: null }).sort({ createdAt: 1, _id: 1 }).select('_id')
+  const claimed = await Clinic.updateOne(
+    { _id: clinicId, patientCounter: { $exists: false } },
+    { $set: { patientCounter: unnumbered.length } },
+  )
+  if (claimed.modifiedCount && unnumbered.length) {
+    await Patient.bulkWrite(
+      unnumbered.map((item, index) => ({
+        updateOne: { filter: { _id: item._id, fileNumber: null }, update: { $set: { fileNumber: index + 1 } } },
+      })),
+    )
+  }
+}
+
+/** Reserves `count` new file numbers and returns the first. */
+export async function nextFileNumbers(clinicId, count = 1) {
+  await ensurePatientCounter(clinicId)
+  const clinic = await Clinic.findByIdAndUpdate(clinicId, { $inc: { patientCounter: count } }, { new: true }).select('patientCounter')
+  return clinic.patientCounter - count + 1
+}
+
+async function assertDoctor(clinicId, doctorId) {
+  if (doctorId && !(await Doctor.exists({ _id: doctorId, clinicId }))) {
+    throw new ApiError(400, 'Clinician does not belong to this clinic')
+  }
+}
+
+const cleanTags = (tags) => [...new Set((tags || []).map((tag) => tag.trim()).filter(Boolean))]
+
 export async function createPatient(clinicId, input, view = {}) {
   const phoneDigits = digits(input.phone)
   const existing = await Patient.findOne({ clinicId, phoneDigits })
   if (existing) {
     throw new ApiError(409, 'A patient with this phone already exists in this clinic')
   }
+  await assertDoctor(clinicId, input.primaryDoctorId)
 
   const patient = await Patient.create({
     clinicId,
+    fileNumber: await nextFileNumbers(clinicId),
+    title: input.title || '',
+    secondPhone: input.secondPhone || '',
+    nationality: input.nationality || '',
+    maritalStatus: input.maritalStatus || '',
+    occupation: input.occupation || '',
+    primaryDoctorId: input.primaryDoctorId || null,
+    tags: cleanTags(input.tags),
+    insuranceCompany: input.insuranceCompany || '',
+    insuranceNumber: input.insuranceNumber || '',
+    referralDetails: input.referralDetails || '',
     firstName: input.firstName,
     lastName: input.lastName,
     email: input.email || '',
@@ -63,13 +113,49 @@ export async function createPatient(clinicId, input, view = {}) {
  * fix the file first. A phone number that already belongs to a patient in
  * this clinic (or appears earlier in the file) is skipped, never merged.
  */
+const nameKey = (value) =>
+  String(value ?? '')
+    .toLowerCase()
+    .replace(/^(dr|psy|prof|د|أ)\.?\s+/i, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/[^\p{L}]/gu, '')
+
+/** Finds the clinician a spreadsheet names ("Dr Mohamed Hamza", "Psy Aya"), or null. */
+export function matchDoctorByName(doctors, name) {
+  const key = nameKey(name)
+  if (!key) return null
+  const full = doctors.find((doctor) => nameKey(`${doctor.firstName} ${doctor.lastName}`) === key)
+  if (full) return full
+  // A first name alone counts only when it points to one clinician.
+  const byFirst = doctors.filter((doctor) => nameKey(doctor.firstName) === key)
+  return byFirst.length === 1 ? byFirst[0] : null
+}
+
 export async function importPatients(clinicId, rows, { dryRun = false } = {}) {
   const today = new Date().toISOString().slice(0, 10)
   const parsed = rows.map((row) => ({ line: row.line, ...normalizeImportRow(row, today) }))
   const phoneDigits = parsed.map((item) => item.value.phoneDigits).filter(Boolean)
-  const existing = new Set(
-    (await Patient.find({ clinicId, phoneDigits: { $in: phoneDigits } }, 'phoneDigits').lean()).map((item) => item.phoneDigits),
-  )
+  const fileNumbers = parsed.map((item) => item.value.fileNumber).filter(Boolean)
+  const [existingPatients, numbered, doctors] = await Promise.all([
+    Patient.find({ clinicId, phoneDigits: { $in: phoneDigits } }, 'phoneDigits').lean(),
+    Patient.find({ clinicId, fileNumber: { $in: fileNumbers } }, 'fileNumber').lean(),
+    Doctor.find({ clinicId }).select('firstName lastName'),
+  ])
+  const existing = new Set(existingPatients.map((item) => item.phoneDigits))
+  // A file number already used here is not reused: the patient gets a new one.
+  const takenNumbers = new Set(numbered.map((item) => item.fileNumber))
+  for (const item of parsed) {
+    const { value, warnings } = item
+    if (value.fileNumber && takenNumbers.has(value.fileNumber)) {
+      value.fileNumber = null
+      warnings.push('fileNumberTaken')
+    }
+    if (value.fileNumber) takenNumbers.add(value.fileNumber)
+    const doctor = value.doctorName ? matchDoctorByName(doctors, value.doctorName) : null
+    if (value.doctorName && !doctor) warnings.push('doctor')
+    value.primaryDoctorId = doctor?._id ?? null
+    delete value.doctorName
+  }
 
   const seen = new Set()
   const results = parsed.map(({ line, value, errors, warnings }) => {
@@ -90,8 +176,14 @@ export async function importPatients(clinicId, rows, { dryRun = false } = {}) {
 
   const ready = results.filter((item) => item.status === 'ready')
   if (!dryRun && ready.length > 0) {
+    // Numbers brought from the old system are kept; new numbers start after the highest of them.
+    await ensurePatientCounter(clinicId)
+    const highest = Math.max(0, ...ready.map(({ value }) => value.fileNumber ?? 0))
+    if (highest) await Clinic.updateOne({ _id: clinicId }, { $max: { patientCounter: highest } })
+    const unnumbered = ready.filter(({ value }) => !value.fileNumber).length
+    let next = unnumbered ? await nextFileNumbers(clinicId, unnumbered) : 0
     await Patient.insertMany(
-      ready.map(({ value }) => ({ ...value, clinicId, status: 'active' })),
+      ready.map(({ value }) => ({ ...value, clinicId, fileNumber: value.fileNumber ?? next++ })),
       { ordered: true },
     )
     ready.forEach((item) => {
@@ -142,6 +234,7 @@ export async function listPatients(clinicId, query, view = {}) {
       { email: new RegExp(search, 'i') },
       { phone: new RegExp(search, 'i') },
       ...(searchDigits ? [{ phoneDigits: searchDigits }] : []),
+      ...(/^\d+$/.test(query.search.trim()) ? [{ fileNumber: Number(query.search.trim()) }] : []),
     ]
   }
 
@@ -197,6 +290,14 @@ export async function updatePatient(clinicId, patientId, input, view = {}) {
   if (input.nationalId !== undefined) patient.nationalId = input.nationalId
   if (input.emergencyContact !== undefined) patient.emergencyContact = contactFrom(input.emergencyContact)
   if (input.referralSource !== undefined) patient.referralSource = input.referralSource
+  if (input.primaryDoctorId !== undefined) {
+    await assertDoctor(clinicId, input.primaryDoctorId)
+    patient.primaryDoctorId = input.primaryDoctorId || null
+  }
+  if (input.tags !== undefined) patient.tags = cleanTags(input.tags)
+  for (const field of ['title', 'secondPhone', 'nationality', 'maritalStatus', 'occupation', 'insuranceCompany', 'insuranceNumber', 'referralDetails']) {
+    if (input[field] !== undefined) patient[field] = input[field]
+  }
 
   await patient.save()
   return patient.toSafeObject(view)
@@ -336,6 +437,7 @@ export async function findOrCreateOnlinePatient(clinicId, input) {
   }
 
   patient = await Patient.create({
+    fileNumber: await nextFileNumbers(clinicId),
     clinicId,
     firstName: input.firstName,
     lastName: input.lastName,

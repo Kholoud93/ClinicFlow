@@ -5,6 +5,8 @@ export const auditActions = [
   'patient.consent',
   'patient.risk-flag',
   'patient.import',
+  'patient.export',
+  'record.import',
   'record.list',
   'record.view',
   'record.create',
@@ -27,6 +29,7 @@ export const auditActions = [
   'record.delete',
   'plan.delete',
   'prescription.delete',
+  'permissions.update',
 ] as const
 
 export type AuditAction = (typeof auditActions)[number]

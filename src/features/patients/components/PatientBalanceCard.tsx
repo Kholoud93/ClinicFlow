@@ -7,7 +7,7 @@ import { Input } from '../../../components/ui/Input.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useBalanceEntry, useIsBillingRole, useIsFinanceRole, usePatientBalance } from '../../../hooks/use-clinic.ts'
+import { useBalanceEntry, useCan, usePatientBalance } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { paymentMethods, type PaymentMethod } from '../../../types/billing.types.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -73,8 +73,9 @@ function EntryForm({ patientId, kind, max, onDone }: { patientId: string; kind: 
 /** Money the patient has paid ahead, with its history. Shown to billing staff only. */
 export function PatientBalanceCard({ patientId }: { patientId: string }) {
   const { t, i18n } = useTranslation()
-  const isBilling = useIsBillingRole()
-  const isFinance = useIsFinanceRole()
+  const isBilling = useCan('billing.view')
+  const canDeposit = useCan('billing.edit')
+  const isFinance = useCan('billing.refund')
   const balance = usePatientBalance(patientId, isBilling)
   const [open, setOpen] = useState<Kind | null>(null)
 
@@ -95,7 +96,7 @@ export function PatientBalanceCard({ patientId }: { patientId: string }) {
           {isFinance && amount > 0 ? (
             <Button variant="secondary" onClick={() => setOpen('withdraw')}>{t('balance.withdraw')}</Button>
           ) : null}
-          <Button onClick={() => setOpen('deposit')}>{t('balance.deposit')}</Button>
+          {canDeposit ? <Button onClick={() => setOpen('deposit')}>{t('balance.deposit')}</Button> : null}
         </div>
       </div>
       <p className="mt-2 text-xs text-slate-500">{t('balance.hint')}</p>
