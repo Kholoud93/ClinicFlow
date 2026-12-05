@@ -32,6 +32,7 @@ import {
 } from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
+import type { CashClosing, DaySummary, FollowUpChange, FollowUpDue, OpenShift } from '../types/front-desk.types.ts'
 import type { RolePermissionTable, StaffFormValues } from '../types/staff.types.ts'
 import {
   appointmentPayload,
@@ -243,6 +244,30 @@ export const clinicApi = {
 
   async remindAppointment(id: string) {
     return mapAppointment(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/remind`)))
+  },
+
+  async setFollowUp(id: string, change: FollowUpChange) {
+    return mapAppointment(unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/follow-up`, change)))
+  },
+
+  async followUpsDue(): Promise<FollowUpDue[]> {
+    return unwrapData(await api.get<ApiEnvelope<FollowUpDue[]>>('/appointments/follow-ups'))
+  },
+
+  async openShift(): Promise<OpenShift> {
+    return unwrapData(await api.get<ApiEnvelope<OpenShift>>('/cash-drawer/current'))
+  },
+
+  async closeShift(values: { countedCash: number; notes?: string }): Promise<CashClosing> {
+    return unwrapData(await api.post<ApiEnvelope<CashClosing>>('/cash-drawer/close', values))
+  },
+
+  async cashClosings(): Promise<CashClosing[]> {
+    return unwrapData(await api.get<ApiEnvelope<CashClosing[]>>('/cash-drawer/closings'))
+  },
+
+  async daySummary(date?: string): Promise<DaySummary> {
+    return unwrapData(await api.get<ApiEnvelope<DaySummary>>('/reports/day-summary', { params: date ? { date } : {} }))
   },
 
   async markWhatsappReminded(id: string) {

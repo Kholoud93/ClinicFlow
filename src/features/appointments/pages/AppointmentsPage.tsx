@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { Pagination } from '../../../components/shared/Pagination.tsx'
@@ -29,7 +30,11 @@ export function AppointmentsPage() {
   const [doctorId, setDoctorId] = useState('all')
   const [date, setDate] = useState('')
   const [editing, setEditing] = useState<Appointment | null>(null)
-  const [creating, setCreating] = useState(false)
+  // ?patient=…&doctor=… opens a new booking for them, e.g. from a follow-up that is due.
+  const [params, setParams] = useSearchParams()
+  const bookFor = params.get('patient') ?? undefined
+  const bookWith = params.get('doctor') ?? undefined
+  const [creating, setCreating] = useState(Boolean(bookFor))
   const [bookOn, setBookOn] = useState<string | undefined>(undefined)
   const remove = useRecordDelete()
   const canDelete = useCanDelete('appointments')
@@ -58,7 +63,7 @@ export function AppointmentsPage() {
       <PageHeader
         title={t('appointments.title')}
         description={t('appointments.description')}
-        actions={canEdit ? <Button onClick={() => { setBookOn(undefined); setCreating(true) }}>{t('appointments.add')}</Button> : undefined}
+        actions={canEdit ? <Button onClick={() => { setBookOn(undefined); setParams({}); setCreating(true) }}>{t('appointments.add')}</Button> : undefined}
       />
       <Tabs
         label={t('appointments.title')}
@@ -110,18 +115,20 @@ export function AppointmentsPage() {
           </section>
         </TabPanel>
       </Tabs>
-      <Modal wide open={creating || Boolean(editing)} title={editing ? t('appointments.edit') : t('appointments.add')} onClose={() => { setCreating(false); setEditing(null) }}>
+      <Modal wide open={creating || Boolean(editing)} title={editing ? t('appointments.edit') : t('appointments.add')} onClose={() => { setCreating(false); setEditing(null); setParams({}) }}>
         {creating || editing ? (
           <AppointmentForm
             key={editing?.id ?? `new-${bookOn ?? ''}`}
             appointment={editing ?? undefined}
             initialDate={editing ? undefined : bookOn}
+            initialPatientId={editing ? undefined : bookFor}
+            initialDoctorId={editing ? undefined : bookWith}
             patients={patients.data ?? []}
             doctors={doctors.data ?? []}
             services={services.data ?? []}
             appointments={appointments.data ?? []}
-            onCancel={() => { setCreating(false); setEditing(null) }}
-            onSaved={() => { setCreating(false); setEditing(null) }}
+            onCancel={() => { setCreating(false); setEditing(null); setParams({}) }}
+            onSaved={() => { setCreating(false); setEditing(null); setParams({}) }}
           />
         ) : null}
       </Modal>

@@ -19,6 +19,7 @@ import type { MeasureFormValues, MeasureId } from '../types/measure.types.ts'
 import type { MedicalRecordFormValues } from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { StaffFormValues } from '../types/staff.types.ts'
+import type { FollowUpChange } from '../types/front-desk.types.ts'
 
 function saved<T>(work: () => Promise<T>) {
   return work().then((result) => refreshClinicData().then(() => result))
@@ -129,6 +130,34 @@ export function useRemindAppointment() {
 
 export function useMarkWhatsappReminded() {
   return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.markWhatsappReminded(id)) })
+}
+
+export function useFollowUpsDue() {
+  const enabled = useMayLoad('appointments.edit')
+  return useQuery({ queryKey: ['follow-ups'], queryFn: () => clinicApi.followUpsDue(), enabled })
+}
+
+export function useSetFollowUp() {
+  return useMutation({
+    mutationFn: ({ id, change }: { id: string; change: FollowUpChange }) => saved(() => clinicApi.setFollowUp(id, change)),
+  })
+}
+
+export function useOpenShift() {
+  return useQuery({ queryKey: ['cash-drawer', 'current'], queryFn: () => clinicApi.openShift(), refetchInterval: 30_000 })
+}
+
+export function useCashClosings() {
+  return useQuery({ queryKey: ['cash-drawer', 'closings'], queryFn: () => clinicApi.cashClosings() })
+}
+
+export function useCloseShift() {
+  return useMutation({ mutationFn: (values: { countedCash: number; notes?: string }) => saved(() => clinicApi.closeShift(values)) })
+}
+
+export function useDaySummary(date?: string) {
+  const enabled = useMayLoad('finance.view')
+  return useQuery({ queryKey: ['reports', 'day-summary', date ?? 'today'], queryFn: () => clinicApi.daySummary(date), enabled })
 }
 
 export function useAppointmentStatus() {

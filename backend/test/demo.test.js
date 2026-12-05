@@ -47,6 +47,9 @@ test('the demo clinic builds end to end and stays within the API rate limit', as
   assert.ok(desk.token)
   const doctors = await get('/doctors', desk.token, summary.clinicId)
   assert.equal((doctors.items ?? doctors).length, 4)
+  // Three patients are due back from earlier visits and have not booked.
+  const followUps = await get('/appointments/follow-ups', desk.token, summary.clinicId)
+  assert.ok(followUps.length >= 2, `only ${followUps.length} follow-ups due`)
 
   // Running it again must not touch the existing demo.
   await assert.rejects(createDemo({ api: baseUrl, password: 'demo-password-1' }), /409/)

@@ -1,6 +1,7 @@
 import type { ClinicFeature } from '../types/clinic-type.ts'
 import {
   BriefcaseMedical,
+  Banknote,
   Building2,
   CalendarDays,
   ChartColumn,
@@ -53,6 +54,7 @@ export const clinicNav: NavItem[] = [
   { to: '/app/prescriptions', labelKey: 'nav.prescriptions', icon: Pill, feature: 'prescriptions', roles: MEDICAL },
   { to: '/app/packages', labelKey: 'nav.packages', icon: Package, feature: 'packages', permission: 'billing.view' },
   { to: '/app/billing', labelKey: 'nav.billing', icon: Receipt, permission: 'billing.view' },
+  { to: '/app/cash-drawer', labelKey: 'nav.cashDrawer', icon: Banknote, permission: 'billing.view' },
   { to: '/app/finance', labelKey: 'nav.finance', icon: Wallet, permission: 'finance.view' },
   { to: '/app/reports', labelKey: 'nav.reports', icon: ChartColumn, permission: 'finance.view' },
   { to: '/app/audit-log', labelKey: 'nav.auditLog', icon: ShieldCheck, permission: 'audit.view' },
