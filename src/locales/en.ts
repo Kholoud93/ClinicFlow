@@ -662,6 +662,7 @@ export const en = {
     },
   },
   appointments: {
+    bookOn: 'Book on this day',
     title: 'Appointments',
     description: 'Schedule, review, and update visits.',
     add: 'Create appointment',

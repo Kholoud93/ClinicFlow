@@ -668,6 +668,7 @@ export const ar = {
     },
   },
   appointments: {
+    bookOn: 'احجز موعد في اليوم ده',
     title: 'المواعيد',
     description: 'جدولة الزيارات ومراجعتها وتحديثها.',
     add: 'إنشاء موعد',
