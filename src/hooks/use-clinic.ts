@@ -216,6 +216,14 @@ export function useRecord(id: string) {
   return useQuery({ queryKey: ['records', id], queryFn: () => clinicApi.record(id) })
 }
 
+export function useQuickRecord() {
+  return useMutation({ mutationFn: (input: Parameters<typeof clinicApi.quickRecord>[0]) => saved(() => clinicApi.quickRecord(input)) })
+}
+
+export function useUpdateRecordNotes() {
+  return useMutation({ mutationFn: ({ id, notes }: { id: string; notes: string }) => saved(() => clinicApi.updateRecordNotes(id, notes)) })
+}
+
 export function useSaveRecord() {
   return useMutation({
     mutationFn: ({ values, id, appointmentId }: { values: MedicalRecordFormValues; id?: string; appointmentId?: string }) =>

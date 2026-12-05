@@ -637,6 +637,22 @@ test('psychiatric notes and prescriptions are limited to psychiatrists', async (
   assert.equal(updatedNote.json.data.organicHistory.diabetes, 'Type 2')
   assert.equal(updatedNote.json.data.organicHistory.hypertension, 'Since 2019, on amlodipine')
 
+  // A quick follow-up needs only a date and notes; the diagnosis on file carries over.
+  const followUp = await request('/medical-records', {
+    method: 'POST',
+    ...psychiatrist,
+    body: { patientId, type: 'psychiatric-follow-up', date: '2026-12-15', notes: 'Sleeping better, mood 6/10' },
+  })
+  assert.equal(followUp.status, 201)
+  assert.equal(followUp.json.data.diagnosis, 'Major depressive disorder')
+  assert.equal(followUp.json.data.diagnosisCode, 'F32.1')
+  const noDiagnosis = await request('/medical-records', {
+    method: 'POST',
+    ...psychiatrist,
+    body: { patientId, type: 'psychiatric-assessment', date: '2026-12-16', reason: 'Review' },
+  })
+  assert.equal(noDiagnosis.status, 400)
+
   const rxBody = {
     patientId,
     recordId: note.json.data.id,

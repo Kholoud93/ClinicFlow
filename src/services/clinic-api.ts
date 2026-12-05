@@ -384,6 +384,16 @@ export const clinicApi = {
     return mapRecord(raw)
   },
 
+  /** A short follow-up or session note: date, notes and optionally the appointment it belongs to. */
+  async quickRecord(input: { patientId: string; type: 'psychiatric-follow-up' | 'therapy-session'; date: string; notes: string; appointmentId?: string }) {
+    const body = { ...input, ...(input.appointmentId ? {} : { appointmentId: undefined }) }
+    return mapRecord(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/medical-records', body)))
+  },
+
+  async updateRecordNotes(id: string, notes: string) {
+    return mapRecord(unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/medical-records/${id}`, { notes })))
+  },
+
   async signRecord(id: string) {
     return mapRecord(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/medical-records/${id}/sign`)))
   },

@@ -91,6 +91,17 @@ export async function createRecord(ctx, input) {
   }
   input = { ...input, doctorId: doctor._id.toString() }
   await assertLinks(clinicId, input)
+  if (!input.diagnosis) {
+    // A quick follow-up or session note keeps the diagnosis already on file.
+    const quick = [RECORD_TYPE.PSYCHIATRIC_FOLLOW_UP, RECORD_TYPE.THERAPY_SESSION].includes(input.type)
+    if (!quick) {
+      throw new ApiError(400, 'A diagnosis is required')
+    }
+    const latest = await MedicalRecord.findOne({ clinicId, patientId: input.patientId, diagnosis: { $ne: '' } })
+      .sort({ date: -1, createdAt: -1 })
+      .select('diagnosis diagnosisCode')
+    input = { ...input, diagnosis: latest?.diagnosis ?? '', diagnosisCode: input.diagnosisCode || latest?.diagnosisCode || '' }
+  }
   const therapy = input.type === RECORD_TYPE.THERAPY_SESSION
   let packageId = therapy ? input.patientPackageId || null : null
   let alreadyDrawn = false

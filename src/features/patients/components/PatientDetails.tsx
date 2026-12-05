@@ -18,10 +18,11 @@ import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatDateTime } from '../../../utils/formatDate.ts'
 import { formatPhone } from '../../../utils/formatPhone.ts'
 import { findName, fullName } from '../../../utils/people.ts'
-import { useCan, useCanDelete, useMyClinicianProfile, useMyClinicRole } from '../../../hooks/use-clinic.ts'
+import { useCan, useCanDelete, useIsClinicalRole, useMyClinicianProfile, useMyClinicRole } from '../../../hooks/use-clinic.ts'
 import { OutcomeMeasuresCard } from '../../measures/components/OutcomeMeasuresCard.tsx'
 import { ConsentsCard } from './ConsentsCard.tsx'
 import { PatientBalanceCard } from './PatientBalanceCard.tsx'
+import { PatientFollowUpCard } from './PatientFollowUpCard.tsx'
 import { PatientForm } from './PatientForm.tsx'
 import { RiskFlagPanel } from './RiskFlagPanel.tsx'
 import { SummaryGrid } from './PatientSummary.tsx'
@@ -41,6 +42,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
   const remove = useRecordDelete(() => navigate('/app/patients'))
   const canDelete = useCanDelete('patients')
   const canEdit = useCan('patients.edit')
+  const clinical = useIsClinicalRole()
   const { t, i18n } = useTranslation()
   const [editing, setEditing] = useState(false)
   const visits = appointments.filter((item) => item.patientId === patient.id)
@@ -87,6 +89,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
         </p>
       ) : null}
       <RiskFlagPanel patient={patient} canEdit={canEditRisk} />
+      {clinical ? <PatientFollowUpCard patientId={patient.id} records={records} appointments={appointments} doctors={doctors} /> : null}
       <SummaryGrid
         items={[
           { label: t('common.email'), value: patient.email || '—' },

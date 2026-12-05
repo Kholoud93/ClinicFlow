@@ -40,7 +40,7 @@ export const createRecordSchema = z.object({
     risk: risk.optional(),
     session: session.optional(),
     patientPackageId: z.string().min(1).optional(),
-    diagnosis: z.string().trim().min(2).max(500),
+    diagnosis: z.string().trim().min(2).max(500).optional(),
     diagnosisCode: z.string().trim().max(40).optional(),
     notes: z.string().trim().max(5000).optional(),
     privateNotes: z.string().trim().max(10000).optional(),

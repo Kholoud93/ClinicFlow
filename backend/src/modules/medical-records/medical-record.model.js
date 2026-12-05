@@ -104,7 +104,8 @@ const medicalRecordSchema = new mongoose.Schema(
     risk: { type: riskSchema, default: () => ({}) },
     session: { type: sessionSchema, default: () => ({}) },
     patientPackageId: { type: mongoose.Schema.Types.ObjectId, ref: 'PatientPackage', default: null },
-    diagnosis: { type: String, required: true, trim: true },
+    // Required on assessments; follow-ups and sessions carry over the latest one when left empty.
+    diagnosis: { type: String, default: '', trim: true },
     diagnosisCode: { type: String, default: '', trim: true },
     notes: { type: String, default: '' },
     // Psychotherapy process notes: only the author can ever read them.
