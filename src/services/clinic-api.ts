@@ -4,8 +4,10 @@ import type { AppointmentFormValues, AppointmentStatus, SeriesResult } from '../
 import type {
   ClinicianShare,
   EarningsReport,
+  BalanceEntryValues,
   Expense,
   ExpenseFormValues,
+  PatientBalance,
   InvoiceFormValues,
   PaymentFormValues,
   ProfitSummary,
@@ -562,6 +564,14 @@ export const clinicApi = {
 
   async refundPayment(paymentId: string, values: RefundFormValues) {
     return mapPayment(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/payments/${paymentId}/refund`, values)))
+  },
+
+  async patientBalance(patientId: string) {
+    return unwrapData(await api.get<ApiEnvelope<PatientBalance>>(`/payments/balances/${patientId}`))
+  },
+
+  async balanceEntry(patientId: string, kind: 'deposit' | 'withdraw', values: BalanceEntryValues) {
+    await api.post(`/payments/balances/${patientId}/${kind}`, { ...values, notes: values.notes.trim() || undefined })
   },
 
   async voidInvoice(invoiceId: string, reason: string) {

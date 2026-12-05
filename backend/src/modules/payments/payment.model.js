@@ -1,12 +1,12 @@
 import mongoose from 'mongoose'
-import { PAYMENT_METHODS } from '../../constants/roles.js'
+import { PAYMENT_SOURCES } from '../../constants/roles.js'
 
 const paymentSchema = new mongoose.Schema(
   {
     clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
     invoiceId: { type: mongoose.Schema.Types.ObjectId, ref: 'Invoice', required: true },
     amount: { type: Number, required: true, min: 0.01 },
-    method: { type: String, enum: PAYMENT_METHODS, required: true },
+    method: { type: String, enum: PAYMENT_SOURCES, required: true },
     paidOn: { type: String, required: true },
     notes: { type: String, default: '' },
     // A refund gives money back from an earlier payment; reports subtract it.

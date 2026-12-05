@@ -1,5 +1,8 @@
 export const paymentMethods = ['cash', 'card', 'transfer', 'instapay', 'wallet'] as const
 export type PaymentMethod = (typeof paymentMethods)[number]
+/** An invoice can also be paid from the patient's prepaid balance. */
+export const paymentSources = [...paymentMethods, 'balance'] as const
+export type PaymentSource = (typeof paymentSources)[number]
 
 export type InvoiceStatus = 'paid' | 'partial' | 'unpaid' | 'overdue' | 'cancelled'
 
@@ -38,7 +41,7 @@ export type Payment = {
   clinicId: string
   invoiceId: string
   amount: number
-  method: PaymentMethod
+  method: PaymentSource
   paidOn: string
   /** A refund gives money back from the payment in `refundOf`. */
   kind: 'payment' | 'refund'
@@ -50,7 +53,24 @@ export type RefundFormValues = {
   amount: number
   paidOn: string
   reason: string
+  /** 'balance' puts the money back on the patient's account instead of handing it over. */
+  method?: PaymentSource
 }
+
+export type BalanceEntry = {
+  id: string
+  kind: 'deposit' | 'withdraw' | 'use' | 'refund'
+  amount: number
+  method: PaymentSource
+  date: string
+  notes: string
+  invoiceId: string | null
+  invoiceNumber: string | null
+}
+
+export type PatientBalance = { balance: number; history: BalanceEntry[] }
+
+export type BalanceEntryValues = { amount: number; method: PaymentMethod; date: string; notes: string }
 
 export const expenseCategories = ['rent', 'salaries', 'utilities', 'supplies', 'marketing', 'maintenance', 'fees', 'other'] as const
 export type ExpenseCategory = (typeof expenseCategories)[number]
@@ -100,7 +120,7 @@ export type EarningsReport = {
 export type PaymentFormValues = {
   invoiceId: string
   amount: number
-  method: PaymentMethod
+  method: PaymentSource
   paidOn: string
 }
 

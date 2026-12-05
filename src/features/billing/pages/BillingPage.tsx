@@ -19,9 +19,9 @@ import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useCanDelete, useInvoices, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
+import { useCanDelete, useInvoices, usePatientBalance, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
-import { paymentMethods, type Invoice, type InvoiceFormValues, type PaymentFormValues } from '../../../types/billing.types.ts'
+import { paymentSources, type Invoice, type InvoiceFormValues, type PaymentFormValues } from '../../../types/billing.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { todayIso, formatDate, formatMoney } from '../../../utils/formatDate.ts'
 import { fieldError } from '../../../utils/forms.ts'
@@ -48,7 +48,7 @@ const invoiceSchema = z.object({
 const paymentSchema = z.object({
   invoiceId: z.string().min(1, 'required'),
   amount: z.number().positive('required'),
-  method: z.enum(paymentMethods),
+  method: z.enum(paymentSources),
   paidOn: z.string().min(1, 'required'),
 })
 
@@ -152,6 +152,8 @@ function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreate
   const selectedInvoiceId = useWatch({ control: form.control, name: 'invoiceId' })
   const selectedInvoice = openInvoices.find((invoice) => invoice.id === selectedInvoiceId)
   const selectedBalance = selectedInvoice ? invoiceBalance(selectedInvoice, payments.data ?? []) : 0
+  const method = useWatch({ control: form.control, name: 'method' })
+  const credit = usePatientBalance(selectedInvoice?.patientId, method === 'balance')
 
   if (openInvoices.length === 0) {
     return (
@@ -170,7 +172,7 @@ function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreate
       className="space-y-4"
       onSubmit={form.handleSubmit((values) => save.mutate(values, {
         onSuccess: () => { toast.success(t('billing.savedPayment')); onDone() },
-        onError: () => toast.error(t('billing.overpaid')),
+        onError: () => toast.error(values.method === 'balance' ? t('balance.notEnough') : t('billing.overpaid')),
       }))}
       noValidate
     >
@@ -201,7 +203,12 @@ function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreate
         error={fieldError(t, form.formState.errors.amount?.message)}
         {...form.register('amount', { valueAsNumber: true })}
       />
-      <Select label={t('common.method')} options={paymentMethods.map((method) => ({ value: method, label: t(`methods.${method}`) }))} {...form.register('method')} />
+      <Select label={t('common.method')} options={paymentSources.map((item) => ({ value: item, label: t(`methods.${item}`) }))} {...form.register('method')} />
+      {method === 'balance' && selectedInvoice && credit.data ? (
+        <p className={credit.data.balance > 0 ? 'text-sm text-slate-600 dark:text-slate-300' : 'text-sm text-rose-600'}>
+          {t('balance.available', { amount: formatMoney(credit.data.balance, i18n.language) })}
+        </p>
+      ) : null}
       <Input label={t('common.date')} type="date" {...form.register('paidOn')} />
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>

@@ -5,11 +5,28 @@ import { requireClinicContext, requireClinicRoles } from '../../middleware/clini
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as paymentController from './payment.controller.js'
-import { createPaymentSchema, listPaymentsSchema, paymentIdSchema, refundPaymentSchema } from './payment.validation.js'
+import {
+  balanceEntrySchema,
+  balanceSchema,
+  createPaymentSchema,
+  listPaymentsSchema,
+  paymentIdSchema,
+  refundPaymentSchema,
+} from './payment.validation.js'
 
 export const paymentRouter = Router()
 
 paymentRouter.use(authenticate, requireClinicContext, requireClinicRoles(...BILLING_ROLES))
+
+// A patient's prepaid balance. Declared before '/:paymentId' so 'balances' is not read as an id.
+paymentRouter.get('/balances/:patientId', validate(balanceSchema), asyncHandler(paymentController.balance))
+paymentRouter.post('/balances/:patientId/deposit', validate(balanceEntrySchema), asyncHandler(paymentController.deposit))
+paymentRouter.post(
+  '/balances/:patientId/withdraw',
+  requireClinicRoles(...FINANCE_REPORT_ROLES),
+  validate(balanceEntrySchema),
+  asyncHandler(paymentController.withdraw),
+)
 
 paymentRouter.get('/', validate(listPaymentsSchema), asyncHandler(paymentController.list))
 paymentRouter.post('/', validate(createPaymentSchema), asyncHandler(paymentController.create))

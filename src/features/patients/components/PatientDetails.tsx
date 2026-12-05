@@ -21,6 +21,7 @@ import { findName, fullName } from '../../../utils/people.ts'
 import { useCanDelete, useMyClinicianProfile, useMyClinicRole } from '../../../hooks/use-clinic.ts'
 import { OutcomeMeasuresCard } from '../../measures/components/OutcomeMeasuresCard.tsx'
 import { ConsentsCard } from './ConsentsCard.tsx'
+import { PatientBalanceCard } from './PatientBalanceCard.tsx'
 import { PatientForm } from './PatientForm.tsx'
 import { RiskFlagPanel } from './RiskFlagPanel.tsx'
 import { SummaryGrid } from './PatientSummary.tsx'
@@ -157,6 +158,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           )}
         </section>
       ) : null}
+      <PatientBalanceCard patientId={patient.id} />
       {enrollments ? (
       <section className={cn(cardClass, 'p-5')}>
         <h2 className="mb-3 text-base font-semibold">{t('packages.enrollments')}</h2>

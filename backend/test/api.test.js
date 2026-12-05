@@ -1798,3 +1798,93 @@ test('two-step verification: setup, sign-in with app and recovery codes, replay 
   const plain = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
   assert.ok(plain.json.data.token)
 })
+
+test('patient balance: deposits, paying from balance, refunds back to balance and withdrawals', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Balance Owner', email: 'balance-owner@example.com', phone: '+201000000400', password: 'password123' },
+  })
+  const token = register.json.data.token
+  const clinicId = (await request('/clinics', {
+    method: 'POST',
+    token,
+    body: {
+      name: 'Balance Clinic',
+      slug: 'balance-clinic',
+      type: 'mental-health',
+      phone: '+201000000401',
+      email: 'balance@clinic.test',
+      address: 'Street 40',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })).json.data.clinic.id
+  const as = { token, clinicId }
+  const patientId = (await request('/patients', {
+    method: 'POST',
+    ...as,
+    body: { firstName: 'Salma', lastName: 'Adel', phone: '+201000000402', dateOfBirth: '1995-05-05', gender: 'female' },
+  })).json.data.id
+  const invoice = (await request('/invoices', {
+    method: 'POST',
+    ...as,
+    body: { patientId, issuedOn: '2027-04-01', dueOn: '2027-04-01', items: [{ description: 'Session', quantity: 1, unitPrice: 600 }] },
+  })).json.data
+  const balance = async () => (await request(`/payments/balances/${patientId}`, as)).json.data
+
+  assert.equal((await balance()).balance, 0)
+  const noFunds = await request('/payments', { method: 'POST', ...as, body: { invoiceId: invoice.id, amount: 100, method: 'balance', paidOn: '2027-04-01' } })
+  assert.equal(noFunds.status, 409)
+
+  const deposit = await request(`/payments/balances/${patientId}/deposit`, {
+    method: 'POST',
+    ...as,
+    body: { amount: 1000, method: 'cash', date: '2027-03-30', notes: 'Paid ahead for a package' },
+  })
+  assert.equal(deposit.status, 201)
+  const badMethod = await request(`/payments/balances/${patientId}/deposit`, {
+    method: 'POST',
+    ...as,
+    body: { amount: 10, method: 'balance', date: '2027-03-30' },
+  })
+  assert.equal(badMethod.status, 400)
+  assert.equal((await balance()).balance, 1000)
+
+  const used = await request('/payments', { method: 'POST', ...as, body: { invoiceId: invoice.id, amount: 600, method: 'balance', paidOn: '2027-04-01' } })
+  assert.equal(used.status, 201)
+  assert.equal((await request(`/invoices/${invoice.id}`, as)).json.data.status, 'paid')
+  assert.equal((await balance()).balance, 400)
+
+  // Refunding to the balance puts the money back on account.
+  const refund = await request(`/payments/${used.json.data.id}/refund`, {
+    method: 'POST',
+    ...as,
+    body: { amount: 200, paidOn: '2027-04-02', reason: 'Shorter session', method: 'balance' },
+  })
+  assert.equal(refund.status, 201)
+  const after = await balance()
+  assert.equal(after.balance, 600)
+  assert.deepEqual(after.history.map((item) => item.kind), ['refund', 'use', 'deposit'])
+  assert.equal(after.history[1].invoiceNumber, invoice.number)
+
+  const tooMuch = await request(`/payments/balances/${patientId}/withdraw`, {
+    method: 'POST',
+    ...as,
+    body: { amount: 700, method: 'cash', date: '2027-04-03' },
+  })
+  assert.equal(tooMuch.status, 409)
+  const withdrawn = await request(`/payments/balances/${patientId}/withdraw`, {
+    method: 'POST',
+    ...as,
+    body: { amount: 600, method: 'cash', date: '2027-04-03' },
+  })
+  assert.equal(withdrawn.status, 201)
+  assert.equal((await balance()).balance, 0)
+
+  // Removing the refund now would push the balance below zero.
+  const removeRefund = await request(`/payments/${refund.json.data.id}`, { method: 'DELETE', ...as })
+  assert.equal(removeRefund.status, 409)
+
+  const missing = await request('/payments/balances/000000000000000000000000', as)
+  assert.equal(missing.status, 404)
+})
