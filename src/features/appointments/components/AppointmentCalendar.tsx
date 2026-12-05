@@ -45,6 +45,8 @@ export function AppointmentCalendar({ appointments, patients, selected, onSelect
         {days.map((day) => {
           const key = isoDate(day)
           const visits = appointments.filter((item) => item.date === key && item.status !== 'cancelled')
+          const booked = visits.length > 0
+          const isSelected = selected === key
           const inMonth = day.getMonth() === cursor.getMonth()
           return (
             <button
@@ -53,12 +55,21 @@ export function AppointmentCalendar({ appointments, patients, selected, onSelect
               onClick={() => onSelect(key)}
               className={cn(
                 'min-h-20 rounded-xl border p-2 text-start',
-                selected === key ? 'border-teal-700 bg-teal-50 dark:bg-teal-950' : 'border-slate-200 dark:border-slate-800',
+                !booked && !isSelected && 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900',
+                booked && !isSelected && 'border-teal-400 bg-teal-100 text-teal-950 dark:border-teal-600 dark:bg-teal-900 dark:text-teal-50',
+                isSelected && 'border-teal-700 bg-teal-600 text-white shadow-md shadow-teal-800/20',
                 !inMonth && 'opacity-40',
               )}
             >
-              <span className="text-xs font-semibold">{day.getDate()}</span>
-              <span className="mt-1 block truncate text-[11px] text-slate-500">
+              <span className="flex items-center justify-between gap-1">
+                <span className="text-xs font-semibold">{day.getDate()}</span>
+                {booked ? (
+                  <span className={cn('rounded-full px-1.5 text-[10px] font-semibold', isSelected ? 'bg-white/20 text-white' : 'bg-teal-600 text-white dark:bg-teal-300 dark:text-teal-950')}>
+                    {visits.length}
+                  </span>
+                ) : null}
+              </span>
+              <span className={cn('mt-1 block truncate text-[11px]', isSelected ? 'text-teal-50' : booked ? 'text-teal-800 dark:text-teal-100' : 'text-slate-500')}>
                 {visits.slice(0, 2).map((visit) => findName(patients, visit.patientId)).join(', ')}
               </span>
             </button>

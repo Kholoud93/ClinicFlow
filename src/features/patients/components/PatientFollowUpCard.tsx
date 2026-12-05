@@ -34,7 +34,7 @@ type Props = {
   doctors: Doctor[]
 }
 
-/** Month view: filled days have a session note, outlined days have an appointment without one. */
+/** Month view: dark days have a session note, lighter days have an appointment. */
 function MiniCalendar({
   sessions,
   appointments,
@@ -83,8 +83,8 @@ function MiniCalendar({
                 'aspect-square rounded-lg text-xs',
                 day.getMonth() !== cursor.getMonth() && 'opacity-40',
                 hasSession && 'bg-teal-700 font-semibold text-white',
-                !hasSession && hasAppointment && 'ring-1 ring-teal-600 ring-inset',
-                !hasSession && 'hover:bg-slate-100 dark:hover:bg-slate-800',
+                !hasSession && hasAppointment && 'bg-teal-200 font-semibold text-teal-950 dark:bg-teal-800 dark:text-teal-50',
+                !hasSession && !hasAppointment && 'hover:bg-slate-100 dark:hover:bg-slate-800',
                 key === today && !hasSession && 'font-bold text-teal-700 dark:text-teal-300',
                 selected === key && 'outline-2 outline-offset-1 outline-amber-500',
               )}
@@ -96,7 +96,7 @@ function MiniCalendar({
       </div>
       <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-slate-500">
         <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-teal-700" />{t('followUp.legendSession')}</span>
-        <span className="flex items-center gap-1"><span className="h-3 w-3 rounded ring-1 ring-teal-600 ring-inset" />{t('followUp.legendAppointment')}</span>
+        <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-teal-200 dark:bg-teal-800" />{t('followUp.legendAppointment')}</span>
       </div>
     </div>
   )
