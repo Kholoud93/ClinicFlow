@@ -434,6 +434,24 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
+[data-sonner-toast][data-styled='false'] {
+  width: var(--width);
+}
+
+@media (max-width: 600px) {
+  [data-sonner-toaster][dir='rtl'][data-x-position='center'] {
+    left: var(--mobile-offset-left);
+    right: var(--mobile-offset-right);
+    width: auto;
+  }
+
+  [data-sonner-toaster] [data-sonner-toast][data-styled='false'] {
+    left: 0;
+    right: 0;
+    width: 100%;
+  }
+}
+
 /* Printing a prescription or a receipt prints only that sheet. */
 @media print {
   body:has(#printable-prescription) *,
