@@ -127,6 +127,10 @@ export function useRemindAppointment() {
   return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.remindAppointment(id)) })
 }
 
+export function useMarkWhatsappReminded() {
+  return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.markWhatsappReminded(id)) })
+}
+
 export function useAppointmentStatus() {
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: AppointmentStatus }) =>

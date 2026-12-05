@@ -159,6 +159,7 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     meetingUrl: String(raw.meetingUrl ?? ''),
     seriesId: raw.seriesId ? String(raw.seriesId) : null,
     reminderSentAt: raw.reminderSentAt ? String(raw.reminderSentAt) : null,
+    whatsappRemindedAt: raw.whatsappRemindedAt ? String(raw.whatsappRemindedAt) : null,
     arrivedAt: raw.arrivedAt ? String(raw.arrivedAt) : null,
     startedAt: raw.startedAt ? String(raw.startedAt) : null,
     finishedAt: raw.finishedAt ? String(raw.finishedAt) : null,

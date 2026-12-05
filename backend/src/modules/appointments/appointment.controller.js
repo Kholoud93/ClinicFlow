@@ -78,3 +78,8 @@ export async function availability(req, res) {
   const data = await appointmentService.getAvailability(req.clinicId, req.query)
   return sendSuccess(res, { message: 'Availability retrieved', data })
 }
+
+export async function whatsappReminded(req, res) {
+  const data = await appointmentService.markWhatsappReminded(req.clinicId, req.params.appointmentId)
+  return sendSuccess(res, { message: 'WhatsApp reminder noted', data })
+}

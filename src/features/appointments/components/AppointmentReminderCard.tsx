@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '../../../components/ui/Button.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useCurrentClinic, useRemindAppointment } from '../../../hooks/use-clinic.ts'
+import { useCurrentClinic, useMarkWhatsappReminded, useRemindAppointment } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
 import type { Patient } from '../../../types/patient.types.ts'
@@ -15,6 +15,7 @@ export function AppointmentReminderCard({ appointment, patient, clinician }: { a
   const { t, i18n } = useTranslation()
   const clinic = useCurrentClinic().data
   const remind = useRemindAppointment()
+  const markWhatsapp = useMarkWhatsappReminded()
   const online = appointment.mode === 'online'
   const message = patient && clinic
     ? [
@@ -34,7 +35,9 @@ export function AppointmentReminderCard({ appointment, patient, clinician }: { a
   const whatsapp = patient?.phone ? whatsappLink(patient.phone, message) : null
 
   let status = t('appointments.reminder.autoOff')
-  if (appointment.reminderSentAt) {
+  if (appointment.whatsappRemindedAt) {
+    status = t('appointments.reminder.whatsappSentOn', { date: formatTimestamp(appointment.whatsappRemindedAt, i18n.language) })
+  } else if (appointment.reminderSentAt) {
     status = t('appointments.reminder.sentOn', { date: formatTimestamp(appointment.reminderSentAt, i18n.language) })
   } else if (clinic?.reminders.enabled) {
     status = patient?.email
@@ -67,6 +70,9 @@ export function AppointmentReminderCard({ appointment, patient, clinician }: { a
             href={whatsapp}
             target="_blank"
             rel="noreferrer"
+            onClick={() => {
+              if (appointment.status === 'pending' || appointment.status === 'confirmed') markWhatsapp.mutate(appointment.id)
+            }}
           >
             {t('appointments.reminder.whatsapp')}
           </a>

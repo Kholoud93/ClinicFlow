@@ -2172,6 +2172,12 @@ test('visit flow: check-in, session start and finish, day board, notifications a
   assert.equal((await request(`/appointments/day?date=2027-05-03&doctorId=${'0'.repeat(24)}`, desk)).json.data.length, 0)
   assert.equal((await request('/appointments/day?date=bad', desk)).status, 400)
 
+  // The front desk sends a WhatsApp reminder by hand; the board shows it was done.
+  const reminded = await request(`/appointments/${appointment.id}/whatsapp-reminded`, { method: 'POST', ...desk })
+  assert.equal(reminded.status, 200)
+  assert.ok(reminded.json.data.whatsappRemindedAt)
+  assert.ok((await request('/appointments/day?date=2027-05-03', desk)).json.data[0].whatsappRemindedAt)
+
   // Check-in: the clinician is told, the front desk (who did it) is not.
   const arrived = await setStatus(desk, 'arrived')
   assert.equal(arrived.status, 200)
