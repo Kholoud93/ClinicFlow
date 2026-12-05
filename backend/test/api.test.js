@@ -19,6 +19,7 @@ import { Service } from '../src/modules/services/service.model.js'
 import { Specialty } from '../src/modules/specialties/specialty.model.js'
 import { cancellationMessage, sendDueReminders } from '../src/modules/reminders/reminder.service.js'
 import { User } from '../src/modules/users/user.model.js'
+import { totpCode } from '../src/utils/totp.js'
 
 const app = createApp()
 let server
@@ -1727,4 +1728,73 @@ test('finance: discounts, refunds, cancelled invoices, expenses, profit and clin
   assert.equal((await request(`/finance/expenses?from=${march.from}&to=${march.to}`, desk)).status, 403)
   assert.equal((await request(`/finance/earnings?from=${march.from}&to=${march.to}`, desk)).status, 403)
   assert.equal((await request(`/payments/${paid.json.data.id}/refund`, { method: 'POST', ...desk, body: { amount: 10, paidOn: '2027-03-03', reason: 'Try' } })).status, 403)
+})
+
+test('two-step verification: setup, sign-in with app and recovery codes, replay and turning it off', async () => {
+  const email = 'two-factor@example.com'
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Careful Owner', email, phone: '+201000000400', password: 'password123' },
+  })
+  const token = register.json.data.token
+  assert.equal(register.json.data.user.twoFactorEnabled, false)
+
+  const setup = await request('/auth/two-factor/setup', { method: 'POST', token })
+  assert.equal(setup.status, 200)
+  const { secret, otpauthUrl } = setup.json.data
+  assert.match(otpauthUrl, /^otpauth:\/\/totp\/Eyadix/)
+  assert.equal((await request('/auth/two-factor/enable', { method: 'POST', token, body: { code: '000000' } })).status, 400)
+  const enabledAt = Date.now()
+  const enabled = await request('/auth/two-factor/enable', { method: 'POST', token, body: { code: totpCode(secret, enabledAt) } })
+  assert.equal(enabled.status, 200)
+  assert.equal(enabled.json.data.recoveryCodes.length, 10)
+  assert.equal(enabled.json.data.user.twoFactorEnabled, true)
+  const stored = await User.findOne({ email }).select('+twoFactor.secret')
+  assert.notEqual(stored.twoFactor.secret, secret)
+
+  // The password alone no longer signs in; the challenge is not a session.
+  const login = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
+  assert.equal(login.status, 200)
+  assert.equal(login.json.data.twoFactorRequired, true)
+  assert.equal(login.json.data.token, undefined)
+  const { challengeToken } = login.json.data
+  assert.equal((await request('/auth/me', { token: challengeToken })).status, 401)
+
+  const wrong = await request('/auth/login/two-factor', { method: 'POST', body: { challengeToken, code: '123456' } })
+  assert.equal(wrong.status, 401)
+  // The code used to turn it on can't be used again.
+  const replay = await request('/auth/login/two-factor', { method: 'POST', body: { challengeToken, code: totpCode(secret, enabledAt) } })
+  assert.equal(replay.status, 401)
+  const next = await request('/auth/login/two-factor', {
+    method: 'POST',
+    body: { challengeToken, code: totpCode(secret, enabledAt + 30_000) },
+  })
+  assert.equal(next.status, 200)
+  assert.ok(next.json.data.token)
+  assert.equal((await request('/auth/me', { token: next.json.data.token })).status, 200)
+
+  // A recovery code works once.
+  const recovery = enabled.json.data.recoveryCodes[0]
+  const withRecovery = await request('/auth/login/two-factor', { method: 'POST', body: { challengeToken, code: recovery } })
+  assert.equal(withRecovery.status, 200)
+  const recoveryAgain = await request('/auth/login/two-factor', { method: 'POST', body: { challengeToken, code: recovery } })
+  assert.equal(recoveryAgain.status, 401)
+
+  // Turning it off needs the password and a code.
+  const session = withRecovery.json.data.token
+  const badPassword = await request('/auth/two-factor/disable', {
+    method: 'POST',
+    token: session,
+    body: { password: 'wrong-password', code: enabled.json.data.recoveryCodes[1] },
+  })
+  assert.equal(badPassword.status, 400)
+  const off = await request('/auth/two-factor/disable', {
+    method: 'POST',
+    token: session,
+    body: { password: 'password123', code: enabled.json.data.recoveryCodes[1] },
+  })
+  assert.equal(off.status, 200)
+  assert.equal(off.json.data.user.twoFactorEnabled, false)
+  const plain = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
+  assert.ok(plain.json.data.token)
 })

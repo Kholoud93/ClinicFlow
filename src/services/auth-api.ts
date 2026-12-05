@@ -17,4 +17,23 @@ export const authApi = {
     const response = await api.post<{ data: { token: string } }>('/auth/change-password', { currentPassword, newPassword })
     return response.data.data.token
   },
+
+  async twoFactorStatus(): Promise<boolean> {
+    const response = await api.get<{ data: { user: { twoFactorEnabled?: boolean } } }>('/auth/me')
+    return Boolean(response.data.data.user.twoFactorEnabled)
+  },
+
+  async startTwoFactorSetup(): Promise<{ secret: string; otpauthUrl: string }> {
+    const response = await api.post<{ data: { secret: string; otpauthUrl: string } }>('/auth/two-factor/setup')
+    return response.data.data
+  },
+
+  async enableTwoFactor(code: string): Promise<string[]> {
+    const response = await api.post<{ data: { recoveryCodes: string[] } }>('/auth/two-factor/enable', { code })
+    return response.data.data.recoveryCodes
+  },
+
+  async disableTwoFactor(password: string, code: string) {
+    await api.post('/auth/two-factor/disable', { password, code })
+  },
 }

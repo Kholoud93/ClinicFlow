@@ -75,19 +75,29 @@ function mapFormToPayload(values: PlatformClinicFormValues, includeOwner: boolea
   return payload
 }
 
+export type LoginSession = {
+  token: string
+  user: {
+    id: string
+    fullName: string
+    email: string
+    phone: string
+    isPlatformAdmin: boolean
+  }
+  memberships: Array<{ clinic: { id: string } }>
+}
+
+/** Either a session, or a challenge to finish with an authenticator code. */
+export type LoginResult = LoginSession | { twoFactorRequired: true; challengeToken: string }
+
 export const platformApi = {
   async login(email: string, password: string) {
-    const { data } = await api.post<ApiEnvelope<{
-      token: string
-      user: {
-        id: string
-        fullName: string
-        email: string
-        phone: string
-        isPlatformAdmin: boolean
-      }
-      memberships: Array<{ clinic: { id: string } }>
-    }>>('/auth/login', { email, password })
+    const { data } = await api.post<ApiEnvelope<LoginResult>>('/auth/login', { email, password })
+    return data.data
+  },
+
+  async loginTwoFactor(challengeToken: string, code: string) {
+    const { data } = await api.post<ApiEnvelope<LoginSession>>('/auth/login/two-factor', { challengeToken, code })
     return data.data
   },
 

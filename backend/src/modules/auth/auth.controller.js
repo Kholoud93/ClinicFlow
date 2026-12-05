@@ -49,3 +49,23 @@ export async function changePassword(req, res) {
   const data = await authService.changePassword(req.user, req.body)
   return sendSuccess(res, { message: 'Password changed', data })
 }
+
+export async function loginTwoFactor(req, res) {
+  const data = await authService.completeTwoFactorLogin(req.body)
+  return sendSuccess(res, { message: 'Login successful', data })
+}
+
+export async function setupTwoFactor(req, res) {
+  const data = await authService.startTwoFactorSetup(req.user)
+  return sendSuccess(res, { message: 'Scan the code with your authenticator app', data })
+}
+
+export async function enableTwoFactor(req, res) {
+  const data = await authService.enableTwoFactor(req.user, req.body)
+  return sendSuccess(res, { message: 'Two-step verification is on', data })
+}
+
+export async function disableTwoFactor(req, res) {
+  const data = await authService.disableTwoFactor(req.user, req.body)
+  return sendSuccess(res, { message: 'Two-step verification is off', data })
+}

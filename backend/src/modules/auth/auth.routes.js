@@ -7,11 +7,14 @@ import { asyncHandler } from '../../utils/async-handler.js'
 import * as authController from './auth.controller.js'
 import {
   changePasswordSchema,
+  disableTwoFactorSchema,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
   resetPasswordSchema,
   selectClinicSchema,
+  twoFactorCodeSchema,
+  twoFactorLoginSchema,
   updateProfileSchema,
 } from './auth.validation.js'
 
@@ -43,8 +46,21 @@ const changePasswordLimiter = rateLimit({
   message: { success: false, message: 'Too many password change attempts', errors: [] },
 })
 
+const twoFactorLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  skip: () => env.nodeEnv === 'test',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many attempts', errors: [] },
+})
+
 authRouter.post('/register', authLimiter, validate(registerSchema), asyncHandler(authController.register))
 authRouter.post('/login', authLimiter, validate(loginSchema), asyncHandler(authController.login))
+authRouter.post('/login/two-factor', authLimiter, validate(twoFactorLoginSchema), asyncHandler(authController.loginTwoFactor))
+authRouter.post('/two-factor/setup', twoFactorLimiter, authenticate, asyncHandler(authController.setupTwoFactor))
+authRouter.post('/two-factor/enable', twoFactorLimiter, authenticate, validate(twoFactorCodeSchema), asyncHandler(authController.enableTwoFactor))
+authRouter.post('/two-factor/disable', twoFactorLimiter, authenticate, validate(disableTwoFactorSchema), asyncHandler(authController.disableTwoFactor))
 authRouter.post('/forgot-password', resetLimiter, validate(forgotPasswordSchema), asyncHandler(authController.forgotPassword))
 authRouter.post('/reset-password', resetLimiter, validate(resetPasswordSchema), asyncHandler(authController.resetPassword))
 authRouter.get('/me', authenticate, asyncHandler(authController.me))

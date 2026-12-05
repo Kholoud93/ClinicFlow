@@ -19,6 +19,7 @@ import { fieldError } from '../../../utils/forms.ts'
 import { ProfileSettings } from '../components/ProfileSettings.tsx'
 import { ReminderSettings } from '../components/ReminderSettings.tsx'
 import { ThemeSettings } from '../components/ThemeSettings.tsx'
+import { TwoFactorSettings } from '../components/TwoFactorSettings.tsx'
 
 const schema = z.object({
   name: z.string().trim().min(2, 'min'),
@@ -111,6 +112,7 @@ export function SettingsPage() {
           <ReminderSettings key={`${current.reminders.enabled}-${current.reminders.hoursBefore}-${current.reminders.cancellationEmail}`} initial={current.reminders} />
         ) : null}
         <ProfileSettings />
+        <TwoFactorSettings />
         <ThemeSettings />
       </div>
     </QueryState>
