@@ -19,6 +19,8 @@ import { departments } from '../../../types/department.types.ts'
 import type { PlatformClinicDetails, PlatformClinicFormValues, PlatformSpecialtyInput } from '../../../types/platform.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
+import { clinicPlans, planPrices } from '../../../utils/plans.ts'
+import type { ClinicPlan } from '../../../types/clinic.types.ts'
 
 const schema = z.object({
   name: z.string().trim().min(2, 'min'),
@@ -49,7 +51,7 @@ const schema = z.object({
     start: z.string(),
     end: z.string(),
   })).length(7),
-  plan: z.enum(['starter', 'growth', 'enterprise']),
+  plan: z.enum(['monthly', 'yearly']),
   annualFee: z.coerce.number().min(0),
   subscriptionStatus: z.enum(['active', 'trial', 'past_due', 'cancelled']),
   subscriptionStartsAt: z.string().optional().or(z.literal('')),
@@ -88,8 +90,8 @@ function detailsToValues(details?: PlatformClinicDetails | null): PlatformClinic
     ownerPassword: '',
     reuseExistingOwner: false,
     workingHours: clinic?.workingHours?.length === 7 ? clinic.workingHours : defaultClinicWorkingHours(),
-    plan: clinic?.plan ?? 'starter',
-    annualFee: clinic?.annualFee ?? 0,
+    plan: clinic?.plan ?? 'yearly',
+    annualFee: clinic?.annualFee ?? planPrices.yearly,
     subscriptionStatus: clinic?.subscriptionStatus ?? 'trial',
     subscriptionStartsAt: clinic?.subscriptionStartsAt ? String(clinic.subscriptionStartsAt).slice(0, 10) : new Date().toISOString().slice(0, 10),
     subscriptionEndsAt: clinic?.subscriptionEndsAt ? String(clinic.subscriptionEndsAt).slice(0, 10) : '',
@@ -325,12 +327,14 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
         <div className="grid gap-4 md:grid-cols-2">
           <Select
             label={t('common.plan')}
-            options={[
-              { value: 'starter', label: t('plans.starter') },
-              { value: 'growth', label: t('plans.growth') },
-              { value: 'enterprise', label: t('plans.enterprise') },
-            ]}
-            {...form.register('plan')}
+            options={clinicPlans.map((plan) => ({ value: plan, label: t(`plans.${plan}`) }))}
+            {...form.register('plan', {
+              // Moving between cycles brings the list price along, unless the fee was set by hand.
+              onChange: (event: { target: { value: ClinicPlan } }) => {
+                const fee = Number(form.getValues('annualFee'))
+                if (!fee || Object.values(planPrices).includes(fee)) form.setValue('annualFee', planPrices[event.target.value])
+              },
+            })}
           />
           <Select
             label={t('admin.subscriptionStatus')}

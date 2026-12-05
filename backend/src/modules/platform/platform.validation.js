@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CLINIC_TYPES, clinicProfile } from '../../constants/clinic-types.js'
+import { PLANS } from '../../constants/plans.js'
 import { CLINIC_STATUS, DEPARTMENTS } from '../../constants/roles.js'
 import { SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
 
@@ -88,7 +89,7 @@ const clinicBody = z.object({
   specialties: z.array(specialtyInput).min(1).max(40),
   owner: ownerInput,
   workingHours: z.array(workingHour).length(7).optional(),
-  plan: z.enum(['starter', 'growth', 'enterprise']).optional(),
+  plan: z.enum(PLANS).optional(),
   annualFee: z.number().min(0).optional(),
   subscriptionStatus: z.enum(Object.values(SUBSCRIPTION_STATUS)).optional(),
   subscriptionStartsAt: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),

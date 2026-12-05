@@ -2,7 +2,7 @@ import type { ClinicType } from './clinic-type.ts'
 import type { WorkingHours } from './doctor.types.ts'
 
 export type ClinicStatus = 'active' | 'suspended' | 'trial'
-export type ClinicPlan = 'starter' | 'growth' | 'enterprise'
+export type ClinicPlan = 'monthly' | 'yearly'
 
 export type Clinic = {
   id: string

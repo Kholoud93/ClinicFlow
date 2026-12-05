@@ -37,6 +37,7 @@ import {
 import type { PlanStatus, TreatmentPlan } from '../types/treatment-plan.types.ts'
 import { emptyPrescriptionItem, type Prescription, type PrescriptionItem } from '../types/prescription.types.ts'
 import type { StaffMember, StaffRole, StaffStatus } from '../types/staff.types.ts'
+import { toClinicPlan } from '../utils/plans.ts'
 
 function department(value: unknown): Department {
   return isDepartment(value) ? value : 'psychiatry'
@@ -61,7 +62,7 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
     email: String(raw.email ?? ''),
     address: String(raw.address ?? ''),
     status: (raw.status as Clinic['status']) ?? 'active',
-    plan: (raw.plan as Clinic['plan']) ?? 'starter',
+    plan: toClinicPlan(raw.plan),
     annualFee: Number(raw.annualFee ?? 0),
     renewalDate: dateOnly(raw.subscriptionEndsAt || raw.renewalDate) || dateOnly(raw.subscriptionStartsAt),
     createdAt: dateOnly(raw.createdAt),

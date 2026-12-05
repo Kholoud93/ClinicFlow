@@ -8,12 +8,8 @@ import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../comp
 import { useAdminClinics } from '../../../hooks/use-clinic.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatMoney } from '../../../utils/formatDate.ts'
+import { clinicPlans, planPrices } from '../../../utils/plans.ts'
 
-const plans = [
-  { id: 'starter', fee: 499, hint: 'admin.starterHint' },
-  { id: 'growth', fee: 999, hint: 'admin.growthHint' },
-  { id: 'enterprise', fee: 1899, hint: 'admin.enterpriseHint' },
-] as const
 
 export function SubscriptionsPage() {
   const { t, i18n } = useTranslation()
@@ -29,12 +25,12 @@ export function SubscriptionsPage() {
     <QueryState isLoading={query.isLoading} isError={query.isError} error={query.error} onRetry={() => void query.refetch()}>
       <div className="space-y-6">
         <PageHeader title={t('admin.subscriptions')} description={t('admin.subscriptionsDescription')} />
-        <div className="grid gap-4 lg:grid-cols-3">
-          {plans.map((plan) => (
-            <article key={plan.id} className={cn(cardClass, 'p-5')}>
-              <h2 className="text-lg font-semibold">{t(`plans.${plan.id}`)}</h2>
-              <p className="mt-2 text-2xl font-semibold">{formatMoney(plan.fee, i18n.language)}</p>
-              <p className="mt-2 text-sm text-slate-500">{t(plan.hint)}</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          {clinicPlans.map((plan) => (
+            <article key={plan} className={cn(cardClass, 'p-5')}>
+              <h2 className="text-lg font-semibold">{t(`plans.${plan}`)}</h2>
+              <p className="mt-2 text-2xl font-semibold">{t(`admin.feePer.${plan}`, { fee: formatMoney(planPrices[plan], i18n.language) })}</p>
+              <p className="mt-2 text-sm text-slate-500">{t(`admin.planHint.${plan}`)}</p>
             </article>
           ))}
         </div>
@@ -54,7 +50,7 @@ export function SubscriptionsPage() {
               <tr key={clinic.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                 <Td className="font-medium">{clinic.name}</Td>
                 <Td>{t(`plans.${clinic.plan}`)}</Td>
-                <Td>{formatMoney(clinic.annualFee, i18n.language)}</Td>
+                <Td>{t(`admin.feePer.${clinic.plan}`, { fee: formatMoney(clinic.annualFee, i18n.language) })}</Td>
                 <Td><StatusBadge status={clinic.subscriptionStatus} /></Td>
                 <Td>{clinic.subscriptionEndsAt ? formatDate(clinic.subscriptionEndsAt, i18n.language) : '—'}</Td>
                 <Td>
