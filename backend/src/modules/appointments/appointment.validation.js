@@ -90,6 +90,17 @@ export const availabilitySchema = z.object({
   }),
 })
 
+export const followUpSchema = z.object({
+  params: z.object({ appointmentId: z.string().min(1) }),
+  body: z
+    .object({
+      followUpOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')).optional(),
+      contacted: z.literal(true).optional(),
+      closed: z.boolean().optional(),
+    })
+    .refine((body) => Object.keys(body).length > 0, { message: 'Nothing to change' }),
+})
+
 export const daySchema = z.object({
   query: z.object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),

@@ -1,4 +1,5 @@
 import { memberPermissions } from '../../middleware/clinic-context.js'
+import { clinicToday } from '../../utils/clinic-time.js'
 import { sendSuccess } from '../../utils/response.js'
 import * as reportService from './report.service.js'
 
@@ -9,6 +10,11 @@ export async function dashboard(req, res) {
     upcoming: granted.includes('appointments.view'),
   })
   return sendSuccess(res, { message: 'Dashboard', data })
+}
+
+export async function daySummary(req, res) {
+  const data = await reportService.daySummary(req.clinic, req.query.date || clinicToday(req.clinic.timezone))
+  return sendSuccess(res, { message: 'Day summary', data })
 }
 
 export async function summary(req, res) {
