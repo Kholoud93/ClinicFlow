@@ -20,3 +20,8 @@ export async function remove(req, res) {
   const data = await paymentService.deletePayment(req.clinicId, req.params.paymentId)
   return sendSuccess(res, { message: 'Payment deleted', data })
 }
+
+export async function refund(req, res) {
+  const data = await paymentService.refundPayment(req.clinicId, req.params.paymentId, req.body)
+  return sendSuccess(res, { status: 201, message: 'Refund recorded', data })
+}

@@ -25,7 +25,7 @@ import { paymentMethods, type Invoice, type InvoiceFormValues, type PaymentFormV
 import { contentText } from '../../../utils/content.ts'
 import { todayIso, formatDate, formatMoney } from '../../../utils/formatDate.ts'
 import { fieldError } from '../../../utils/forms.ts'
-import { invoiceBalance, invoiceStatus, invoiceTotal } from '../../../utils/invoice.ts'
+import { invoiceBalance, invoiceStatus, invoiceSubtotal, invoiceTotal } from '../../../utils/invoice.ts'
 import { findName, fullName } from '../../../utils/people.ts'
 import { UnbilledSessions } from '../components/UnbilledSessions.tsx'
 
@@ -39,6 +39,10 @@ const invoiceSchema = z.object({
     quantity: z.number().min(1, 'required'),
     unitPrice: z.number().min(1, 'required'),
   })).min(1, 'items'),
+  discount: z.number().min(0, 'required'),
+}).refine((values) => values.discount <= values.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0), {
+  message: 'discountTooHigh',
+  path: ['discount'],
 })
 
 const paymentSchema = z.object({
@@ -49,7 +53,7 @@ const paymentSchema = z.object({
 })
 
 function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const patients = usePatients()
   const services = useServices()
   const save = useSaveInvoice()
@@ -61,9 +65,13 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
       issuedOn: invoice?.issuedOn ?? todayIso(),
       dueOn: invoice?.dueOn ?? todayIso(),
       items: invoice?.items ?? [],
+      discount: invoice?.discount ?? 0,
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
+  const watchedItems = useWatch({ control: form.control, name: 'items' }) ?? []
+  const watchedDiscount = useWatch({ control: form.control, name: 'discount' }) || 0
+  const subtotal = invoiceSubtotal({ items: watchedItems })
 
   function addLine() {
     const service = services.data?.find((item) => item.id === serviceId)
@@ -109,6 +117,19 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
           </li>
         ))}
       </ul>
+      <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+        <Input
+          label={t('billing.discount')}
+          type="number"
+          min={0}
+          hint={t('billing.discountHint')}
+          error={fieldError(t, form.formState.errors.discount?.message)}
+          {...form.register('discount', { valueAsNumber: true })}
+        />
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {t('billing.totalAfterDiscount')}: <strong>{formatMoney(Math.max(subtotal - (Number.isFinite(watchedDiscount) ? watchedDiscount : 0), 0), i18n.language)}</strong>
+        </p>
+      </div>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
         <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
@@ -248,7 +269,7 @@ export function BillingPage() {
                       <Td>
                         <div className="flex items-center gap-2">
                           <Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link>
-                          <RecordActions onEdit={() => setEditingInvoice(invoice)} onDelete={canDelete ? () => remove(`/invoices/${invoice.id}`) : undefined} />
+                          {invoice.voided ? null : <RecordActions onEdit={() => setEditingInvoice(invoice)} onDelete={canDelete ? () => remove(`/invoices/${invoice.id}`) : undefined} />}
                         </div>
                       </Td>
                     </tr>
@@ -257,7 +278,7 @@ export function BillingPage() {
               </DataTable>
               <MobileCards>
                 {page.items.map((invoice) => (
-                  <RecordCard key={invoice.id} title={invoice.number} meta={<p>{findName(patients.data, invoice.patientId)}</p>} action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link><RecordActions onEdit={() => setEditingInvoice(invoice)} onDelete={canDelete ? () => remove(`/invoices/${invoice.id}`) : undefined} /></div>} />
+                  <RecordCard key={invoice.id} title={invoice.number} meta={<p>{findName(patients.data, invoice.patientId)}</p>} action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{t('common.view')}</Link>{invoice.voided ? null : <RecordActions onEdit={() => setEditingInvoice(invoice)} onDelete={canDelete ? () => remove(`/invoices/${invoice.id}`) : undefined} />}</div>} />
                 ))}
               </MobileCards>
               <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
@@ -278,8 +299,13 @@ export function BillingPage() {
                     <tr key={payment.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                       <Td>{formatDate(payment.paidOn, i18n.language)}</Td>
                       <Td>{invoice?.number}</Td>
-                      <Td>{t(`methods.${payment.method}`)}</Td>
-                      <Td>{formatMoney(payment.amount, i18n.language)}</Td>
+                      <Td>
+                        {t(`methods.${payment.method}`)}
+                        {payment.kind === 'refund' ? <span className="ms-2 text-xs font-medium text-rose-600">{t('billing.refund')}</span> : null}
+                      </Td>
+                      <Td className={payment.kind === 'refund' ? 'text-rose-600' : undefined}>
+                        {formatMoney(payment.kind === 'refund' ? -payment.amount : payment.amount, i18n.language)}
+                      </Td>
                       <Td>{canDelete ? <RecordActions onDelete={() => remove(`/payments/${payment.id}`)} /> : null}</Td>
                     </tr>
                   )

@@ -5,6 +5,9 @@ import { Payment } from '../payments/payment.model.js'
 import { Service } from '../services/service.model.js'
 import { addDays, clinicNow, clinicToday } from '../../utils/clinic-time.js'
 
+// Refunds count against income on the day they are given.
+const SIGNED_AMOUNT = { $cond: [{ $eq: ['$kind', 'refund'] }, { $multiply: ['$amount', -1] }, '$amount'] }
+
 export const REPORT_RANGES = { '30d': 30, '90d': 90, '180d': 180 }
 const APPOINTMENT_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled', 'no-show']
 
@@ -25,7 +28,7 @@ function startOfClinicDay(timezone, day) {
 async function revenueByMonth(clinicId, months) {
   const rows = await Payment.aggregate([
     { $match: { clinicId, paidOn: { $gte: `${months[0]}-01`, $lte: `${months.at(-1)}-31` } } },
-    { $group: { _id: { $substrBytes: ['$paidOn', 0, 7] }, value: { $sum: '$amount' } } },
+    { $group: { _id: { $substrBytes: ['$paidOn', 0, 7] }, value: { $sum: SIGNED_AMOUNT } } },
   ])
   const byMonth = new Map(rows.map((row) => [row._id, row.value]))
   return months.map((date) => ({ date, value: byMonth.get(date) ?? 0 }))
@@ -102,7 +105,7 @@ export async function summary(clinic, range) {
     Patient.countDocuments({ clinicId, createdAt: { $gte: startOfClinicDay(clinic.timezone, start) } }),
     Payment.aggregate([
       { $match: { clinicId, paidOn: inRange } },
-      { $group: { _id: null, value: { $sum: '$amount' } } },
+      { $group: { _id: null, value: { $sum: SIGNED_AMOUNT } } },
     ]),
     revenueByMonth(clinicId, months),
     Appointment.aggregate([

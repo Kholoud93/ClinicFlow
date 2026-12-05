@@ -3,7 +3,7 @@ import { refreshClinicData } from '../lib/query-client.ts'
 import { clinicApi, publicMeasureApi } from '../services/clinic-api.ts'
 import { platformApi } from '../services/platform-api.ts'
 import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
-import type { InvoiceFormValues, PaymentFormValues } from '../types/billing.types.ts'
+import type { ClinicianShare, ExpenseFormValues, InvoiceFormValues, PaymentFormValues, RefundFormValues } from '../types/billing.types.ts'
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
 import { clinicTypeProfile, type ClinicFeature } from '../types/clinic-type.ts'
 import type { ClinicProfileValues, ClinicReminders, ClinicStatus } from '../types/clinic.types.ts'
@@ -355,6 +355,51 @@ export function useSaveReminderSettings() {
 export function useSaveInvoice() {
   return useMutation({
     mutationFn: ({ values, id }: { values: InvoiceFormValues; id?: string }) => saved(() => clinicApi.saveInvoice(values, id)),
+  })
+}
+
+export function useRefundPayment() {
+  return useMutation({
+    mutationFn: ({ paymentId, values }: { paymentId: string; values: RefundFormValues }) =>
+      saved(() => clinicApi.refundPayment(paymentId, values)),
+  })
+}
+
+export function useVoidInvoice() {
+  return useMutation({
+    mutationFn: ({ invoiceId, reason }: { invoiceId: string; reason: string }) => saved(() => clinicApi.voidInvoice(invoiceId, reason)),
+  })
+}
+
+const FINANCE_ROLES = ['owner', 'admin', 'accountant']
+
+/** Owners, admins and the accountant: refunds, cancelling invoices, expenses and pay. */
+export function useIsFinanceRole() {
+  const role = useMyClinicRole()
+  return role ? FINANCE_ROLES.includes(role) : false
+}
+
+export function useExpenses(from: string, to: string) {
+  return useQuery({ queryKey: ['finance', 'expenses', from, to], queryFn: () => clinicApi.expenses(from, to) })
+}
+
+export function useSaveExpense() {
+  return useMutation({
+    mutationFn: ({ values, id }: { values: ExpenseFormValues; id?: string }) => saved(() => clinicApi.saveExpense(values, id)),
+  })
+}
+
+export function useProfit(from: string, to: string) {
+  return useQuery({ queryKey: ['finance', 'profit', from, to], queryFn: () => clinicApi.profit(from, to) })
+}
+
+export function useEarnings(from: string, to: string) {
+  return useQuery({ queryKey: ['finance', 'earnings', from, to], queryFn: () => clinicApi.earnings(from, to) })
+}
+
+export function useSaveShare() {
+  return useMutation({
+    mutationFn: ({ doctorId, share }: { doctorId: string; share: ClinicianShare }) => saved(() => clinicApi.saveShare(doctorId, share)),
   })
 }
 

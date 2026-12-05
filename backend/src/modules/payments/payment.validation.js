@@ -11,6 +11,16 @@ export const createPaymentSchema = z.object({
   }),
 })
 
+export const refundPaymentSchema = z.object({
+  params: z.object({ paymentId: z.string().min(1) }),
+  body: z.object({
+    amount: z.number().positive(),
+    paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    reason: z.string().trim().min(2).max(500),
+    method: z.enum(PAYMENT_METHODS).optional(),
+  }),
+})
+
 export const paymentIdSchema = z.object({
   params: z.object({ paymentId: z.string().min(1) }),
 })

@@ -1,0 +1,38 @@
+import { z } from 'zod'
+import { PAYMENT_METHODS } from '../../constants/roles.js'
+import { EXPENSE_CATEGORIES } from './expense.model.js'
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+
+const expenseBody = z.object({
+  category: z.enum(EXPENSE_CATEGORIES),
+  description: z.string().trim().min(2).max(200),
+  amount: z.number().positive(),
+  method: z.enum(PAYMENT_METHODS).optional(),
+  paidOn: day,
+  notes: z.string().trim().max(500).optional(),
+})
+
+export const createExpenseSchema = z.object({ body: expenseBody })
+
+export const updateExpenseSchema = z.object({
+  params: z.object({ expenseId: z.string().min(1) }),
+  body: expenseBody.partial(),
+})
+
+export const expenseIdSchema = z.object({
+  params: z.object({ expenseId: z.string().min(1) }),
+})
+
+export const periodSchema = z.object({
+  query: z.object({ from: day, to: day }),
+})
+
+export const shareSchema = z.object({
+  params: z.object({ doctorId: z.string().min(1) }),
+  body: z.discriminatedUnion('type', [
+    z.object({ type: z.literal('none') }),
+    z.object({ type: z.literal('percent'), value: z.number().min(0).max(100) }),
+    z.object({ type: z.literal('fixed'), value: z.number().min(0) }),
+  ]),
+})

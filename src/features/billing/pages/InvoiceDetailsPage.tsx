@@ -1,17 +1,75 @@
+import { Printer } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
+import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
+import { Input } from '../../../components/ui/Input.tsx'
+import { Modal } from '../../../components/ui/Modal.tsx'
+import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { DataTable, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useInvoice, usePatients, usePayments } from '../../../hooks/use-clinic.ts'
+import {
+  useCurrentClinic,
+  useInvoice,
+  useIsFinanceRole,
+  usePatients,
+  usePayments,
+  useRefundPayment,
+  useVoidInvoice,
+} from '../../../hooks/use-clinic.ts'
+import { getApiErrorMessage } from '../../../lib/api.ts'
+import type { Payment } from '../../../types/billing.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, formatMoney } from '../../../utils/formatDate.ts'
-import { invoiceBalance, invoiceStatus, invoiceTotal } from '../../../utils/invoice.ts'
+import { formatDate, formatMoney, todayIso } from '../../../utils/formatDate.ts'
+import { amountPaid, invoiceBalance, invoiceStatus, invoiceSubtotal, invoiceTotal, refundable } from '../../../utils/invoice.ts'
 import { findName } from '../../../utils/people.ts'
+
+function RefundForm({ payment, max, onDone }: { payment: Payment; max: number; onDone: () => void }) {
+  const { t, i18n } = useTranslation()
+  const refund = useRefundPayment()
+  const [amount, setAmount] = useState(max)
+  const [paidOn, setPaidOn] = useState(todayIso())
+  const [reason, setReason] = useState('')
+  const valid = amount > 0 && amount <= max && reason.trim().length >= 2
+
+  return (
+    <form
+      className="space-y-4"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!valid) return
+        refund.mutate(
+          { paymentId: payment.id, values: { amount, paidOn, reason: reason.trim() } },
+          {
+            onSuccess: () => {
+              toast.success(t('billing.refundSaved'))
+              onDone()
+            },
+            onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
+          },
+        )
+      }}
+    >
+      <p className="text-sm text-slate-600 dark:text-slate-300">
+        {t('billing.refundHint', { amount: formatMoney(max, i18n.language) })}
+      </p>
+      <Input label={t('common.amount')} type="number" min={1} max={max} value={amount} onChange={(event) => setAmount(Number(event.target.value))} />
+      <Input label={t('common.date')} type="date" value={paidOn} onChange={(event) => setPaidOn(event.target.value)} />
+      <Textarea label={t('billing.refundReason')} rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={!valid || refund.isPending}>{t('billing.confirmRefund')}</Button>
+      </div>
+    </form>
+  )
+}
 
 export function InvoiceDetailsPage() {
   const { t, i18n } = useTranslation()
@@ -19,15 +77,40 @@ export function InvoiceDetailsPage() {
   const invoice = useInvoice(invoiceId)
   const payments = usePayments()
   const patients = usePatients()
+  const clinic = useCurrentClinic().data
+  const canManage = useIsFinanceRole()
+  const voidInvoice = useVoidInvoice()
+  const [refunding, setRefunding] = useState<Payment | null>(null)
+  const [cancelling, setCancelling] = useState(false)
+  const [reason, setReason] = useState('')
   const current = invoice.data
-  const related = (payments.data ?? []).filter((payment) => payment.invoiceId === current?.id)
+  const allPayments = payments.data ?? []
+  const related = allPayments.filter((payment) => payment.invoiceId === current?.id)
+  const paid = current ? amountPaid(current.id, allPayments) : 0
+
+  function confirmCancel() {
+    if (!current || reason.trim().length < 2) return
+    voidInvoice.mutate(
+      { invoiceId: current.id, reason: reason.trim() },
+      {
+        onSuccess: () => {
+          toast.success(t('billing.voided'))
+          setCancelling(false)
+          setReason('')
+        },
+        onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
+      },
+    )
+  }
 
   return (
     <QueryState isLoading={invoice.isLoading || payments.isLoading || patients.isLoading} isError={invoice.isError} onRetry={() => void invoice.refetch()}>
       {current ? (
         <div className="space-y-6">
-          <Breadcrumbs items={[{ label: t('nav.billing'), to: '/app/billing' }, { label: current.number }]} />
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="print:hidden">
+            <Breadcrumbs items={[{ label: t('nav.billing'), to: '/app/billing' }, { label: current.number }]} />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
             <div>
               <h1 className="text-2xl font-semibold">{current.number}</h1>
               <p className="mt-1 text-sm text-slate-500">{findName(patients.data, current.patientId)}</p>
@@ -35,51 +118,122 @@ export function InvoiceDetailsPage() {
                 <Link className="mt-1 inline-block text-sm font-medium text-teal-700" to={`/app/appointments/${current.appointmentId}`}>{t('billing.forSession')}</Link>
               ) : null}
             </div>
-            <StatusBadge status={invoiceStatus(current, payments.data ?? [])} />
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={invoiceStatus(current, allPayments)} />
+              {canManage && !current.voided ? (
+                <Button variant="secondary" onClick={() => setCancelling(true)}>{t('billing.void')}</Button>
+              ) : null}
+              <Button onClick={() => window.print()} disabled={current.voided}>
+                <Printer className="size-4" aria-hidden />
+                {t('billing.printReceipt')}
+              </Button>
+            </div>
           </div>
-          <section className={cn(cardClass, 'grid gap-4 p-5 sm:grid-cols-4')}>
-            <p><span className="block text-xs text-slate-500">{t('billing.issued')}</span>{formatDate(current.issuedOn, i18n.language)}</p>
-            <p><span className="block text-xs text-slate-500">{t('common.due')}</span>{formatDate(current.dueOn, i18n.language)}</p>
-            <p><span className="block text-xs text-slate-500">{t('common.total')}</span>{formatMoney(invoiceTotal(current), i18n.language)}</p>
-            <p><span className="block text-xs text-slate-500">{t('common.balance')}</span>{formatMoney(invoiceBalance(current, payments.data ?? []), i18n.language)}</p>
-          </section>
-          <section className={cn(cardClass, 'p-5')}>
-            <h2 className="mb-3 text-base font-semibold">{t('billing.items')}</h2>
-            <DataTable>
-              <THead><tr><Th>{t('common.description')}</Th><Th>{t('billing.quantity')}</Th><Th>{t('billing.unitPrice')}</Th><Th>{t('common.total')}</Th></tr></THead>
-              <tbody>
+
+          {current.voided ? (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 print:hidden dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">
+              {t('billing.voidedBanner')} {current.voidReason}
+            </div>
+          ) : null}
+
+          {/* The printable receipt. Everything outside it is hidden when printing. */}
+          <article id="printable-invoice" className={cn(cardClass, 'space-y-5 p-5 sm:p-6 print:border-0 print:shadow-none')}>
+            <header className="hidden border-b border-slate-300 pb-4 print:flex print:items-start print:justify-between">
+              <div>
+                <h2 className="text-xl font-semibold">{clinic?.name}</h2>
+                <p className="text-sm">{[clinic?.address, clinic?.city].filter(Boolean).join(', ')}</p>
+                <p className="text-sm"><span dir="ltr">{clinic?.phone}</span></p>
+              </div>
+              <div className="text-end text-sm">
+                <p className="text-base font-semibold">{t('billing.receipt')}</p>
+                <p className="font-mono">{current.number}</p>
+                <p>{t('common.patient')}: {findName(patients.data, current.patientId)}</p>
+              </div>
+            </header>
+            <div className="grid gap-4 sm:grid-cols-4">
+              <p><span className="block text-xs text-slate-500">{t('billing.issued')}</span>{formatDate(current.issuedOn, i18n.language)}</p>
+              <p><span className="block text-xs text-slate-500">{t('common.due')}</span>{formatDate(current.dueOn, i18n.language)}</p>
+              <p><span className="block text-xs text-slate-500">{t('common.total')}</span>{formatMoney(invoiceTotal(current), i18n.language)}</p>
+              <p><span className="block text-xs text-slate-500">{t('common.balance')}</span>{formatMoney(invoiceBalance(current, allPayments), i18n.language)}</p>
+            </div>
+            <section>
+              <h2 className="mb-3 text-base font-semibold">{t('billing.items')}</h2>
+              <DataTable>
+                <THead><tr><Th>{t('common.description')}</Th><Th>{t('billing.quantity')}</Th><Th>{t('billing.unitPrice')}</Th><Th>{t('common.total')}</Th></tr></THead>
+                <tbody>
+                  {current.items.map((item, index) => (
+                    <tr key={`${item.description}-${index}`} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                      <Td>{contentText(t, item.descriptionKey, item.description)}</Td>
+                      <Td>{item.quantity}</Td>
+                      <Td>{formatMoney(item.unitPrice, i18n.language)}</Td>
+                      <Td>{formatMoney(item.quantity * item.unitPrice, i18n.language)}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </DataTable>
+              <ul className="space-y-2 md:hidden print:hidden">
                 {current.items.map((item, index) => (
-                  <tr key={`${item.description}-${index}`} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-                    <Td>{contentText(t, item.descriptionKey, item.description)}</Td>
-                    <Td>{item.quantity}</Td>
-                    <Td>{formatMoney(item.unitPrice, i18n.language)}</Td>
-                    <Td>{formatMoney(item.quantity * item.unitPrice, i18n.language)}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-            <ul className="space-y-2 md:hidden">
-              {current.items.map((item, index) => (
-                <li key={`${item.description}-mobile-${index}`} className="flex items-center justify-between gap-3 text-sm">
-                  <span>{contentText(t, item.descriptionKey, item.description)}</span>
-                  <span>{formatMoney(item.quantity * item.unitPrice, i18n.language)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section className={cn(cardClass, 'p-5')}>
-            <h2 className="mb-3 text-base font-semibold">{t('billing.payments')}</h2>
-            {related.length === 0 ? <p className="text-sm text-slate-500">{t('billing.emptyPayments')}</p> : (
-              <ul className="space-y-2 text-sm">
-                {related.map((payment) => (
-                  <li key={payment.id} className="flex justify-between gap-3">
-                    <span>{formatDate(payment.paidOn, i18n.language)} · {t(`methods.${payment.method}`)}</span>
-                    <span>{formatMoney(payment.amount, i18n.language)}</span>
+                  <li key={`${item.description}-mobile-${index}`} className="flex items-center justify-between gap-3 text-sm">
+                    <span>{contentText(t, item.descriptionKey, item.description)}</span>
+                    <span>{formatMoney(item.quantity * item.unitPrice, i18n.language)}</span>
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
+              <dl className="ms-auto mt-4 max-w-xs space-y-1 text-sm">
+                <div className="flex justify-between gap-4"><dt>{t('billing.subtotal')}</dt><dd>{formatMoney(invoiceSubtotal(current), i18n.language)}</dd></div>
+                {current.discount > 0 ? (
+                  <div className="flex justify-between gap-4 text-emerald-700"><dt>{t('billing.discount')}</dt><dd>-{formatMoney(current.discount, i18n.language)}</dd></div>
+                ) : null}
+                <div className="flex justify-between gap-4 font-semibold"><dt>{t('common.total')}</dt><dd>{formatMoney(invoiceTotal(current), i18n.language)}</dd></div>
+                <div className="flex justify-between gap-4"><dt>{t('billing.paid')}</dt><dd>{formatMoney(paid, i18n.language)}</dd></div>
+                <div className="flex justify-between gap-4 font-semibold"><dt>{t('common.balance')}</dt><dd>{formatMoney(invoiceBalance(current, allPayments), i18n.language)}</dd></div>
+              </dl>
+            </section>
+            <section>
+              <h2 className="mb-3 text-base font-semibold">{t('billing.payments')}</h2>
+              {related.length === 0 ? <p className="text-sm text-slate-500">{t('billing.emptyPayments')}</p> : (
+                <ul className="space-y-2 text-sm">
+                  {related.map((payment) => {
+                    const left = payment.kind === 'payment' ? refundable(payment, allPayments) : 0
+                    return (
+                      <li key={payment.id} className="flex flex-wrap items-center justify-between gap-3">
+                        <span>
+                          {formatDate(payment.paidOn, i18n.language)} · {t(`methods.${payment.method}`)}
+                          {payment.kind === 'refund' ? (
+                            <span className="ms-2 text-rose-600">{t('billing.refund')}{payment.notes ? ` · ${payment.notes}` : ''}</span>
+                          ) : null}
+                        </span>
+                        <span className="flex items-center gap-3">
+                          <span className={payment.kind === 'refund' ? 'text-rose-600' : undefined}>
+                            {formatMoney(payment.kind === 'refund' ? -payment.amount : payment.amount, i18n.language)}
+                          </span>
+                          {canManage && left > 0 ? (
+                            <Button variant="ghost" className="print:hidden" onClick={() => setRefunding(payment)}>{t('billing.refundAction')}</Button>
+                          ) : null}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </section>
+          </article>
+
+          <Modal open={Boolean(refunding)} title={t('billing.refundTitle')} onClose={() => setRefunding(null)}>
+            {refunding ? <RefundForm key={refunding.id} payment={refunding} max={refundable(refunding, allPayments)} onDone={() => setRefunding(null)} /> : null}
+          </Modal>
+          <Modal open={cancelling} title={t('billing.void')} onClose={() => setCancelling(false)}>
+            <div className="space-y-4">
+              <p className="text-sm text-slate-600 dark:text-slate-300">{paid > 0 ? t('billing.voidNeedsRefund') : t('billing.voidHint')}</p>
+              <Textarea label={t('billing.voidReason')} rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
+              <div className="flex justify-end gap-2">
+                <Button variant="secondary" onClick={() => setCancelling(false)}>{t('common.back')}</Button>
+                <Button variant="danger" onClick={confirmCancel} disabled={voidInvoice.isPending || paid > 0 || reason.trim().length < 2}>
+                  {t('billing.confirmVoid')}
+                </Button>
+              </div>
+            </div>
+          </Modal>
         </div>
       ) : (
         <EmptyState title={t('billing.notFound')} description={t('billing.notFoundDescription')} />
