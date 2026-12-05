@@ -245,6 +245,10 @@ export const clinicApi = {
     return mapAppointment(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/remind`)))
   },
 
+  async markWhatsappReminded(id: string) {
+    return mapAppointment(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/whatsapp-reminded`)))
+  },
+
   async setAppointmentStatus(id: string, status: AppointmentStatus) {
     const raw = unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/status`, { status }))
     return mapAppointment(raw)

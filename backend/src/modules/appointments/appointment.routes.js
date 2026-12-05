@@ -31,3 +31,4 @@ appointmentRouter.patch('/:appointmentId/status', validate(statusSchema), asyncH
 appointmentRouter.delete('/:appointmentId', requirePermission('appointments.delete'), validate(appointmentIdSchema), asyncHandler(appointmentController.remove))
 appointmentRouter.post('/:appointmentId/cancel', validate(cancelAppointmentSchema), asyncHandler(appointmentController.cancel))
 appointmentRouter.post('/:appointmentId/remind', validate(appointmentIdSchema), asyncHandler(appointmentController.remind))
+appointmentRouter.post('/:appointmentId/whatsapp-reminded', validate(appointmentIdSchema), asyncHandler(appointmentController.whatsappReminded))

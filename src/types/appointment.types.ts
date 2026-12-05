@@ -36,6 +36,8 @@ export type Appointment = {
   meetingUrl: string
   seriesId: string | null
   reminderSentAt: string | null
+  /** When the front desk last sent a WhatsApp reminder by hand. */
+  whatsappRemindedAt: string | null
   /** When the patient checked in, went in and came out. */
   arrivedAt?: string | null
   startedAt?: string | null

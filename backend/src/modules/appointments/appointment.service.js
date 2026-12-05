@@ -253,6 +253,20 @@ export async function dayBoard(clinicId, { date, doctorId }) {
   }))
 }
 
+/** Notes that the front desk sent a WhatsApp reminder for an upcoming visit. */
+export async function markWhatsappReminded(clinicId, appointmentId) {
+  const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
+  if (!appointment) {
+    throw new ApiError(404, 'Appointment not found')
+  }
+  if (![APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(appointment.status)) {
+    throw new ApiError(409, 'Only upcoming appointments can be reminded')
+  }
+  appointment.whatsappRemindedAt = new Date()
+  await appointment.save()
+  return appointment.toSafeObject()
+}
+
 export async function getAppointment(clinicId, appointmentId) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
