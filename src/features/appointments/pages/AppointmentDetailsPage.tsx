@@ -29,6 +29,8 @@ import { AppointmentReminderCard } from '../components/AppointmentReminderCard.t
 const actions: Array<{ status: AppointmentStatus; label: string }> = [
   { status: 'pending', label: 'appointments.markPending' },
   { status: 'confirmed', label: 'appointments.markConfirmed' },
+  { status: 'arrived', label: 'appointments.markArrived' },
+  { status: 'in-session', label: 'appointments.markInSession' },
   { status: 'completed', label: 'appointments.markCompleted' },
   { status: 'cancelled', label: 'appointments.markCancelled' },
   { status: 'no-show', label: 'appointments.markNoShow' },

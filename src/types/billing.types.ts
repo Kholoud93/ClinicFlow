@@ -87,6 +87,14 @@ export type Expense = {
 
 export type ExpenseFormValues = Omit<Expense, 'id'>
 
+export type YearSummary = {
+  year: number
+  months: Array<{ month: string; income: number; expenses: number; net: number }>
+  income: number
+  expenses: number
+  net: number
+}
+
 export type ProfitSummary = {
   from: string
   to: string

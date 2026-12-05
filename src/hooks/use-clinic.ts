@@ -32,12 +32,28 @@ export function useReport(range: ReportRange) {
   return useQuery({ queryKey: ['reports', range], queryFn: () => clinicApi.report(range) })
 }
 
-export function useNotifications() {
-  return useQuery({ queryKey: ['notifications'], queryFn: () => clinicApi.notifications() })
+/** The member's own notices. Polled so arrivals show up without a reload. */
+export function useNotifications(enabled = true) {
+  return useQuery({ queryKey: ['notifications'], queryFn: () => clinicApi.notifications(), enabled, refetchInterval: 20_000 })
 }
 
 export function useMarkNotificationsRead() {
-  return useMutation({ mutationFn: () => saved(() => clinicApi.markNotificationsRead()) })
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => clinicApi.markNotificationsRead(),
+    onSuccess: (data) => client.setQueryData(['notifications'], data),
+  })
+}
+
+/** One day's appointments for the dashboard, kept fresh so the front desk and clinicians see each other's changes. */
+export function useDayAppointments(date: string, doctorId?: string) {
+  const enabled = useMayLoad('appointments.view')
+  return useQuery({
+    queryKey: ['appointments', 'day', date, doctorId ?? ''],
+    queryFn: () => clinicApi.dayAppointments(date, doctorId),
+    enabled,
+    refetchInterval: 20_000,
+  })
 }
 
 export function useCurrentClinic() {
@@ -424,6 +440,10 @@ export function useSaveExpense() {
 
 export function useProfit(from: string, to: string) {
   return useQuery({ queryKey: ['finance', 'profit', from, to], queryFn: () => clinicApi.profit(from, to) })
+}
+
+export function useYearSummary(year: number) {
+  return useQuery({ queryKey: ['finance', 'yearly', year], queryFn: () => clinicApi.yearly(year) })
 }
 
 export function useEarnings(from: string, to: string) {

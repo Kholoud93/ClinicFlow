@@ -30,6 +30,10 @@ const appointmentSchema = new mongoose.Schema(
     // Appointments booked together as a recurring series share this id.
     seriesId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     reminderSentAt: { type: Date, default: null },
+    // When the patient checked in, went in and came out (clinic visit flow).
+    arrivedAt: { type: Date, default: null },
+    startedAt: { type: Date, default: null },
+    finishedAt: { type: Date, default: null },
     patientPackageId: { type: mongoose.Schema.Types.ObjectId, ref: 'PatientPackage', default: null },
     bookingReference: { type: String, required: true, unique: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
@@ -64,6 +68,9 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     meetingUrl: this.meetingUrl,
     seriesId: this.seriesId ? this.seriesId.toString() : null,
     reminderSentAt: this.reminderSentAt,
+    arrivedAt: this.arrivedAt,
+    startedAt: this.startedAt,
+    finishedAt: this.finishedAt,
     patientPackageId: this.patientPackageId ? this.patientPackageId.toString() : null,
     bookingReference: this.bookingReference,
     createdBy: this.createdBy ? this.createdBy.toString() : null,

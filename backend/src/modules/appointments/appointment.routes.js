@@ -10,6 +10,7 @@ import {
   cancelAppointmentSchema,
   createAppointmentSchema,
   createSeriesSchema,
+  daySchema,
   listAppointmentsSchema,
   statusSchema,
   updateAppointmentSchema,
@@ -20,6 +21,7 @@ export const appointmentRouter = Router()
 appointmentRouter.use(authenticate, requireClinicContext, requireAreaAccess('appointments'))
 
 appointmentRouter.get('/availability', validate(availabilitySchema), asyncHandler(appointmentController.availability))
+appointmentRouter.get('/day', validate(daySchema), asyncHandler(appointmentController.day))
 appointmentRouter.get('/', validate(listAppointmentsSchema), asyncHandler(appointmentController.list))
 appointmentRouter.post('/', validate(createAppointmentSchema), asyncHandler(appointmentController.create))
 appointmentRouter.post('/series', validate(createSeriesSchema), asyncHandler(appointmentController.createSeries))

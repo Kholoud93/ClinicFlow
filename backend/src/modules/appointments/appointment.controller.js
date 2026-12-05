@@ -1,4 +1,5 @@
 import { BOOKING_SOURCE } from '../../constants/roles.js'
+import { clinicToday } from '../../utils/clinic-time.js'
 import { sendSuccess } from '../../utils/response.js'
 import { sendReminder } from '../reminders/reminder.service.js'
 import * as appointmentService from './appointment.service.js'
@@ -27,13 +28,19 @@ export async function list(req, res) {
   return sendSuccess(res, { message: 'Appointments retrieved', data: result.items, meta: result.meta })
 }
 
+export async function day(req, res) {
+  const date = req.query.date || clinicToday(req.clinic.timezone)
+  const data = await appointmentService.dayBoard(req.clinicId, { date, doctorId: req.query.doctorId })
+  return sendSuccess(res, { message: 'Day appointments', data, meta: { date } })
+}
+
 export async function getById(req, res) {
   const data = await appointmentService.getAppointment(req.clinicId, req.params.appointmentId)
   return sendSuccess(res, { message: 'Appointment details', data })
 }
 
 export async function update(req, res) {
-  const data = await appointmentService.updateAppointment(req.clinicId, req.params.appointmentId, req.body)
+  const data = await appointmentService.updateAppointment(req.clinicId, req.params.appointmentId, req.body, req.user._id)
   return sendSuccess(res, { message: 'Appointment updated successfully', data })
 }
 
@@ -42,6 +49,7 @@ export async function changeStatus(req, res) {
     req.clinicId,
     req.params.appointmentId,
     req.body.status,
+    req.user._id,
   )
   return sendSuccess(res, { message: 'Appointment status updated', data })
 }

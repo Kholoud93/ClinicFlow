@@ -1,0 +1,74 @@
+import { APPOINTMENT_STATUS, CLINIC_ROLE, MEMBERSHIP_STATUS } from '../../constants/roles.js'
+import { Doctor } from '../doctors/doctor.model.js'
+import { Membership } from '../memberships/membership.model.js'
+import { Patient } from '../patients/patient.model.js'
+import { User } from '../users/user.model.js'
+import { Notification } from './notification.model.js'
+
+const name = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
+
+/** The member account behind a clinician profile: its link, or a member with the same email. */
+async function clinicianUserId(clinicId, doctor) {
+  if (doctor.userId) return doctor.userId
+  if (!doctor.email) return null
+  const user = await User.findOne({ email: doctor.email.toLowerCase() }).select('_id')
+  if (!user) return null
+  const member = await Membership.exists({ clinicId, userId: user._id, status: MEMBERSHIP_STATUS.ACTIVE })
+  return member ? user._id : null
+}
+
+const TYPE_FOR_STATUS = {
+  [APPOINTMENT_STATUS.ARRIVED]: 'patient-arrived',
+  [APPOINTMENT_STATUS.IN_SESSION]: 'session-started',
+  [APPOINTMENT_STATUS.COMPLETED]: 'session-finished',
+}
+
+/**
+ * Tells the right people about a step in a visit:
+ * - the patient arrived: the clinician seeing them;
+ * - the session started or finished: the front desk, so they can call the next patient.
+ * The member who made the change is never notified of it.
+ */
+export async function notifyVisitStep(clinicId, appointment, status, actorId) {
+  const type = TYPE_FOR_STATUS[status]
+  if (!type) return
+  try {
+    const [patient, doctor] = await Promise.all([
+      Patient.findOne({ _id: appointment.patientId, clinicId }).select('firstName lastName'),
+      Doctor.findOne({ _id: appointment.doctorId, clinicId }).select('firstName lastName userId email'),
+    ])
+    let recipients = []
+    if (type === 'patient-arrived') {
+      const userId = doctor ? await clinicianUserId(clinicId, doctor) : null
+      if (userId) recipients = [userId]
+    } else {
+      const desk = await Membership.find({ clinicId, role: CLINIC_ROLE.RECEPTIONIST, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
+      recipients = desk.map((item) => item.userId)
+    }
+    recipients = recipients.filter((id) => String(id) !== String(actorId ?? ''))
+    if (!recipients.length) return
+    await Notification.insertMany(
+      recipients.map((userId) => ({
+        clinicId,
+        userId,
+        type,
+        appointmentId: appointment._id,
+        patientName: name(patient),
+        doctorName: name(doctor),
+      })),
+    )
+  } catch (error) {
+    // A missed notice must never undo the status change.
+    console.error(`[notifications] could not save visit notice: ${error.message}`)
+  }
+}
+
+export async function listNotifications(clinicId, userId) {
+  const items = await Notification.find({ clinicId, userId }).sort({ createdAt: -1, _id: -1 }).limit(30)
+  return items.map((item) => item.toSafeObject())
+}
+
+export async function markAllRead(clinicId, userId) {
+  await Notification.updateMany({ clinicId, userId, readAt: null }, { $set: { readAt: new Date() } })
+  return listNotifications(clinicId, userId)
+}

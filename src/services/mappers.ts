@@ -1,5 +1,6 @@
 import type { AuditAction, AuditEntry } from '../types/audit.types.ts'
-import type { Appointment, AppointmentFormValues } from '../types/appointment.types.ts'
+import type { Appointment, AppointmentFormValues, DayAppointment } from '../types/appointment.types.ts'
+import type { AppNotification } from '../types/common.types.ts'
 import type { Invoice, InvoiceStatus, Payment, UnbilledSession } from '../types/billing.types.ts'
 import { measureIds, type MeasureId, type MeasureRequest, type MeasureResponse, type MeasureSeverity } from '../types/measure.types.ts'
 import type { ClinicService, Specialty } from '../types/catalog.types.ts'
@@ -157,6 +158,33 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     meetingUrl: String(raw.meetingUrl ?? ''),
     seriesId: raw.seriesId ? String(raw.seriesId) : null,
     reminderSentAt: raw.reminderSentAt ? String(raw.reminderSentAt) : null,
+    arrivedAt: raw.arrivedAt ? String(raw.arrivedAt) : null,
+    startedAt: raw.startedAt ? String(raw.startedAt) : null,
+    finishedAt: raw.finishedAt ? String(raw.finishedAt) : null,
+  }
+}
+
+export function mapDayAppointment(raw: Record<string, unknown>): DayAppointment {
+  return {
+    ...mapAppointment(raw),
+    endTime: String(raw.endTime ?? ''),
+    patientName: String(raw.patientName ?? ''),
+    patientPhone: String(raw.patientPhone ?? ''),
+    patientFileNumber: typeof raw.patientFileNumber === 'number' ? raw.patientFileNumber : null,
+    doctorName: String(raw.doctorName ?? ''),
+    serviceName: String(raw.serviceName ?? ''),
+  }
+}
+
+export function mapNotification(raw: Record<string, unknown>): AppNotification {
+  return {
+    id: String(raw.id),
+    type: String(raw.type ?? '') as AppNotification['type'],
+    appointmentId: raw.appointmentId ? String(raw.appointmentId) : null,
+    patientName: String(raw.patientName ?? ''),
+    doctorName: String(raw.doctorName ?? ''),
+    read: Boolean(raw.read),
+    createdAt: String(raw.createdAt ?? ''),
   }
 }
 

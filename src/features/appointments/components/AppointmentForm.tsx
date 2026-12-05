@@ -9,7 +9,7 @@ import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { useCreateSeries, useSaveAppointment } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
-import { appointmentModes, repeatOptions, type Appointment, type AppointmentFormValues } from '../../../types/appointment.types.ts'
+import { appointmentModes, appointmentStatuses, repeatOptions, type Appointment, type AppointmentFormValues } from '../../../types/appointment.types.ts'
 import type { ClinicService } from '../../../types/catalog.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import { activeConsent, type Patient } from '../../../types/patient.types.ts'
@@ -25,7 +25,7 @@ const schema = z.object({
   serviceId: z.string().min(1, 'required'),
   date: z.string().min(1, 'required'),
   time: z.string().min(1, 'slot'),
-  status: z.enum(['pending', 'confirmed', 'completed', 'cancelled', 'no-show']),
+  status: z.enum(['pending', 'confirmed', 'arrived', 'in-session', 'completed', 'cancelled', 'no-show']),
   source: z.enum(['reception', 'online']),
   reason: z.string().trim().min(2, 'min'),
   mode: z.enum(appointmentModes),
@@ -199,7 +199,7 @@ export function AppointmentForm({
 
       <Select
         label={t('common.status')}
-        options={['pending', 'confirmed', 'completed', 'cancelled', 'no-show'].map((status) => ({ value: status, label: t(`status.${status}`) }))}
+        options={appointmentStatuses.map((status) => ({ value: status, label: t(`status.${status}`) }))}
         {...form.register('status')}
       />
       <Select

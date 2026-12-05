@@ -1,6 +1,6 @@
 import { api } from '../lib/axios.ts'
 import { fetchAllPages, unwrapData, unwrapList, type ApiEnvelope } from '../lib/api.ts'
-import type { AppointmentFormValues, AppointmentStatus, SeriesResult } from '../types/appointment.types.ts'
+import type { AppointmentFormValues, AppointmentStatus, DayAppointment, SeriesResult } from '../types/appointment.types.ts'
 import type {
   ClinicianShare,
   EarningsReport,
@@ -11,6 +11,7 @@ import type {
   InvoiceFormValues,
   PaymentFormValues,
   ProfitSummary,
+  YearSummary,
   RefundFormValues,
 } from '../types/billing.types.ts'
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
@@ -29,6 +30,8 @@ import type { RolePermissionTable, StaffFormValues } from '../types/staff.types.
 import {
   appointmentPayload,
   mapAppointment,
+  mapDayAppointment,
+  mapNotification,
   mapClinic,
   mapDoctor,
   mapInvoice,
@@ -84,11 +87,20 @@ export const clinicApi = {
   },
 
   async notifications(): Promise<AppNotification[]> {
-    return []
+    const raw = unwrapData(await api.get<ApiEnvelope<Array<Record<string, unknown>>>>('/notifications'))
+    return raw.map(mapNotification)
   },
 
   async markNotificationsRead(): Promise<AppNotification[]> {
-    return []
+    const raw = unwrapData(await api.post<ApiEnvelope<Array<Record<string, unknown>>>>('/notifications/read'))
+    return raw.map(mapNotification)
+  },
+
+  async dayAppointments(date: string, doctorId?: string): Promise<DayAppointment[]> {
+    const raw = unwrapData(
+      await api.get<ApiEnvelope<Array<Record<string, unknown>>>>('/appointments/day', { params: { date, ...(doctorId ? { doctorId } : {}) } }),
+    )
+    return raw.map(mapDayAppointment)
   },
 
   async currentClinic() {
@@ -628,6 +640,10 @@ export const clinicApi = {
 
   async profit(from: string, to: string) {
     return unwrapData(await api.get<ApiEnvelope<ProfitSummary>>('/finance/profit', { params: { from, to } }))
+  },
+
+  async yearly(year: number) {
+    return unwrapData(await api.get<ApiEnvelope<YearSummary>>('/finance/yearly', { params: { year: String(year) } }))
   },
 
   async earnings(from: string, to: string) {

@@ -2104,3 +2104,118 @@ test('patient file: file numbers, extra details, clinician and search', async ()
   const found = await request('/patients?search=3', owner)
   assert.ok(found.json.data.some((item) => item.id === next.json.data.id))
 })
+
+test('visit flow: check-in, session start and finish, day board, notifications and year summary', async () => {
+  const register = await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Flow Owner', email: 'flow-owner@example.com', phone: '+201000000700', password: 'password123' },
+  })
+  const owner = { token: register.json.data.token }
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: {
+      name: 'Flow Clinic',
+      slug: 'flow-clinic',
+      type: 'mental-health',
+      phone: '+201000000701',
+      email: 'flow@clinic.test',
+      address: 'Street 70',
+      city: 'Cairo',
+      country: 'Egypt',
+    },
+  })).json.data.clinic.id
+  const addStaff = async (role, email, phone) => {
+    const created = await request('/staff', {
+      method: 'POST',
+      ...owner,
+      body: { fullName: `Flow ${role}`, email, phone, role, status: 'active', password: 'password123' },
+    })
+    assert.equal(created.status, 201)
+    const login = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
+    return { token: login.json.data.token, clinicId: owner.clinicId }
+  }
+  const desk = await addStaff('receptionist', 'desk@flow.test', '+201000000702')
+  const therapist = await addStaff('therapist', 'therapist@flow.test', '+201000000703')
+
+  const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Therapy', department: 'therapy' } })).json.data.id
+  const serviceId = (await request('/services', {
+    method: 'POST',
+    ...owner,
+    body: { specialtyId, name: 'Session', durationMinutes: 50, price: 400 },
+  })).json.data.id
+  // The clinician profile shares the therapist's email but has never been opened by them.
+  const doctorId = (await request('/doctors', {
+    method: 'POST',
+    ...owner,
+    body: { firstName: 'Salma', lastName: 'Adel', specialtyId, email: 'therapist@flow.test', phone: '+201000000704', serviceIds: [serviceId] },
+  })).json.data.id
+  const patientId = (await request('/patients', {
+    method: 'POST',
+    ...owner,
+    body: { firstName: 'Karim', lastName: 'Fawzy', phone: '+201000000705', dateOfBirth: '1990-01-01', gender: 'male' },
+  })).json.data.id
+  const appointment = (await request('/appointments', {
+    method: 'POST',
+    ...desk,
+    body: { patientId, doctorId, specialtyId, serviceId, date: '2027-05-03', startTime: '11:00', status: 'confirmed' },
+  })).json.data
+  const setStatus = (who, status) => request(`/appointments/${appointment.id}/status`, { method: 'PATCH', ...who, body: { status } })
+
+  // The day board names the patient, clinician and service.
+  const board = await request('/appointments/day?date=2027-05-03', desk)
+  assert.equal(board.status, 200)
+  assert.equal(board.json.data.length, 1)
+  assert.equal(board.json.data[0].patientName, 'Karim Fawzy')
+  assert.equal(board.json.data[0].doctorName, 'Salma Adel')
+  assert.equal(board.json.data[0].serviceName, 'Session')
+  assert.equal((await request(`/appointments/day?date=2027-05-03&doctorId=${'0'.repeat(24)}`, desk)).json.data.length, 0)
+  assert.equal((await request('/appointments/day?date=bad', desk)).status, 400)
+
+  // Check-in: the clinician is told, the front desk (who did it) is not.
+  const arrived = await setStatus(desk, 'arrived')
+  assert.equal(arrived.status, 200)
+  assert.ok(arrived.json.data.arrivedAt)
+  const therapistNotes = (await request('/notifications', therapist)).json.data
+  assert.equal(therapistNotes.length, 1)
+  assert.equal(therapistNotes[0].type, 'patient-arrived')
+  assert.equal(therapistNotes[0].patientName, 'Karim Fawzy')
+  assert.equal(therapistNotes[0].read, false)
+  assert.equal((await request('/notifications', desk)).json.data.length, 0)
+
+  // The clinician starts and finishes the session; the front desk is told each time.
+  const started = await setStatus(therapist, 'in-session')
+  assert.equal(started.status, 200)
+  assert.ok(started.json.data.startedAt)
+  const finished = await setStatus(therapist, 'completed')
+  assert.ok(finished.json.data.finishedAt)
+  const deskNotes = (await request('/notifications', desk)).json.data
+  assert.deepEqual(deskNotes.map((item) => item.type), ['session-finished', 'session-started'])
+  assert.equal(deskNotes[0].doctorName, 'Salma Adel')
+
+  // Notices are private to each member and can be marked read.
+  const read = await request('/notifications/read', { method: 'POST', ...therapist })
+  assert.equal(read.status, 200)
+  assert.ok(read.json.data.every((item) => item.read))
+  assert.equal((await request('/notifications', desk)).json.data.filter((item) => item.read).length, 0)
+
+  // Going back to booked clears the visit times.
+  const reopened = await setStatus(desk, 'confirmed')
+  assert.equal(reopened.json.data.arrivedAt, null)
+  assert.equal(reopened.json.data.startedAt, null)
+  assert.equal(reopened.json.data.finishedAt, null)
+
+  // The year summary adds up income and expenses month by month.
+  await setStatus(desk, 'completed')
+  const invoice = (await request('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: appointment.id } })).json.data
+  await request('/payments', { method: 'POST', ...owner, body: { invoiceId: invoice.id, amount: 400, method: 'cash', paidOn: '2027-05-03' } })
+  await request('/finance/expenses', { method: 'POST', ...owner, body: { category: 'rent', description: 'May rent', amount: 150, paidOn: '2027-05-01' } })
+  await request('/finance/expenses', { method: 'POST', ...owner, body: { category: 'supplies', description: 'Paper', amount: 50, paidOn: '2027-06-02' } })
+  const year = await request('/finance/yearly?year=2027', owner)
+  assert.equal(year.status, 200)
+  assert.equal(year.json.data.months.length, 12)
+  assert.deepEqual(year.json.data.months[4], { month: '2027-05', income: 400, expenses: 150, net: 250 })
+  assert.deepEqual(year.json.data.months[5], { month: '2027-06', income: 0, expenses: 50, net: -50 })
+  assert.equal(year.json.data.net, 200)
+  assert.equal((await request('/finance/yearly?year=2027', desk)).status, 403)
+})

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Select } from '../../../components/ui/Select.tsx'
 import type { Doctor } from '../../../types/doctor.types.ts'
+import { appointmentStatuses } from '../../../types/appointment.types.ts'
 import { fullName } from '../../../utils/people.ts'
 
 type AppointmentFiltersProps = {
@@ -24,7 +25,7 @@ export function AppointmentFilters({ status, doctorId, date, doctors, onStatus, 
         value={status}
         options={[
           { value: 'all', label: t('common.all') },
-          ...['pending', 'confirmed', 'completed', 'cancelled', 'no-show'].map((item) => ({ value: item, label: t(`status.${item}`) })),
+          ...appointmentStatuses.map((item) => ({ value: item, label: t(`status.${item}`) })),
         ]}
         onChange={(event) => onStatus(event.target.value)}
       />

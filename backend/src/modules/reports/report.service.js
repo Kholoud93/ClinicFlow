@@ -9,7 +9,7 @@ import { addDays, clinicNow, clinicToday } from '../../utils/clinic-time.js'
 const SIGNED_AMOUNT = { $cond: [{ $eq: ['$kind', 'refund'] }, { $multiply: ['$amount', -1] }, '$amount'] }
 
 export const REPORT_RANGES = { '30d': 30, '90d': 90, '180d': 180 }
-const APPOINTMENT_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled', 'no-show']
+const APPOINTMENT_STATUSES = ['pending', 'confirmed', 'arrived', 'in-session', 'completed', 'cancelled', 'no-show']
 
 /** 'YYYY-MM' of the month `back` months before the given date. */
 function monthKey(today, back = 0) {

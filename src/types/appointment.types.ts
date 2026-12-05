@@ -3,6 +3,8 @@ import type { Department } from './department.types.ts'
 export type AppointmentStatus =
   | 'pending'
   | 'confirmed'
+  | 'arrived'
+  | 'in-session'
   | 'completed'
   | 'cancelled'
   | 'no-show'
@@ -34,6 +36,22 @@ export type Appointment = {
   meetingUrl: string
   seriesId: string | null
   reminderSentAt: string | null
+  /** When the patient checked in, went in and came out. */
+  arrivedAt?: string | null
+  startedAt?: string | null
+  finishedAt?: string | null
+}
+
+export const appointmentStatuses: AppointmentStatus[] = ['pending', 'confirmed', 'arrived', 'in-session', 'completed', 'cancelled', 'no-show']
+
+/** A day-view appointment with the names the front desk needs. */
+export type DayAppointment = Appointment & {
+  endTime: string
+  patientName: string
+  patientPhone: string
+  patientFileNumber: number | null
+  doctorName: string
+  serviceName: string
 }
 
 export type AppointmentFormValues = {

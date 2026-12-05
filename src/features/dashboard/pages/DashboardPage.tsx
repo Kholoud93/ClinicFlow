@@ -3,16 +3,17 @@ import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { TrendChart } from '../../../components/shared/TrendChart.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useDashboard, useIsClinicalRole } from '../../../hooks/use-clinic.ts'
+import { useCan, useDashboard } from '../../../hooks/use-clinic.ts'
 import { cn } from '../../../utils/cn.ts'
 import { DashboardStats } from '../components/DashboardStats.tsx'
-import { UpcomingAppointments } from '../components/UpcomingAppointments.tsx'
+import { DashboardInvoices } from '../components/DashboardInvoices.tsx'
+import { DayAppointments } from '../components/DayAppointments.tsx'
 
 export function DashboardPage() {
   const { t, i18n } = useTranslation()
   const query = useDashboard()
-  // Upcoming visits name patients, so only staff who work with patients see them.
-  const clinical = useIsClinicalRole()
+  const seesAppointments = useCan('appointments.view')
+  const seesBilling = useCan('billing.view')
 
   return (
     <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>
@@ -20,6 +21,16 @@ export function DashboardPage() {
         <div className="space-y-6">
           <PageHeader title={t('dashboard.title')} description={t('dashboard.description', { name: query.data.clinicName })} />
           <DashboardStats summary={query.data} />
+          {seesAppointments || seesBilling ? (
+            <div className={cn('grid gap-6', seesAppointments && seesBilling && 'xl:grid-cols-3')}>
+              {seesAppointments ? (
+                <div className={cn(seesBilling && 'xl:col-span-2')}>
+                  <DayAppointments />
+                </div>
+              ) : null}
+              {seesBilling ? <DashboardInvoices /> : null}
+            </div>
+          ) : null}
           <div className="grid gap-6 xl:grid-cols-2">
             <section className={cn(cardClass, 'depth-panel p-5')}>
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{t('dashboard.appointmentsChart')}</h2>
@@ -34,7 +45,6 @@ export function DashboardPage() {
               </section>
             ) : null}
           </div>
-          {clinical ? <UpcomingAppointments visits={query.data.upcoming} /> : null}
         </div>
       ) : null}
     </QueryState>

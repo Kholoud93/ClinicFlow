@@ -17,9 +17,10 @@ export type SessionUser = {
 
 export type AppNotification = {
   id: string
-  titleKey: string
-  bodyKey: string
-  name: string
+  type: 'patient-arrived' | 'session-started' | 'session-finished'
+  appointmentId: string | null
+  patientName: string
+  doctorName: string
   createdAt: string
   read: boolean
 }

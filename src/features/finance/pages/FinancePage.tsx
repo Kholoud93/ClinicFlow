@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { StatCard } from '../../../components/common/StatCard.tsx'
@@ -13,7 +14,7 @@ import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
-import { useEarnings, useExpenses, useProfit, useSaveExpense, useSaveShare } from '../../../hooks/use-clinic.ts'
+import { useEarnings, useExpenses, useInvoices, usePatients, usePayments, useProfit, useSaveExpense, useSaveShare, useYearSummary } from '../../../hooks/use-clinic.ts'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import {
@@ -25,7 +26,8 @@ import {
   type ExpenseFormValues,
 } from '../../../types/billing.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, formatMoney, formatNumber, todayIso } from '../../../utils/formatDate.ts'
+import { formatDate, formatMoney, formatMonth, formatNumber, todayIso } from '../../../utils/formatDate.ts'
+import { findName } from '../../../utils/people.ts'
 
 /** First and last day of a 'YYYY-MM' month. */
 function monthRange(month: string) {
@@ -91,6 +93,114 @@ function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: () => voi
   )
 }
 
+/** Money that came in during the month: each payment and refund, with its invoice. */
+function IncomeList({ from, to }: { from: string; to: string }) {
+  const { t, i18n } = useTranslation()
+  const payments = usePayments()
+  const invoices = useInvoices()
+  const patients = usePatients()
+  const money = (value: number) => formatMoney(value, i18n.language)
+  const rows = (payments.data ?? []).filter((item) => item.paidOn >= from && item.paidOn <= to).sort((a, b) => b.paidOn.localeCompare(a.paidOn))
+  const invoiceOf = (id: string) => (invoices.data ?? []).find((item) => item.id === id)
+  const patientOf = (invoiceId: string) => {
+    const invoice = invoiceOf(invoiceId)
+    return invoice ? findName(patients.data ?? [], invoice.patientId) : ''
+  }
+  const total = rows.reduce((sum, item) => sum + (item.kind === 'refund' ? -item.amount : item.amount), 0)
+
+  return (
+    <QueryState isLoading={payments.isLoading} isError={payments.isError} onRetry={() => void payments.refetch()}>
+      {rows.length === 0 ? (
+        <EmptyState title={t('common.emptyTitle')} description={t('finance.noIncome')} />
+      ) : (
+        <>
+          <DataTable>
+            <THead><tr><Th>{t('common.date')}</Th><Th>{t('finance.invoice')}</Th><Th>{t('finance.patient')}</Th><Th>{t('common.method')}</Th><Th>{t('common.amount')}</Th></tr></THead>
+            <tbody>
+              {rows.map((item) => (
+                <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                  <Td>{formatDate(item.paidOn, i18n.language)}</Td>
+                  <Td><Link className="text-teal-700 dark:text-teal-300" to={`/app/billing/${item.invoiceId}`}>{invoiceOf(item.invoiceId)?.number ?? '—'}</Link></Td>
+                  <Td>{patientOf(item.invoiceId)}</Td>
+                  <Td>{t(`methods.${item.method}`)}</Td>
+                  <Td className={item.kind === 'refund' ? 'text-rose-600' : ''}>{item.kind === 'refund' ? `-${money(item.amount)}` : money(item.amount)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+          <MobileCards>
+            {rows.map((item) => (
+              <RecordCard
+                key={item.id}
+                title={`${invoiceOf(item.invoiceId)?.number ?? ''} ${patientOf(item.invoiceId)}`.trim()}
+                meta={<p>{formatDate(item.paidOn, i18n.language)} · {t(`methods.${item.method}`)}</p>}
+                action={<span className={cn('font-semibold', item.kind === 'refund' && 'text-rose-600')}>{item.kind === 'refund' ? `-${money(item.amount)}` : money(item.amount)}</span>}
+              />
+            ))}
+          </MobileCards>
+          <p className="mt-4 text-sm font-semibold">{t('finance.incomeTotal')}: {money(total)}</p>
+          <p className="mt-1 text-xs text-slate-500">{t('finance.incomeHint')}</p>
+        </>
+      )}
+    </QueryState>
+  )
+}
+
+/** Each month of the year: what came in, what went out and what was left. */
+function YearView({ year, onYear, onMonth }: { year: number; onYear: (year: number) => void; onMonth: (month: string) => void }) {
+  const { t, i18n } = useTranslation()
+  const summary = useYearSummary(year)
+  const money = (value: number) => formatMoney(value, i18n.language)
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <Button variant="secondary" onClick={() => onYear(year - 1)}>{year - 1}</Button>
+        <span className="px-2 text-base font-semibold">{year}</span>
+        <Button variant="secondary" onClick={() => onYear(year + 1)}>{year + 1}</Button>
+      </div>
+      <QueryState isLoading={summary.isLoading} isError={summary.isError} onRetry={() => void summary.refetch()}>
+        {summary.data ? (
+          <>
+            <div className="stagger grid gap-4 sm:grid-cols-3">
+              <StatCard tone="emerald" label={t('finance.income')} value={money(summary.data.income)} />
+              <StatCard tone="sky" label={t('finance.expenses')} value={money(summary.data.expenses)} />
+              <StatCard tone="violet" label={t('finance.net')} value={money(summary.data.net)} />
+            </div>
+            <DataTable>
+              <THead><tr><Th>{t('finance.month')}</Th><Th>{t('finance.income')}</Th><Th>{t('finance.expenses')}</Th><Th>{t('finance.net')}</Th></tr></THead>
+              <tbody>
+                {summary.data.months.map((row) => (
+                  <tr key={row.month} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                    <Td>
+                      <button type="button" className="font-medium text-teal-700 hover:underline dark:text-teal-300" onClick={() => onMonth(row.month)}>
+                        {formatMonth(row.month, i18n.language)}
+                      </button>
+                    </Td>
+                    <Td>{money(row.income)}</Td>
+                    <Td>{money(row.expenses)}</Td>
+                    <Td className={cn('font-semibold', row.net < 0 ? 'text-rose-600' : 'text-emerald-700')}>{money(row.net)}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+            <MobileCards>
+              {summary.data.months.map((row) => (
+                <RecordCard
+                  key={row.month}
+                  title={formatMonth(row.month, i18n.language)}
+                  meta={<p>{t('finance.income')}: {money(row.income)} · {t('finance.expenses')}: {money(row.expenses)}</p>}
+                  action={<span className={cn('font-semibold', row.net < 0 ? 'text-rose-600' : 'text-emerald-700')}>{money(row.net)}</span>}
+                />
+              ))}
+            </MobileCards>
+          </>
+        ) : null}
+      </QueryState>
+    </div>
+  )
+}
+
 function ShareForm({ row, onDone }: { row: ClinicianEarnings; onDone: () => void }) {
   const { t } = useTranslation()
   const save = useSaveShare()
@@ -145,6 +255,7 @@ export function FinancePage() {
   const { t, i18n } = useTranslation()
   const [month, setMonth] = useState(todayIso().slice(0, 7))
   const [tab, setTab] = useState('profit')
+  const [year, setYear] = useState(Number(todayIso().slice(0, 4)))
   const { from, to } = monthRange(month)
   const profit = useProfit(from, to)
   const expenses = useExpenses(from, to)
@@ -174,7 +285,9 @@ export function FinancePage() {
         onValueChange={setTab}
         tabs={[
           { id: 'profit', label: t('finance.profit') },
+          { id: 'income', label: t('finance.incomeTab') },
           { id: 'expenses', label: t('finance.expenses') },
+          { id: 'year', label: t('finance.yearTab') },
           { id: 'earnings', label: t('finance.earnings') },
         ]}
       >
@@ -244,6 +357,19 @@ export function FinancePage() {
               </>
             )}
           </QueryState>
+        </TabPanel>
+        <TabPanel value="income">
+          <IncomeList from={from} to={to} />
+        </TabPanel>
+        <TabPanel value="year">
+          <YearView
+            year={year}
+            onYear={setYear}
+            onMonth={(value) => {
+              setMonth(value)
+              setTab('profit')
+            }}
+          />
         </TabPanel>
         <TabPanel value="earnings">
           <QueryState isLoading={earnings.isLoading} isError={earnings.isError} onRetry={() => void earnings.refetch()}>
