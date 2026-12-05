@@ -1,0 +1,377 @@
+/**
+ * Creates a demo clinic to show Eyadix to clinics: a multi-specialty centre
+ * with doctors, patients, a few weeks of visits, invoices, payments, expenses
+ * and notes. Everything is made up.
+ *
+ * It works through the public API, like a new clinic signing up, so it only
+ * ever creates its own clinic and touches nothing else. It stops if the demo
+ * email is already registered.
+ *
+ * Usage:
+ *   DEMO_PASSWORD='...' node src/scripts/create-demo.js [apiBase]
+ *   DEMO_EMAIL, DEMO_RECEPTION_EMAIL and DEMO_SLUG are optional.
+ *   apiBase defaults to https://api.eyadix.app/api/v1
+ */
+
+import { pathToFileURL } from 'node:url'
+
+const TIMEZONE = 'Africa/Cairo'
+
+let API = ''
+let calls = 0
+async function call(path, { method = 'GET', token, clinicId, body } = {}) {
+  calls += 1
+  const headers = { 'Content-Type': 'application/json' }
+  if (token) headers.Authorization = `Bearer ${token}`
+  if (clinicId) headers['X-Clinic-Id'] = clinicId
+  const response = await fetch(`${API}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
+  const json = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const detail = json?.errors ? ` ${JSON.stringify(json.errors)}` : ''
+    throw new Error(`${method} ${path} -> ${response.status} ${json?.message ?? ''}${detail}`)
+  }
+  return json.data
+}
+
+// ---- Dates in Cairo ---------------------------------------------------------
+
+function cairoToday() {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  return new Date(`${parts}T00:00:00Z`)
+}
+let TODAY = cairoToday()
+const day = (offset) => new Date(TODAY.getTime() + offset * 86_400_000)
+const iso = (date) => date.toISOString().slice(0, 10)
+const weekday = (date) => date.getUTCDay() // 0 Sunday ... 5 Friday
+const pad = (value) => String(value).padStart(2, '0')
+const hhmm = (minutes) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
+
+// A steady, repeatable "random" so every run builds the same clinic.
+let seed = 7
+function rand() {
+  seed = (seed * 16807) % 2147483647
+  return (seed - 1) / 2147483646
+}
+const pick = (list) => list[Math.floor(rand() * list.length)]
+
+// ---- The clinic -----------------------------------------------------------
+
+const WORKING_HOURS = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ day: d, enabled: d !== 5, start: '10:00', end: '22:00' }))
+
+const SPECIALTIES = [
+  {
+    key: 'internal',
+    name: 'الباطنة',
+    services: [
+      { key: 'visit', name: 'كشف باطنة', durationMinutes: 20, price: 400 },
+      { key: 'follow', name: 'متابعة باطنة', durationMinutes: 15, price: 200 },
+    ],
+  },
+  {
+    key: 'kids',
+    name: 'الأطفال',
+    services: [
+      { key: 'visit', name: 'كشف أطفال', durationMinutes: 20, price: 350 },
+      { key: 'follow', name: 'متابعة أطفال', durationMinutes: 15, price: 200 },
+    ],
+  },
+  {
+    key: 'derma',
+    name: 'الجلدية والتجميل',
+    services: [
+      { key: 'visit', name: 'كشف جلدية', durationMinutes: 20, price: 450 },
+      { key: 'laser', name: 'جلسة ليزر', durationMinutes: 45, price: 900 },
+    ],
+  },
+  {
+    key: 'dental',
+    name: 'الأسنان',
+    services: [
+      { key: 'visit', name: 'كشف أسنان', durationMinutes: 20, price: 300 },
+      { key: 'cleaning', name: 'تنظيف جير', durationMinutes: 30, price: 600 },
+      { key: 'filling', name: 'حشو عصب', durationMinutes: 60, price: 1500 },
+    ],
+  },
+]
+
+const doctorList = (EMAIL) => [
+  { key: 'internal', firstName: 'أحمد', lastName: 'سامي', email: EMAIL, phone: '01000000010', years: 15, bio: 'استشاري الباطنة والسكر والضغط.' },
+  { key: 'kids', firstName: 'منى', lastName: 'الشريف', email: 'mona.demo@example.com', phone: '01000000011', years: 11, bio: 'أخصائية طب الأطفال وحديثي الولادة.' },
+  { key: 'derma', firstName: 'ريم', lastName: 'عادل', email: 'reem.demo@example.com', phone: '01000000012', years: 9, bio: 'أخصائية الجلدية والليزر والتجميل.' },
+  { key: 'dental', firstName: 'كريم', lastName: 'فوزي', email: 'karim.demo@example.com', phone: '01000000013', years: 12, bio: 'أخصائي علاج الجذور والتجميل.' },
+]
+
+const PATIENTS = [
+  ['محمد', 'عبد الرحمن', 'male', '1984-03-12'], ['فاطمة', 'حسن', 'female', '1990-07-21'],
+  ['يوسف', 'إبراهيم', 'male', '2018-02-03'], ['مريم', 'خالد', 'female', '1996-11-09'],
+  ['عمر', 'مصطفى', 'male', '1979-05-30'], ['نور', 'أحمد', 'female', '2001-01-17'],
+  ['حسين', 'علي', 'male', '1968-09-02'], ['سلمى', 'طارق', 'female', '2016-06-25'],
+  ['خالد', 'محمود', 'male', '1988-12-14'], ['هدى', 'سعيد', 'female', '1975-04-08'],
+  ['آدم', 'شريف', 'male', '2020-10-11'], ['ياسمين', 'وليد', 'female', '1993-08-19'],
+  ['طارق', 'عادل', 'male', '1982-02-27'], ['رنا', 'جمال', 'female', '1999-03-05'],
+  ['مالك', 'حازم', 'male', '2015-12-01'], ['دينا', 'فاروق', 'female', '1987-06-13'],
+  ['سيف', 'الدين نبيل', 'male', '1995-09-29'], ['ليلى', 'منصور', 'female', '1970-01-23'],
+  ['إياد', 'رامي', 'male', '2019-04-16'], ['منة', 'الله سامح', 'female', '2003-07-07'],
+  ['كريم', 'عزت', 'male', '1991-10-31'], ['شيماء', 'رضا', 'female', '1985-05-18'],
+  ['أنس', 'ماهر', 'male', '2012-08-22'], ['جنى', 'هشام', 'female', '2017-11-28'],
+]
+
+const KIDS_AGE = (dob) => Number(dob.slice(0, 4)) >= 2010
+
+const NOTES = [
+  { reason: 'صداع وارتفاع في الضغط', diagnosis: 'ارتفاع ضغط الدم', treatment: 'تعديل جرعة دواء الضغط، وتقليل الملح، ومتابعة بعد أسبوعين.' },
+  { reason: 'متابعة سكر', diagnosis: 'سكر من النوع الثاني', treatment: 'الاستمرار على العلاج، وتحليل سكر تراكمي بعد 3 شهور.' },
+  { reason: 'ألم في المعدة وحموضة', diagnosis: 'التهاب المعدة', treatment: 'مضاد للحموضة لمدة أسبوعين، والابتعاد عن الأكل الحار.' },
+  { reason: 'كحة وسخونية', diagnosis: 'التهاب الشعب الهوائية', treatment: 'مضاد حيوي 5 أيام، وخافض حرارة، وراحة.' },
+  { reason: 'إرهاق وتعب عام', diagnosis: 'أنيميا نقص الحديد', treatment: 'مكمل حديد يومي، وتحليل صورة دم بعد شهر.' },
+]
+
+const EXPENSES = [
+  { category: 'rent', description: 'إيجار المقر', amount: 18000 },
+  { category: 'salaries', description: 'مرتبات الريسبشن والتمريض', amount: 24000 },
+  { category: 'utilities', description: 'كهرباء ومياه وإنترنت', amount: 2100 },
+  { category: 'supplies', description: 'مستلزمات طبية وخامات أسنان', amount: 4800 },
+  { category: 'marketing', description: 'إعلانات فيسبوك', amount: 2500 },
+]
+
+// ---- Build -------------------------------------------------------------------
+
+/** Builds the demo clinic through the API at `api` and returns a short summary. */
+export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmail = 'demo-reception@eyadix.app', password, slug = 'eyadix-demo' }) {
+  if (!password || password.length < 8) throw new Error('The demo password needs 8 characters or more.')
+  API = api.replace(/\/$/, '')
+  calls = 0
+  seed = 7
+  TODAY = cairoToday()
+  const EMAIL = email
+  const RECEPTION_EMAIL = receptionEmail
+  const PASSWORD = password
+  const SLUG = slug
+  const DOCTORS = doctorList(EMAIL)
+
+  const registered = await call('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'د. أحمد سامي', email: EMAIL, phone: '01000000001', password: PASSWORD },
+  })
+  const owner = { token: registered.token }
+  const created = await call('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: {
+      name: 'مجمّع عيادات الشفاء',
+      slug: SLUG,
+      type: 'general',
+      description: 'مجمّع عيادات تجريبي لعرض Eyadix: باطنة وأطفال وجلدية وأسنان.',
+      phone: '01000000002',
+      email: EMAIL,
+      address: 'شارع التسعين، التجمع الخامس',
+      city: 'القاهرة',
+      country: 'Egypt',
+      timezone: TIMEZONE,
+      workingHours: WORKING_HOURS,
+    },
+  })
+  owner.clinicId = created.clinic.id
+  // Demo patients have no email, and the demo should never message anyone.
+  await call('/clinics/current', { method: 'PATCH', ...owner, body: { reminders: { enabled: false, hoursBefore: 24, cancellationEmail: false } } })
+
+  await call('/staff', {
+    method: 'POST',
+    ...owner,
+    body: { fullName: 'سارة محمود', email: RECEPTION_EMAIL, phone: '01000000003', role: 'receptionist', status: 'active', password: PASSWORD },
+  })
+
+  // Specialties, services and clinicians.
+  const specialty = {}
+  const services = {}
+  for (const item of SPECIALTIES) {
+    specialty[item.key] = (await call('/specialties', { method: 'POST', ...owner, body: { name: item.name, department: 'general' } })).id
+    services[item.key] = []
+    for (const service of item.services) {
+      const saved = await call('/services', { method: 'POST', ...owner, body: { specialtyId: specialty[item.key], name: service.name, durationMinutes: service.durationMinutes, price: service.price } })
+      services[item.key].push({ ...service, id: saved.id })
+    }
+  }
+  const doctors = {}
+  for (const doctor of DOCTORS) {
+    const saved = await call('/doctors', {
+      method: 'POST',
+      ...owner,
+      body: {
+        firstName: doctor.firstName,
+        lastName: doctor.lastName,
+        specialtyIds: [specialty[doctor.key]],
+        email: doctor.email,
+        phone: doctor.phone,
+        yearsExperience: doctor.years,
+        bio: doctor.bio,
+        serviceIds: services[doctor.key].map((service) => service.id),
+        workingHours: WORKING_HOURS,
+      },
+    })
+    doctors[doctor.key] = saved.id
+  }
+
+  const patients = []
+  for (const [index, [firstName, lastName, gender, dateOfBirth]] of PATIENTS.entries()) {
+    const saved = await call('/patients', {
+      method: 'POST',
+      ...owner,
+      body: { firstName, lastName, gender, dateOfBirth, phone: `010000001${pad(index)}`, address: pick(['مدينة نصر', 'التجمع الخامس', 'المعادي', 'مصر الجديدة', 'الرحاب']) },
+    })
+    patients.push({ id: saved.id, kid: KIDS_AGE(dateOfBirth) })
+  }
+
+  // Visits: the last five weeks, today, and the coming week.
+  const nextFree = new Map()
+  async function book(key, date, { status = 'confirmed', service, patient } = {}) {
+    const chosen = service ?? pick(services[key])
+    const who = patient ?? (key === 'kids' ? pick(patients.filter((p) => p.kid)) : pick(patients.filter((p) => !p.kid)))
+    const slotKey = `${key}:${iso(date)}`
+    const start = nextFree.get(slotKey) ?? 600 + Math.floor(rand() * 4) * 30
+    if (start + chosen.durationMinutes > 22 * 60) return null
+    nextFree.set(slotKey, start + chosen.durationMinutes + Math.floor(rand() * 3) * 15)
+    const appointment = await call('/appointments', {
+      method: 'POST',
+      ...owner,
+      body: { patientId: who.id, doctorId: doctors[key], specialtyId: specialty[key], serviceId: chosen.id, date: iso(date), startTime: hhmm(start), status, source: pick(['reception', 'reception', 'phone', 'online']) },
+    })
+    return { appointment, service: chosen, patient: who, date }
+  }
+  const setStatus = (id, status) => call(`/appointments/${id}/status`, { method: 'PATCH', ...owner, body: { status } })
+
+  const done = []
+  for (let offset = -35; offset <= -1; offset += 1) {
+    const date = day(offset)
+    if (weekday(date) === 5) continue
+    for (const key of Object.keys(doctors)) {
+      const visits = Math.floor(rand() * 3) // 0-2 per clinician per day keeps the API calls modest
+      for (let n = 0; n < visits; n += 1) {
+        const booked = await book(key, date)
+        if (!booked) continue
+        const roll = rand()
+        const status = roll < 0.82 ? 'completed' : roll < 0.92 ? 'cancelled' : 'no-show'
+        await setStatus(booked.appointment.id, status)
+        if (status === 'completed') done.push(booked)
+      }
+    }
+  }
+
+  // Today: a full board in every state.
+  const todayPlan = [
+    ['internal', 'completed'], ['internal', 'in-session'], ['internal', 'arrived'], ['internal', 'confirmed'], ['internal', 'pending'],
+    ['kids', 'completed'], ['kids', 'arrived'], ['kids', 'confirmed'],
+    ['derma', 'completed'], ['derma', 'confirmed'], ['derma', 'pending'],
+    ['dental', 'in-session'], ['dental', 'confirmed'],
+  ]
+  if (weekday(TODAY) !== 5) {
+    for (const [key, status] of todayPlan) {
+      const booked = await book(key, TODAY)
+      if (!booked) continue
+      if (status === 'pending') continue
+      if (status === 'confirmed') continue
+      await setStatus(booked.appointment.id, 'arrived')
+      if (status === 'arrived') continue
+      await setStatus(booked.appointment.id, 'in-session')
+      if (status === 'completed') {
+        await setStatus(booked.appointment.id, 'completed')
+        done.push(booked)
+      }
+    }
+  }
+
+  for (let offset = 1; offset <= 7; offset += 1) {
+    const date = day(offset)
+    if (weekday(date) === 5) continue
+    for (const key of Object.keys(doctors)) {
+      const visits = 1 + Math.floor(rand() * 3)
+      for (let n = 0; n < visits; n += 1) await book(key, date, { status: rand() < 0.7 ? 'confirmed' : 'pending' })
+    }
+  }
+
+  // Invoices and payments for finished visits; a few left owing.
+  for (const visit of done) {
+    const invoice = await call('/invoices', {
+      method: 'POST',
+      ...owner,
+      body: {
+        patientId: visit.patient.id,
+        appointmentId: visit.appointment.id,
+        issuedOn: iso(visit.date),
+        dueOn: iso(visit.date),
+        items: [{ description: visit.service.name, quantity: 1, unitPrice: visit.service.price }],
+      },
+    })
+    const roll = rand()
+    if (roll < 0.08) continue
+    const amount = roll < 0.16 ? Math.round(visit.service.price / 2) : visit.service.price
+    await call('/payments', {
+      method: 'POST',
+      ...owner,
+      body: { invoiceId: invoice.id, amount, method: pick(['cash', 'cash', 'cash', 'instapay', 'card', 'wallet']), paidOn: iso(visit.date) },
+    })
+  }
+
+  // Monthly expenses for this month and the last two.
+  for (let back = 0; back < 3; back += 1) {
+    const first = new Date(Date.UTC(TODAY.getUTCFullYear(), TODAY.getUTCMonth() - back, 1))
+    for (const expense of EXPENSES) {
+      const amount = expense.category === 'rent' || expense.category === 'salaries' ? expense.amount : Math.round(expense.amount * (0.8 + rand() * 0.4))
+      await call('/finance/expenses', { method: 'POST', ...owner, body: { ...expense, amount, method: pick(['cash', 'transfer']), paidOn: iso(first) } })
+    }
+  }
+
+  // Notes and prescriptions from the internal medicine visits (the owner's own patients).
+  const ownVisits = done.filter((visit) => visit.appointment.doctorId === doctors.internal).slice(-8)
+  for (const visit of ownVisits) {
+    const note = pick(NOTES)
+    const record = await call('/medical-records', {
+      method: 'POST',
+      ...owner,
+      body: {
+        patientId: visit.patient.id,
+        appointmentId: visit.appointment.id,
+        date: iso(visit.date),
+        reason: note.reason,
+        diagnosis: note.diagnosis,
+        treatment: note.treatment,
+        bloodPressure: pick(['120/80', '135/85', '145/95', '125/80']),
+        heartRate: 70 + Math.floor(rand() * 20),
+        temperature: 37,
+      },
+    })
+    if (rand() < 0.6) {
+      await call('/prescriptions', {
+        method: 'POST',
+        ...owner,
+        body: {
+          patientId: visit.patient.id,
+          recordId: record.id,
+          date: iso(visit.date),
+          items: [
+            { drugName: pick(['Concor', 'Glucophage', 'Nexium', 'Augmentin', 'Ferrotron']), strength: pick(['5 mg', '500 mg', '40 mg', '1 g']), form: 'أقراص', dose: 'قرص', frequency: pick(['مرة يوميًا', 'مرتين يوميًا']), duration: pick(['شهر', 'أسبوعين', '5 أيام']) },
+          ],
+        },
+      })
+    }
+  }
+
+  return { clinicId: owner.clinicId, requests: calls, patients: patients.length, finishedVisits: done.length, ownerEmail: EMAIL, receptionEmail: RECEPTION_EMAIL }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const api = process.argv[2] ?? 'https://api.eyadix.app/api/v1'
+  console.log(`Creating the demo clinic on ${api}`)
+  createDemo({
+    api,
+    email: process.env.DEMO_EMAIL,
+    receptionEmail: process.env.DEMO_RECEPTION_EMAIL,
+    password: process.env.DEMO_PASSWORD,
+    slug: process.env.DEMO_SLUG,
+  })
+    .then((summary) => console.log(JSON.stringify(summary, null, 2)))
+    .catch((error) => {
+      console.error(error.message)
+      process.exit(1)
+    })
+}
