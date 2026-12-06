@@ -14,6 +14,7 @@ import { notifyVisitStep } from '../notifications/notification.service.js'
 import { notifyCancellation } from '../reminders/reminder.service.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
+import { queuePositions } from '../queue/queue.service.js'
 import { Appointment } from './appointment.model.js'
 
 function rejectReceptionFinish(role, previous, next) {
@@ -234,6 +235,7 @@ export async function listAppointments(clinicId, query) {
 export async function dayBoard(clinicId, { date, doctorId }) {
   const filter = { clinicId, date }
   if (doctorId) filter.doctorId = doctorId
+  const queue = await queuePositions(clinicId, date)
   const items = await Appointment.find(filter)
     .sort({ startAt: 1 })
     .populate('patientId', 'firstName lastName phone fileNumber')
@@ -250,6 +252,7 @@ export async function dayBoard(clinicId, { date, doctorId }) {
     patientFileNumber: item.patientId?.fileNumber ?? null,
     doctorName: name(item.doctorId),
     serviceName: item.serviceId?.name ?? '',
+    queue: queue.get(item._id.toString()) ?? null,
   }))
 }
 

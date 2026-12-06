@@ -14,6 +14,7 @@ import { patientRouter } from '../modules/patients/patient.routes.js'
 import { notificationRouter } from '../modules/notifications/notification.routes.js'
 import { packageRouter } from '../modules/packages/package.routes.js'
 import { paymentRouter } from '../modules/payments/payment.routes.js'
+import { portalRouter, queueDisplayRouter } from '../modules/portal/portal.routes.js'
 import { reportRouter } from '../modules/reports/report.routes.js'
 import { prescriptionRouter } from '../modules/prescriptions/prescription.routes.js'
 import { treatmentPlanRouter } from '../modules/treatment-plans/treatment-plan.routes.js'
@@ -27,6 +28,7 @@ export const apiRouter = Router()
 
 apiRouter.use(healthRouter)
 apiRouter.use('/auth', authRouter)
+apiRouter.use('/clinics/current/queue-display', queueDisplayRouter)
 apiRouter.use('/clinics', clinicRouter)
 apiRouter.use('/patients', patientRouter)
 apiRouter.use('/doctors', doctorRouter)
@@ -48,4 +50,5 @@ apiRouter.use('/audit-logs', auditLogRouter)
 apiRouter.use('/notifications', notificationRouter)
 apiRouter.use('/platform', platformRouter)
 apiRouter.use('/public/measures', publicMeasureRouter)
+apiRouter.use('/public', portalRouter)
 apiRouter.use('/public', publicBookingRouter)
