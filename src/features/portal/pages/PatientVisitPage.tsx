@@ -12,6 +12,7 @@ import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { PatientVisit, VisitDetails } from '../../../types/front-desk.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatMoney, formatTime } from '../../../utils/formatDate.ts'
+import { turnIsSoon } from '../../../utils/queue-soon.ts'
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900'
 
@@ -125,7 +126,7 @@ export function PatientVisitPage() {
 
   const { visit, queue, clinic } = data
   const cancelled = visit.status === 'cancelled'
-  const soon = Boolean(queue && !queue.inSession && queue.ahead > 0 && (queue.ahead === 1 || (queue.waitMinutes > 0 && queue.waitMinutes <= 10)))
+  const soon = Boolean(queue && !queue.inSession && turnIsSoon(queue))
 
   return (
     <Shell clinic={clinic}>
@@ -135,14 +136,14 @@ export function PatientVisitPage() {
         <section className={cn(card, 'border-teal-200 bg-teal-50 text-center dark:border-teal-900 dark:bg-teal-950/40')}>
           {queue.inSession ? (
             <p className="text-2xl font-bold text-teal-800 dark:text-teal-200">{t('visitPage.inSession')}</p>
-          ) : queue.ahead === 0 ? (
+          ) : queue.ahead === 0 && !queue.booked ? (
             <p className="text-2xl font-bold text-teal-800 dark:text-teal-200">{t('visitPage.youAreNext')}</p>
           ) : (
             <>
               {soon ? (
                 <div className="mb-3 rounded-xl bg-amber-100 px-3 py-2 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
                   <p className="text-lg font-bold">{t('visitPage.soonTitle')}</p>
-                  <p className="text-sm">{t('visitPage.soonHint')}</p>
+                  <p className="text-sm">{t(queue.booked ? 'visitPage.soonHintBooked' : 'visitPage.soonHint')}</p>
                 </div>
               ) : null}
               <p className="text-sm text-teal-800 dark:text-teal-200">{t('visitPage.yourTurn')}</p>

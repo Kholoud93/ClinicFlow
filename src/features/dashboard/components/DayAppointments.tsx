@@ -24,6 +24,7 @@ import type { AppointmentStatus, DayAppointment } from '../../../types/appointme
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatTime, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
+import { turnIsSoon } from '../../../utils/queue-soon.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
 
@@ -117,27 +118,35 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
   // Messages to the patient always go out in Arabic, whatever language the desk uses.
   const ar = i18n.getFixedT('ar')
   const queue = item.queue
-  const soon = Boolean(queue && queue.ahead > 0 && (queue.ahead === 1 || (queue.waitMinutes > 0 && queue.waitMinutes <= 10)))
+  const soon = turnIsSoon(queue)
   const link = item.visitToken ? visitUrl(item.visitToken) : ''
-  const queueLink = queue
-    ? whatsappLink(
-        item.patientPhone,
-        (soon
-          ? [
-              ar('queue.soonTitle', { name: firstName, clinician: item.doctorName }),
-              [ar('queue.soonAhead', { count: queue.ahead }), queue.waitMinutes > 0 ? ar('queue.soonMinutes', { minutes: queue.waitMinutes }) : ''].filter(Boolean).join(' · '),
-              ar('queue.soonAsk'),
-              link ? `\n${ar('queue.soonLink', { link })}` : '',
-            ]
-          : [
-              queue.ahead === 0
-                ? ar('queue.messageNext', { name: firstName, clinician: item.doctorName })
-                : ar(queue.waitMinutes > 0 ? 'queue.message' : 'queue.messageNoTime', { name: firstName, clinician: item.doctorName, count: queue.ahead, minutes: queue.waitMinutes }),
-              link ? ar('queue.messageLink', { link }) : '',
-            ]
-        ).filter(Boolean).join('\n'),
-      )
-    : null
+  const turnLines = (ask: string) => [
+    queue && queue.ahead > 0 ? ar('queue.soonAhead', { count: queue.ahead }) : ar('queue.noneAhead'),
+    queue && queue.waitMinutes > 0 ? ar('queue.soonMinutes', { minutes: queue.waitMinutes }) : '',
+  ].filter(Boolean).join(' · ') + `\n${ask}`
+  let lines: string[] = []
+  if (queue?.booked) {
+    lines = [
+      soon ? ar('queue.soonTitle', { name: firstName, clinician: item.doctorName }) : ar('queue.bookedTitle', { name: firstName, clinician: item.doctorName }),
+      turnLines(ar(soon ? 'queue.comeNow' : 'queue.comeEarly')),
+      link ? `\n${ar('queue.soonLink', { link })}` : '',
+    ]
+  } else if (queue && soon) {
+    lines = [
+      ar('queue.soonTitle', { name: firstName, clinician: item.doctorName }),
+      turnLines(ar('queue.soonAsk')),
+      link ? `\n${ar('queue.soonLink', { link })}` : '',
+    ]
+  } else if (queue) {
+    lines = [
+      queue.ahead === 0
+        ? ar('queue.messageNext', { name: firstName, clinician: item.doctorName })
+        : ar(queue.waitMinutes > 0 ? 'queue.message' : 'queue.messageNoTime', { name: firstName, clinician: item.doctorName, count: queue.ahead, minutes: queue.waitMinutes }),
+      link ? ar('queue.messageLink', { link }) : '',
+    ]
+  }
+  const queueLink = queue ? whatsappLink(item.patientPhone, lines.filter(Boolean).join('\n')) : null
+  const showQueue = Boolean(queue && (item.status === 'arrived' || (queue.booked && (item.status === 'pending' || item.status === 'confirmed'))))
 
   return (
     <li className={cn('rounded-xl p-3 text-white shadow-sm', COLORS[status])}>
@@ -169,10 +178,11 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
         </p>
         {progress ? <p className="text-xs font-medium opacity-90">{progress}</p> : null}
       </div>
-      {item.status === 'arrived' && item.queue ? (
+      {showQueue && item.queue ? (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/15 px-2.5 py-1.5">
           <p className="text-xs font-semibold">
-            {item.queue.ahead === 0 ? t('queue.next') : t(item.queue.waitMinutes > 0 ? 'queue.after' : 'queue.afterNoTime', { count: item.queue.ahead, minutes: item.queue.waitMinutes })}
+            {item.queue.booked ? <span className="me-1.5 rounded bg-white/25 px-1.5 py-0.5 text-[10px] font-bold">{t('queue.notHere')}</span> : null}
+            {item.queue.ahead === 0 && !item.queue.booked ? t('queue.next') : t(item.queue.waitMinutes > 0 ? 'queue.after' : 'queue.afterNoTime', { count: item.queue.ahead, minutes: item.queue.waitMinutes })}
             {soon ? <span className="ms-1.5 rounded bg-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">⏰ {t('queue.soon')}</span> : null}
           </p>
           {queueLink ? (
