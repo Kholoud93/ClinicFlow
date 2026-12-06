@@ -44,6 +44,8 @@ import { AdminLayout } from '../layouts/AdminLayout.tsx'
 import { AuthLayout } from '../layouts/AuthLayout.tsx'
 import { DashboardLayout } from '../layouts/DashboardLayout.tsx'
 import type { SessionRole } from '../types/common.types.ts'
+import { QueueScreenPage } from '../features/portal/pages/QueueScreenPage.tsx'
+import { PatientVisitPage } from '../features/portal/pages/PatientVisitPage.tsx'
 
 function HomeRedirect() {
   const { session } = useAuth()
@@ -88,6 +90,8 @@ export function AppRoutes() {
       </Route>
       <Route path="/book/:clinicSlug" element={<BookingPage />} />
       <Route path="/q/:token" element={<PublicMeasurePage />} />
+      <Route path="/queue/:token" element={<QueueScreenPage />} />
+      <Route path="/v/:token" element={<PatientVisitPage />} />
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />
       <Route path="/terms" element={<LegalPage kind="terms" />} />
       <Route element={<RequireAuth role="clinic" />}>

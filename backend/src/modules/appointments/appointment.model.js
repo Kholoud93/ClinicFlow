@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, DEPARTMENTS } from '../../constants/roles.js'
+import { visitToken } from '../../utils/visit-token.js'
 
 const appointmentSchema = new mongoose.Schema(
   {
@@ -85,6 +86,8 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     finishedAt: this.finishedAt,
     patientPackageId: this.patientPackageId ? this.patientPackageId.toString() : null,
     bookingReference: this.bookingReference,
+    // For the patient's own page about this visit (/v/<token>).
+    visitToken: visitToken(this._id),
     createdBy: this.createdBy ? this.createdBy.toString() : null,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

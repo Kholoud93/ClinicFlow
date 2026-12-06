@@ -9,11 +9,13 @@ import { financeRouter } from '../modules/finance/finance.routes.js'
 import { healthRouter } from '../modules/health/health.routes.js'
 import { invoiceRouter } from '../modules/invoices/invoice.routes.js'
 import { measureRouter, publicMeasureRouter } from '../modules/measures/measure.routes.js'
+import { specialtyToolsRouter } from '../modules/specialty-tools/specialty-tools.routes.js'
 import { medicalRecordRouter } from '../modules/medical-records/medical-record.routes.js'
 import { patientRouter } from '../modules/patients/patient.routes.js'
 import { notificationRouter } from '../modules/notifications/notification.routes.js'
 import { packageRouter } from '../modules/packages/package.routes.js'
 import { paymentRouter } from '../modules/payments/payment.routes.js'
+import { portalRouter, queueDisplayRouter } from '../modules/portal/portal.routes.js'
 import { reportRouter } from '../modules/reports/report.routes.js'
 import { prescriptionRouter } from '../modules/prescriptions/prescription.routes.js'
 import { treatmentPlanRouter } from '../modules/treatment-plans/treatment-plan.routes.js'
@@ -27,6 +29,7 @@ export const apiRouter = Router()
 
 apiRouter.use(healthRouter)
 apiRouter.use('/auth', authRouter)
+apiRouter.use('/clinics/current/queue-display', queueDisplayRouter)
 apiRouter.use('/clinics', clinicRouter)
 apiRouter.use('/patients', patientRouter)
 apiRouter.use('/doctors', doctorRouter)
@@ -43,9 +46,11 @@ apiRouter.use('/payments', paymentRouter)
 apiRouter.use('/finance', financeRouter)
 apiRouter.use('/cash-drawer', cashDrawerRouter)
 apiRouter.use('/measures', measureRouter)
+apiRouter.use('/specialty-tools', specialtyToolsRouter)
 apiRouter.use('/reports', reportRouter)
 apiRouter.use('/audit-logs', auditLogRouter)
 apiRouter.use('/notifications', notificationRouter)
 apiRouter.use('/platform', platformRouter)
 apiRouter.use('/public/measures', publicMeasureRouter)
+apiRouter.use('/public', portalRouter)
 apiRouter.use('/public', publicBookingRouter)

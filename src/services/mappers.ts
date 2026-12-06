@@ -37,6 +37,7 @@ import {
 import type { PlanStatus, TreatmentPlan } from '../types/treatment-plan.types.ts'
 import { emptyPrescriptionItem, type Prescription, type PrescriptionItem } from '../types/prescription.types.ts'
 import type { StaffMember, StaffRole, StaffStatus } from '../types/staff.types.ts'
+import { specialtyTools, type SpecialtyTool } from '../types/specialty-tools.types.ts'
 import { toClinicPlan } from '../utils/plans.ts'
 
 function department(value: unknown): Department {
@@ -70,6 +71,10 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
     description: String(raw.description ?? ''),
     timezone: String(raw.timezone ?? 'Africa/Cairo'),
     workingHours: (raw.workingHours as Clinic['workingHours']) ?? [],
+    queueDisplay: raw.queueDisplay === true,
+    specialtyTools: Array.isArray(raw.specialtyTools)
+      ? (raw.specialtyTools as string[]).filter((tool): tool is SpecialtyTool => (specialtyTools as readonly string[]).includes(tool))
+      : [],
     reminders: {
       enabled: (raw.reminders as Record<string, unknown> | undefined)?.enabled !== false,
       hoursBefore: Number((raw.reminders as Record<string, unknown> | undefined)?.hoursBefore ?? 24),
@@ -162,6 +167,7 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     reminderSentAt: raw.reminderSentAt ? String(raw.reminderSentAt) : null,
     whatsappRemindedAt: raw.whatsappRemindedAt ? String(raw.whatsappRemindedAt) : null,
     followUpOn: String(raw.followUpOn ?? ''),
+    visitToken: String(raw.visitToken ?? ''),
     followUpContactedAt: raw.followUpContactedAt ? String(raw.followUpContactedAt) : null,
     followUpClosedAt: raw.followUpClosedAt ? String(raw.followUpClosedAt) : null,
     arrivedAt: raw.arrivedAt ? String(raw.arrivedAt) : null,
@@ -179,6 +185,7 @@ export function mapDayAppointment(raw: Record<string, unknown>): DayAppointment 
     patientFileNumber: typeof raw.patientFileNumber === 'number' ? raw.patientFileNumber : null,
     doctorName: String(raw.doctorName ?? ''),
     serviceName: String(raw.serviceName ?? ''),
+    queue: raw.queue && typeof raw.queue === 'object' ? (raw.queue as DayAppointment['queue']) : null,
   }
 }
 

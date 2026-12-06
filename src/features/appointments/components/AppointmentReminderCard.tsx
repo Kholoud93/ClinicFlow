@@ -9,6 +9,7 @@ import type { Patient } from '../../../types/patient.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDateTime, formatTimestamp } from '../../../utils/formatDate.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
+import { visitUrl } from '../../../utils/visit-link.ts'
 
 /** Reminder status for an upcoming visit, with email and WhatsApp shortcuts. */
 export function AppointmentReminderCard({ appointment, patient, clinician }: { appointment: Appointment; patient?: Patient; clinician: string }) {
@@ -30,6 +31,7 @@ export function AppointmentReminderCard({ appointment, patient, clinician }: { a
             ? t('appointments.reminder.whatsappOnline', { link: appointment.meetingUrl })
             : t('appointments.reminder.whatsappOnlineNoLink')
           : t('appointments.reminder.whatsappAddress', { address: clinic.address }),
+        ...(appointment.visitToken ? [t('visitPage.reminderLink', { link: visitUrl(appointment.visitToken) })] : []),
       ].join('\n')
     : ''
   const whatsapp = patient?.phone ? whatsappLink(patient.phone, message) : null

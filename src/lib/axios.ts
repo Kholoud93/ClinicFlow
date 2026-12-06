@@ -34,7 +34,7 @@ api.interceptors.response.use(
     const status = error?.response?.status
     if (status === 401) {
       localStorage.removeItem(storageKey)
-      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/book') && !window.location.pathname.startsWith('/q/')) {
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/book') && !window.location.pathname.startsWith('/q/') && !window.location.pathname.startsWith('/queue/') && !window.location.pathname.startsWith('/v/')) {
         window.location.assign('/login')
       }
     }

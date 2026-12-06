@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { refreshClinicData } from '../lib/query-client.ts'
-import { clinicApi, publicMeasureApi } from '../services/clinic-api.ts'
+import { clinicApi, portalApi, publicMeasureApi } from '../services/clinic-api.ts'
 import { platformApi } from '../services/platform-api.ts'
 import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
 import type { BalanceEntryValues, ClinicianShare, ExpenseFormValues, InvoiceFormValues, PaymentFormValues, RefundFormValues } from '../types/billing.types.ts'
@@ -19,7 +19,8 @@ import type { MeasureFormValues, MeasureId } from '../types/measure.types.ts'
 import type { MedicalRecordFormValues } from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { StaffFormValues } from '../types/staff.types.ts'
-import type { FollowUpChange } from '../types/front-desk.types.ts'
+import type { FollowUpChange, VisitDetails } from '../types/front-desk.types.ts'
+import type { SpecialtyTool } from '../types/specialty-tools.types.ts'
 
 function saved<T>(work: () => Promise<T>) {
   return work().then((result) => refreshClinicData().then(() => result))
@@ -153,6 +154,32 @@ export function useCashClosings() {
 
 export function useCloseShift() {
   return useMutation({ mutationFn: (values: { countedCash: number; notes?: string }) => saved(() => clinicApi.closeShift(values)) })
+}
+
+export function useCreateQueueScreen() {
+  return useMutation({ mutationFn: () => saved(() => clinicApi.createQueueScreen()) })
+}
+
+export function useRemoveQueueScreen() {
+  return useMutation({ mutationFn: () => saved(() => clinicApi.removeQueueScreen()) })
+}
+
+export function usePatientVisit(token: string) {
+  return useQuery({ queryKey: ['patient-visit', token], queryFn: () => portalApi.visit(token), retry: false, refetchInterval: 30_000 })
+}
+
+/** The patient's own changes on their visit page; the page updates from the answer. */
+export function usePatientVisitAction(token: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (action: { kind: 'confirm' } | { kind: 'cancel' } | { kind: 'details'; details: Partial<VisitDetails> }) =>
+      action.kind === 'confirm' ? portalApi.confirmVisit(token) : action.kind === 'cancel' ? portalApi.cancelVisit(token) : portalApi.saveVisitDetails(token, action.details),
+    onSuccess: (visit) => client.setQueryData(['patient-visit', token], visit),
+  })
+}
+
+export function useQueueScreen(token: string) {
+  return useQuery({ queryKey: ['queue-screen', token], queryFn: () => portalApi.queueScreen(token), retry: false, refetchInterval: 15_000 })
 }
 
 export function useDaySummary(date?: string) {
@@ -421,6 +448,10 @@ export function useUnbilledSessions() {
 
 export function useInvoiceForAppointment() {
   return useMutation({ mutationFn: (appointmentId: string) => saved(() => clinicApi.invoiceForAppointment(appointmentId)) })
+}
+
+export function useSaveSpecialtyTools() {
+  return useMutation({ mutationFn: (tools: SpecialtyTool[]) => saved(() => clinicApi.saveSpecialtyTools(tools)) })
 }
 
 export function useSaveReminderSettings() {

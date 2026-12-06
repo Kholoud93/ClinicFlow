@@ -1,0 +1,171 @@
+import crypto from 'node:crypto'
+import { APPOINTMENT_STATUS } from '../../constants/roles.js'
+import { ApiError } from '../../utils/api-error.js'
+import { clinicToday } from '../../utils/clinic-time.js'
+import { appointmentIdFromToken } from '../../utils/visit-token.js'
+import { Appointment } from '../appointments/appointment.model.js'
+import { cancelAppointment } from '../appointments/appointment.service.js'
+import { Clinic } from '../clinics/clinic.model.js'
+import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
+import { Patient } from '../patients/patient.model.js'
+import { netPaid } from '../payments/payment.service.js'
+import { buildQueues } from '../queue/queue.service.js'
+
+const { PENDING, CONFIRMED, ARRIVED, IN_SESSION } = APPOINTMENT_STATUS
+const hash = (token) => crypto.createHash('sha256').update(token).digest('hex')
+const LINK_DAYS_AFTER_VISIT = 30
+
+/** "Mona K." — enough for a patient to recognise themselves on a shared screen. */
+function shortName(person) {
+  if (!person) return ''
+  const initial = (person.lastName ?? '').trim().charAt(0)
+  return `${person.firstName ?? ''}${initial ? ` ${initial}.` : ''}`.trim()
+}
+const fullName = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
+
+// ---------------------------------------------------------------------------
+// Waiting-room screen
+
+/** Turns the screen on with a new secret link (the old one stops working). The token is only returned here. */
+export async function createQueueDisplay(clinic) {
+  const token = crypto.randomBytes(18).toString('base64url')
+  clinic.queueDisplayHash = hash(token)
+  await clinic.save()
+  return { token }
+}
+
+export async function removeQueueDisplay(clinic) {
+  clinic.queueDisplayHash = ''
+  await clinic.save()
+  return { removed: true }
+}
+
+/** What the screen shows: for each clinician, who is inside and who is next. Short names only. */
+export async function queueDisplay(token) {
+  const clinic = token ? await Clinic.findOne({ queueDisplayHash: hash(token) }) : null
+  if (!clinic) throw new ApiError(404, 'This screen link is not valid')
+  const date = clinicToday(clinic.timezone)
+  const visits = await Appointment.find({ clinicId: clinic._id, date, status: { $in: [ARRIVED, IN_SESSION] } })
+    .populate('patientId', 'firstName lastName fileNumber')
+    .populate('doctorId', 'firstName lastName')
+  const { byDoctor, positions } = buildQueues(visits)
+  const label = (item) => ({ name: shortName(item.patientId), fileNumber: item.patientId?.fileNumber ?? null })
+  return {
+    clinic: { name: clinic.name, logo: clinic.logo },
+    date,
+    doctors: [...byDoctor.values()]
+      .map((row) => ({
+        doctorId: row.doctorId,
+        name: fullName(row.doctor),
+        inSession: row.inSession.map(label),
+        waiting: row.waiting.map((item) => ({ ...label(item), waitMinutes: positions.get(String(item._id))?.waitMinutes ?? 0 })),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The patient's own page about one visit
+
+async function findVisit(token) {
+  const id = appointmentIdFromToken(token)
+  const appointment = id ? await Appointment.findById(id) : null
+  if (!appointment) throw new ApiError(404, 'This link is not valid')
+  const clinic = await Clinic.findById(appointment.clinicId)
+  if (!clinic) throw new ApiError(404, 'This link is not valid')
+  const lastDay = new Date(`${appointment.date}T00:00:00Z`).getTime() + LINK_DAYS_AFTER_VISIT * 86_400_000
+  if (Date.now() > lastDay) throw new ApiError(410, 'This link has expired')
+  return { appointment, clinic }
+}
+
+function isUpcoming(appointment) {
+  return [PENDING, CONFIRMED].includes(appointment.status) && appointment.endAt.getTime() > Date.now()
+}
+
+/**
+ * What the patient sees: the clinic, their visit, their place in the queue on
+ * the day, the bill for this visit, and their contact details to fill in.
+ * Never their medical record.
+ */
+export async function getVisit(token) {
+  const { appointment, clinic } = await findVisit(token)
+  await appointment.populate([
+    { path: 'patientId', select: 'firstName lastName email address dateOfBirth emergencyContact' },
+    { path: 'doctorId', select: 'firstName lastName' },
+    { path: 'serviceId', select: 'name' },
+  ])
+  const patient = appointment.patientId
+
+  let queue = null
+  if ([ARRIVED, IN_SESSION].includes(appointment.status)) {
+    const visits = await Appointment.find({ clinicId: clinic._id, date: appointment.date, status: { $in: [ARRIVED, IN_SESSION] } }).select('doctorId status startAt endAt arrivedAt startedAt')
+    queue = appointment.status === IN_SESSION ? { ahead: 0, waitMinutes: 0, inSession: true } : { ...(buildQueues(visits).positions.get(String(appointment._id)) ?? { ahead: 0, waitMinutes: 0 }), inSession: false }
+  }
+
+  const invoices = await Invoice.find({ clinicId: clinic._id, appointmentId: appointment._id, voidedAt: null })
+  const bills = await Promise.all(invoices.map(async (invoice) => {
+    const { total } = invoiceTotals(invoice)
+    const paid = await netPaid(clinic._id, invoice._id)
+    return { number: invoice.number, issuedOn: invoice.issuedOn, total, paid, remaining: Math.max(0, Math.round((total - paid) * 100) / 100) }
+  }))
+
+  return {
+    clinic: { name: clinic.name, logo: clinic.logo, phone: clinic.phone, address: [clinic.buildingNumber, clinic.address, clinic.area, clinic.city].filter(Boolean).join('، '), mapsUrl: clinic.mapsUrl },
+    visit: {
+      date: appointment.date,
+      startTime: appointment.startTime,
+      endTime: appointment.endTime,
+      status: appointment.status,
+      mode: appointment.mode,
+      meetingUrl: appointment.mode === 'online' ? appointment.meetingUrl : '',
+      doctorName: fullName(appointment.doctorId),
+      serviceName: appointment.serviceId?.name ?? '',
+      reference: appointment.bookingReference,
+      canConfirm: appointment.status === PENDING && isUpcoming(appointment),
+      canCancel: isUpcoming(appointment),
+    },
+    queue,
+    bills,
+    patient: {
+      firstName: patient?.firstName ?? '',
+      email: patient?.email ?? '',
+      address: patient?.address ?? '',
+      dateOfBirth: patient?.dateOfBirth ?? '',
+      emergencyContact: {
+        name: patient?.emergencyContact?.name ?? '',
+        relationship: patient?.emergencyContact?.relationship ?? '',
+        phone: patient?.emergencyContact?.phone ?? '',
+      },
+    },
+  }
+}
+
+export async function confirmVisit(token) {
+  const { appointment } = await findVisit(token)
+  if (appointment.status !== PENDING || !isUpcoming(appointment)) throw new ApiError(409, 'This visit cannot be confirmed')
+  appointment.status = CONFIRMED
+  await appointment.save()
+  return getVisit(token)
+}
+
+export async function cancelVisit(token) {
+  const { appointment } = await findVisit(token)
+  if (!isUpcoming(appointment)) throw new ApiError(409, 'This visit cannot be cancelled')
+  await cancelAppointment(appointment.clinicId, appointment._id)
+  return getVisit(token)
+}
+
+/** The patient fills in or corrects their contact details before coming in. */
+export async function updateDetails(token, input) {
+  const { appointment } = await findVisit(token)
+  const patient = await Patient.findOne({ _id: appointment.patientId, clinicId: appointment.clinicId })
+  if (!patient) throw new ApiError(404, 'This link is not valid')
+  for (const key of ['email', 'address', 'dateOfBirth']) {
+    if (input[key] !== undefined) patient[key] = input[key]
+  }
+  if (input.emergencyContact) {
+    patient.emergencyContact = { ...(patient.emergencyContact?.toObject?.() ?? patient.emergencyContact ?? {}), ...input.emergencyContact }
+  }
+  await patient.save()
+  return getVisit(token)
+}

@@ -26,6 +26,10 @@ import { PatientExportMenu } from './PatientExportMenu.tsx'
 import { PatientFollowUpCard } from './PatientFollowUpCard.tsx'
 import { PatientForm } from './PatientForm.tsx'
 import { RiskFlagPanel } from './RiskFlagPanel.tsx'
+import { ClinicalPhotosCard } from '../../specialty-tools/components/ClinicalPhotosCard.tsx'
+import { DentalChartCard } from '../../specialty-tools/components/DentalChartCard.tsx'
+import { GrowthCard } from '../../specialty-tools/components/GrowthCard.tsx'
+import { useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
 import { SummaryGrid } from './PatientSummary.tsx'
 
 type PatientDetailsProps = {
@@ -45,6 +49,9 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
   const canEdit = useCan('patients.edit')
   const clinical = useIsClinicalRole()
   const mentalHealthCare = useClinicFeature('mental-health-care')
+  const dental = useSpecialtyTool('dental')
+  const photos = useSpecialtyTool('photos')
+  const growth = useSpecialtyTool('growth')
   const { t, i18n } = useTranslation()
   const [editing, setEditing] = useState(false)
   const visits = appointments.filter((item) => item.patientId === patient.id)
@@ -134,6 +141,10 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
         )}
       </section>
       {mentalHealthCare && (oversight || onCareTeam) ? <OutcomeMeasuresCard patient={patient} /> : null}
+      {/* Specialty tools hold clinical data: the same people who read the notes. */}
+      {dental && (oversight || onCareTeam) ? <DentalChartCard patientId={patient.id} /> : null}
+      {growth && (oversight || onCareTeam) ? <GrowthCard patientId={patient.id} /> : null}
+      {photos && (oversight || onCareTeam) ? <ClinicalPhotosCard patientId={patient.id} /> : null}
       <ConsentsCard patient={patient} />
       <section className={cn(cardClass, 'p-5')}>
         <h2 className="text-base font-semibold">{t('common.notes')}</h2>

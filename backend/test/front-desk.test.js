@@ -42,16 +42,16 @@ function workday(offset) {
   return date
 }
 
-async function setUpClinic() {
+async function setUpClinic(tag = 'desk', n = 9) {
   const register = await request('/auth/register', {
     method: 'POST',
-    body: { fullName: 'Desk Owner', email: 'desk-owner@example.com', phone: '+201000000900', password: 'password123' },
+    body: { fullName: 'Desk Owner', email: `${tag}-owner@example.com`, phone: `+201000000${n}00`, password: 'password123' },
   })
   const owner = { token: register.json.data.token }
   owner.clinicId = (await request('/clinics', {
     method: 'POST',
     ...owner,
-    body: { name: 'Desk Clinic', slug: 'desk-clinic', type: 'general', phone: '+201000000901', email: 'desk@clinic.test', address: 'Street 90', city: 'Cairo', country: 'Egypt' },
+    body: { name: `${tag} Clinic`, slug: `${tag}-clinic`, type: 'general', phone: `+201000000${n}01`, email: `${tag}@clinic.test`, address: 'Street 90', city: 'Cairo', country: 'Egypt' },
   })).json.data.clinic.id
   const addStaff = async (role, email, phone) => {
     const created = await request('/staff', { method: 'POST', ...owner, body: { fullName: `Desk ${role}`, email, phone, role, status: 'active', password: 'password123' } })
@@ -59,14 +59,23 @@ async function setUpClinic() {
     const login = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
     return { token: login.json.data.token, clinicId: owner.clinicId }
   }
-  const desk = await addStaff('receptionist', 'desk@desk.test', '+201000000902')
-  const doctor = await addStaff('doctor', 'doctor@desk.test', '+201000000903')
+  const desk = await addStaff('receptionist', `desk@${tag}.test`, `+201000000${n}02`)
+  const doctor = await addStaff('doctor', `doctor@${tag}.test`, `+201000000${n}03`)
   const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Internal medicine', department: 'general' } })).json.data.id
   const serviceId = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, name: 'Check-up', durationMinutes: 20, price: 400 } })).json.data.id
   const doctorId = (await request('/doctors', {
     method: 'POST',
     ...owner,
-    body: { firstName: 'Mona', lastName: 'Sherif', specialtyId, email: 'doctor@desk.test', phone: '+201000000904', serviceIds: [serviceId] },
+    body: {
+      firstName: 'Mona',
+      lastName: 'Sherif',
+      specialtyId,
+      email: `doctor@${tag}.test`,
+      phone: `+201000000${n}04`,
+      serviceIds: [serviceId],
+      // Open every day, so the tests can book today whatever day they run.
+      workingHours: Array.from({ length: 7 }, (_, day) => ({ day, enabled: true, start: '00:00', end: '23:59' })),
+    },
   })).json.data.id
   const addPatient = async (firstName, phone) => (await request('/patients', {
     method: 'POST',
@@ -196,4 +205,115 @@ test('front desk: drawer closing, follow-ups due and the end-of-day summary', as
   assert.equal(pastDay.json.data.visits.completed, 1)
   assert.equal(pastDay.json.data.doctors[0].name, 'Mona Sherif')
   assert.equal(pastDay.json.data.doctors[0].completed, 1)
+})
+
+test('queue, waiting-room screen and the patient visit page', async () => {
+  const { owner, desk, doctor, specialtyId, serviceId, doctorId, addPatient } = await setUpClinic('queue', 8)
+  const today = clinicToday('Africa/Cairo')
+  const [amal, basma, camilia] = [
+    await addPatient('Amal', '+201000000810'),
+    await addPatient('Basma', '+201000000811'),
+    await addPatient('Camilia', '+201000000812'),
+  ]
+  const book = async (patientId, date, startTime, status = 'confirmed') => {
+    const created = await request('/appointments', { method: 'POST', ...desk, body: { patientId, doctorId, specialtyId, serviceId, date, startTime, status } })
+    assert.equal(created.status, 201, JSON.stringify(created.json))
+    return created.json.data
+  }
+  const first = await book(amal, today, '09:00')
+  const second = await book(basma, today, '09:20')
+  const third = await book(camilia, today, '09:40')
+  const setStatus = (visit, status, who = desk) => request(`/appointments/${visit.id}/status`, { method: 'PATCH', ...who, body: { status } })
+  for (const visit of [first, second, third]) assert.equal((await setStatus(visit, 'arrived')).status, 200)
+
+  // --- Queue on the day board ---------------------------------------------
+  const queueOf = async () => {
+    const board = (await request(`/appointments/day?date=${today}`, desk)).json.data
+    return Object.fromEntries(board.map((item) => [item.id, item.queue]))
+  }
+  let queue = await queueOf()
+  assert.deepEqual(queue[first.id], { ahead: 0, waitMinutes: 0 })
+  assert.deepEqual(queue[second.id], { ahead: 1, waitMinutes: 20 })
+  assert.deepEqual(queue[third.id], { ahead: 2, waitMinutes: 40 })
+
+  assert.equal((await setStatus(first, 'in-session', doctor)).status, 200)
+  queue = await queueOf()
+  assert.equal(queue[first.id], null)
+  assert.equal(queue[second.id].ahead, 1)
+  assert.ok(queue[second.id].waitMinutes >= 19 && queue[second.id].waitMinutes <= 20)
+  assert.equal(queue[third.id].ahead, 2)
+
+  // --- Waiting-room screen --------------------------------------------------
+  assert.equal((await request('/public/queue/not-a-real-screen-token')).status, 404)
+  assert.equal((await request('/clinics/current/queue-display', { method: 'POST', ...desk })).status, 403)
+  const screen = await request('/clinics/current/queue-display', { method: 'POST', ...owner })
+  assert.equal(screen.status, 201)
+  const token = screen.json.data.token
+  assert.equal((await request('/clinics/current', owner)).json.data.queueDisplay, true)
+  const shown = await request(`/public/queue/${token}`)
+  assert.equal(shown.status, 200)
+  assert.equal(shown.json.data.clinic.name, 'queue Clinic')
+  assert.equal(shown.json.data.doctors.length, 1)
+  assert.equal(shown.json.data.doctors[0].name, 'Mona Sherif')
+  assert.equal(shown.json.data.doctors[0].inSession[0].name, 'Amal T.')
+  assert.deepEqual(shown.json.data.doctors[0].waiting.map((item) => item.name), ['Basma T.', 'Camilia T.'])
+  // A new link replaces the old one, and turning it off stops both.
+  const again = (await request('/clinics/current/queue-display', { method: 'POST', ...owner })).json.data.token
+  assert.equal((await request(`/public/queue/${token}`)).status, 404)
+  assert.equal((await request('/clinics/current/queue-display', { method: 'DELETE', ...owner })).status, 200)
+  assert.equal((await request(`/public/queue/${again}`)).status, 404)
+
+  // --- Patient visit page ---------------------------------------------------
+  assert.ok(second.visitToken)
+  const tampered = `${second.id}.AAAAAAAAAAAAAAAAAAAAAA`
+  assert.equal((await request(`/public/visits/${tampered}`)).status, 404)
+  const waiting = (await request(`/public/visits/${second.visitToken}`)).json.data
+  assert.equal(waiting.clinic.name, 'queue Clinic')
+  assert.equal(waiting.visit.doctorName, 'Mona Sherif')
+  assert.equal(waiting.patient.firstName, 'Basma')
+  assert.equal(waiting.queue.ahead, 1)
+  assert.equal(waiting.visit.canCancel, false)
+  const inside = (await request(`/public/visits/${first.visitToken}`)).json.data
+  assert.equal(inside.queue.inSession, true)
+
+  // The bill for the visit, with what is left to pay.
+  const invoice = (await request('/invoices/from-appointment', { method: 'POST', ...desk, body: { appointmentId: first.id } })).json.data
+  await request('/payments', { method: 'POST', ...desk, body: { invoiceId: invoice.id, amount: 100, method: 'cash', paidOn: today } })
+  const billed = (await request(`/public/visits/${first.visitToken}`)).json.data
+  assert.equal(billed.bills.length, 1)
+  assert.equal(billed.bills[0].total, 400)
+  assert.equal(billed.bills[0].paid, 100)
+  assert.equal(billed.bills[0].remaining, 300)
+
+  // An upcoming visit can be confirmed, then cancelled, by the patient.
+  const later = await book(amal, addDays(today, 3), '12:00', 'pending')
+  const before = (await request(`/public/visits/${later.visitToken}`)).json.data
+  assert.equal(before.visit.canConfirm, true)
+  assert.equal(before.visit.canCancel, true)
+  const confirmed = await request(`/public/visits/${later.visitToken}/confirm`, { method: 'POST' })
+  assert.equal(confirmed.status, 200)
+  assert.equal(confirmed.json.data.visit.status, 'confirmed')
+  assert.equal(confirmed.json.data.visit.canConfirm, false)
+  assert.equal((await request(`/public/visits/${later.visitToken}/confirm`, { method: 'POST' })).status, 409)
+
+  // Contact details filled in before coming.
+  assert.equal((await request(`/public/visits/${later.visitToken}/details`, { method: 'PATCH', body: { email: 'not-an-email' } })).status, 400)
+  const filled = await request(`/public/visits/${later.visitToken}/details`, {
+    method: 'PATCH',
+    body: { address: 'Nasr City', email: 'amal@example.com', emergencyContact: { name: 'Hany', relationship: 'Husband', phone: '01000000999' } },
+  })
+  assert.equal(filled.status, 200)
+  assert.equal(filled.json.data.patient.address, 'Nasr City')
+  const record = (await request(`/patients/${amal}`, owner)).json.data
+  assert.equal(record.address, 'Nasr City')
+  assert.equal(record.emergencyContact.name, 'Hany')
+
+  const cancelled = await request(`/public/visits/${later.visitToken}/cancel`, { method: 'POST' })
+  assert.equal(cancelled.status, 200)
+  assert.equal(cancelled.json.data.visit.status, 'cancelled')
+  assert.equal((await request(`/public/visits/${later.visitToken}/cancel`, { method: 'POST' })).status, 409)
+
+  // Links stop working a month after the visit.
+  const old = await book(basma, addDays(today, -40), '10:00')
+  assert.equal((await request(`/public/visits/${old.visitToken}`)).status, 410)
 })

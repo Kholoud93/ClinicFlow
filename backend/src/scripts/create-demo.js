@@ -128,6 +128,15 @@ const PATIENTS = [
 
 const KIDS_AGE = (dob) => Number(dob.slice(0, 4)) >= 2010
 
+// [FDI tooth, status, note]
+const DENTAL_CHART = [
+  [16, 'root-canal', 'علاج عصب من سنة'],
+  [26, 'filled', 'حشو كومبوزيت'],
+  [36, 'caries', 'تسوس على السطح الماضغ'],
+  [46, 'crown', 'تاج زيركون'],
+  [38, 'extract', 'ضرس عقل مدفون'],
+]
+
 const NOTES = [
   { reason: 'صداع وارتفاع في الضغط', diagnosis: 'ارتفاع ضغط الدم', treatment: 'تعديل جرعة دواء الضغط، وتقليل الملح، ومتابعة بعد أسبوعين.' },
   { reason: 'متابعة سكر', diagnosis: 'سكر من النوع الثاني', treatment: 'الاستمرار على العلاج، وتحليل سكر تراكمي بعد 3 شهور.' },
@@ -184,7 +193,12 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
   })
   owner.clinicId = created.clinic.id
   // Demo patients have no email, and the demo should never message anyone.
-  await call('/clinics/current', { method: 'PATCH', ...owner, body: { reminders: { enabled: false, hoursBefore: 24, cancellationEmail: false } } })
+  // It also shows the specialty tools for its dental, dermatology and paediatrics clinics.
+  await call('/clinics/current', {
+    method: 'PATCH',
+    ...owner,
+    body: { reminders: { enabled: false, hoursBefore: 24, cancellationEmail: false }, specialtyTools: ['dental', 'photos', 'growth'] },
+  })
 
   await call('/staff', {
     method: 'POST',
@@ -366,6 +380,29 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
         temperature: 37,
       },
     })
+  }
+
+  // A dental chart for one adult, and growth measurements for two children.
+  const dentalPatient = patients.find((p) => !p.kid && !p.reserved)
+  for (const [tooth, status, note] of DENTAL_CHART) {
+    await call(`/specialty-tools/dental/${dentalPatient.id}/teeth/${tooth}`, { method: 'PUT', ...owner, body: { status, note } })
+  }
+  for (const [index, dateOfBirth] of PATIENTS.map((row) => row[3]).entries()) {
+    if (!KIDS_AGE(dateOfBirth) || index > 7) continue
+    for (const monthsAgo of [12, 6, 0]) {
+      const on = new Date(TODAY.getTime() - monthsAgo * 30.4 * 86_400_000)
+      const years = (on.getTime() - new Date(`${dateOfBirth}T00:00:00Z`).getTime()) / (365.25 * 86_400_000)
+      await call('/specialty-tools/growth', {
+        method: 'POST',
+        ...owner,
+        body: {
+          patientId: patients[index].id,
+          takenOn: iso(on),
+          weightKg: Math.round((2 * years + 8 + rand()) * 10) / 10,
+          heightCm: Math.round((6 * years + 77 + rand() * 2) * 10) / 10,
+        },
+      })
+    }
   }
 
   return { clinicId: owner.clinicId, requests: calls, patients: patients.length, finishedVisits: done.length, ownerEmail: EMAIL, receptionEmail: RECEPTION_EMAIL }

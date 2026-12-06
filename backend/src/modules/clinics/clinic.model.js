@@ -1,3 +1,4 @@
+import { SPECIALTY_TOOLS } from '../specialty-tools/specialty-tools.constants.js'
 import mongoose from 'mongoose'
 import { LEGACY_PLANS, PLANS } from '../../constants/plans.js'
 import { CLINIC_TYPE, CLINIC_TYPES } from '../../constants/clinic-types.js'
@@ -69,6 +70,10 @@ const clinicSchema = new mongoose.Schema(
     },
     // Per-role access the clinic has changed from the defaults (role → permission keys).
     rolePermissions: { type: Map, of: [String], default: undefined },
+    // The waiting-room screen's secret link, stored hashed. Empty when the screen is off.
+    queueDisplayHash: { type: String, default: '', index: true },
+    // Extra tools switched on for the clinic's specialty (dental chart, photos, growth).
+    specialtyTools: { type: [{ type: String, enum: SPECIALTY_TOOLS }], default: [] },
     // The last patient file number handed out. Unset until the first one is needed.
     patientCounter: { type: Number },
   },
@@ -103,6 +108,8 @@ clinicSchema.methods.toSafeObject = function toSafeObject() {
     subscriptionStartsAt: this.subscriptionStartsAt,
     subscriptionEndsAt: this.subscriptionEndsAt,
     workingHours: this.workingHours,
+    queueDisplay: Boolean(this.queueDisplayHash),
+    specialtyTools: this.specialtyTools ?? [],
     reminders: {
       enabled: this.reminders?.enabled !== false,
       hoursBefore: this.reminders?.hoursBefore ?? 24,
