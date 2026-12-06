@@ -1,4 +1,4 @@
-import { Bell, LogOut, Menu as MenuIcon } from 'lucide-react'
+import { Bell, BellOff, LogOut, Menu as MenuIcon, Volume2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -10,6 +10,7 @@ import { useAuth } from '../features/auth/use-auth.ts'
 import { useMarkNotificationsRead, useNotifications } from '../hooks/use-clinic.ts'
 import type { AppNotification } from '../types/common.types.ts'
 import { formatTimestamp } from '../utils/formatDate.ts'
+import { notificationSoundOn, playArrivalChime, setNotificationSoundOn, unlockNotificationSound } from '../utils/notification-sound.ts'
 import { VisitPopups } from './VisitPopups.tsx'
 
 type HeaderProps = {
@@ -26,6 +27,18 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
   const text = (item: AppNotification) => t(`notifications.${item.type}`, { patient: item.patientName, doctor: item.doctorName })
 
   const [popups, setPopups] = useState<AppNotification[]>([])
+  const [soundOn, setSoundOn] = useState(notificationSoundOn)
+  const soundRef = useRef(soundOn)
+  useEffect(() => {
+    soundRef.current = soundOn
+  }, [soundOn])
+  useEffect(() => {
+    const unlock = unlockNotificationSound()
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+    }
+  }, [])
   const dismiss = (id: string) => setPopups((current) => current.filter((item) => item.id !== id))
 
   // Pop up notices that arrive while the app is open. The first load only sets the baseline.
@@ -42,6 +55,7 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
     const shown = fresh.filter((item) => !item.read)
     if (!shown.length) return
     setPopups((current) => [...shown, ...current].slice(0, 3))
+    if (soundRef.current && shown.some((item) => item.type === 'patient-arrived')) playArrivalChime()
     shown.forEach((item) => setTimeout(() => dismiss(item.id), 15_000))
   }, [notifications.data])
 
@@ -72,6 +86,20 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
                 {t('common.markRead')}
               </button>
             </div>
+            <button
+              type="button"
+              aria-pressed={soundOn}
+              onClick={() => {
+                const next = !soundOn
+                setSoundOn(next)
+                setNotificationSoundOn(next)
+                if (next) playArrivalChime()
+              }}
+              className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-xs text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              {soundOn ? <Volume2 className="h-4 w-4 text-teal-700 dark:text-teal-300" aria-hidden /> : <BellOff className="h-4 w-4" aria-hidden />}
+              {soundOn ? t('notifications.soundOn') : t('notifications.soundOff')}
+            </button>
             <div className="mt-1 max-h-80 space-y-1 overflow-y-auto">
               {notifications.data?.length ? (
                 notifications.data.map((item) => (

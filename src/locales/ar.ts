@@ -2010,6 +2010,8 @@ export const ar = {
   },
   notifications: {
     empty: 'لا توجد تنبيهات',
+    soundOn: 'صوت وصول المريض شغال · دوس عشان تقفله',
+    soundOff: 'صوت وصول المريض مقفول · دوس عشان تشغّله',
     'patient-arrived': 'وصل المريض {{patient}} وهو منتظر دخول الجلسة.',
     'session-started': 'دخل {{patient}} الجلسة مع {{doctor}}.',
     'session-finished': 'خلصت جلسة {{patient}} مع {{doctor}}. تقدر تدخل المريض اللي بعده.',
