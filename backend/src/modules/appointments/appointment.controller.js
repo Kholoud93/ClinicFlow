@@ -1,8 +1,35 @@
 import { BOOKING_SOURCE } from '../../constants/roles.js'
 import { clinicToday } from '../../utils/clinic-time.js'
+import mongoose from 'mongoose'
+import { ApiError } from '../../utils/api-error.js'
 import { sendSuccess } from '../../utils/response.js'
+import { clinicalScope } from '../clinical-access/clinical-access.js'
 import { sendReminder } from '../reminders/reminder.service.js'
+import { Appointment } from './appointment.model.js'
 import * as appointmentService from './appointment.service.js'
+
+/**
+ * Psychiatrists and therapists see only their own appointments. Returns their
+ * clinician id (an id matching nothing when they have no profile), or null for everyone else.
+ */
+async function ownDoctorId(req) {
+  const scope = await clinicalScope(req)
+  if (!scope.ownPatients) return null
+  return String(scope.doctor?._id ?? new mongoose.Types.ObjectId())
+}
+
+/** The clinician filter for lists: their own id, or one that matches nothing if they asked for someone else. */
+function ownFilter(own, asked) {
+  if (!own) return asked
+  return !asked || asked === own ? own : String(new mongoose.Types.ObjectId())
+}
+
+async function assertOwnAppointment(req) {
+  const doctorId = await ownDoctorId(req)
+  if (!doctorId) return
+  const appointment = await Appointment.findOne({ _id: req.params.appointmentId, clinicId: req.clinicId }).select('doctorId')
+  if (appointment && String(appointment.doctorId) !== doctorId) throw new ApiError(404, 'Appointment not found')
+}
 
 export async function create(req, res) {
   const data = await appointmentService.createAppointment(req.clinicId, req.body, {
@@ -24,27 +51,32 @@ export async function createSeries(req, res) {
 }
 
 export async function list(req, res) {
-  const result = await appointmentService.listAppointments(req.clinicId, req.query)
+  const own = await ownDoctorId(req)
+  const result = await appointmentService.listAppointments(req.clinicId, own ? { ...req.query, doctorId: ownFilter(own, req.query.doctorId) } : req.query)
   return sendSuccess(res, { message: 'Appointments retrieved', data: result.items, meta: result.meta })
 }
 
 export async function day(req, res) {
   const date = req.query.date || clinicToday(req.clinic.timezone)
-  const data = await appointmentService.dayBoard(req.clinicId, { date, doctorId: req.query.doctorId })
+  const own = await ownDoctorId(req)
+  const data = await appointmentService.dayBoard(req.clinicId, { date, doctorId: ownFilter(own, req.query.doctorId) })
   return sendSuccess(res, { message: 'Day appointments', data, meta: { date } })
 }
 
 export async function getById(req, res) {
+  await assertOwnAppointment(req)
   const data = await appointmentService.getAppointment(req.clinicId, req.params.appointmentId)
   return sendSuccess(res, { message: 'Appointment details', data })
 }
 
 export async function update(req, res) {
+  await assertOwnAppointment(req)
   const data = await appointmentService.updateAppointment(req.clinicId, req.params.appointmentId, req.body, req.user._id, req.membership?.role)
   return sendSuccess(res, { message: 'Appointment updated successfully', data })
 }
 
 export async function changeStatus(req, res) {
+  await assertOwnAppointment(req)
   const data = await appointmentService.changeAppointmentStatus(
     req.clinicId,
     req.params.appointmentId,
@@ -56,11 +88,13 @@ export async function changeStatus(req, res) {
 }
 
 export async function remove(req, res) {
+  await assertOwnAppointment(req)
   const data = await appointmentService.deleteAppointment(req.clinicId, req.params.appointmentId)
   return sendSuccess(res, { message: 'Appointment deleted', data })
 }
 
 export async function cancel(req, res) {
+  await assertOwnAppointment(req)
   const { appointment, cancelled } = await appointmentService.cancelAppointment(
     req.clinicId,
     req.params.appointmentId,
@@ -71,6 +105,7 @@ export async function cancel(req, res) {
 }
 
 export async function remind(req, res) {
+  await assertOwnAppointment(req)
   const data = await sendReminder(req.clinic, req.params.appointmentId)
   return sendSuccess(res, { message: 'Reminder sent', data })
 }
@@ -81,16 +116,19 @@ export async function availability(req, res) {
 }
 
 export async function followUp(req, res) {
+  await assertOwnAppointment(req)
   const data = await appointmentService.setFollowUp(req.clinicId, req.params.appointmentId, req.body)
   return sendSuccess(res, { message: 'Follow-up saved', data })
 }
 
 export async function followUps(req, res) {
-  const data = await appointmentService.dueFollowUps(req.clinicId, { today: clinicToday(req.clinic.timezone) })
+  const own = await ownDoctorId(req)
+  const data = await appointmentService.dueFollowUps(req.clinicId, { today: clinicToday(req.clinic.timezone), doctorId: own })
   return sendSuccess(res, { message: 'Follow-ups due', data })
 }
 
 export async function whatsappReminded(req, res) {
+  await assertOwnAppointment(req)
   const data = await appointmentService.markWhatsappReminded(req.clinicId, req.params.appointmentId)
   return sendSuccess(res, { message: 'WhatsApp reminder noted', data })
 }

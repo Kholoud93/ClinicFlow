@@ -53,6 +53,8 @@ const patientSchema = new mongoose.Schema(
     email: { type: String, default: '', lowercase: true, trim: true },
     phone: { type: String, required: true, trim: true },
     phoneDigits: { type: String, required: true, index: true },
+    // The staff member who added the patient, so a clinician sees patients they added.
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     secondPhone: { type: String, default: '', trim: true },
     // Required when staff add a patient; may be empty on imported patients
     // until someone completes the file.

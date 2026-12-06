@@ -79,7 +79,7 @@ async function referringPatientId(clinicId, source, patientId, selfId) {
 
 const cleanTags = (tags) => [...new Set((tags || []).map((tag) => tag.trim()).filter(Boolean))]
 
-export async function createPatient(clinicId, input, view = {}) {
+export async function createPatient(clinicId, input, view = {}, createdBy = null) {
   const phoneDigits = digits(input.phone)
   const existing = await Patient.findOne({ clinicId, phoneDigits })
   if (existing) {
@@ -89,6 +89,7 @@ export async function createPatient(clinicId, input, view = {}) {
 
   const patient = await Patient.create({
     clinicId,
+    createdBy,
     fileNumber: await nextFileNumbers(clinicId),
     title: input.title || '',
     secondPhone: input.secondPhone || '',
@@ -228,9 +229,10 @@ export async function importPatients(clinicId, rows, { dryRun = false } = {}) {
   }
 }
 
-export async function listPatients(clinicId, query, view = {}) {
+export async function listPatients(clinicId, query, view = {}, onlyIds = null) {
   const { page, limit, skip } = parsePagination(query)
   const filter = { clinicId }
+  if (onlyIds) filter._id = { $in: onlyIds }
   if (query.status && query.status !== 'all') {
     filter.status = query.status
   }
