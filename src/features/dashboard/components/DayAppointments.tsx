@@ -8,7 +8,8 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { DateField } from '../../../components/ui/DateField.tsx'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 import { Menu, MenuItem } from '../../../components/ui/Menu.tsx'
-import { controlClass, cardClass } from '../../../components/ui/styles.ts'
+import { Select } from '../../../components/ui/Select.tsx'
+import { cardClass } from '../../../components/ui/styles.ts'
 import {
   useAppointmentStatus,
   useCan,
@@ -346,17 +347,17 @@ export function DayAppointments() {
             <Button variant="ghost" onClick={() => setDate(todayIso())}>{t('dayBoard.today')}</Button>
           ) : null}
         </div>
-        <select
-          aria-label={t('dayBoard.doctor')}
-          className={cn(controlClass, 'sm:max-w-xs sm:justify-self-end')}
+        <Select
+          label={t('dayBoard.doctor')}
+          hideLabel
+          className="sm:max-w-xs sm:justify-self-end"
           value={doctorId}
           onChange={(event) => setChosenDoctor(event.target.value)}
-        >
-          <option value="">{t('dayBoard.allDoctors')}</option>
-          {(doctors.data ?? []).map((doctor) => (
-            <option key={doctor.id} value={doctor.id}>{fullName(doctor)}</option>
-          ))}
-        </select>
+          options={[
+            { value: '', label: t('dayBoard.allDoctors') },
+            ...(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) })),
+          ]}
+        />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">

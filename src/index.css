@@ -387,6 +387,42 @@ textarea {
   font: inherit;
 }
 
+a[href],
+button:not(:disabled):not([disabled]),
+summary,
+select:not(:disabled):not([disabled]),
+label[for],
+input[type='checkbox']:not(:disabled):not([disabled]),
+input[type='radio']:not(:disabled):not([disabled]),
+input[type='file']:not(:disabled):not([disabled]),
+input[type='submit']:not(:disabled):not([disabled]),
+input[type='button']:not(:disabled):not([disabled]),
+input[type='reset']:not(:disabled):not([disabled]),
+[role='button']:not([aria-disabled='true']),
+[role='option'],
+[role='menuitem'],
+[role='menuitemcheckbox'],
+[role='menuitemradio'],
+[role='tab'],
+[role='switch'],
+[role='combobox'],
+[role='listbox'] {
+  cursor: pointer;
+}
+
+button:disabled,
+button[disabled],
+select:disabled,
+select[disabled],
+input:disabled,
+input[disabled],
+textarea:disabled,
+textarea[disabled],
+[aria-disabled='true'],
+[disabled] {
+  cursor: not-allowed;
+}
+
 #root {
   min-height: 100vh;
 }

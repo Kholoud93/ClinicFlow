@@ -23,7 +23,21 @@ export function Modal({ title, description, open, onClose, children, wide = fals
           className={`fade-in fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900 ${wide ? 'max-w-2xl' : 'max-w-lg'}`}
           onInteractOutside={(event) => {
             const target = event.target
-            if (target instanceof Element && target.closest('[data-date-picker]')) event.preventDefault()
+            if (target instanceof Element && target.closest('[data-date-picker], [data-select-menu]')) {
+              event.preventDefault()
+            }
+          }}
+          onPointerDownOutside={(event) => {
+            const target = event.target
+            if (target instanceof Element && target.closest('[data-date-picker], [data-select-menu]')) {
+              event.preventDefault()
+            }
+          }}
+          onFocusOutside={(event) => {
+            const target = event.target
+            if (target instanceof Element && target.closest('[data-date-picker], [data-select-menu]')) {
+              event.preventDefault()
+            }
           }}
         >
           <div className="mb-4 flex items-start justify-between gap-3">

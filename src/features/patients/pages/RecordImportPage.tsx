@@ -7,7 +7,8 @@ import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
-import { buttonClassName, cardClass, controlClass } from '../../../components/ui/styles.ts'
+import { Select } from '../../../components/ui/Select.tsx'
+import { buttonClassName, cardClass } from '../../../components/ui/styles.ts'
 import { useCanImportPatients, useDoctors, useIsClinicalRole, useMyClinicRole } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { refreshClinicData } from '../../../lib/query-client.ts'
@@ -220,18 +221,18 @@ export function RecordImportPage() {
                   <bdi className="font-medium">{author.name}</bdi>
                   <span className="ms-2 text-slate-500">{t('recordImport.noteCount', { count: preview.authors.find((item) => item.name === author.name)?.count ?? 0 })}</span>
                 </span>
-                <select
-                  aria-label={t('recordImport.authorFor', { name: author.name })}
-                  className={`${controlClass} w-full sm:w-64`}
+                <Select
+                  label={t('recordImport.authorFor', { name: author.name })}
+                  hideLabel
+                  className="w-full sm:w-64"
                   value={author.doctorId ?? ''}
                   disabled={busy !== ''}
                   onChange={(event) => chooseDoctor(author.name, event.target.value)}
-                >
-                  <option value="">{t('recordImport.skipAuthor')}</option>
-                  {(doctors.data ?? []).map((doctor) => (
-                    <option key={doctor.id} value={doctor.id}>{fullName(doctor)}</option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: t('recordImport.skipAuthor') },
+                    ...(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) })),
+                  ]}
+                />
               </li>
             ))}
           </ul>
