@@ -9,7 +9,7 @@ import { Appointment } from './appointment.model.js'
 import * as appointmentService from './appointment.service.js'
 
 /**
- * Psychiatrists and therapists see only their own appointments. Returns their
+ * Clinicians see only their own appointments. Returns their
  * clinician id (an id matching nothing when they have no profile), or null for everyone else.
  */
 async function ownDoctorId(req) {

@@ -13,17 +13,17 @@ import { TreatmentPlan } from '../treatment-plans/treatment-plan.model.js'
 // (every read is written to the audit log). Clinicians only read notes for
 // patients on their own care team.
 export const OVERSIGHT_ROLES = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN]
-// Psychiatrists and therapists only see their own patients in the patient
-// list and appointments, not everyone at the clinic.
-export const OWN_PATIENTS_ROLES = [CLINIC_ROLE.PSYCHIATRIST, CLINIC_ROLE.THERAPIST]
+// Clinicians (doctors, psychiatrists, therapists) only see their own patients
+// in the patient list, appointments and overview, not everyone at the clinic.
+export const OWN_PATIENTS_ROLES = [CLINIC_ROLE.DOCTOR, CLINIC_ROLE.PSYCHIATRIST, CLINIC_ROLE.THERAPIST]
 
 /**
  * Who the signed-in member may read clinical notes for.
  * - all: true for owners and admins.
  * - doctor: the member's own clinician profile, or null.
  * - patientIds: the care team's patients (as strings) when all is false.
- * - ownPatients: true for psychiatrists and therapists, whose patient list and
- *   appointments are narrowed to their care team.
+ * - ownPatients: true for clinicians, whose patient list, appointments and
+ *   overview are narrowed to their care team.
  * - hiddenAuthors: clinician ids (as strings) whose notes and prescriptions the
  *   member may not read. A therapist does not see what psychiatrists wrote.
  *

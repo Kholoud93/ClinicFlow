@@ -5,7 +5,7 @@ import { audit } from '../audit-logs/audit-log.service.js'
 import { canReadPatient, clinicalScope } from '../clinical-access/clinical-access.js'
 import * as patientService from './patient.service.js'
 
-// Psychiatrists and therapists only reach their own patients. A 404 avoids
+// Clinicians only reach their own patients. A 404 avoids
 // telling them that the patient exists.
 async function assertOwnPatient(req, patientId = req.params.patientId) {
   const scope = await clinicalScope(req)
