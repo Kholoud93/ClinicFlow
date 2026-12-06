@@ -114,15 +114,28 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
 
   const open = item.status === 'pending' || item.status === 'confirmed'
   const firstName = item.patientName.split(' ')[0] ?? item.patientName
-  const queueLink = item.queue
+  // Messages to the patient always go out in Arabic, whatever language the desk uses.
+  const ar = i18n.getFixedT('ar')
+  const queue = item.queue
+  const soon = Boolean(queue && queue.ahead > 0 && (queue.ahead === 1 || (queue.waitMinutes > 0 && queue.waitMinutes <= 10)))
+  const link = item.visitToken ? visitUrl(item.visitToken) : ''
+  const queueLink = queue
     ? whatsappLink(
         item.patientPhone,
-        [
-          item.queue.ahead === 0
-            ? t('queue.messageNext', { name: firstName, clinician: item.doctorName })
-            : t(item.queue.waitMinutes > 0 ? 'queue.message' : 'queue.messageNoTime', { name: firstName, clinician: item.doctorName, count: item.queue.ahead, minutes: item.queue.waitMinutes }),
-          item.visitToken ? t('queue.messageLink', { link: visitUrl(item.visitToken) }) : '',
-        ].filter(Boolean).join('\n'),
+        (soon
+          ? [
+              ar('queue.soonTitle', { name: firstName, clinician: item.doctorName }),
+              [ar('queue.soonAhead', { count: queue.ahead }), queue.waitMinutes > 0 ? ar('queue.soonMinutes', { minutes: queue.waitMinutes }) : ''].filter(Boolean).join(' · '),
+              ar('queue.soonAsk'),
+              link ? `\n${ar('queue.soonLink', { link })}` : '',
+            ]
+          : [
+              queue.ahead === 0
+                ? ar('queue.messageNext', { name: firstName, clinician: item.doctorName })
+                : ar(queue.waitMinutes > 0 ? 'queue.message' : 'queue.messageNoTime', { name: firstName, clinician: item.doctorName, count: queue.ahead, minutes: queue.waitMinutes }),
+              link ? ar('queue.messageLink', { link }) : '',
+            ]
+        ).filter(Boolean).join('\n'),
       )
     : null
 
@@ -160,11 +173,20 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/15 px-2.5 py-1.5">
           <p className="text-xs font-semibold">
             {item.queue.ahead === 0 ? t('queue.next') : t(item.queue.waitMinutes > 0 ? 'queue.after' : 'queue.afterNoTime', { count: item.queue.ahead, minutes: item.queue.waitMinutes })}
+            {soon ? <span className="ms-1.5 rounded bg-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">⏰ {t('queue.soon')}</span> : null}
           </p>
           {queueLink ? (
-            <a href={queueLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-white/90">
+            <a
+              href={queueLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold',
+                soon ? 'animate-pulse bg-amber-400 text-amber-950 hover:bg-amber-300' : 'bg-white text-emerald-700 hover:bg-white/90',
+              )}
+            >
               <MessageCircle className="h-3.5 w-3.5" />
-              {t('queue.send')}
+              {t(soon ? 'queue.sendSoon' : 'queue.send')}
             </a>
           ) : null}
         </div>

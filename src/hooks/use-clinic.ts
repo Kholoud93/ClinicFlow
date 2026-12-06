@@ -165,7 +165,7 @@ export function useRemoveQueueScreen() {
 }
 
 export function usePatientVisit(token: string) {
-  return useQuery({ queryKey: ['patient-visit', token], queryFn: () => portalApi.visit(token), retry: false, refetchInterval: 30_000 })
+  return useQuery({ queryKey: ['patient-visit', token], queryFn: () => portalApi.visit(token), retry: false, refetchInterval: 20_000 })
 }
 
 /** The patient's own changes on their visit page; the page updates from the answer. */
