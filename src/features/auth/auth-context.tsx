@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { queryClient } from '../../lib/query-client.ts'
 import type { SessionUser } from '../../types/common.types.ts'
 import { AuthContext, type AuthContextValue } from './auth-state.ts'
 
@@ -34,6 +35,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(() => {
     function persist(next: SessionUser | null) {
+      // Another account or another clinic: drop everything loaded for the old one,
+      // so no page shows the previous account's data until a refresh.
+      if (next?.email !== session?.email || next?.clinicId !== session?.clinicId) {
+        queryClient.clear()
+      }
       if (next) {
         localStorage.setItem(storageKey, JSON.stringify(next))
       } else {
