@@ -2004,6 +2004,8 @@ export const en = {
   },
   notifications: {
     empty: 'No notifications',
+    soundOn: 'Arrival sound is on · tap to turn off',
+    soundOff: 'Arrival sound is off · tap to turn on',
     'patient-arrived': '{{patient}} has arrived and is waiting to go in.',
     'session-started': '{{patient}} went in to see {{doctor}}.',
     'session-finished': "{{patient}}'s session with {{doctor}} has finished. You can send in the next patient.",

@@ -36,7 +36,7 @@ export function useReport(range: ReportRange) {
 
 /** The member's own notices. Polled so arrivals show up without a reload. */
 export function useNotifications(enabled = true) {
-  return useQuery({ queryKey: ['notifications'], queryFn: () => clinicApi.notifications(), enabled, refetchInterval: 20_000 })
+  return useQuery({ queryKey: ['notifications'], queryFn: () => clinicApi.notifications(), enabled, refetchInterval: 15_000, refetchIntervalInBackground: true })
 }
 
 export function useMarkNotificationsRead() {
