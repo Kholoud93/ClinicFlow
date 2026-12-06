@@ -5,13 +5,22 @@ import { audit } from '../audit-logs/audit-log.service.js'
 import { canReadPatient, clinicalScope } from '../clinical-access/clinical-access.js'
 import * as patientService from './patient.service.js'
 
+// Psychiatrists and therapists only reach their own patients. A 404 avoids
+// telling them that the patient exists.
+async function assertOwnPatient(req, patientId = req.params.patientId) {
+  const scope = await clinicalScope(req)
+  if (scope.ownPatients && !canReadPatient(scope, patientId)) {
+    throw new ApiError(404, 'Patient not found')
+  }
+}
+
 // Clinical staff see why a patient is flagged; reception only sees the level.
 function view(req) {
   return { clinical: MEDICAL_RECORD_ROLES.includes(req.membership.role) }
 }
 
 export async function create(req, res) {
-  const data = await patientService.createPatient(req.clinicId, req.body, view(req))
+  const data = await patientService.createPatient(req.clinicId, req.body, view(req), req.user._id)
   await audit(req, 'patient.create', { entityId: data.id, patientId: data.id })
   return sendSuccess(res, { status: 201, message: 'Patient created successfully', data })
 }
@@ -30,35 +39,42 @@ export async function importPatients(req, res) {
 }
 
 export async function list(req, res) {
-  const result = await patientService.listPatients(req.clinicId, req.query, view(req))
+  const scope = await clinicalScope(req)
+  const onlyIds = scope.ownPatients ? [...scope.patientIds] : null
+  const result = await patientService.listPatients(req.clinicId, req.query, view(req), onlyIds)
   return sendSuccess(res, { message: 'Patients retrieved', data: result.items, meta: result.meta })
 }
 
 export async function getById(req, res) {
+  await assertOwnPatient(req)
   const data = await patientService.getPatient(req.clinicId, req.params.patientId, view(req))
   await audit(req, 'patient.view', { entityId: data.id, patientId: data.id })
   return sendSuccess(res, { message: 'Patient details', data })
 }
 
 export async function update(req, res) {
+  await assertOwnPatient(req)
   const data = await patientService.updatePatient(req.clinicId, req.params.patientId, req.body, view(req))
   await audit(req, 'patient.update', { entityId: data.id, patientId: data.id })
   return sendSuccess(res, { message: 'Patient updated successfully', data })
 }
 
 export async function remove(req, res) {
+  await assertOwnPatient(req)
   const data = await patientService.deletePatient(req.clinicId, req.params.patientId)
   await audit(req, 'patient.delete', { entityId: data.id, patientId: data.id })
   return sendSuccess(res, { message: 'Patient deleted', data })
 }
 
 export async function addConsent(req, res) {
+  await assertOwnPatient(req)
   const data = await patientService.addConsent(req.clinicId, req.params.patientId, req.user, req.body, view(req))
   await audit(req, 'patient.consent', { entityId: data.id, patientId: data.id })
   return sendSuccess(res, { status: 201, message: 'Consent recorded', data })
 }
 
 export async function withdrawConsent(req, res) {
+  await assertOwnPatient(req)
   const data = await patientService.withdrawConsent(
     req.clinicId,
     req.params.patientId,

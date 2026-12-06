@@ -2361,3 +2361,92 @@ test('moving from another system: patients keep file numbers, notes follow them,
   assert.equal((await request('/patients/export-log', { method: 'POST', ...therapist, body: { patients: 2, records: 5 } })).status, 200)
   assert.equal(await AuditLog.countDocuments({ clinicId: owner.clinicId, action: 'patient.export' }), 1)
 })
+
+test('psychiatrists and therapists see only their own patients; therapists do not see psychiatric notes', async () => {
+  const ownerToken = (await request('/auth/register', {
+    method: 'POST',
+    body: { fullName: 'Own Owner', email: 'own-owner@example.com', phone: '+201000000800', password: 'password123' },
+  })).json.data.token
+  const clinicId = (await request('/clinics', {
+    method: 'POST',
+    token: ownerToken,
+    body: { name: 'Own Clinic', slug: 'own-clinic', type: 'mental-health', phone: '+201000000801', email: 'own@clinic.test', address: 'Street 1', city: 'Cairo', country: 'Egypt' },
+  })).json.data.clinic.id
+  const owner = { token: ownerToken, clinicId }
+  const specialty = async (name, department) => (await request('/specialties', { method: 'POST', ...owner, body: { name, department } })).json.data.id
+  const psychiatryId = await specialty('Psychiatry', 'psychiatry')
+  const therapyId = await specialty('Therapy', 'therapy')
+
+  async function clinician(fullName, email, role, specialtyId) {
+    await request('/staff', { method: 'POST', ...owner, body: { fullName, email, phone: '+201000000802', role, status: 'active', password: 'password123' } })
+    const [firstName, lastName] = fullName.split(' ')
+    await request('/doctors', { method: 'POST', ...owner, body: { firstName, lastName, specialtyId, email, phone: '+201000000802', serviceIds: [] } })
+    const session = { token: (await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })).json.data.token, clinicId }
+    return { ...session, doctorId: (await request('/doctors/me', session)).json.data.id }
+  }
+  const psychiatrist = await clinician('Hany Fouad', 'hany@own.test', 'psychiatrist', psychiatryId)
+  const therapist = await clinician('Laila Samy', 'laila@own.test', 'therapist', therapyId)
+
+  const addPatient = async (firstName, phone) => (await request('/patients', {
+    method: 'POST', ...owner, body: { firstName, lastName: 'Test', phone, dateOfBirth: '1990-01-01', gender: 'female' },
+  })).json.data.id
+  const shared = await addPatient('Shared', '+201000000811')
+  const psychOnly = await addPatient('Psych', '+201000000812')
+  const nobody = await addPatient('Nobody', '+201000000813')
+
+  let ref = 0
+  const book = (patientId, who, specialtyId, department) => Appointment.create({
+    clinicId, patientId, doctorId: who.doctorId, specialtyId, serviceId: new mongoose.Types.ObjectId(), department,
+    date: '2027-06-01', startTime: '10:00', endTime: '10:50',
+    startAt: new Date(`2027-06-01T0${7 + ref}:00:00.000Z`), endAt: new Date(`2027-06-01T0${7 + ref}:50:00.000Z`),
+    status: 'confirmed', source: 'reception', bookingReference: `OWN-000${++ref}`,
+  })
+  await book(shared, psychiatrist, psychiatryId, 'psychiatry')
+  await book(psychOnly, psychiatrist, psychiatryId, 'psychiatry')
+  await book(shared, therapist, therapyId, 'therapy')
+
+  // Patient list and files: each clinician sees only their own patients; the owner sees everyone.
+  const ids = async (who) => (await request('/patients', who)).json.data.map((item) => item.id).sort()
+  assert.deepEqual(await ids(therapist), [shared])
+  assert.deepEqual(await ids(psychiatrist), [shared, psychOnly].sort())
+  assert.equal((await ids(owner)).length, 3)
+  assert.equal((await request(`/patients/${psychOnly}`, therapist)).status, 404)
+  assert.equal((await request(`/patients/${nobody}`, psychiatrist)).status, 404)
+  assert.equal((await request(`/patients/${shared}`, therapist)).status, 200)
+  assert.equal((await request(`/patients/${nobody}`, { method: 'PATCH', ...therapist, body: { occupation: 'x' } })).status, 404)
+
+  // A patient the clinician adds themselves is theirs.
+  const added = (await request('/patients', {
+    method: 'POST', ...therapist, body: { firstName: 'Added', lastName: 'Test', phone: '+201000000814', dateOfBirth: '1990-01-01', gender: 'female' },
+  })).json.data.id
+  assert.equal((await request(`/patients/${added}`, therapist)).status, 200)
+
+  // Appointments and the day board: only their own.
+  const therapistAppointments = (await request('/appointments', therapist)).json.data
+  assert.equal(therapistAppointments.length, 1)
+  assert.equal(therapistAppointments[0].doctorId, therapist.doctorId)
+  assert.equal((await request(`/appointments?doctorId=${psychiatrist.doctorId}`, therapist)).json.data.length, 0)
+  assert.equal((await request('/appointments/day?date=2027-06-01', therapist)).json.data.length, 1)
+  assert.equal((await request('/appointments/day?date=2027-06-01', psychiatrist)).json.data.length, 2)
+  assert.equal((await request('/appointments/day?date=2027-06-01', owner)).json.data.length, 3)
+  const psychVisit = (await request('/appointments', psychiatrist)).json.data[0].id
+  assert.equal((await request(`/appointments/${psychVisit}`, therapist)).status, 404)
+
+  // The psychiatrist's note on the shared patient is hidden from the therapist, diagnosis included.
+  const note = await request('/medical-records', {
+    method: 'POST', ...psychiatrist,
+    body: { patientId: shared, type: 'psychiatric-assessment', date: '2027-06-01', reason: 'Low mood', diagnosis: 'Major depressive disorder' },
+  })
+  assert.equal(note.status, 201)
+  assert.equal((await request(`/medical-records/${note.json.data.id}`, therapist)).status, 404)
+  assert.equal((await request(`/medical-records?patientId=${shared}`, therapist)).json.data.length, 0)
+  assert.equal((await request(`/medical-records?patientId=${shared}&doctorId=${psychiatrist.doctorId}`, therapist)).json.data.length, 0)
+  const session = await request('/medical-records', {
+    method: 'POST', ...therapist, body: { patientId: shared, type: 'therapy-session', date: '2027-06-01', notes: 'First session' },
+  })
+  assert.equal(session.status, 201)
+  assert.equal(session.json.data.diagnosis, '')
+  assert.deepEqual((await request(`/medical-records?patientId=${shared}`, therapist)).json.data.map((item) => item.id), [session.json.data.id])
+  // The owner still sees both notes.
+  assert.equal((await request(`/medical-records?patientId=${shared}`, owner)).json.data.length, 2)
+})

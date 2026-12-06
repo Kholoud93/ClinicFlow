@@ -1,7 +1,7 @@
 import { DEPARTMENT } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
-import { assertCanReadPatient, scopeFilter } from '../clinical-access/clinical-access.js'
+import { assertCanReadClinicalItem, scopeFilter } from '../clinical-access/clinical-access.js'
 import { findClinicianForUser } from '../doctors/doctor.service.js'
 import { Patient } from '../patients/patient.model.js'
 import { PLAN_STATUS, TreatmentPlan } from './treatment-plan.model.js'
@@ -47,7 +47,7 @@ export async function listPlans(clinicId, scope, query) {
   const filter = { clinicId }
   if (query.patientId) filter.patientId = query.patientId
   if (query.status) filter.status = query.status
-  if (!scopeFilter(scope, filter)) {
+  if (!scopeFilter(scope, filter, { byAuthor: true })) {
     return { items: [], meta: buildMeta({ page, limit, total: 0 }) }
   }
   const [items, total] = await Promise.all([
@@ -63,7 +63,7 @@ export async function listPlans(clinicId, scope, query) {
 export async function getPlan(clinicId, scope, planId) {
   const plan = await TreatmentPlan.findOne({ _id: planId, clinicId })
   if (!plan) throw new ApiError(404, 'Treatment plan not found')
-  assertCanReadPatient(scope, plan.patientId, 'Treatment plan not found')
+  assertCanReadClinicalItem(scope, plan, 'Treatment plan not found')
   return plan.toSafeObject()
 }
 

@@ -309,10 +309,11 @@ export async function setFollowUp(clinicId, appointmentId, { followUpOn, contact
  * Patients due back within the next `ahead` days or already late, who have not
  * booked anything after the visit that asked for the follow-up.
  */
-export async function dueFollowUps(clinicId, { today, ahead = 7 }) {
+export async function dueFollowUps(clinicId, { today, ahead = 7, doctorId = null }) {
   const until = addDays(today, ahead)
   const visits = await Appointment.find({
     clinicId,
+    ...(doctorId ? { doctorId } : {}),
     followUpOn: { $gt: '', $lte: until },
     followUpClosedAt: null,
     status: { $nin: NOT_ATTENDING },

@@ -7,7 +7,7 @@ import { DEPARTMENT } from '../../constants/roles.js'
 import { assertClinicRecordType } from '../clinics/clinic-type.js'
 import { consumeEnrollment } from '../packages/package.service.js'
 import { syncRiskFlagFromRecord } from '../patients/patient.service.js'
-import { assertCanReadPatient, scopeFilter } from '../clinical-access/clinical-access.js'
+import { assertCanReadClinicalItem, scopeFilter } from '../clinical-access/clinical-access.js'
 import { Prescription } from '../prescriptions/prescription.model.js'
 import { MedicalRecord, PSYCHIATRIC_RECORD_TYPES, RECORD_STATUS, RECORD_TYPE } from './medical-record.model.js'
 
@@ -79,7 +79,7 @@ async function findReadable(ctx, recordId) {
   if (!record) {
     throw new ApiError(404, 'Medical record not found')
   }
-  assertCanReadPatient(ctx.scope, record.patientId, 'Medical record not found')
+  assertCanReadClinicalItem(ctx.scope, record, 'Medical record not found')
   return record
 }
 
@@ -97,7 +97,9 @@ export async function createRecord(ctx, input) {
     if (!quick) {
       throw new ApiError(400, 'A diagnosis is required')
     }
-    const latest = await MedicalRecord.findOne({ clinicId, patientId: input.patientId, diagnosis: { $ne: '' } })
+    // Never from a note the writer may not read (a therapist does not see a psychiatrist's diagnosis).
+    const hidden = [...(ctx.scope?.hiddenAuthors ?? [])]
+    const latest = await MedicalRecord.findOne({ clinicId, patientId: input.patientId, diagnosis: { $ne: '' }, ...(hidden.length ? { doctorId: { $nin: hidden } } : {}) })
       .sort({ date: -1, createdAt: -1 })
       .select('diagnosis diagnosisCode')
     input = { ...input, diagnosis: latest?.diagnosis ?? '', diagnosisCode: input.diagnosisCode || latest?.diagnosisCode || '' }
@@ -170,7 +172,7 @@ export async function listRecords(ctx, query) {
   if (query.type) filter.type = query.type
   if (query.status) filter.status = query.status
 
-  if (!scopeFilter(ctx.scope, filter)) {
+  if (!scopeFilter(ctx.scope, filter, { byAuthor: true })) {
     return { items: [], meta: buildMeta({ page, limit, total: 0 }) }
   }
 
