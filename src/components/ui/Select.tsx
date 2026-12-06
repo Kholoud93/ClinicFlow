@@ -110,7 +110,7 @@ export function Select({
               aria-label={hideLabel ? label : undefined}
               className={cn(
                 controlClass,
-                'flex items-center justify-between gap-2 text-start',
+                'flex cursor-pointer items-center justify-between gap-2 text-start',
                 open && 'border-teal-700 ring-2 ring-teal-100 dark:ring-teal-950',
                 !display && 'text-slate-400 dark:text-slate-500',
                 error && 'border-rose-500 focus:border-rose-500 focus:ring-rose-100',
@@ -143,7 +143,7 @@ export function Select({
                     role="option"
                     aria-selected={active}
                     className={cn(
-                      'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-start text-sm transition outline-none',
+                      'flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-start text-sm transition outline-none',
                       active
                         ? 'bg-teal-600 text-white shadow-sm shadow-teal-900/20'
                         : 'text-slate-700 hover:bg-teal-50 hover:text-teal-900 dark:text-slate-200 dark:hover:bg-teal-950/50 dark:hover:text-teal-100',
