@@ -1,4 +1,4 @@
-import { APPOINTMENT_STATUS } from '../../constants/roles.js'
+import { APPOINTMENT_STATUS, DEPARTMENT } from '../../constants/roles.js'
 import { Appointment } from '../appointments/appointment.model.js'
 
 const { ARRIVED, IN_SESSION, PENDING, CONFIRMED } = APPOINTMENT_STATUS
@@ -8,12 +8,15 @@ const minutesOf = (item) => Math.max(5, Math.round((item.endAt - item.startAt) /
 // from half an hour after it (they may be late) to two hours before it.
 const BOOKED_GRACE = 30 * MINUTE
 const BOOKED_LOOKAHEAD = 120 * MINUTE
+// Therapy sessions keep their booked time: a patient who comes early waits for it.
+const keepsBookedTime = (item) => item.department === DEPARTMENT.THERAPY
 
 /**
  * Who is waiting for each clinician on a day, in the order they will go in:
  * by appointment time, then by when they arrived. For each patient waiting:
  * how many are before them (the one in session included) and roughly how long,
- * from what is left of the current session plus the visits ahead.
+ * from what is left of the current session plus the visits ahead. Therapy
+ * patients who came early also wait for their own appointment time.
  *
  * Patients booked for soon who have not arrived yet come after everyone at the
  * clinic, in appointment order, and never sooner than their own appointment
@@ -38,6 +41,7 @@ export function buildQueues(visits, now = new Date()) {
       return sum + Math.max(0, minutesOf(item) - elapsed)
     }, 0)
     row.waiting.forEach((item, index) => {
+      if (keepsBookedTime(item)) wait = Math.max(wait, (item.startAt - now) / MINUTE)
       positions.set(String(item._id), { ahead: row.inSession.length + index, waitMinutes: Math.round(wait) })
       wait += minutesOf(item)
     })
@@ -54,6 +58,6 @@ export function buildQueues(visits, now = new Date()) {
 
 /** The queue position of every patient waiting at the clinic on a day, and of those due soon. */
 export async function queuePositions(clinicId, date, now = new Date()) {
-  const visits = await Appointment.find({ clinicId, date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId status startAt endAt arrivedAt startedAt')
+  const visits = await Appointment.find({ clinicId, date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId department status startAt endAt arrivedAt startedAt')
   return buildQueues(visits, now).positions
 }

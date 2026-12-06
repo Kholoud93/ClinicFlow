@@ -136,7 +136,7 @@ export function PatientVisitPage() {
         <section className={cn(card, 'border-teal-200 bg-teal-50 text-center dark:border-teal-900 dark:bg-teal-950/40')}>
           {queue.inSession ? (
             <p className="text-2xl font-bold text-teal-800 dark:text-teal-200">{t('visitPage.inSession')}</p>
-          ) : queue.ahead === 0 && !queue.booked ? (
+          ) : queue.ahead === 0 && !queue.booked && queue.waitMinutes === 0 ? (
             <p className="text-2xl font-bold text-teal-800 dark:text-teal-200">{t('visitPage.youAreNext')}</p>
           ) : (
             <>
@@ -147,7 +147,7 @@ export function PatientVisitPage() {
                 </div>
               ) : null}
               <p className="text-sm text-teal-800 dark:text-teal-200">{t('visitPage.yourTurn')}</p>
-              <p className="mt-1 text-4xl font-bold text-teal-900 dark:text-teal-100">{t('visitPage.ahead', { count: queue.ahead })}</p>
+              <p className="mt-1 text-4xl font-bold text-teal-900 dark:text-teal-100">{queue.ahead > 0 ? t('visitPage.ahead', { count: queue.ahead }) : t('visitPage.noneAhead')}</p>
               {queue.waitMinutes > 0 ? <TurnCountdown minutes={queue.waitMinutes} updatedAt={query.dataUpdatedAt} /> : null}
             </>
           )}
