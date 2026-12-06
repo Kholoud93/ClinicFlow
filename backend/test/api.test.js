@@ -2362,7 +2362,7 @@ test('moving from another system: patients keep file numbers, notes follow them,
   assert.equal(await AuditLog.countDocuments({ clinicId: owner.clinicId, action: 'patient.export' }), 1)
 })
 
-test('clinicians see only their own patients; therapists do not see psychiatric notes', async () => {
+test('clinicians see only their own patients, and everything on patients they share', async () => {
   const ownerToken = (await request('/auth/register', {
     method: 'POST',
     body: { fullName: 'Own Owner', email: 'own-owner@example.com', phone: '+201000000800', password: 'password123' },
@@ -2440,21 +2440,26 @@ test('clinicians see only their own patients; therapists do not see psychiatric 
   const psychVisit = (await request('/appointments', psychiatrist)).json.data[0].id
   assert.equal((await request(`/appointments/${psychVisit}`, therapist)).status, 404)
 
-  // The psychiatrist's note on the shared patient is hidden from the therapist, diagnosis included.
+  // Clinicians who share a patient read each other's notes, diagnosis included.
   const note = await request('/medical-records', {
     method: 'POST', ...psychiatrist,
     body: { patientId: shared, type: 'psychiatric-assessment', date: '2027-06-01', reason: 'Low mood', diagnosis: 'Major depressive disorder' },
   })
   assert.equal(note.status, 201)
-  assert.equal((await request(`/medical-records/${note.json.data.id}`, therapist)).status, 404)
-  assert.equal((await request(`/medical-records?patientId=${shared}`, therapist)).json.data.length, 0)
-  assert.equal((await request(`/medical-records?patientId=${shared}&doctorId=${psychiatrist.doctorId}`, therapist)).json.data.length, 0)
+  assert.equal((await request(`/medical-records/${note.json.data.id}`, therapist)).status, 200)
   const session = await request('/medical-records', {
     method: 'POST', ...therapist, body: { patientId: shared, type: 'therapy-session', date: '2027-06-01', notes: 'First session' },
   })
   assert.equal(session.status, 201)
-  assert.equal(session.json.data.diagnosis, '')
-  assert.deepEqual((await request(`/medical-records?patientId=${shared}`, therapist)).json.data.map((item) => item.id), [session.json.data.id])
-  // The owner still sees both notes.
-  assert.equal((await request(`/medical-records?patientId=${shared}`, owner)).json.data.length, 2)
+  assert.equal(session.json.data.diagnosis, 'Major depressive disorder')
+  assert.equal((await request(`/medical-records?patientId=${shared}`, therapist)).json.data.length, 2)
+  assert.equal((await request(`/medical-records/${session.json.data.id}`, psychiatrist)).status, 200)
+  // A patient who is not theirs stays hidden.
+  const other = await request('/medical-records', {
+    method: 'POST', ...psychiatrist,
+    body: { patientId: psychOnly, type: 'psychiatric-assessment', date: '2027-06-01', reason: 'Review', diagnosis: 'Panic disorder' },
+  })
+  assert.equal((await request(`/medical-records/${other.json.data.id}`, therapist)).status, 404)
+  assert.equal((await request(`/medical-records?patientId=${psychOnly}`, therapist)).json.data.length, 0)
+  assert.equal((await request('/medical-records', owner)).json.data.length, 3)
 })

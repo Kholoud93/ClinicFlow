@@ -3,7 +3,7 @@ import mongoose from 'mongoose'
 import { DEPARTMENT } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
-import { assertCanReadClinicalItem, scopeFilter } from '../clinical-access/clinical-access.js'
+import { assertCanReadPatient, scopeFilter } from '../clinical-access/clinical-access.js'
 import { findClinicianForUser } from '../doctors/doctor.service.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { Patient } from '../patients/patient.model.js'
@@ -70,7 +70,7 @@ export async function listPrescriptions(clinicId, scope, query) {
     filter.patientId = query.patientId
   }
   if (query.status) filter.status = query.status
-  if (!scopeFilter(scope, filter, { byAuthor: true })) {
+  if (!scopeFilter(scope, filter)) {
     return { items: [], meta: buildMeta({ page, limit, total: 0 }) }
   }
 
@@ -95,7 +95,7 @@ async function findScoped(clinicId, prescriptionId) {
 
 export async function getPrescription(clinicId, scope, prescriptionId) {
   const prescription = await findScoped(clinicId, prescriptionId)
-  assertCanReadClinicalItem(scope, prescription, 'Prescription not found')
+  assertCanReadPatient(scope, prescription.patientId, 'Prescription not found')
   return prescription.toSafeObject()
 }
 
