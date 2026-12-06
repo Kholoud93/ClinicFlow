@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
+import { useEffect, useId, useMemo } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -8,7 +8,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
-import { useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useSaveRecord } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useSaveRecord } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import {
   emptyMentalStatus,
@@ -27,6 +27,10 @@ import { activeConsent } from '../../../types/patient.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { fullName } from '../../../utils/people.ts'
+import { cn } from '../../../utils/cn.ts'
+import { learnFromNotes } from '../assistant/note-suggestions.ts'
+import { PlanSuggestions } from '../assistant/PlanSuggestions.tsx'
+import { VoiceButton } from '../assistant/VoiceButton.tsx'
 
 const riskLevel = z.enum(riskLevels)
 
@@ -102,6 +106,22 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
   })
   const doctorId = useWatch({ control: form.control, name: 'doctorId' })
   const patientId = useWatch({ control: form.control, name: 'patientId' })
+  const diagnosisText = useWatch({ control: form.control, name: 'diagnosis' }) ?? ''
+  // The free assistant: suggestions learned from this doctor's own earlier notes.
+  const pastRecords = useRecords()
+  const learned = useMemo(
+    () => learnFromNotes(
+      (pastRecords.data ?? []).filter((item) => item.id !== record?.id),
+      doctorId,
+      (item, field) => (field === 'diagnosis' ? contentText(t, item.diagnosisKey, item.diagnosis) : item.treatment),
+    ),
+    [pastRecords.data, doctorId, record?.id, t],
+  )
+  const diagnosisListId = useId()
+  const appendTo = (field: 'reason' | 'notes' | 'treatment' | 'diagnosis') => (text: string) => {
+    const current = form.getValues(field) ?? ''
+    form.setValue(field, current.trim() ? `${current.trimEnd()} ${text}` : text, { shouldDirty: true })
+  }
   const type = useWatch({ control: form.control, name: 'type' })
   const enrollments = usePatientPackages(patientId)
   const selectedPatient = (patients.data ?? []).find((item) => item.id === patientId)
@@ -193,7 +213,8 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
       <Select label={t('records.noteType')} options={options} {...form.register('type')} />
       <Input label={t('common.date')} type="date" error={fieldError(t, errors.date?.message)} {...form.register('date')} />
 
-      <div className={assessment ? undefined : 'sm:col-span-2'}>
+      <div className={cn('relative', assessment ? undefined : 'sm:col-span-2')}>
+        <span className="absolute end-0 top-0"><VoiceButton field={t('records.chiefComplaint')} onText={appendTo('reason')} /></span>
         <Textarea
           label={therapy ? t('records.sessionFocus') : assessment ? t('records.complaintPatient') : t('records.chiefComplaint')}
           rows={assessment ? 3 : 2}
@@ -273,14 +294,41 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
         </fieldset>
       ) : null}
 
-      <Input label={t('records.diagnosis')} error={fieldError(t, errors.diagnosis?.message)} {...form.register('diagnosis')} />
+      <div className="relative">
+        <span className="absolute end-0 top-0"><VoiceButton field={t('records.diagnosis')} onText={appendTo('diagnosis')} /></span>
+        <Input
+          label={t('records.diagnosis')}
+          list={diagnosisListId}
+          autoComplete="off"
+          error={fieldError(t, errors.diagnosis?.message)}
+          {...form.register('diagnosis', {
+            // Fill in the code this doctor usually writes for the diagnosis.
+            onChange: (event) => {
+              const code = learned.codeFor(event.target.value)
+              if (code && !form.getValues('diagnosisCode')) form.setValue('diagnosisCode', code, { shouldDirty: true })
+            },
+          })}
+        />
+        <datalist id={diagnosisListId}>
+          {learned.diagnoses.map((item) => <option key={item.diagnosis} value={item.diagnosis}>{item.code}</option>)}
+        </datalist>
+      </div>
       <Input label={t('records.diagnosisCode')} placeholder="F32.1" {...form.register('diagnosisCode')} />
+      <PlanSuggestions
+        diagnosis={diagnosisText.trim()}
+        plans={learned.plansFor(diagnosisText)}
+        onUse={(plan) => {
+          const current = form.getValues('treatment') ?? ''
+          form.setValue('treatment', current.trim() ? `${current.trimEnd()}\n${plan}` : plan, { shouldDirty: true })
+        }}
+      />
       {assessment ? (
         <div className="sm:col-span-2">
           <Textarea label={t('records.differentialDiagnosis')} rows={2} {...form.register('differentialDiagnosis')} />
         </div>
       ) : null}
-      <div className="sm:col-span-2">
+      <div className="relative sm:col-span-2">
+        <span className="absolute end-0 top-0"><VoiceButton field={t('records.clinicalNotes')} onText={appendTo('notes')} /></span>
         <Textarea label={therapy ? t('records.sessionNotes') : t('records.clinicalNotes')} {...form.register('notes')} />
       </div>
       {therapy ? (
@@ -289,7 +337,8 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
           <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">{t('records.privateNotesHint')}</p>
         </div>
       ) : null}
-      <div className="sm:col-span-2">
+      <div className="relative sm:col-span-2">
+        <span className="absolute end-0 top-0"><VoiceButton field={t('records.plan')} onText={appendTo('treatment')} /></span>
         <Textarea
           label={t('records.plan')}
           placeholder={psychiatric ? t('records.psychiatryTreatmentHint') : therapy ? t('records.therapyPlanHint') : undefined}

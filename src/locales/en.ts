@@ -570,6 +570,17 @@ export const en = {
       percentileNote: 'The chart shows the trend; compare with the WHO growth curves for age and sex.',
     },
   },
+  assistant: {
+    speakFor: 'Speak into "{{field}}"',
+    stopFor: 'Stop speaking into "{{field}}"',
+    micBlocked: 'The browser blocked the microphone',
+    micError: 'The microphone stopped, try again',
+    previousPlans: 'You treated "{{diagnosis}}" before with:',
+    usedTimes_one: 'Used once',
+    usedTimes_other: 'Used {{count}} times',
+    lastOn: 'last on {{date}}',
+    use: 'Use',
+  },
   visitPage: {
     hello: 'Hello {{name}} 👋',
     yourVisit: 'Your visit',
