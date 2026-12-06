@@ -1,5 +1,5 @@
 import { CalendarCheck, Clock, MapPin, Phone, Receipt, UserRound, Video } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -38,6 +38,34 @@ function Row({ icon, children }: { icon: ReactNode; children: ReactNode }) {
       <span className="mt-0.5 shrink-0 text-teal-700 dark:text-teal-300">{icon}</span>
       <span className="min-w-0">{children}</span>
     </p>
+  )
+}
+
+/**
+ * Counts down to the patient's estimated turn. The estimate comes from the
+ * clinic every refresh, so the clock re-aims itself as visits run short or long.
+ */
+function TurnCountdown({ minutes, updatedAt }: { minutes: number; updatedAt: number }) {
+  const { t } = useTranslation()
+  const target = useMemo(() => updatedAt + minutes * 60_000, [minutes, updatedAt])
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  const left = Math.max(0, Math.round((target - now) / 1000))
+  const mm = String(Math.floor(left / 60)).padStart(2, '0')
+  const ss = String(left % 60).padStart(2, '0')
+  return (
+    <div className="mt-3">
+      <p className="text-xs text-teal-800 dark:text-teal-200">{t('visitPage.countdown')}</p>
+      {left > 0 ? (
+        <p dir="ltr" className="mt-1 font-mono text-5xl font-bold tabular-nums text-teal-900 dark:text-teal-100" role="timer" aria-live="off">{mm}:{ss}</p>
+      ) : (
+        <p className="mt-1 text-lg font-semibold text-teal-900 dark:text-teal-100">{t('visitPage.anyMinute')}</p>
+      )}
+      <p className="mt-1 text-[11px] text-teal-700/80 dark:text-teal-300/80">{t('visitPage.countdownNote')}</p>
+    </div>
   )
 }
 
@@ -97,6 +125,7 @@ export function PatientVisitPage() {
 
   const { visit, queue, clinic } = data
   const cancelled = visit.status === 'cancelled'
+  const soon = Boolean(queue && !queue.inSession && queue.ahead > 0 && (queue.ahead === 1 || (queue.waitMinutes > 0 && queue.waitMinutes <= 10)))
 
   return (
     <Shell clinic={clinic}>
@@ -110,9 +139,15 @@ export function PatientVisitPage() {
             <p className="text-2xl font-bold text-teal-800 dark:text-teal-200">{t('visitPage.youAreNext')}</p>
           ) : (
             <>
+              {soon ? (
+                <div className="mb-3 rounded-xl bg-amber-100 px-3 py-2 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
+                  <p className="text-lg font-bold">{t('visitPage.soonTitle')}</p>
+                  <p className="text-sm">{t('visitPage.soonHint')}</p>
+                </div>
+              ) : null}
               <p className="text-sm text-teal-800 dark:text-teal-200">{t('visitPage.yourTurn')}</p>
               <p className="mt-1 text-4xl font-bold text-teal-900 dark:text-teal-100">{t('visitPage.ahead', { count: queue.ahead })}</p>
-              {queue.waitMinutes > 0 ? <p className="mt-1 text-sm text-teal-800 dark:text-teal-200">{t('visitPage.about', { count: queue.waitMinutes })}</p> : null}
+              {queue.waitMinutes > 0 ? <TurnCountdown minutes={queue.waitMinutes} updatedAt={query.dataUpdatedAt} /> : null}
             </>
           )}
           <p className="mt-2 text-xs text-teal-700/80 dark:text-teal-300/80">{t('visitPage.refreshes')}</p>
