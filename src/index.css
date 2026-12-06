@@ -671,21 +671,6 @@ textarea:focus-visible {
   box-shadow: 0 0 12px color-mix(in srgb, var(--tone-mid) 55%, transparent);
 }
 
-.landing-feature::after {
-  content: "";
-  position: absolute;
-  inset-inline-end: -20%;
-  bottom: -35%;
-  width: 55%;
-  height: 55%;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--tone-soft) 70%, transparent);
-  filter: blur(28px);
-  opacity: 0.55;
-  z-index: -1;
-  pointer-events: none;
-}
-
 .landing-feature[data-tone="sky"] {
   --tone-soft: #bae6fd;
   --tone-mid: #38bdf8;
@@ -847,17 +832,118 @@ textarea:focus-visible {
 }
 
 @media (max-width: 900px) {
+  .landing-hero-plane::after {
+    background:
+      linear-gradient(to top, rgba(15, 23, 42, 0.55), transparent 52%),
+      linear-gradient(to bottom, rgba(15, 23, 42, 0.28), transparent 30%);
+  }
+
   .landing-hero-board {
-    inset-inline-end: -8%;
+    inset-inline-end: -12%;
     top: auto;
-    bottom: 8%;
-    width: 70vw;
-    opacity: 0.35;
+    bottom: 4%;
+    width: min(18rem, 72vw);
+    gap: 0.65rem;
+    opacity: 0.22;
+    transform: perspective(900px) rotateY(-14deg) rotateX(10deg);
+    pointer-events: none;
+  }
+
+  .landing-hero-board-row {
+    height: 3.4rem;
+    border-radius: 1rem;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+  }
+
+  .landing-orb-a {
+    width: 10rem;
+    height: 10rem;
   }
 
   .landing-orb-b,
   .landing-orb-c {
-    opacity: 0.55;
+    opacity: 0.4;
+    width: 8rem;
+    height: 8rem;
+  }
+
+  .landing-feature,
+  .landing-audience {
+    border-radius: 1.35rem;
+    padding: 1.25rem 1.2rem 1.3rem 1.4rem;
+  }
+
+  .landing-feature:hover,
+  .landing-audience:hover {
+    transform: translateY(-3px);
+  }
+
+  .landing-feature-icon {
+    height: 2.75rem;
+    width: 2.75rem;
+    border-radius: 0.95rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .landing-page {
+    overflow-x: clip;
+  }
+
+  .landing-hero {
+    min-height: 100svh;
+  }
+
+  .landing-hero-copy-wrap {
+    max-width: 100%;
+    padding-bottom: 0.5rem;
+  }
+
+  .landing-hero-board {
+    display: none;
+  }
+
+  .landing-orb-b,
+  .landing-orb-c {
+    display: none;
+  }
+
+  .landing-scroll-hint {
+    opacity: 0.7;
+  }
+
+  .landing-feature,
+  .landing-audience {
+    max-width: 100%;
+  }
+
+  .landing-feature::before {
+    top: 0.7rem;
+    bottom: 0.7rem;
+    width: 3px;
+  }
+
+  .landing-feature-icon {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone-strong) 20%, transparent);
+  }
+
+  .landing-cta-main:hover,
+  .landing-cta-chip:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+@media (hover: none) {
+  .landing-feature:hover,
+  .landing-audience:hover,
+  .landing-cta-main:hover,
+  .landing-cta-chip:hover {
+    transform: none;
+  }
+
+  .landing-feature:hover .landing-feature-icon {
+    transform: none;
   }
 }
 

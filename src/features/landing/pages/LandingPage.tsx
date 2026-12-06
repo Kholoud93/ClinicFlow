@@ -58,7 +58,7 @@ export function LandingPage() {
           observer.unobserve(entry.target)
         }
       },
-      { threshold: 0.16, rootMargin: '0px 0px -8% 0px' },
+      { threshold: 0.08, rootMargin: '0px 0px -4% 0px' },
     )
     nodes.forEach((node) => observer.observe(node))
     return () => observer.disconnect()
@@ -67,23 +67,23 @@ export function LandingPage() {
   return (
     <div className="landing-page min-h-screen bg-[#f1f5f9] text-slate-900 dark:bg-slate-950 dark:text-slate-50">
       <header className="landing-header absolute inset-x-0 top-0 z-20">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-5 sm:px-8">
-          <a href="#top" className="landing-brand flex items-center gap-2 text-white">
-            <span className="landing-logo flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-4 sm:gap-4 sm:px-8 sm:py-5">
+          <a href="#top" className="landing-brand flex min-w-0 items-center gap-2 text-white">
+            <span className="landing-logo flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-white/15 backdrop-blur sm:h-10 sm:w-10">
               <HeartPulse className="h-5 w-5" />
             </span>
-            <span className="text-xl font-semibold tracking-tight">{t('appName')}</span>
+            <span className="truncate text-lg font-semibold tracking-tight sm:text-xl">{t('appName')}</span>
           </a>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <a
               href="#features"
               className="hidden rounded-xl px-3 py-2 text-sm font-medium text-white/90 transition hover:bg-white/10 sm:inline-flex"
             >
               {t('landing.navFeatures')}
             </a>
-            <ThemeToggle className="border-white/20 bg-white/10 text-white hover:bg-white/20 dark:border-white/20 dark:text-white" />
-            <LanguageSwitcher className="border-white/20 bg-white/10 text-white hover:bg-white/20 dark:border-white/20 dark:text-white" />
-            <Link to="/login" className={cn(buttonClassName('secondary', 'sm'), 'landing-cta-chip border-white/30 bg-white text-teal-900 hover:bg-teal-50')}>
+            <ThemeToggle className="h-9 w-9 shrink-0 border-white/20 bg-white/10 p-0 text-white hover:bg-white/20 dark:border-white/20 dark:text-white" />
+            <LanguageSwitcher className="h-9 shrink-0 gap-1.5 border-white/20 bg-white/10 px-2.5 py-0 text-white hover:bg-white/20 [&_span]:hidden dark:border-white/20 dark:text-white sm:[&_span]:inline" />
+            <Link to="/login" className={cn(buttonClassName('secondary', 'sm'), 'landing-cta-chip h-9 shrink-0 border-white/30 bg-white px-3 text-teal-900 hover:bg-teal-50')}>
               {t('landing.navLogin')}
             </Link>
           </div>
@@ -102,47 +102,47 @@ export function LandingPage() {
               <div className="landing-hero-board-row landing-hero-board-row-c" />
             </div>
           </div>
-          <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-center px-4 pb-24 pt-28 sm:px-8">
-            <div className="max-w-2xl">
-              <p className="landing-brand-mark text-5xl font-semibold tracking-tight text-white sm:text-6xl lg:text-7xl">
+          <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-end px-4 pb-28 pt-24 sm:justify-center sm:px-8 sm:pb-24 sm:pt-28">
+            <div className="landing-hero-copy-wrap w-full max-w-2xl">
+              <p className="landing-brand-mark text-4xl font-semibold tracking-tight text-white sm:text-6xl lg:text-7xl">
                 {t('appName')}
               </p>
-              <h1 className="landing-display landing-hero-line mt-5 max-w-xl text-2xl font-semibold leading-snug text-white sm:text-3xl lg:text-4xl">
+              <h1 className="landing-display landing-hero-line mt-4 max-w-xl text-balance text-xl font-semibold leading-snug text-white sm:mt-5 sm:text-3xl lg:text-4xl">
                 {t('landing.heroHeadline')}
               </h1>
-              <p className="landing-hero-copy mt-4 max-w-lg text-base leading-relaxed text-teal-50/90 sm:text-lg">
+              <p className="landing-hero-copy mt-3 max-w-lg text-pretty text-sm leading-relaxed text-teal-50/90 sm:mt-4 sm:text-lg">
                 {t('landing.heroSub')}
               </p>
-              <div className="landing-hero-actions mt-8 flex flex-wrap items-center gap-3">
-                <Link to="/login" className={cn(buttonClassName('primary', 'md'), 'landing-cta-main bg-white text-teal-950 hover:bg-teal-50')}>
+              <div className="landing-hero-actions mt-6 flex w-full flex-col gap-3 sm:mt-8 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+                <Link to="/login" className={cn(buttonClassName('primary', 'md'), 'landing-cta-main w-full justify-center bg-white text-teal-950 hover:bg-teal-50 sm:w-auto')}>
                   {t('landing.ctaStart')}
                 </Link>
                 <a
                   href="#features"
-                  className={cn(buttonClassName('ghost', 'md'), 'border border-white/25 bg-white/10 text-white hover:bg-white/20')}
+                  className={cn(buttonClassName('ghost', 'md'), 'w-full justify-center border border-white/25 bg-white/10 text-white hover:bg-white/20 sm:w-auto')}
                 >
                   {t('landing.ctaExplore')}
                 </a>
               </div>
             </div>
-            <a href="#features" className="landing-scroll-hint absolute inset-x-0 bottom-8 mx-auto flex w-fit flex-col items-center gap-1 text-teal-50/80" aria-label={t('landing.ctaExplore')}>
+            <a href="#features" className="landing-scroll-hint absolute inset-x-0 bottom-5 mx-auto flex w-fit flex-col items-center gap-1 text-teal-50/80 sm:bottom-8" aria-label={t('landing.ctaExplore')}>
               <ChevronDown className="h-5 w-5" />
             </a>
           </div>
         </section>
 
         <section id="features" className="landing-features-band relative overflow-hidden">
-          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-8 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-8 sm:py-24">
             <div data-reveal className="landing-reveal">
               <p className="text-sm font-semibold tracking-wide text-teal-700 dark:text-teal-300">{t('landing.featuresEyebrow')}</p>
-              <h2 className="landing-display mt-3 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
+              <h2 className="landing-display mt-3 max-w-2xl text-2xl font-semibold tracking-tight sm:text-4xl">
                 {t('landing.featuresTitle')}
               </h2>
-              <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-300">
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:mt-4 sm:text-base dark:text-slate-300">
                 {t('landing.featuresSub')}
               </p>
             </div>
-            <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-8 grid gap-4 sm:mt-12 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
               {featureKeys.map((key, index) => {
                 const Icon = featureIcons[key]
                 const tone = featureTones[index % featureTones.length]
@@ -171,14 +171,14 @@ export function LandingPage() {
         </section>
 
         <section className="landing-audience-band border-y border-teal-100/80 dark:border-slate-800">
-          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-8 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-8 sm:py-24">
             <div data-reveal className="landing-reveal">
-              <h2 className="landing-display max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
+              <h2 className="landing-display max-w-2xl text-2xl font-semibold tracking-tight sm:text-4xl">
                 {t('landing.audienceTitle')}
               </h2>
-              <p className="mt-4 max-w-xl text-base text-slate-600 dark:text-slate-300">{t('landing.audienceSub')}</p>
+              <p className="mt-3 max-w-xl text-sm text-slate-600 sm:mt-4 sm:text-base dark:text-slate-300">{t('landing.audienceSub')}</p>
             </div>
-            <ul className="mt-12 grid gap-6 lg:grid-cols-3">
+            <ul className="mt-8 grid gap-4 sm:mt-12 sm:gap-6 lg:grid-cols-3">
               {audienceKeys.map((key, index) => (
                 <li
                   key={key}
@@ -200,18 +200,18 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-4 py-20 sm:px-8 sm:py-24">
-          <div data-reveal className="landing-closing landing-reveal relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-800 via-cyan-700 to-sky-800 px-6 py-14 text-white sm:px-12">
+        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-8 sm:py-24">
+          <div data-reveal className="landing-closing landing-reveal relative overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-teal-800 via-cyan-700 to-sky-800 px-5 py-10 text-white sm:rounded-[2rem] sm:px-12 sm:py-14">
             <span className="landing-closing-glow pointer-events-none absolute -top-16 -start-10 h-48 w-48 rounded-full bg-amber-300/25 blur-2xl" />
             <span className="landing-closing-glow-b pointer-events-none absolute -bottom-20 end-0 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
             <div className="relative z-10 max-w-2xl">
-              <h2 className="landing-display text-3xl font-semibold tracking-tight sm:text-4xl">
+              <h2 className="landing-display text-2xl font-semibold tracking-tight sm:text-4xl">
                 {t('landing.closingTitle')}
               </h2>
-              <p className="mt-4 text-base leading-relaxed text-teal-50/90">{t('landing.closingSub')}</p>
+              <p className="mt-3 text-sm leading-relaxed text-teal-50/90 sm:mt-4 sm:text-base">{t('landing.closingSub')}</p>
               <Link
                 to="/login"
-                className={cn(buttonClassName('primary', 'md'), 'landing-cta-main mt-8 bg-white text-teal-950 hover:bg-teal-50')}
+                className={cn(buttonClassName('primary', 'md'), 'landing-cta-main mt-6 w-full justify-center bg-white text-teal-950 hover:bg-teal-50 sm:mt-8 sm:w-auto')}
               >
                 {t('landing.closingCta')}
               </Link>
@@ -220,10 +220,10 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-slate-200 px-4 py-8 dark:border-slate-800 sm:px-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 text-sm text-slate-500">
+      <footer className="border-t border-slate-200 px-4 py-6 dark:border-slate-800 sm:px-8 sm:py-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-start gap-3 text-sm text-slate-500 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
           <p className="font-semibold text-teal-800 dark:text-teal-200">{t('appName')}</p>
-          <nav className="flex items-center gap-4" aria-label={t('legal.label')}>
+          <nav className="flex flex-wrap items-center gap-x-4 gap-y-2" aria-label={t('legal.label')}>
             <Link to="/privacy" className="transition hover:text-teal-700 dark:hover:text-teal-300">
               {t('landing.footerPrivacy')}
             </Link>
