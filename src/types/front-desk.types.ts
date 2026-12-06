@@ -71,7 +71,7 @@ export type PatientVisit = {
     canConfirm: boolean
     canCancel: boolean
   }
-  queue: { ahead: number; waitMinutes: number; inSession: boolean } | null
+  queue: { ahead: number; waitMinutes: number; inSession: boolean; booked?: boolean } | null
   bills: Array<{ number: string; issuedOn: string; total: number; paid: number; remaining: number }>
   patient: VisitDetails & { firstName: string }
 }

@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { buildQueues } from '../src/modules/queue/queue.service.js'
+
+const now = new Date('2027-03-10T10:00:00Z')
+const at = (minutes) => new Date(now.getTime() + minutes * 60_000)
+const visit = (id, status, start, length = 20, extra = {}) => ({
+  _id: id, doctorId: 'doc', status, startAt: at(start), endAt: at(start + length), ...extra,
+})
+
+test('patients booked for soon get a turn after everyone at the clinic', () => {
+  const { positions, byDoctor } = buildQueues([
+    visit('inside', 'in-session', -10, 20, { startedAt: at(-10) }),
+    visit('waiting', 'arrived', 0, 20, { arrivedAt: at(-5) }),
+    visit('soon', 'confirmed', 15),
+    visit('later', 'pending', 90),
+    visit('tooLate', 'confirmed', -45),
+    visit('farOff', 'confirmed', 180),
+  ], now)
+
+  // At the clinic: unchanged.
+  assert.deepEqual(positions.get('waiting'), { ahead: 1, waitMinutes: 10 })
+  // Not here yet: behind the one inside and the one waiting, and never sooner than their own time.
+  assert.deepEqual(positions.get('soon'), { ahead: 2, waitMinutes: 30, booked: true })
+  assert.deepEqual(positions.get('later'), { ahead: 3, waitMinutes: 90, booked: true })
+  // Long past their time, or hours away: no place in line.
+  assert.equal(positions.has('tooLate'), false)
+  assert.equal(positions.has('farOff'), false)
+  // The waiting-room screen still lists only patients at the clinic.
+  assert.deepEqual(byDoctor.get('doc').waiting.map((item) => item._id), ['waiting'])
+})

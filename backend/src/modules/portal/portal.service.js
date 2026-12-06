@@ -97,9 +97,14 @@ export async function getVisit(token) {
   const patient = appointment.patientId
 
   let queue = null
-  if ([ARRIVED, IN_SESSION].includes(appointment.status)) {
-    const visits = await Appointment.find({ clinicId: clinic._id, date: appointment.date, status: { $in: [ARRIVED, IN_SESSION] } }).select('doctorId status startAt endAt arrivedAt startedAt')
-    queue = appointment.status === IN_SESSION ? { ahead: 0, waitMinutes: 0, inSession: true } : { ...(buildQueues(visits).positions.get(String(appointment._id)) ?? { ahead: 0, waitMinutes: 0 }), inSession: false }
+  if (appointment.status === IN_SESSION) {
+    queue = { ahead: 0, waitMinutes: 0, inSession: true }
+  } else if ([PENDING, CONFIRMED, ARRIVED].includes(appointment.status)) {
+    // Booked patients see their turn too, once their visit is close.
+    const visits = await Appointment.find({ clinicId: clinic._id, date: appointment.date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId status startAt endAt arrivedAt startedAt')
+    const place = buildQueues(visits).positions.get(String(appointment._id))
+    if (place) queue = { ...place, inSession: false }
+    else if (appointment.status === ARRIVED) queue = { ahead: 0, waitMinutes: 0, inSession: false }
   }
 
   const invoices = await Invoice.find({ clinicId: clinic._id, appointmentId: appointment._id, voidedAt: null })
