@@ -46,12 +46,11 @@ import { DashboardLayout } from '../layouts/DashboardLayout.tsx'
 import type { SessionRole } from '../types/common.types.ts'
 import { QueueScreenPage } from '../features/portal/pages/QueueScreenPage.tsx'
 import { PatientVisitPage } from '../features/portal/pages/PatientVisitPage.tsx'
+import { LandingPage } from '../features/landing/pages/LandingPage.tsx'
 
-function HomeRedirect() {
+function HomePage() {
   const { session } = useAuth()
-  if (!session) {
-    return <Navigate to="/login" replace />
-  }
+  if (!session) return <LandingPage />
   return <Navigate to={session.role === 'platform' ? '/admin' : '/app'} replace />
 }
 
@@ -82,7 +81,7 @@ function RequireAuth({ role }: { role: SessionRole }) {
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<HomeRedirect />} />
+      <Route path="/" element={<HomePage />} />
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

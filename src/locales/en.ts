@@ -10,6 +10,88 @@ export const en = {
   language: {
     switch: 'العربية',
   },
+  landing: {
+    navFeatures: 'Features',
+    navLogin: 'Sign in',
+    heroHeadline: 'One platform for multi-specialty clinics.',
+    heroSub: 'Appointments, patients, medical records, billing, and online booking — for general and multi-specialty clinics, in Arabic and English.',
+    ctaStart: 'Sign in to Eyadix',
+    ctaExplore: 'See what is inside',
+    featuresEyebrow: 'Everything in one place',
+    featuresTitle: 'The tools your clinic already needs',
+    featuresSub: 'From reception to the doctor’s note and the invoice — Eyadix keeps each clinic’s data and workflow separate.',
+    features: {
+      dayBoard: {
+        title: 'Day board & appointments',
+        body: 'See who is booked, late, arrived, or with the doctor. Move patients through the visit without losing the thread.',
+      },
+      patients: {
+        title: 'Patient files',
+        body: 'File numbers, contacts, referrals, insurance, and emergency contacts — with import when you switch systems.',
+      },
+      booking: {
+        title: 'Online booking portal',
+        body: 'Each clinic gets a public booking link for specialties, doctors, and available slots.',
+      },
+      records: {
+        title: 'Medical records & care',
+        body: 'Clinical notes, treatment plans, and prescriptions shaped around each clinic’s specialties and services.',
+      },
+      billing: {
+        title: 'Billing & cash drawer',
+        body: 'Invoices, payments, refunds, packages, and a clear cash drawer for the front desk.',
+      },
+      finance: {
+        title: 'Finance & reports',
+        body: 'Revenue views, doctor shares, and reports that stay scoped to the active clinic.',
+      },
+      staff: {
+        title: 'Staff & permissions',
+        body: 'Owners, doctors, reception, and accounts each get the pages they need — nothing more.',
+      },
+      catalog: {
+        title: 'Doctors & services',
+        body: 'Specialties, services, working hours, and doctor profiles that drive booking and the day board.',
+      },
+      portal: {
+        title: 'Queue & visit screens',
+        body: 'Waiting-room and visit screens so patients and staff stay aligned during the visit.',
+      },
+      bilingual: {
+        title: 'Arabic & English',
+        body: 'Full RTL support, localized dates, and a language switch that follows every screen.',
+      },
+      tenants: {
+        title: 'Multi-clinic security',
+        body: 'Every record is tied to a clinic. Membership and permissions are checked on the server, not only in the menu.',
+      },
+      audit: {
+        title: 'Audit trail',
+        body: 'Sensitive actions leave a trail so clinic owners can review what changed and when.',
+      },
+    },
+    audienceTitle: 'Built for every desk in the clinic',
+    audienceSub: 'One product, clear roles.',
+    audiences: {
+      reception: {
+        title: 'Reception',
+        body: 'Book visits, check patients in, and handle invoices without touching clinical notes.',
+      },
+      clinicians: {
+        title: 'Doctors',
+        body: 'See today’s patients, update visit status, write notes, and follow treatment plans.',
+      },
+      owners: {
+        title: 'Clinic owners',
+        body: 'Manage staff, permissions, packages, finance, and the full clinic directory.',
+      },
+    },
+    closingTitle: 'Ready when your clinic is',
+    closingSub: 'Sign in to your Eyadix workspace, or open your clinic’s booking link for patients.',
+    closingCta: 'Go to sign in',
+    footerPrivacy: 'Privacy',
+    footerTerms: 'Terms',
+  },
   nav: {
     auditLog: 'Audit log',
     dashboard: 'Dashboard',
