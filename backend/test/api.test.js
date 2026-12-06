@@ -2394,9 +2394,11 @@ test('psychiatrists and therapists see only their own patients; therapists do no
   const psychOnly = await addPatient('Psych', '+201000000812')
   const nobody = await addPatient('Nobody', '+201000000813')
 
+  const service = async (specialtyId) => (await request('/services', { method: 'POST', ...owner, body: { specialtyId, name: 'Visit', durationMinutes: 50, price: 300 } })).json.data.id
+  const services = { [psychiatryId]: await service(psychiatryId), [therapyId]: await service(therapyId) }
   let ref = 0
   const book = (patientId, who, specialtyId, department) => Appointment.create({
-    clinicId, patientId, doctorId: who.doctorId, specialtyId, serviceId: new mongoose.Types.ObjectId(), department,
+    clinicId, patientId, doctorId: who.doctorId, specialtyId, serviceId: services[specialtyId], department,
     date: '2027-06-01', startTime: '10:00', endTime: '10:50',
     startAt: new Date(`2027-06-01T0${7 + ref}:00:00.000Z`), endAt: new Date(`2027-06-01T0${7 + ref}:50:00.000Z`),
     status: 'confirmed', source: 'reception', bookingReference: `OWN-000${++ref}`,
@@ -2426,9 +2428,7 @@ test('psychiatrists and therapists see only their own patients; therapists do no
   assert.equal(therapistAppointments.length, 1)
   assert.equal(therapistAppointments[0].doctorId, therapist.doctorId)
   assert.equal((await request(`/appointments?doctorId=${psychiatrist.doctorId}`, therapist)).json.data.length, 0)
-  const therapistDay = await request('/appointments/day?date=2027-06-01', therapist)
-  assert.equal(therapistDay.status, 200, JSON.stringify(therapistDay.json))
-  assert.equal(therapistDay.json.data.length, 1)
+  assert.equal((await request('/appointments/day?date=2027-06-01', therapist)).json.data.length, 1)
   assert.equal((await request('/appointments/day?date=2027-06-01', psychiatrist)).json.data.length, 2)
   assert.equal((await request('/appointments/day?date=2027-06-01', owner)).json.data.length, 3)
   const psychVisit = (await request('/appointments', psychiatrist)).json.data[0].id
