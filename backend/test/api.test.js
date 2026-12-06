@@ -2426,7 +2426,9 @@ test('psychiatrists and therapists see only their own patients; therapists do no
   assert.equal(therapistAppointments.length, 1)
   assert.equal(therapistAppointments[0].doctorId, therapist.doctorId)
   assert.equal((await request(`/appointments?doctorId=${psychiatrist.doctorId}`, therapist)).json.data.length, 0)
-  assert.equal((await request('/appointments/day?date=2027-06-01', therapist)).json.data.length, 1)
+  const therapistDay = await request('/appointments/day?date=2027-06-01', therapist)
+  assert.equal(therapistDay.status, 200, JSON.stringify(therapistDay.json))
+  assert.equal(therapistDay.json.data.length, 1)
   assert.equal((await request('/appointments/day?date=2027-06-01', psychiatrist)).json.data.length, 2)
   assert.equal((await request('/appointments/day?date=2027-06-01', owner)).json.data.length, 3)
   const psychVisit = (await request('/appointments', psychiatrist)).json.data[0].id
