@@ -96,7 +96,7 @@ export function DateField({
 
   return (
     <div className={className ? className : 'w-full'}>
-      <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Root modal open={open} onOpenChange={setOpen}>
         <input
           ref={assignRef}
           tabIndex={-1}
@@ -137,7 +137,9 @@ export function DateField({
             align="start"
             sideOffset={6}
             collisionPadding={12}
-            className="z-[80] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10 outline-none dark:border-slate-700 dark:bg-slate-900"
+            onWheel={(event) => event.stopPropagation()}
+            onTouchMove={(event) => event.stopPropagation()}
+            className="pointer-events-auto z-[80] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10 outline-none dark:border-slate-700 dark:bg-slate-900"
           >
             <DayPicker
               mode="single"

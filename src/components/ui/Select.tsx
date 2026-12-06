@@ -98,7 +98,7 @@ export function Select({
             </option>
           ))}
         </select>
-        <Popover.Root open={open} onOpenChange={(next) => !disabled && setOpen(next)}>
+        <Popover.Root modal open={open} onOpenChange={(next) => !disabled && setOpen(next)}>
           <Popover.Trigger asChild>
             <button
               id={selectId}
@@ -132,7 +132,9 @@ export function Select({
               align="start"
               sideOffset={6}
               collisionPadding={12}
-              className="z-[80] max-h-64 w-[var(--radix-popover-trigger-width)] overflow-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 outline-none dark:border-slate-700 dark:bg-slate-900"
+              onWheel={(event) => event.stopPropagation()}
+              onTouchMove={(event) => event.stopPropagation()}
+              className="pointer-events-auto z-[80] max-h-64 w-[var(--radix-popover-trigger-width)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 outline-none dark:border-slate-700 dark:bg-slate-900"
             >
               {options.map((option) => {
                 const active = option.value === current

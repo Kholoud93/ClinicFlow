@@ -27,6 +27,18 @@ export function Modal({ title, description, open, onClose, children, wide = fals
               event.preventDefault()
             }
           }}
+          onPointerDownOutside={(event) => {
+            const target = event.target
+            if (target instanceof Element && target.closest('[data-date-picker], [data-select-menu]')) {
+              event.preventDefault()
+            }
+          }}
+          onFocusOutside={(event) => {
+            const target = event.target
+            if (target instanceof Element && target.closest('[data-date-picker], [data-select-menu]')) {
+              event.preventDefault()
+            }
+          }}
         >
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
