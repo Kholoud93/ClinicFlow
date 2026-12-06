@@ -34,6 +34,20 @@ export type OpenShift = {
   ownerPhone: string
 }
 
+export type QueueScreenPatient = { name: string; fileNumber: number | null }
+
+/** The waiting-room screen: per clinician, who is in and who is next. */
+export type QueueScreen = {
+  clinic: { name: string; logo: string }
+  date: string
+  doctors: Array<{
+    doctorId: string
+    name: string
+    inSession: QueueScreenPatient[]
+    waiting: Array<QueueScreenPatient & { waitMinutes: number }>
+  }>
+}
+
 export type FollowUpDue = {
   appointmentId: string
   patientId: string

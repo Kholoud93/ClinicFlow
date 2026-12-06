@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { refreshClinicData } from '../lib/query-client.ts'
-import { clinicApi, publicMeasureApi } from '../services/clinic-api.ts'
+import { clinicApi, portalApi, publicMeasureApi } from '../services/clinic-api.ts'
 import { platformApi } from '../services/platform-api.ts'
 import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
 import type { BalanceEntryValues, ClinicianShare, ExpenseFormValues, InvoiceFormValues, PaymentFormValues, RefundFormValues } from '../types/billing.types.ts'
@@ -153,6 +153,18 @@ export function useCashClosings() {
 
 export function useCloseShift() {
   return useMutation({ mutationFn: (values: { countedCash: number; notes?: string }) => saved(() => clinicApi.closeShift(values)) })
+}
+
+export function useCreateQueueScreen() {
+  return useMutation({ mutationFn: () => saved(() => clinicApi.createQueueScreen()) })
+}
+
+export function useRemoveQueueScreen() {
+  return useMutation({ mutationFn: () => saved(() => clinicApi.removeQueueScreen()) })
+}
+
+export function useQueueScreen(token: string) {
+  return useQuery({ queryKey: ['queue-screen', token], queryFn: () => portalApi.queueScreen(token), retry: false, refetchInterval: 15_000 })
 }
 
 export function useDaySummary(date?: string) {

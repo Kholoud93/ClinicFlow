@@ -39,6 +39,8 @@ export type Appointment = {
   /** When the front desk last sent a WhatsApp reminder by hand. */
   whatsappRemindedAt: string | null
   followUpOn: string
+  /** For the patient's own page about this visit: /v/<visitToken>. */
+  visitToken: string
   followUpContactedAt: string | null
   followUpClosedAt: string | null
   /** When the patient checked in, went in and came out. */
@@ -57,6 +59,8 @@ export type DayAppointment = Appointment & {
   patientFileNumber: number | null
   doctorName: string
   serviceName: string
+  /** For a patient waiting today: how many are before them and roughly how long. */
+  queue: { ahead: number; waitMinutes: number } | null
 }
 
 export type AppointmentFormValues = {

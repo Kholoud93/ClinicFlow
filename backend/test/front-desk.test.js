@@ -45,13 +45,13 @@ function workday(offset) {
 async function setUpClinic(tag = 'desk', n = 9) {
   const register = await request('/auth/register', {
     method: 'POST',
-    body: { fullName: 'Desk Owner', email: `${tag}-owner@example.com`, phone: `+2010000${n}00`, password: 'password123' },
+    body: { fullName: 'Desk Owner', email: `${tag}-owner@example.com`, phone: `+201000000${n}00`, password: 'password123' },
   })
   const owner = { token: register.json.data.token }
   owner.clinicId = (await request('/clinics', {
     method: 'POST',
     ...owner,
-    body: { name: `${tag} Clinic`, slug: `${tag}-clinic`, type: 'general', phone: `+2010000${n}01`, email: `${tag}@clinic.test`, address: 'Street 90', city: 'Cairo', country: 'Egypt' },
+    body: { name: `${tag} Clinic`, slug: `${tag}-clinic`, type: 'general', phone: `+201000000${n}01`, email: `${tag}@clinic.test`, address: 'Street 90', city: 'Cairo', country: 'Egypt' },
   })).json.data.clinic.id
   const addStaff = async (role, email, phone) => {
     const created = await request('/staff', { method: 'POST', ...owner, body: { fullName: `Desk ${role}`, email, phone, role, status: 'active', password: 'password123' } })
@@ -59,8 +59,8 @@ async function setUpClinic(tag = 'desk', n = 9) {
     const login = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
     return { token: login.json.data.token, clinicId: owner.clinicId }
   }
-  const desk = await addStaff('receptionist', `desk@${tag}.test`, `+2010000${n}02`)
-  const doctor = await addStaff('doctor', `doctor@${tag}.test`, `+2010000${n}03`)
+  const desk = await addStaff('receptionist', `desk@${tag}.test`, `+201000000${n}02`)
+  const doctor = await addStaff('doctor', `doctor@${tag}.test`, `+201000000${n}03`)
   const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Internal medicine', department: 'general' } })).json.data.id
   const serviceId = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, name: 'Check-up', durationMinutes: 20, price: 400 } })).json.data.id
   const doctorId = (await request('/doctors', {
@@ -71,7 +71,7 @@ async function setUpClinic(tag = 'desk', n = 9) {
       lastName: 'Sherif',
       specialtyId,
       email: `doctor@${tag}.test`,
-      phone: `+2010000${n}04`,
+      phone: `+201000000${n}04`,
       serviceIds: [serviceId],
       // Open every day, so the tests can book today whatever day they run.
       workingHours: Array.from({ length: 7 }, (_, day) => ({ day, enabled: true, start: '00:00', end: '23:59' })),

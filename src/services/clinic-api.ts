@@ -32,7 +32,7 @@ import {
 } from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
-import type { CashClosing, DaySummary, FollowUpChange, FollowUpDue, OpenShift } from '../types/front-desk.types.ts'
+import type { CashClosing, DaySummary, FollowUpChange, FollowUpDue, OpenShift, QueueScreen } from '../types/front-desk.types.ts'
 import type { RolePermissionTable, StaffFormValues } from '../types/staff.types.ts'
 import {
   appointmentPayload,
@@ -264,6 +264,14 @@ export const clinicApi = {
 
   async cashClosings(): Promise<CashClosing[]> {
     return unwrapData(await api.get<ApiEnvelope<CashClosing[]>>('/cash-drawer/closings'))
+  },
+
+  async createQueueScreen(): Promise<{ token: string }> {
+    return unwrapData(await api.post<ApiEnvelope<{ token: string }>>('/clinics/current/queue-display'))
+  },
+
+  async removeQueueScreen() {
+    return unwrapData(await api.delete<ApiEnvelope<{ removed: boolean }>>('/clinics/current/queue-display'))
   },
 
   async daySummary(date?: string): Promise<DaySummary> {
@@ -821,6 +829,12 @@ export const bookingApi = {
 }
 
 /** The questionnaire link a patient opens without signing in. */
+export const portalApi = {
+  async queueScreen(token: string): Promise<QueueScreen> {
+    return unwrapData(await api.get<ApiEnvelope<QueueScreen>>(`/public/queue/${token}`))
+  },
+}
+
 export const publicMeasureApi = {
   async load(token: string) {
     return unwrapData(await api.get<ApiEnvelope<PublicMeasureRequest>>(`/public/measures/${token}`))

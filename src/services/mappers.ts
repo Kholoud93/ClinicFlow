@@ -70,6 +70,7 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
     description: String(raw.description ?? ''),
     timezone: String(raw.timezone ?? 'Africa/Cairo'),
     workingHours: (raw.workingHours as Clinic['workingHours']) ?? [],
+    queueDisplay: raw.queueDisplay === true,
     reminders: {
       enabled: (raw.reminders as Record<string, unknown> | undefined)?.enabled !== false,
       hoursBefore: Number((raw.reminders as Record<string, unknown> | undefined)?.hoursBefore ?? 24),
@@ -162,6 +163,7 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     reminderSentAt: raw.reminderSentAt ? String(raw.reminderSentAt) : null,
     whatsappRemindedAt: raw.whatsappRemindedAt ? String(raw.whatsappRemindedAt) : null,
     followUpOn: String(raw.followUpOn ?? ''),
+    visitToken: String(raw.visitToken ?? ''),
     followUpContactedAt: raw.followUpContactedAt ? String(raw.followUpContactedAt) : null,
     followUpClosedAt: raw.followUpClosedAt ? String(raw.followUpClosedAt) : null,
     arrivedAt: raw.arrivedAt ? String(raw.arrivedAt) : null,
@@ -179,6 +181,7 @@ export function mapDayAppointment(raw: Record<string, unknown>): DayAppointment 
     patientFileNumber: typeof raw.patientFileNumber === 'number' ? raw.patientFileNumber : null,
     doctorName: String(raw.doctorName ?? ''),
     serviceName: String(raw.serviceName ?? ''),
+    queue: raw.queue && typeof raw.queue === 'object' ? (raw.queue as DayAppointment['queue']) : null,
   }
 }
 

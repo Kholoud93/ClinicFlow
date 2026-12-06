@@ -1,5 +1,5 @@
 import { addDays, differenceInMinutes, format } from 'date-fns'
-import { CalendarDays, ChevronLeft, ChevronRight, MoreVertical, Pencil, Plus } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, MessageCircle, MoreVertical, Pencil, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -24,6 +24,8 @@ import type { AppointmentStatus, DayAppointment } from '../../../types/appointme
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatTime, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
+import { visitUrl } from '../../../utils/visit-link.ts'
+import { whatsappLink } from '../../../utils/whatsapp.ts'
 
 /**
  * What the day view shows: the stored status, plus two for a booked patient who
@@ -111,6 +113,18 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
   }
 
   const open = item.status === 'pending' || item.status === 'confirmed'
+  const firstName = item.patientName.split(' ')[0] ?? item.patientName
+  const queueLink = item.queue
+    ? whatsappLink(
+        item.patientPhone,
+        [
+          item.queue.ahead === 0
+            ? t('queue.messageNext', { name: firstName, clinician: item.doctorName })
+            : t('queue.message', { name: firstName, clinician: item.doctorName, count: item.queue.ahead, minutes: item.queue.waitMinutes }),
+          item.visitToken ? t('queue.messageLink', { link: visitUrl(item.visitToken) }) : '',
+        ].filter(Boolean).join('\n'),
+      )
+    : null
 
   return (
     <li className={cn('rounded-xl p-3 text-white shadow-sm', COLORS[status])}>
@@ -142,6 +156,19 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
         </p>
         {progress ? <p className="text-xs font-medium opacity-90">{progress}</p> : null}
       </div>
+      {item.status === 'arrived' && item.queue ? (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/15 px-2.5 py-1.5">
+          <p className="text-xs font-semibold">
+            {item.queue.ahead === 0 ? t('queue.next') : t('queue.after', { count: item.queue.ahead, minutes: item.queue.waitMinutes })}
+          </p>
+          {queueLink ? (
+            <a href={queueLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-white/90">
+              <MessageCircle className="h-3.5 w-3.5" />
+              {t('queue.send')}
+            </a>
+          ) : null}
+        </div>
+      ) : null}
       {canEdit && item.status !== 'cancelled' && item.status !== 'no-show' ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {open ? (
