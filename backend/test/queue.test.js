@@ -29,3 +29,12 @@ test('patients booked for soon get a turn after everyone at the clinic', () => {
   // The waiting-room screen still lists only patients at the clinic.
   assert.deepEqual(byDoctor.get('doc').waiting.map((item) => item._id), ['waiting'])
 })
+
+test('therapy patients who come early wait for their booked time; others go in by arrival', () => {
+  const { positions } = buildQueues([
+    visit('therapy', 'arrived', 30, 50, { arrivedAt: at(-1), department: 'therapy', doctorId: 'therapist' }),
+    visit('psychiatry', 'arrived', 30, 20, { arrivedAt: at(-1), department: 'psychiatry' }),
+  ], now)
+  assert.deepEqual(positions.get('therapy'), { ahead: 0, waitMinutes: 30 })
+  assert.deepEqual(positions.get('psychiatry'), { ahead: 0, waitMinutes: 0 })
+})
