@@ -82,10 +82,6 @@ export type Patient = PatientDetailsFields & {
   createdAt: string
 }
 
-/** The latest consent of this type that has not been withdrawn. */
-export function activeConsent(patient: Pick<Patient, 'consents'>, type: ConsentType) {
-  return [...patient.consents].reverse().find((item) => item.type === type && !item.withdrawnAt)
-}
 
 export type PatientFormValues = PatientDetailsFields & {
   firstName: string
