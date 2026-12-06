@@ -32,10 +32,6 @@ services:
         sync: false # e.g. https://app.example.com
       - key: APP_URL
         sync: false # usually the same as CLIENT_ORIGIN
-      - key: ANTHROPIC_API_KEY
-        sync: false # the AI visit assistant; it stays off without a key
-      - key: AI_MONTHLY_LIMIT
-        value: "300"
       - key: RESEND_API_KEY
         sync: false # preferred: Resend's HTTPS API (Render's free plan blocks SMTP ports)
       - key: SMTP_HOST

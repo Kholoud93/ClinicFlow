@@ -44,10 +44,6 @@ export const env = {
   // Resend's HTTPS API. Preferred over SMTP when set, because some hosts
   // (Render's free plan among them) block outbound SMTP ports.
   resendApiKey: process.env.RESEND_API_KEY || '',
-  // Claude, for the AI visit assistant. The assistant stays off without it.
-  anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
-  // AI drafts each clinic may make in a month, to cap the cost.
-  aiMonthlyLimit: Number(process.env.AI_MONTHLY_LIMIT || 300),
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: Number(process.env.SMTP_PORT || 587),

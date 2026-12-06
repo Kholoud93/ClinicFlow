@@ -27,7 +27,6 @@ import { activeConsent } from '../../../types/patient.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { fullName } from '../../../utils/people.ts'
-import { VisitAssistant } from '../../ai-assistant/components/VisitAssistant.tsx'
 
 const riskLevel = z.enum(riskLevels)
 
@@ -194,17 +193,6 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
       <Select label={t('records.noteType')} options={options} {...form.register('type')} />
       <Input label={t('common.date')} type="date" error={fieldError(t, errors.date?.message)} {...form.register('date')} />
 
-      {type === 'general' ? (
-        <VisitAssistant
-          patientId={patientId || undefined}
-          hasContent={() => (['reason', 'notes', 'diagnosis', 'treatment'] as const).some((field) => String(form.getValues(field) ?? '').trim())}
-          onDraft={(fields) => {
-            for (const [field, value] of Object.entries(fields) as Array<[keyof typeof fields, string]>) {
-              form.setValue(field, value, { shouldDirty: true })
-            }
-          }}
-        />
-      ) : null}
       <div className={assessment ? undefined : 'sm:col-span-2'}>
         <Textarea
           label={therapy ? t('records.sessionFocus') : assessment ? t('records.complaintPatient') : t('records.chiefComplaint')}

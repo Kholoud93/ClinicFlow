@@ -717,10 +717,6 @@ export const clinicApi = {
     return mapPayment(raw)
   },
 
-  async saveAiAssistant(aiAssistant: boolean) {
-    return mapClinic(unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>('/clinics/current', { aiAssistant })))
-  },
-
   async saveSpecialtyTools(specialtyTools: SpecialtyTool[]) {
     return mapClinic(unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>('/clinics/current', { specialtyTools })))
   },

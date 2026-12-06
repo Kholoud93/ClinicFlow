@@ -20,7 +20,6 @@ import { ProfileSettings } from '../components/ProfileSettings.tsx'
 import { ReminderSettings } from '../components/ReminderSettings.tsx'
 import { QueueScreenSettings } from '../components/QueueScreenSettings.tsx'
 import { SpecialtyToolsSettings } from '../components/SpecialtyToolsSettings.tsx'
-import { AiAssistantSettings } from '../components/AiAssistantSettings.tsx'
 import { ThemeSettings } from '../components/ThemeSettings.tsx'
 import { TwoFactorSettings } from '../components/TwoFactorSettings.tsx'
 
@@ -115,7 +114,6 @@ export function SettingsPage() {
           <ReminderSettings key={`${current.reminders.enabled}-${current.reminders.hoursBefore}-${current.reminders.cancellationEmail}`} initial={current.reminders} />
         ) : null}
         {canManageClinic && current ? <QueueScreenSettings enabled={current.queueDisplay} /> : null}
-        {canManageClinic && current ? <AiAssistantSettings key={String(current.aiAssistant)} initial={current.aiAssistant} /> : null}
         {canManageClinic && current ? <SpecialtyToolsSettings key={current.specialtyTools.join()} initial={current.specialtyTools} /> : null}
         <ProfileSettings />
         <TwoFactorSettings />
