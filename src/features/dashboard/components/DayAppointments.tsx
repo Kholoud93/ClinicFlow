@@ -120,7 +120,7 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
         [
           item.queue.ahead === 0
             ? t('queue.messageNext', { name: firstName, clinician: item.doctorName })
-            : t('queue.message', { name: firstName, clinician: item.doctorName, count: item.queue.ahead, minutes: item.queue.waitMinutes }),
+            : t(item.queue.waitMinutes > 0 ? 'queue.message' : 'queue.messageNoTime', { name: firstName, clinician: item.doctorName, count: item.queue.ahead, minutes: item.queue.waitMinutes }),
           item.visitToken ? t('queue.messageLink', { link: visitUrl(item.visitToken) }) : '',
         ].filter(Boolean).join('\n'),
       )
@@ -159,7 +159,7 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
       {item.status === 'arrived' && item.queue ? (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/15 px-2.5 py-1.5">
           <p className="text-xs font-semibold">
-            {item.queue.ahead === 0 ? t('queue.next') : t('queue.after', { count: item.queue.ahead, minutes: item.queue.waitMinutes })}
+            {item.queue.ahead === 0 ? t('queue.next') : t(item.queue.waitMinutes > 0 ? 'queue.after' : 'queue.afterNoTime', { count: item.queue.ahead, minutes: item.queue.waitMinutes })}
           </p>
           {queueLink ? (
             <a href={queueLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-white/90">
