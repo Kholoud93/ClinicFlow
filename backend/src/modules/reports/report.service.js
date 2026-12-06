@@ -1,4 +1,6 @@
+import { PAYMENT_METHODS } from '../../constants/roles.js'
 import { Appointment } from '../appointments/appointment.model.js'
+import { Expense } from '../finance/expense.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { Payment } from '../payments/payment.model.js'
@@ -83,6 +85,63 @@ export async function dashboard(clinic, { revenue, upcoming }) {
       time: item.startAt.toISOString().slice(11, 16),
       status: item.status,
     })),
+  }
+}
+
+/**
+ * One day at the clinic, for the owner's end-of-day message: visits by
+ * outcome and by clinician, money taken in by method, expenses, new patients
+ * and how the next day looks.
+ */
+export async function daySummary(clinic, date) {
+  const clinicId = clinic._id
+  const tomorrow = addDays(date, 1)
+  const dayStart = startOfClinicDay(clinic.timezone, date)
+  const dayEnd = startOfClinicDay(clinic.timezone, tomorrow)
+
+  const [visits, money, expenses, newPatients, next] = await Promise.all([
+    Appointment.find({ clinicId, date }).select('status doctorId').populate('doctorId', 'firstName lastName'),
+    Payment.aggregate([
+      { $match: { clinicId, paidOn: date, method: { $in: PAYMENT_METHODS } } },
+      { $group: { _id: '$method', value: { $sum: SIGNED_AMOUNT } } },
+    ]),
+    Expense.aggregate([{ $match: { clinicId, paidOn: date } }, { $group: { _id: null, value: { $sum: '$amount' } } }]),
+    Patient.countDocuments({ clinicId, createdAt: { $gte: dayStart, $lt: dayEnd } }),
+    Appointment.find({ clinicId, date: tomorrow, status: { $in: ['pending', 'confirmed'] } }).sort({ startAt: 1 }).select('startTime'),
+  ])
+
+  const statuses = Object.fromEntries(APPOINTMENT_STATUSES.map((status) => [status, 0]))
+  const perDoctor = new Map()
+  for (const visit of visits) {
+    statuses[visit.status] += 1
+    if (visit.status !== 'completed') continue
+    const key = String(visit.doctorId?._id ?? visit.doctorId)
+    const row = perDoctor.get(key) ?? { doctorId: key, name: fullName(visit.doctorId), completed: 0 }
+    row.completed += 1
+    perDoctor.set(key, row)
+  }
+  const byMethod = Object.fromEntries(PAYMENT_METHODS.map((method) => [method, 0]))
+  for (const row of money) byMethod[row._id] = Math.round(row.value * 100) / 100
+  const income = Math.round(Object.values(byMethod).reduce((sum, value) => sum + value, 0) * 100) / 100
+  const spent = expenses[0]?.value ?? 0
+
+  return {
+    date,
+    visits: {
+      booked: visits.length - statuses.cancelled,
+      completed: statuses.completed,
+      noShow: statuses['no-show'],
+      cancelled: statuses.cancelled,
+      // Booked for the day but never checked in or marked.
+      open: statuses.pending + statuses.confirmed,
+    },
+    doctors: [...perDoctor.values()].sort((a, b) => b.completed - a.completed),
+    income,
+    byMethod,
+    expenses: spent,
+    net: Math.round((income - spent) * 100) / 100,
+    newPatients,
+    tomorrow: { date: tomorrow, booked: next.length, firstTime: next[0]?.startTime ?? null },
   }
 }
 

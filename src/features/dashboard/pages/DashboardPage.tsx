@@ -9,6 +9,8 @@ import { DashboardStats } from '../components/DashboardStats.tsx'
 import { DashboardInvoices } from '../components/DashboardInvoices.tsx'
 import { DayAppointments } from '../components/DayAppointments.tsx'
 import { WhatsappReminders } from '../components/WhatsappReminders.tsx'
+import { DaySummaryCard } from '../components/DaySummaryCard.tsx'
+import { FollowUps } from '../components/FollowUps.tsx'
 
 export function DashboardPage() {
   const { t, i18n } = useTranslation()
@@ -16,7 +18,8 @@ export function DashboardPage() {
   const seesAppointments = useCan('appointments.view')
   const seesBilling = useCan('billing.view')
   const remindsPatients = useCan('appointments.edit')
-  const sideColumn = seesBilling || remindsPatients
+  const seesFinance = useCan('finance.view')
+  const sideColumn = seesBilling || remindsPatients || seesFinance
 
   return (
     <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>
@@ -33,7 +36,9 @@ export function DashboardPage() {
               ) : null}
               {sideColumn ? (
                 <div className="space-y-6">
+                  {seesFinance ? <DaySummaryCard /> : null}
                   {remindsPatients ? <WhatsappReminders /> : null}
+                  {remindsPatients ? <FollowUps /> : null}
                   {seesBilling ? <DashboardInvoices /> : null}
                 </div>
               ) : null}

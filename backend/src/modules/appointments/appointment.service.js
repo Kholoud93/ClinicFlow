@@ -267,6 +267,91 @@ export async function markWhatsappReminded(clinicId, appointmentId) {
   return appointment.toSafeObject()
 }
 
+const NOT_ATTENDING = [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW]
+
+/**
+ * Sets when the patient should come back after a visit, or notes that the desk
+ * messaged them about it, or closes it. A new date reopens a closed follow-up.
+ */
+export async function setFollowUp(clinicId, appointmentId, { followUpOn, contacted, closed }) {
+  const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
+  if (!appointment) {
+    throw new ApiError(404, 'Appointment not found')
+  }
+  if (NOT_ATTENDING.includes(appointment.status)) {
+    throw new ApiError(409, 'A follow-up needs a visit the patient attended or is booked for')
+  }
+  if (followUpOn !== undefined) {
+    if (followUpOn && followUpOn <= appointment.date) {
+      throw new ApiError(400, 'The follow-up must be after the visit')
+    }
+    appointment.followUpOn = followUpOn
+    appointment.followUpContactedAt = null
+    appointment.followUpClosedAt = null
+  }
+  if (contacted) appointment.followUpContactedAt = new Date()
+  if (closed !== undefined) appointment.followUpClosedAt = closed ? new Date() : null
+  await appointment.save()
+  return appointment.toSafeObject()
+}
+
+/**
+ * Patients due back within the next `ahead` days or already late, who have not
+ * booked anything after the visit that asked for the follow-up.
+ */
+export async function dueFollowUps(clinicId, { today, ahead = 7 }) {
+  const until = addDays(today, ahead)
+  const visits = await Appointment.find({
+    clinicId,
+    followUpOn: { $gt: '', $lte: until },
+    followUpClosedAt: null,
+    status: { $nin: NOT_ATTENDING },
+  })
+    .sort({ followUpOn: 1 })
+    .limit(300)
+    .populate('patientId', 'firstName lastName phone fileNumber')
+    .populate('doctorId', 'firstName lastName')
+    .populate('serviceId', 'name')
+  if (!visits.length) return []
+
+  const patientIds = [...new Set(visits.map((item) => String(item.patientId?._id ?? item.patientId)))]
+  const later = await Appointment.aggregate([
+    { $match: { clinicId: new mongoose.Types.ObjectId(String(clinicId)), patientId: { $in: patientIds.map((id) => new mongoose.Types.ObjectId(id)) }, status: { $nin: NOT_ATTENDING } } },
+    { $group: { _id: '$patientId', lastStart: { $max: '$startAt' } } },
+  ])
+  const lastStart = new Map(later.map((row) => [String(row._id), row.lastStart]))
+  const name = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
+
+  // A patient with two open follow-ups shows once, for the most recent visit.
+  const seen = new Set()
+  return visits
+    .filter((item) => {
+      const patientId = String(item.patientId?._id ?? item.patientId)
+      return lastStart.get(patientId)?.getTime() <= item.startAt.getTime()
+    })
+    .sort((a, b) => b.startAt - a.startAt)
+    .filter((item) => {
+      const patientId = String(item.patientId?._id ?? item.patientId)
+      if (seen.has(patientId)) return false
+      seen.add(patientId)
+      return true
+    })
+    .sort((a, b) => a.followUpOn.localeCompare(b.followUpOn))
+    .map((item) => ({
+      appointmentId: item._id.toString(),
+      patientId: String(item.patientId?._id ?? item.patientId),
+      patientName: name(item.patientId),
+      patientPhone: item.patientId?.phone ?? '',
+      patientFileNumber: item.patientId?.fileNumber ?? null,
+      doctorId: String(item.doctorId?._id ?? item.doctorId),
+      doctorName: name(item.doctorId),
+      serviceName: item.serviceId?.name ?? '',
+      visitDate: item.date,
+      followUpOn: item.followUpOn,
+      contactedAt: item.followUpContactedAt,
+    }))
+}
+
 export async function getAppointment(clinicId, appointmentId) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {

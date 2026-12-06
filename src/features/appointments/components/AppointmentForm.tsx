@@ -38,6 +38,9 @@ type AppointmentFormProps = {
   appointment?: Appointment
   /** The day to start a new booking on, e.g. the day picked on the calendar. */
   initialDate?: string
+  /** Who to book, e.g. a patient due for a follow-up with their clinician. */
+  initialPatientId?: string
+  initialDoctorId?: string
   patients: Patient[]
   doctors: Doctor[]
   services: ClinicService[]
@@ -49,6 +52,8 @@ type AppointmentFormProps = {
 export function AppointmentForm({
   appointment,
   initialDate,
+  initialPatientId,
+  initialDoctorId,
   patients,
   doctors,
   services,
@@ -64,8 +69,8 @@ export function AppointmentForm({
   const form = useForm<AppointmentFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      patientId: appointment?.patientId ?? patients[0]?.id ?? '',
-      doctorId: appointment?.doctorId ?? doctors[0]?.id ?? '',
+      patientId: appointment?.patientId ?? initialPatientId ?? patients[0]?.id ?? '',
+      doctorId: appointment?.doctorId ?? initialDoctorId ?? doctors[0]?.id ?? '',
       serviceId: appointment?.serviceId ?? '',
       date: appointment?.date ?? initialDate ?? '',
       time: appointment?.time ?? '',

@@ -11,6 +11,7 @@ import {
   createAppointmentSchema,
   createSeriesSchema,
   daySchema,
+  followUpSchema,
   listAppointmentsSchema,
   statusSchema,
   updateAppointmentSchema,
@@ -22,6 +23,7 @@ appointmentRouter.use(authenticate, requireClinicContext, requireAreaAccess('app
 
 appointmentRouter.get('/availability', validate(availabilitySchema), asyncHandler(appointmentController.availability))
 appointmentRouter.get('/day', validate(daySchema), asyncHandler(appointmentController.day))
+appointmentRouter.get('/follow-ups', asyncHandler(appointmentController.followUps))
 appointmentRouter.get('/', validate(listAppointmentsSchema), asyncHandler(appointmentController.list))
 appointmentRouter.post('/', validate(createAppointmentSchema), asyncHandler(appointmentController.create))
 appointmentRouter.post('/series', validate(createSeriesSchema), asyncHandler(appointmentController.createSeries))
@@ -31,4 +33,5 @@ appointmentRouter.patch('/:appointmentId/status', validate(statusSchema), asyncH
 appointmentRouter.delete('/:appointmentId', requirePermission('appointments.delete'), validate(appointmentIdSchema), asyncHandler(appointmentController.remove))
 appointmentRouter.post('/:appointmentId/cancel', validate(cancelAppointmentSchema), asyncHandler(appointmentController.cancel))
 appointmentRouter.post('/:appointmentId/remind', validate(appointmentIdSchema), asyncHandler(appointmentController.remind))
+appointmentRouter.patch('/:appointmentId/follow-up', validate(followUpSchema), asyncHandler(appointmentController.followUp))
 appointmentRouter.post('/:appointmentId/whatsapp-reminded', validate(appointmentIdSchema), asyncHandler(appointmentController.whatsappReminded))

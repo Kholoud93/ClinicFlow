@@ -232,12 +232,15 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
     })
     patients.push({ id: saved.id, kid: KIDS_AGE(dateOfBirth) })
   }
+  // Three adults are kept out of the random bookings so their follow-ups stay due.
+  const followUpPatients = patients.filter((p) => !p.kid).slice(-3)
+  for (const patient of followUpPatients) patient.reserved = true
 
   // Visits: the last five weeks, today, and the coming week.
   const nextFree = new Map()
   async function book(key, date, { status = 'confirmed', service, patient } = {}) {
     const chosen = service ?? pick(services[key])
-    const who = patient ?? (key === 'kids' ? pick(patients.filter((p) => p.kid)) : pick(patients.filter((p) => !p.kid)))
+    const who = patient ?? (key === 'kids' ? pick(patients.filter((p) => p.kid)) : pick(patients.filter((p) => !p.kid && !p.reserved)))
     const slotKey = `${key}:${iso(date)}`
     const start = nextFree.get(slotKey) ?? 600 + Math.floor(rand() * 4) * 30
     if (start + chosen.durationMinutes > 22 * 60) return null
@@ -298,6 +301,19 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
       for (let n = 0; n < visits; n += 1) await book(key, date, { status: rand() < 0.7 ? 'confirmed' : 'pending' })
     }
   }
+
+  // Follow-ups: older visits whose clinician wanted the patient back two weeks later,
+  // so some are late now, and today's finished visits are due back in a month.
+  const followUpFrom = (visit, days) => call(`/appointments/${visit.appointment.id}/follow-up`, { method: 'PATCH', ...owner, body: { followUpOn: iso(new Date(visit.date.getTime() + days * 86_400_000)) } })
+  for (const [index, [key, offset]] of [['internal', -20], ['derma', -16], ['dental', -9]].entries()) {
+    let date = day(offset)
+    if (weekday(date) === 5) date = day(offset - 1)
+    const visit = await book(key, date, { status: 'completed', patient: followUpPatients[index] })
+    if (!visit) continue
+    done.push(visit)
+    await followUpFrom(visit, 14)
+  }
+  for (const visit of done.filter((item) => iso(item.date) === iso(TODAY))) await followUpFrom(visit, 30)
 
   // Invoices and payments for finished visits; a few left owing.
   for (const visit of done) {

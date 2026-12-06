@@ -34,6 +34,7 @@ import { ClinicCreatePage, ClinicEditPage } from '../features/platform-admin/pag
 import { ClinicsPage } from '../features/platform-admin/pages/ClinicsPage.tsx'
 import { SubscriptionsPage } from '../features/platform-admin/pages/SubscriptionsPage.tsx'
 import { FinancePage } from '../features/finance/pages/FinancePage.tsx'
+import { CashDrawerPage } from '../features/cash-drawer/pages/CashDrawerPage.tsx'
 import { ReportsPage } from '../features/reports/pages/ReportsPage.tsx'
 import { ServicesPage } from '../features/services/pages/ServicesPage.tsx'
 import { SettingsPage } from '../features/settings/pages/SettingsPage.tsx'
@@ -118,6 +119,7 @@ export function AppRoutes() {
           </Route>
           <Route path="billing" element={<BillingPage />} />
           <Route path="billing/:invoiceId" element={<InvoiceDetailsPage />} />
+          <Route path="cash-drawer" element={<CashDrawerPage />} />
           <Route path="finance" element={<FinancePage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="audit-log" element={<AuditLogPage />} />

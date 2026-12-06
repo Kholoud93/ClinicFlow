@@ -79,6 +79,16 @@ export async function availability(req, res) {
   return sendSuccess(res, { message: 'Availability retrieved', data })
 }
 
+export async function followUp(req, res) {
+  const data = await appointmentService.setFollowUp(req.clinicId, req.params.appointmentId, req.body)
+  return sendSuccess(res, { message: 'Follow-up saved', data })
+}
+
+export async function followUps(req, res) {
+  const data = await appointmentService.dueFollowUps(req.clinicId, { today: clinicToday(req.clinic.timezone) })
+  return sendSuccess(res, { message: 'Follow-ups due', data })
+}
+
 export async function whatsappReminded(req, res) {
   const data = await appointmentService.markWhatsappReminded(req.clinicId, req.params.appointmentId)
   return sendSuccess(res, { message: 'WhatsApp reminder noted', data })

@@ -25,6 +25,7 @@ import { AppointmentCancellationCard } from '../components/AppointmentCancellati
 import { AppointmentForm } from '../components/AppointmentForm.tsx'
 import { cancellationWhatsappLink } from '../utils/cancellation-whatsapp.ts'
 import { AppointmentReminderCard } from '../components/AppointmentReminderCard.tsx'
+import { FollowUpCard } from '../components/FollowUpCard.tsx'
 
 const actions: Array<{ status: AppointmentStatus; label: string }> = [
   { status: 'pending', label: 'appointments.markPending' },
@@ -175,6 +176,9 @@ export function AppointmentDetailsPage() {
               patient={patients.data?.find((item) => item.id === current.patientId)}
               clinician={findName(doctors.data, current.doctorId)}
             />
+          ) : null}
+          {current.status !== 'cancelled' && current.status !== 'no-show' && (canEditAppointment || current.followUpOn) ? (
+            <FollowUpCard appointment={current} canEdit={canEditAppointment} />
           ) : null}
           {current.status === 'cancelled' ? (
             <AppointmentCancellationCard
