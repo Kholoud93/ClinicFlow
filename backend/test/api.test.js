@@ -2205,6 +2205,12 @@ test('visit flow: check-in, session start and finish, day board, notifications a
   const started = await setStatus(therapist, 'in-session')
   assert.equal(started.status, 200)
   assert.ok(started.json.data.startedAt)
+
+  // Once the patient is in, the front desk cannot undo the check-in, cancel it or mark a no-show.
+  assert.equal((await setStatus(desk, 'confirmed')).status, 403)
+  assert.equal((await setStatus(desk, 'no-show')).status, 403)
+  assert.equal((await request(`/appointments/${appointment.id}/cancel`, { method: 'POST', ...desk, body: { scope: 'one' } })).status, 403)
+  assert.equal((await request(`/appointments/${appointment.id}`, { ...desk })).json.data.status, 'in-session')
   const finished = await setStatus(therapist, 'completed')
   assert.ok(finished.json.data.finishedAt)
   const deskNotes = (await request('/notifications', desk)).json.data
@@ -2217,14 +2223,16 @@ test('visit flow: check-in, session start and finish, day board, notifications a
   assert.ok(read.json.data.every((item) => item.read))
   assert.equal((await request('/notifications', desk)).json.data.filter((item) => item.read).length, 0)
 
-  // Going back to booked clears the visit times.
-  const reopened = await setStatus(desk, 'confirmed')
+  // A finished visit stays as it is for the front desk; the clinician can reopen it,
+  // and going back to booked clears the visit times.
+  assert.equal((await setStatus(desk, 'confirmed')).status, 403)
+  const reopened = await setStatus(therapist, 'confirmed')
   assert.equal(reopened.json.data.arrivedAt, null)
   assert.equal(reopened.json.data.startedAt, null)
   assert.equal(reopened.json.data.finishedAt, null)
 
   // The year summary adds up income and expenses month by month.
-  await setStatus(desk, 'completed')
+  await setStatus(therapist, 'completed')
   const invoice = (await request('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: appointment.id } })).json.data
   await request('/payments', { method: 'POST', ...owner, body: { invoiceId: invoice.id, amount: 400, method: 'cash', paidOn: '2027-05-03' } })
   await request('/finance/expenses', { method: 'POST', ...owner, body: { category: 'rent', description: 'May rent', amount: 150, paidOn: '2027-05-01' } })

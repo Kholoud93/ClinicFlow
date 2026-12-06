@@ -196,7 +196,7 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
               {t('dayBoard.billing')}
             </Link>
           ) : null}
-          {item.status !== 'completed' ? (
+          {item.status !== 'completed' && (item.status !== 'in-session' || canFinish) ? (
             <Menu
               label={t('dayBoard.more')}
               trigger={

@@ -17,9 +17,16 @@ import { Specialty } from '../specialties/specialty.model.js'
 import { queuePositions } from '../queue/queue.service.js'
 import { Appointment } from './appointment.model.js'
 
+// Once the patient is in with the clinician, only clinical staff change the visit.
+const LOCKED_FOR_RECEPTION = [APPOINTMENT_STATUS.IN_SESSION, APPOINTMENT_STATUS.COMPLETED]
+
 function rejectReceptionFinish(role, previous, next) {
-  if (role === CLINIC_ROLE.RECEPTIONIST && next === APPOINTMENT_STATUS.COMPLETED && previous !== APPOINTMENT_STATUS.COMPLETED) {
+  if (role !== CLINIC_ROLE.RECEPTIONIST || previous === next) return
+  if (next === APPOINTMENT_STATUS.COMPLETED) {
     throw new ApiError(403, 'Reception cannot end a session')
+  }
+  if (LOCKED_FOR_RECEPTION.includes(previous)) {
+    throw new ApiError(403, 'Reception cannot change a visit once the patient is in session')
   }
 }
 
@@ -550,11 +557,12 @@ export async function deleteAppointment(clinicId, appointmentId) {
 }
 
 /** Cancels one appointment, or it and the later open sessions of its series. */
-export async function cancelAppointment(clinicId, appointmentId, scope = 'one') {
+export async function cancelAppointment(clinicId, appointmentId, scope = 'one', role = null) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
   }
+  rejectReceptionFinish(role, appointment.status, APPOINTMENT_STATUS.CANCELLED)
   let cancelled = 0
   const notify = []
   if (isNewlyCancelled(appointment.status, APPOINTMENT_STATUS.CANCELLED)) notify.push(appointment)
