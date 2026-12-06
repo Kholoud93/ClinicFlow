@@ -18,6 +18,12 @@ async function ownDoctorId(req) {
   return String(scope.doctor?._id ?? new mongoose.Types.ObjectId())
 }
 
+/** The clinician filter for lists: their own id, or one that matches nothing if they asked for someone else. */
+function ownFilter(own, asked) {
+  if (!own) return asked
+  return !asked || asked === own ? own : String(new mongoose.Types.ObjectId())
+}
+
 async function assertOwnAppointment(req) {
   const doctorId = await ownDoctorId(req)
   if (!doctorId) return
@@ -46,14 +52,14 @@ export async function createSeries(req, res) {
 
 export async function list(req, res) {
   const own = await ownDoctorId(req)
-  const result = await appointmentService.listAppointments(req.clinicId, own ? { ...req.query, doctorId: own } : req.query)
+  const result = await appointmentService.listAppointments(req.clinicId, own ? { ...req.query, doctorId: ownFilter(own, req.query.doctorId) } : req.query)
   return sendSuccess(res, { message: 'Appointments retrieved', data: result.items, meta: result.meta })
 }
 
 export async function day(req, res) {
   const date = req.query.date || clinicToday(req.clinic.timezone)
   const own = await ownDoctorId(req)
-  const data = await appointmentService.dayBoard(req.clinicId, { date, doctorId: own ?? req.query.doctorId })
+  const data = await appointmentService.dayBoard(req.clinicId, { date, doctorId: ownFilter(own, req.query.doctorId) })
   return sendSuccess(res, { message: 'Day appointments', data, meta: { date } })
 }
 
