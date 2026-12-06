@@ -576,6 +576,17 @@ export const ar = {
       percentileNote: 'الرسم بيوضّح اتجاه النمو؛ قارنه بمنحنيات منظمة الصحة العالمية حسب السن والنوع.',
     },
   },
+  assistant: {
+    speakFor: 'اتكلم في «{{field}}»',
+    stopFor: 'وقّف الكلام في «{{field}}»',
+    micBlocked: 'المايك مقفول من المتصفح',
+    micError: 'المايك وقف، جرّب تاني',
+    previousPlans: 'عالجت «{{diagnosis}}» قبل كده بكده:',
+    usedTimes_one: 'استخدمتها مرة',
+    usedTimes_other: 'استخدمتها {{count}} مرات',
+    lastOn: 'آخر مرة {{date}}',
+    use: 'استخدمها',
+  },
   visitPage: {
     hello: 'أهلًا {{name}} 👋',
     yourVisit: 'موعدك',
