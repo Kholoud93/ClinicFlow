@@ -23,7 +23,6 @@ import {
   type MedicalRecord,
   type MedicalRecordFormValues,
 } from '../../../types/record.types.ts'
-import { activeConsent } from '../../../types/patient.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { fullName } from '../../../utils/people.ts'
@@ -124,7 +123,6 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
   }
   const type = useWatch({ control: form.control, name: 'type' })
   const enrollments = usePatientPackages(patientId)
-  const selectedPatient = (patients.data ?? []).find((item) => item.id === patientId)
   const doctor = (doctors.data ?? []).find((item) => item.id === doctorId)
   const psychiatryClinician = doctor?.department === 'psychiatry'
   const therapyClinician = doctor?.department === 'therapy'
@@ -200,11 +198,6 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <Select label={t('common.patient')} disabled={Boolean(appointmentId)} options={(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))} {...form.register('patientId')} />
-      {selectedPatient && !activeConsent(selectedPatient, 'treatment') ? (
-        <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:col-span-2 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-          {t('records.noTreatmentConsent')}
-        </p>
-      ) : null}
       <Input
         label={t('records.clinician')}
         readOnly

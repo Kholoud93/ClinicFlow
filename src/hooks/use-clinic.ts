@@ -10,7 +10,7 @@ import type { ClinicProfileValues, ClinicReminders, ClinicStatus } from '../type
 import type { DoctorFormValues } from '../types/doctor.types.ts'
 import type { WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
-import type { ConsentType, PatientFormValues, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
+import type { PatientFormValues, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
 import type { PlatformClinicFormValues } from '../types/platform.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
@@ -304,20 +304,6 @@ export function useSaveRecord() {
   return useMutation({
     mutationFn: ({ values, id, appointmentId }: { values: MedicalRecordFormValues; id?: string; appointmentId?: string }) =>
       saved(() => clinicApi.saveRecord(values, id, appointmentId)),
-  })
-}
-
-export function useAddConsent() {
-  return useMutation({
-    mutationFn: ({ patientId, type, givenOn }: { patientId: string; type: ConsentType; givenOn: string }) =>
-      saved(() => clinicApi.addConsent(patientId, type, givenOn)),
-  })
-}
-
-export function useWithdrawConsent() {
-  return useMutation({
-    mutationFn: ({ patientId, consentId }: { patientId: string; consentId: string }) =>
-      saved(() => clinicApi.withdrawConsent(patientId, consentId)),
   })
 }
 

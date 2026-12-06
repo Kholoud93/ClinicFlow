@@ -12,7 +12,7 @@ import { getApiErrorMessage } from '../../../lib/api.ts'
 import { appointmentModes, appointmentStatuses, repeatOptions, type Appointment, type AppointmentFormValues } from '../../../types/appointment.types.ts'
 import type { ClinicService } from '../../../types/catalog.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
-import { activeConsent, type Patient } from '../../../types/patient.types.ts'
+import type { Patient } from '../../../types/patient.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { fullName } from '../../../utils/people.ts'
@@ -83,17 +83,14 @@ export function AppointmentForm({
       repeatCount: 6,
     },
   })
-  const patientId = useWatch({ control: form.control, name: 'patientId' })
   const doctorId = useWatch({ control: form.control, name: 'doctorId' })
   const date = useWatch({ control: form.control, name: 'date' })
   const time = useWatch({ control: form.control, name: 'time' })
   const mode = useWatch({ control: form.control, name: 'mode' })
   const repeatEvery = useWatch({ control: form.control, name: 'repeatEvery' })
   const doctor = doctors.find((item) => item.id === doctorId)
-  const patient = patients.find((item) => item.id === patientId)
   const doctorServices = services.filter((service) => doctor?.serviceIds.includes(service.id))
   const slots = doctor && date ? buildSlots(doctor.workingHours, appointments, doctor.id, date, appointment?.id) : []
-  const missingTelehealthConsent = mode === 'online' && patient ? !activeConsent(patient, 'telehealth') : false
   const pending = save.isPending || createSeries.isPending
 
   function onSubmit(values: AppointmentFormValues) {
@@ -178,11 +175,6 @@ export function AppointmentForm({
       ) : (
         <div className="hidden sm:block" />
       )}
-      {missingTelehealthConsent ? (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:col-span-2 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          {t('appointments.noTelehealthConsent')}
-        </p>
-      ) : null}
 
       {!appointment ? (
         <>

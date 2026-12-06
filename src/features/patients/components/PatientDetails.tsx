@@ -20,7 +20,6 @@ import { formatPhone } from '../../../utils/formatPhone.ts'
 import { findName, fullName } from '../../../utils/people.ts'
 import { useCan, useCanDelete, useClinicFeature, useIsClinicalRole, useMyClinicianProfile, useMyClinicRole, usePatients } from '../../../hooks/use-clinic.ts'
 import { OutcomeMeasuresCard } from '../../measures/components/OutcomeMeasuresCard.tsx'
-import { ConsentsCard } from './ConsentsCard.tsx'
 import { PatientBalanceCard } from './PatientBalanceCard.tsx'
 import { PatientExportMenu } from './PatientExportMenu.tsx'
 import { PatientFollowUpCard } from './PatientFollowUpCard.tsx'
@@ -145,7 +144,6 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
       {dental && (oversight || onCareTeam) ? <DentalChartCard patientId={patient.id} /> : null}
       {growth && (oversight || onCareTeam) ? <GrowthCard patientId={patient.id} /> : null}
       {photos && (oversight || onCareTeam) ? <ClinicalPhotosCard patientId={patient.id} /> : null}
-      <ConsentsCard patient={patient} />
       <section className={cn(cardClass, 'p-5')}>
         <h2 className="text-base font-semibold">{t('common.notes')}</h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
