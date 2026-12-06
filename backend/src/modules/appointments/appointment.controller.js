@@ -65,6 +65,7 @@ export async function cancel(req, res) {
     req.clinicId,
     req.params.appointmentId,
     req.body?.scope,
+    req.membership?.role,
   )
   return sendSuccess(res, { message: 'Appointment cancelled', data: appointment, meta: { cancelled } })
 }
