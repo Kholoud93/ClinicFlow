@@ -2362,7 +2362,7 @@ test('moving from another system: patients keep file numbers, notes follow them,
   assert.equal(await AuditLog.countDocuments({ clinicId: owner.clinicId, action: 'patient.export' }), 1)
 })
 
-test('psychiatrists and therapists see only their own patients; therapists do not see psychiatric notes', async () => {
+test('clinicians see only their own patients; therapists do not see psychiatric notes', async () => {
   const ownerToken = (await request('/auth/register', {
     method: 'POST',
     body: { fullName: 'Own Owner', email: 'own-owner@example.com', phone: '+201000000800', password: 'password123' },
@@ -2422,6 +2422,12 @@ test('psychiatrists and therapists see only their own patients; therapists do no
     method: 'POST', ...therapist, body: { firstName: 'Added', lastName: 'Test', phone: '+201000000814', dateOfBirth: '1990-01-01', gender: 'female' },
   })).json.data.id
   assert.equal((await request(`/patients/${added}`, therapist)).status, 200)
+
+  // The overview counts only the clinician's own patients; the owner sees the whole clinic.
+  const total = async (who) => (await request('/reports/dashboard', who)).json.data.totalPatients
+  assert.equal(await total(therapist), 2)
+  assert.equal(await total(psychiatrist), 2)
+  assert.equal(await total(owner), 4)
 
   // Appointments and the day board: only their own.
   const therapistAppointments = (await request('/appointments', therapist)).json.data

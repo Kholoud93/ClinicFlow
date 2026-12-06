@@ -44,23 +44,25 @@ function fullName(person) {
  * Home-page figures. Revenue is only included for billing roles, and the
  * upcoming visits (with patient names) only for staff who work with patients.
  */
-export async function dashboard(clinic, { revenue, upcoming }) {
+export async function dashboard(clinic, { revenue, upcoming, own = null }) {
   const clinicId = clinic._id
+  // For a clinician: only their patients and their appointments.
+  const mine = own ? { doctorId: own.doctorId } : {}
   const today = clinicToday(clinic.timezone)
   const week = Array.from({ length: 7 }, (_, index) => addDays(today, index - 6))
   const months = Array.from({ length: 6 }, (_, index) => monthKey(today, 5 - index))
 
   const [totalPatients, todayAppointments, totalDoctors, perDay, revenueTrend, nextVisits] = await Promise.all([
-    Patient.countDocuments({ clinicId }),
-    Appointment.countDocuments({ clinicId, date: today, status: { $ne: 'cancelled' } }),
+    Patient.countDocuments({ clinicId, ...(own ? { _id: { $in: own.patientIds } } : {}) }),
+    Appointment.countDocuments({ clinicId, ...mine, date: today, status: { $ne: 'cancelled' } }),
     Doctor.countDocuments({ clinicId, status: 'active' }),
     Appointment.aggregate([
-      { $match: { clinicId, date: { $gte: week[0], $lte: today }, status: { $ne: 'cancelled' } } },
+      { $match: { clinicId, ...mine, date: { $gte: week[0], $lte: today }, status: { $ne: 'cancelled' } } },
       { $group: { _id: '$date', value: { $sum: 1 } } },
     ]),
     revenue ? revenueByMonth(clinicId, months) : null,
     upcoming
-      ? Appointment.find({ clinicId, startAt: { $gte: clinicNow(clinic.timezone) }, status: { $in: ['pending', 'confirmed'] } })
+      ? Appointment.find({ clinicId, ...mine, startAt: { $gte: clinicNow(clinic.timezone) }, status: { $in: ['pending', 'confirmed'] } })
           .sort({ startAt: 1 })
           .limit(5)
           .populate('patientId', 'firstName lastName')
