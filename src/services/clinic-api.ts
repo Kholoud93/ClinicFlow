@@ -32,7 +32,7 @@ import {
 } from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
-import type { CashClosing, DaySummary, FollowUpChange, FollowUpDue, OpenShift, QueueScreen } from '../types/front-desk.types.ts'
+import type { CashClosing, DaySummary, FollowUpChange, FollowUpDue, OpenShift, PatientVisit, QueueScreen, VisitDetails } from '../types/front-desk.types.ts'
 import type { RolePermissionTable, StaffFormValues } from '../types/staff.types.ts'
 import {
   appointmentPayload,
@@ -830,6 +830,22 @@ export const bookingApi = {
 
 /** The questionnaire link a patient opens without signing in. */
 export const portalApi = {
+  async visit(token: string): Promise<PatientVisit> {
+    return unwrapData(await api.get<ApiEnvelope<PatientVisit>>(`/public/visits/${token}`))
+  },
+
+  async confirmVisit(token: string): Promise<PatientVisit> {
+    return unwrapData(await api.post<ApiEnvelope<PatientVisit>>(`/public/visits/${token}/confirm`))
+  },
+
+  async cancelVisit(token: string): Promise<PatientVisit> {
+    return unwrapData(await api.post<ApiEnvelope<PatientVisit>>(`/public/visits/${token}/cancel`))
+  },
+
+  async saveVisitDetails(token: string, details: Partial<VisitDetails>): Promise<PatientVisit> {
+    return unwrapData(await api.patch<ApiEnvelope<PatientVisit>>(`/public/visits/${token}/details`, details))
+  },
+
   async queueScreen(token: string): Promise<QueueScreen> {
     return unwrapData(await api.get<ApiEnvelope<QueueScreen>>(`/public/queue/${token}`))
   },

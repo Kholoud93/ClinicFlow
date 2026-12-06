@@ -48,6 +48,34 @@ export type QueueScreen = {
   }>
 }
 
+export type VisitDetails = {
+  email: string
+  address: string
+  dateOfBirth: string
+  emergencyContact: { name: string; relationship: string; phone: string }
+}
+
+/** What a patient sees on their own visit page. */
+export type PatientVisit = {
+  clinic: { name: string; logo: string; phone: string; address: string; mapsUrl: string }
+  visit: {
+    date: string
+    startTime: string
+    endTime: string
+    status: string
+    mode: 'in-person' | 'online'
+    meetingUrl: string
+    doctorName: string
+    serviceName: string
+    reference: string
+    canConfirm: boolean
+    canCancel: boolean
+  }
+  queue: { ahead: number; waitMinutes: number; inSession: boolean } | null
+  bills: Array<{ number: string; issuedOn: string; total: number; paid: number; remaining: number }>
+  patient: VisitDetails & { firstName: string }
+}
+
 export type FollowUpDue = {
   appointmentId: string
   patientId: string

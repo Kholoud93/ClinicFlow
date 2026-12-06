@@ -19,7 +19,7 @@ import type { MeasureFormValues, MeasureId } from '../types/measure.types.ts'
 import type { MedicalRecordFormValues } from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { StaffFormValues } from '../types/staff.types.ts'
-import type { FollowUpChange } from '../types/front-desk.types.ts'
+import type { FollowUpChange, VisitDetails } from '../types/front-desk.types.ts'
 
 function saved<T>(work: () => Promise<T>) {
   return work().then((result) => refreshClinicData().then(() => result))
@@ -161,6 +161,20 @@ export function useCreateQueueScreen() {
 
 export function useRemoveQueueScreen() {
   return useMutation({ mutationFn: () => saved(() => clinicApi.removeQueueScreen()) })
+}
+
+export function usePatientVisit(token: string) {
+  return useQuery({ queryKey: ['patient-visit', token], queryFn: () => portalApi.visit(token), retry: false, refetchInterval: 30_000 })
+}
+
+/** The patient's own changes on their visit page; the page updates from the answer. */
+export function usePatientVisitAction(token: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (action: { kind: 'confirm' } | { kind: 'cancel' } | { kind: 'details'; details: Partial<VisitDetails> }) =>
+      action.kind === 'confirm' ? portalApi.confirmVisit(token) : action.kind === 'cancel' ? portalApi.cancelVisit(token) : portalApi.saveVisitDetails(token, action.details),
+    onSuccess: (visit) => client.setQueryData(['patient-visit', token], visit),
+  })
 }
 
 export function useQueueScreen(token: string) {

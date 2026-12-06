@@ -10,6 +10,7 @@ import type { DayAppointment } from '../../../types/appointment.types.ts'
 import type { Clinic } from '../../../types/clinic.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDateTime, formatTime, formatTimestamp, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
+import { visitUrl } from '../../../utils/visit-link.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
 
 type Day = 'today' | 'tomorrow'
@@ -30,6 +31,7 @@ function reminderText(t: ReturnType<typeof useTranslation>['t'], language: strin
         : t('appointments.reminder.whatsappOnlineNoLink')
       : t('appointments.reminder.whatsappAddress', { address: clinic.address }),
     t('whatsappReminders.changeLine', { phone: clinic.phone }),
+    ...(item.visitToken ? [t('visitPage.reminderLink', { link: visitUrl(item.visitToken) })] : []),
   ]
   return lines.join('\n')
 }
