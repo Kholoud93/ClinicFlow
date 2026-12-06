@@ -29,6 +29,8 @@ export type Clinic = {
   queueDisplay: boolean
   /** Extra tools switched on for the clinic's specialty. */
   specialtyTools: SpecialtyTool[]
+  /** The owner switched on the AI visit assistant. */
+  aiAssistant: boolean
   /** The signed-in member's role in this clinic (current clinic only). */
   myRole?: string
   /** What the signed-in member may do here (see backend/src/constants/permissions.js). */

@@ -74,6 +74,8 @@ const clinicSchema = new mongoose.Schema(
     queueDisplayHash: { type: String, default: '', index: true },
     // Extra tools switched on for the clinic's specialty (dental chart, photos, growth).
     specialtyTools: { type: [{ type: String, enum: SPECIALTY_TOOLS }], default: [] },
+    // The AI visit assistant sends the doctor's dictation to Claude, so the owner opts in.
+    aiAssistant: { type: Boolean, default: false },
     // The last patient file number handed out. Unset until the first one is needed.
     patientCounter: { type: Number },
   },
@@ -110,6 +112,7 @@ clinicSchema.methods.toSafeObject = function toSafeObject() {
     workingHours: this.workingHours,
     queueDisplay: Boolean(this.queueDisplayHash),
     specialtyTools: this.specialtyTools ?? [],
+    aiAssistant: this.aiAssistant === true,
     reminders: {
       enabled: this.reminders?.enabled !== false,
       hoursBefore: this.reminders?.hoursBefore ?? 24,

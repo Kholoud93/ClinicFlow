@@ -72,6 +72,7 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
     timezone: String(raw.timezone ?? 'Africa/Cairo'),
     workingHours: (raw.workingHours as Clinic['workingHours']) ?? [],
     queueDisplay: raw.queueDisplay === true,
+    aiAssistant: raw.aiAssistant === true,
     specialtyTools: Array.isArray(raw.specialtyTools)
       ? (raw.specialtyTools as string[]).filter((tool): tool is SpecialtyTool => (specialtyTools as readonly string[]).includes(tool))
       : [],

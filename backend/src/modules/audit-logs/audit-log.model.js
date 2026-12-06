@@ -40,6 +40,7 @@ export const AUDIT_ACTIONS = [
   'growth.list',
   'growth.create',
   'growth.delete',
+  'ai.visit-note',
 ]
 
 const auditLogSchema = new mongoose.Schema(

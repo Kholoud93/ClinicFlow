@@ -38,6 +38,7 @@ export const auditActions = [
   'growth.list',
   'growth.create',
   'growth.delete',
+  'ai.visit-note',
 ] as const
 
 export type AuditAction = (typeof auditActions)[number]

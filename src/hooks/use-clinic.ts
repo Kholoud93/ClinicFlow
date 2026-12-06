@@ -450,6 +450,10 @@ export function useInvoiceForAppointment() {
   return useMutation({ mutationFn: (appointmentId: string) => saved(() => clinicApi.invoiceForAppointment(appointmentId)) })
 }
 
+export function useSaveAiAssistant() {
+  return useMutation({ mutationFn: (enabled: boolean) => saved(() => clinicApi.saveAiAssistant(enabled)) })
+}
+
 export function useSaveSpecialtyTools() {
   return useMutation({ mutationFn: (tools: SpecialtyTool[]) => saved(() => clinicApi.saveSpecialtyTools(tools)) })
 }
