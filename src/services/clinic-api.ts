@@ -34,6 +34,7 @@ import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
 import type { CashClosing, DaySummary, FollowUpChange, FollowUpDue, OpenShift, PatientVisit, QueueScreen, VisitDetails } from '../types/front-desk.types.ts'
 import type { RolePermissionTable, StaffFormValues } from '../types/staff.types.ts'
+import type { SpecialtyTool } from '../types/specialty-tools.types.ts'
 import {
   appointmentPayload,
   mapAppointment,
@@ -714,6 +715,10 @@ export const clinicApi = {
       paidOn: values.paidOn,
     }))
     return mapPayment(raw)
+  },
+
+  async saveSpecialtyTools(specialtyTools: SpecialtyTool[]) {
+    return mapClinic(unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>('/clinics/current', { specialtyTools })))
   },
 
   async saveReminderSettings(reminders: ClinicReminders) {

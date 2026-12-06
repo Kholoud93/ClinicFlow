@@ -1,5 +1,6 @@
 import type { ClinicType } from './clinic-type.ts'
 import type { WorkingHours } from './doctor.types.ts'
+import type { SpecialtyTool } from './specialty-tools.types.ts'
 
 export type ClinicStatus = 'active' | 'suspended' | 'trial'
 export type ClinicPlan = 'monthly' | 'yearly'
@@ -26,6 +27,8 @@ export type Clinic = {
   reminders: ClinicReminders
   /** Whether the waiting-room screen link is on. */
   queueDisplay: boolean
+  /** Extra tools switched on for the clinic's specialty. */
+  specialtyTools: SpecialtyTool[]
   /** The signed-in member's role in this clinic (current clinic only). */
   myRole?: string
   /** What the signed-in member may do here (see backend/src/constants/permissions.js). */

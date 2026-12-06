@@ -20,6 +20,7 @@ import type { MedicalRecordFormValues } from '../types/record.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { StaffFormValues } from '../types/staff.types.ts'
 import type { FollowUpChange, VisitDetails } from '../types/front-desk.types.ts'
+import type { SpecialtyTool } from '../types/specialty-tools.types.ts'
 
 function saved<T>(work: () => Promise<T>) {
   return work().then((result) => refreshClinicData().then(() => result))
@@ -447,6 +448,10 @@ export function useUnbilledSessions() {
 
 export function useInvoiceForAppointment() {
   return useMutation({ mutationFn: (appointmentId: string) => saved(() => clinicApi.invoiceForAppointment(appointmentId)) })
+}
+
+export function useSaveSpecialtyTools() {
+  return useMutation({ mutationFn: (tools: SpecialtyTool[]) => saved(() => clinicApi.saveSpecialtyTools(tools)) })
 }
 
 export function useSaveReminderSettings() {

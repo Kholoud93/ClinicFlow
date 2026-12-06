@@ -1,3 +1,4 @@
+import { SPECIALTY_TOOLS } from '../specialty-tools/specialty-tools.constants.js'
 import { z } from 'zod'
 import { EDITABLE_ROLES, PERMISSIONS } from '../../constants/permissions.js'
 import { CLINIC_TYPES } from '../../constants/clinic-types.js'
@@ -45,6 +46,7 @@ export const updateClinicSchema = z.object({
         cancellationEmail: z.boolean().optional(),
       })
       .optional(),
+    specialtyTools: z.array(z.enum(SPECIALTY_TOOLS)).max(SPECIALTY_TOOLS.length).transform((tools) => [...new Set(tools)]).optional(),
   }),
 })
 
