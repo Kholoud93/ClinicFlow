@@ -66,7 +66,7 @@ export function QueueScreenPage() {
                         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-base">{index + 1}</span>
                         {label(patient)}
                       </span>
-                      <span className="text-sm opacity-75">{t('queue.screen.about', { count: patient.waitMinutes })}</span>
+                      {patient.waitMinutes > 0 ? <span className="text-sm opacity-75">{t('queue.screen.about', { count: patient.waitMinutes })}</span> : null}
                     </li>
                   ))}
                 </ol>

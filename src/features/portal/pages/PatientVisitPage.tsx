@@ -112,7 +112,7 @@ export function PatientVisitPage() {
             <>
               <p className="text-sm text-teal-800 dark:text-teal-200">{t('visitPage.yourTurn')}</p>
               <p className="mt-1 text-4xl font-bold text-teal-900 dark:text-teal-100">{t('visitPage.ahead', { count: queue.ahead })}</p>
-              <p className="mt-1 text-sm text-teal-800 dark:text-teal-200">{t('visitPage.about', { count: queue.waitMinutes })}</p>
+              {queue.waitMinutes > 0 ? <p className="mt-1 text-sm text-teal-800 dark:text-teal-200">{t('visitPage.about', { count: queue.waitMinutes })}</p> : null}
             </>
           )}
           <p className="mt-2 text-xs text-teal-700/80 dark:text-teal-300/80">{t('visitPage.refreshes')}</p>
