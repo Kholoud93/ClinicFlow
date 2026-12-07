@@ -6,6 +6,7 @@ import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { PatientPackage } from '../packages/package.model.js'
+import { PatientFile } from '../patient-files/patient-file.model.js'
 import { CreditEntry } from '../payments/credit.model.js'
 import { Prescription } from '../prescriptions/prescription.model.js'
 import { TreatmentPlan } from '../treatment-plans/treatment-plan.model.js'
@@ -440,6 +441,7 @@ export async function deletePatient(clinicId, patientId) {
     TreatmentPlan.countDocuments(filter),
     PatientPackage.countDocuments(filter),
     CreditEntry.countDocuments(filter),
+    PatientFile.countDocuments(filter),
   ])
   if (counts.some((count) => count > 0)) {
     throw new ApiError(409, 'Patient has related records')

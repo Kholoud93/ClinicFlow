@@ -26,6 +26,7 @@ import { PatientFollowUpCard } from './PatientFollowUpCard.tsx'
 import { PatientForm } from './PatientForm.tsx'
 import { RiskFlagPanel } from './RiskFlagPanel.tsx'
 import { ClinicalPhotosCard } from '../../specialty-tools/components/ClinicalPhotosCard.tsx'
+import { PatientFilesCard } from '../../patient-files/components/PatientFilesCard.tsx'
 import { DentalChartCard } from '../../specialty-tools/components/DentalChartCard.tsx'
 import { GrowthCard } from '../../specialty-tools/components/GrowthCard.tsx'
 import { useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
@@ -144,6 +145,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
       {dental && (oversight || onCareTeam) ? <DentalChartCard patientId={patient.id} /> : null}
       {growth && (oversight || onCareTeam) ? <GrowthCard patientId={patient.id} /> : null}
       {photos && (oversight || onCareTeam) ? <ClinicalPhotosCard patientId={patient.id} /> : null}
+      {oversight || onCareTeam ? <PatientFilesCard patientId={patient.id} /> : null}
       <section className={cn(cardClass, 'p-5')}>
         <h2 className="text-base font-semibold">{t('common.notes')}</h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
