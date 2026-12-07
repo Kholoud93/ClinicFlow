@@ -1383,6 +1383,10 @@ export const en = {
     useSession: 'Use session',
     sessionUsed: 'Session used.',
     openInvoice: 'Invoice',
+    covers: 'Covers',
+    coversServices: 'Services this package covers',
+    coversHint: 'When a visit for one of these services is finished, a session is taken from the patient\'s package automatically, and the visit is not billed on its own.',
+    coversHintTherapy: 'With no services chosen, the package covers therapy sessions as before. With services chosen, it covers only those.',
   },
   billing: {
     title: 'Billing',

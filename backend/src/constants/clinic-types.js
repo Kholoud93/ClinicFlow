@@ -18,7 +18,7 @@ export const CLINIC_TYPE_PROFILES = {
     departments: [DEPARTMENT.GENERAL],
     clinicianRoles: [CLINIC_ROLE.DOCTOR],
     recordTypes: ['general'],
-    features: [],
+    features: [CLINIC_FEATURE.PACKAGES],
   },
   [CLINIC_TYPE.MENTAL_HEALTH]: {
     departments: [DEPARTMENT.PSYCHIATRY, DEPARTMENT.THERAPY],

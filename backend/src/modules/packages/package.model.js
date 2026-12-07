@@ -17,6 +17,8 @@ const packageSchema = new mongoose.Schema(
     sessionCount: { type: Number, required: true, min: 1 },
     price: { type: Number, required: true, min: 0 },
     validityDays: { type: Number, required: true, min: 1 },
+    // Visits of these services draw a session when they finish. Empty: therapy sessions (mental health) only.
+    serviceIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Service' }],
     active: { type: Boolean, default: true },
   },
   { timestamps: true },
@@ -34,6 +36,7 @@ packageSchema.methods.toSafeObject = function toSafeObject() {
     sessionCount: this.sessionCount,
     price: this.price,
     validityDays: this.validityDays,
+    serviceIds: (this.serviceIds ?? []).map((id) => id.toString()),
     active: this.active,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

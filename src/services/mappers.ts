@@ -358,6 +358,7 @@ export function mapPackage(raw: Record<string, unknown>): SessionPackage {
     sessionCount: Number(raw.sessionCount ?? 0),
     price: Number(raw.price ?? 0),
     validityDays: Number(raw.validityDays ?? 0),
+    serviceIds: Array.isArray(raw.serviceIds) ? raw.serviceIds.map(String) : [],
     active: Boolean(raw.active ?? true),
   }
 }

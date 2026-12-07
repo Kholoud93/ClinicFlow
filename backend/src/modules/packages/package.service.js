@@ -1,8 +1,10 @@
+import { DEPARTMENT } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { assertClinicDepartment } from '../clinics/clinic-type.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { createInvoice } from '../invoices/invoice.service.js'
 import { Patient } from '../patients/patient.model.js'
+import { Service } from '../services/service.model.js'
 import { ENROLLMENT_STATUS, PatientPackage, SessionPackage } from './package.model.js'
 
 function todayIso() {
@@ -27,12 +29,32 @@ function refreshStatus(enrollment) {
   return true
 }
 
+async function assertClinicServices(clinicId, serviceIds) {
+  if (!serviceIds?.length) return
+  const found = await Service.countDocuments({ clinicId, _id: { $in: serviceIds } })
+  if (found !== serviceIds.length) throw new ApiError(400, 'A service does not belong to this clinic')
+}
+
+/**
+ * Whether a finished visit can draw a session from this package: a package tied
+ * to services covers visits of those services; one without services covers
+ * therapy sessions (how mental-health clinics have always used packages).
+ */
+export function packageCovers(pack, visit) {
+  if (!pack) return false
+  if (pack.serviceIds?.length) {
+    return Boolean(visit.serviceId) && pack.serviceIds.some((id) => id.toString() === visit.serviceId.toString())
+  }
+  return pack.department === DEPARTMENT.THERAPY && visit.department === DEPARTMENT.THERAPY
+}
+
 async function saveRefreshed(items) {
   await Promise.all(items.filter(refreshStatus).map((item) => item.save()))
 }
 
 export async function createPackage(clinicId, input) {
   await assertClinicDepartment(clinicId, input.department)
+  await assertClinicServices(clinicId, input.serviceIds)
   const created = await SessionPackage.create({
     clinicId,
     department: input.department,
@@ -41,6 +63,7 @@ export async function createPackage(clinicId, input) {
     sessionCount: input.sessionCount,
     price: input.price,
     validityDays: input.validityDays,
+    serviceIds: input.serviceIds ?? [],
     active: input.active ?? true,
   })
   return created.toSafeObject()
@@ -64,6 +87,7 @@ export async function updatePackage(clinicId, packageId, input) {
   const current = await SessionPackage.findOne({ _id: packageId, clinicId })
   if (!current) throw new ApiError(404, 'Package not found')
   if (input.department) await assertClinicDepartment(clinicId, input.department)
+  await assertClinicServices(clinicId, input.serviceIds)
   Object.assign(current, input)
   await current.save()
   return current.toSafeObject()
@@ -104,7 +128,8 @@ export async function createEnrollment(clinicId, input) {
   return enrollment.toSafeObject()
 }
 
-export async function findActiveEnrollment(clinicId, patientId, department) {
+/** The patient's soonest-expiring active package that covers this visit (see `packageCovers`). */
+export async function findActiveEnrollment(clinicId, patientId, visit) {
   const enrollments = await PatientPackage.find({
     clinicId,
     patientId,
@@ -114,7 +139,7 @@ export async function findActiveEnrollment(clinicId, patientId, department) {
   }).sort({ expiresOn: 1 })
   for (const enrollment of enrollments) {
     const pack = await SessionPackage.findOne({ _id: enrollment.packageId, clinicId })
-    if (pack?.department === department) return enrollment
+    if (packageCovers(pack, visit)) return enrollment
   }
   return null
 }
