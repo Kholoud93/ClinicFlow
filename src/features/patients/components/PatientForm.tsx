@@ -9,6 +9,7 @@ import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { useDoctors, usePatients, useSavePatient } from '../../../hooks/use-clinic.ts'
+import { useContracts } from '../../../hooks/use-contracts.ts'
 import { maritalStatuses, patientTitles, referralSources, type Patient, type PatientFormValues } from '../../../types/patient.types.ts'
 import { fullName } from '../../../utils/people.ts'
 import { contentText } from '../../../utils/content.ts'
@@ -40,6 +41,7 @@ const baseSchema = z.object({
   tagsText: z.string().max(400),
   insuranceCompany: z.string().trim().max(120),
   insuranceNumber: z.string().trim().max(60),
+  contractId: z.string(),
   referralDetails: z.string().trim().max(300),
   referredByPatientId: z.string(),
 })
@@ -74,6 +76,7 @@ function defaults(patient: Patient | undefined, translate: TFunction): FormValue
     tagsText: (patient?.tags ?? []).join('، '),
     insuranceCompany: patient?.insuranceCompany ?? '',
     insuranceNumber: patient?.insuranceNumber ?? '',
+    contractId: patient?.contractId ?? '',
     referralDetails: patient?.referralDetails ?? '',
     referredByPatientId: patient?.referredByPatientId ?? '',
     firstName: patient?.firstName ?? '',
@@ -104,6 +107,11 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
   const { t } = useTranslation()
   const save = useSavePatient()
   const doctors = useDoctors()
+  const contracts = useContracts()
+  // Stopped contracts stay listed only for a patient already on one.
+  const contractOptions = (contracts.data ?? [])
+    .filter((item) => item.active || item.id === patient?.contractId)
+    .map((item) => ({ value: item.id, label: item.name }))
   const patients = usePatients()
   const form = useForm<FormValues>({
     resolver: zodResolver(schemaFor(patient)),
@@ -230,7 +238,15 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
 
       <fieldset className={sectionClass}>
         <legend className={legendClass}>{t('patients.sections.insurance')}</legend>
-        <Input label={t('patients.insuranceCompany')} {...form.register('insuranceCompany')} />
+        {contractOptions.length ? (
+          <Select
+            label={t('contracts.payer')}
+            options={[{ value: '', label: t('contracts.cash') }, ...contractOptions]}
+            {...form.register('contractId')}
+          />
+        ) : (
+          <Input label={t('patients.insuranceCompany')} {...form.register('insuranceCompany')} />
+        )}
         <Input label={t('patients.insuranceNumber')} dir="ltr" {...form.register('insuranceNumber')} />
       </fieldset>
 

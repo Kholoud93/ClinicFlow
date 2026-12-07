@@ -43,6 +43,11 @@ const appointmentSchema = new mongoose.Schema(
     startedAt: { type: Date, default: null },
     finishedAt: { type: Date, default: null },
     patientPackageId: { type: mongoose.Schema.Types.ObjectId, ref: 'PatientPackage', default: null },
+    // Who pays: the patient (cash) or a contract (insurer, company, syndicate) with the patient paying the rest.
+    payer: { type: String, enum: ['cash', 'contract'], default: 'cash' },
+    contractId: { type: mongoose.Schema.Types.ObjectId, ref: 'Contract', default: null },
+    // The insurer's approval for this visit, when its contract asks for one.
+    approvalNumber: { type: String, default: '', trim: true },
     bookingReference: { type: String, required: true, unique: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },
@@ -85,6 +90,9 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     startedAt: this.startedAt,
     finishedAt: this.finishedAt,
     patientPackageId: this.patientPackageId ? this.patientPackageId.toString() : null,
+    payer: this.payer ?? 'cash',
+    contractId: this.contractId ? this.contractId.toString() : null,
+    approvalNumber: this.approvalNumber ?? '',
     bookingReference: this.bookingReference,
     // For the patient's own page about this visit (/v/<token>).
     visitToken: visitToken(this._id),

@@ -2,6 +2,7 @@ import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Clinic } from '../clinics/clinic.model.js'
+import { Contract } from '../contracts/contract.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
@@ -80,6 +81,14 @@ async function referringPatientId(clinicId, source, patientId, selfId) {
 
 const cleanTags = (tags) => [...new Set((tags || []).map((tag) => tag.trim()).filter(Boolean))]
 
+/** The clinic contract a patient is linked to, or null for a cash patient. */
+async function patientContract(clinicId, contractId) {
+  if (!contractId) return null
+  const contract = await Contract.findOne({ _id: contractId, clinicId })
+  if (!contract) throw new ApiError(400, 'Contract does not belong to this clinic')
+  return contract
+}
+
 export async function createPatient(clinicId, input, view = {}, createdBy = null) {
   const phoneDigits = digits(input.phone)
   const existing = await Patient.findOne({ clinicId, phoneDigits })
@@ -87,6 +96,7 @@ export async function createPatient(clinicId, input, view = {}, createdBy = null
     throw new ApiError(409, 'A patient with this phone already exists in this clinic')
   }
   await assertDoctor(clinicId, input.primaryDoctorId)
+  const contract = await patientContract(clinicId, input.contractId)
 
   const patient = await Patient.create({
     clinicId,
@@ -99,7 +109,8 @@ export async function createPatient(clinicId, input, view = {}, createdBy = null
     occupation: input.occupation || '',
     primaryDoctorId: input.primaryDoctorId || null,
     tags: cleanTags(input.tags),
-    insuranceCompany: input.insuranceCompany || '',
+    insuranceCompany: contract?.name ?? (input.insuranceCompany || ''),
+    contractId: contract?._id ?? null,
     insuranceNumber: input.insuranceNumber || '',
     referralDetails: input.referralDetails || '',
     referredByPatientId: await referringPatientId(clinicId, input.referralSource || '', input.referredByPatientId, null),
@@ -315,6 +326,12 @@ export async function updatePatient(clinicId, patientId, input, view = {}) {
     patient.primaryDoctorId = input.primaryDoctorId || null
   }
   if (input.tags !== undefined) patient.tags = cleanTags(input.tags)
+  if (input.contractId !== undefined) {
+    const contract = await patientContract(clinicId, input.contractId)
+    patient.contractId = contract?._id ?? null
+    // The contract's name is the insurer shown on the file and in exports.
+    if (contract) input.insuranceCompany = contract.name
+  }
   for (const field of ['title', 'secondPhone', 'nationality', 'maritalStatus', 'occupation', 'insuranceCompany', 'insuranceNumber', 'referralDetails']) {
     if (input[field] !== undefined) patient[field] = input[field]
   }

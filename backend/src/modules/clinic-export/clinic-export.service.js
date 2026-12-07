@@ -9,6 +9,7 @@ import { MeasureRequest, MeasureResponse } from '../measures/measure.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { Membership } from '../memberships/membership.model.js'
 import { PatientPackage, SessionPackage } from '../packages/package.model.js'
+import { Contract } from '../contracts/contract.model.js'
 import { PatientFile } from '../patient-files/patient-file.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { CreditEntry } from '../payments/credit.model.js'
@@ -80,7 +81,7 @@ export async function exportClinic(clinic, out) {
   const fileNumber = (id) => patientById.get(id?.toString())?.fileNumber ?? ''
   const doctorName = (id) => personName(doctorById.get(id?.toString()))
 
-  const [appointments, records, prescriptions, plans, invoices, payments, credits, expenses, closings, teeth, growth, measures, packages, enrollments, auditLogs, measureRequests] = await Promise.all([
+  const [appointments, records, prescriptions, plans, invoices, payments, credits, expenses, closings, teeth, growth, measures, packages, enrollments, auditLogs, measureRequests, contracts] = await Promise.all([
     Appointment.find(own).sort({ startAt: 1 }).lean(),
     MedicalRecord.find(own).sort({ date: 1, createdAt: 1 }).lean(),
     Prescription.find(own).sort({ date: 1, createdAt: 1 }).lean(),
@@ -97,6 +98,7 @@ export async function exportClinic(clinic, out) {
     PatientPackage.find(own).sort({ purchasedOn: 1 }).lean(),
     AuditLog.find(own).sort({ createdAt: 1 }).lean(),
     MeasureRequest.find(own).select('-tokenHash').lean(),
+    Contract.find(own).sort({ name: 1 }).lean(),
   ])
   const invoiceById = new Map(invoices.map((i) => [i._id.toString(), i]))
   const packageById = new Map(packages.map((p) => [p._id.toString(), p]))
@@ -195,7 +197,7 @@ export async function exportClinic(clinic, out) {
     creditEntries: credits, expenses, cashClosings: closings, dentalChart: teeth, growthMeasurements: growth, measureResponses: measures,
     measureRequests, sessionPackages: packages, patientPackages: enrollments, doctors, services, specialties,
     staff: memberships.map((m) => ({ ...m, userId: m.userId ? { id: m.userId._id, fullName: m.userId.fullName, email: m.userId.email, phone: m.userId.phone } : null })),
-    auditLogs, patientFiles: fileList,
+    auditLogs, patientFiles: fileList, contracts,
   }
   for (const [name, value] of Object.entries(raw)) {
     await zip.add(`data/${name}.json`, JSON.stringify(value, null, 2))

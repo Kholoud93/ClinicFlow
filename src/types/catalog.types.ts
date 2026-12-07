@@ -30,6 +30,8 @@ export type ClinicService = {
   price: number
   /** Where the visit happens. */
   mode: AppointmentMode
+  /** An operation (surgery or procedure); contracts cover these only for doctors they name. */
+  surgery: boolean
   active: boolean
 }
 
@@ -39,5 +41,6 @@ export type ServiceFormValues = {
   durationMinutes: number
   price: number
   mode: AppointmentMode
+  surgery: boolean
   active: boolean
 }

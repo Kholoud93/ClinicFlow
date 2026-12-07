@@ -31,6 +31,7 @@ const schema = z.object({
   durationMinutes: z.number().min(10, 'required'),
   price: z.number().min(1, 'required'),
   mode: z.enum(appointmentModes),
+  surgery: z.boolean(),
   active: z.boolean(),
 })
 
@@ -46,6 +47,7 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
       durationMinutes: service?.durationMinutes ?? 30,
       price: service?.price ?? 150,
       mode: service?.mode ?? 'in-person',
+      surgery: service?.surgery ?? false,
       active: service?.active ?? true,
     },
   })
@@ -68,6 +70,10 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
       </div>
       <Input label={t('common.duration')} type="number" min={10} error={fieldError(t, form.formState.errors.durationMinutes?.message)} {...form.register('durationMinutes', { valueAsNumber: true })} />
       <Input label={t('common.price')} type="number" min={1} error={fieldError(t, form.formState.errors.price?.message)} {...form.register('price', { valueAsNumber: true })} />
+      <label className="flex items-start gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" className="mt-1" {...form.register('surgery')} />
+        <span>{t('services.surgery')}<span className="block text-xs text-slate-500">{t('services.surgeryHint')}</span></span>
+      </label>
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
         <input type="checkbox" {...form.register('active')} />
         {t('common.active')}
@@ -118,7 +124,7 @@ export function ServicesPage() {
                 const specialty = specialties.data?.find((entry) => entry.id === item.specialtyId)
                 return (
                   <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-                    <Td className="font-medium">{contentText(t, item.nameKey, item.name)}</Td>
+                    <Td className="font-medium">{contentText(t, item.nameKey, item.name)}{item.surgery ? <span className="ms-2 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-200">{t('services.surgery')}</span> : null}</Td>
                     <Td><DepartmentBadge department={item.department} /></Td>
                     <Td>{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</Td>
                     <Td>{t(`appointments.modes.${item.mode}`)}</Td>

@@ -8,7 +8,7 @@ import { cancelAppointment } from '../appointments/appointment.service.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
 import { Patient } from '../patients/patient.model.js'
-import { netPaid } from '../payments/payment.service.js'
+import { paidBySource } from '../payments/payment.service.js'
 import { buildQueues } from '../queue/queue.service.js'
 
 const { PENDING, CONFIRMED, ARRIVED, IN_SESSION } = APPOINTMENT_STATUS
@@ -109,8 +109,9 @@ export async function getVisit(token) {
 
   const invoices = await Invoice.find({ clinicId: clinic._id, appointmentId: appointment._id, voidedAt: null })
   const bills = await Promise.all(invoices.map(async (invoice) => {
-    const { total } = invoiceTotals(invoice)
-    const paid = await netPaid(clinic._id, invoice._id)
+    // The patient sees their own share; a contract's part is settled with the clinic separately.
+    const total = Math.round((invoiceTotals(invoice).total - (invoice.contractShare ?? 0)) * 100) / 100
+    const paid = (await paidBySource(clinic._id, invoice._id)).patient
     return { number: invoice.number, issuedOn: invoice.issuedOn, total, paid, remaining: Math.max(0, Math.round((total - paid) * 100) / 100) }
   }))
 

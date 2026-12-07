@@ -27,6 +27,8 @@ export type PatientDetailsFields = {
   tags: string[]
   insuranceCompany: string
   insuranceNumber: string
+  /** The clinic contract (insurer, company, syndicate) the patient comes through; '' = pays cash. */
+  contractId: string
   referralDetails: string
   referredByPatientId: string
 }

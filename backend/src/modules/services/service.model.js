@@ -12,6 +12,8 @@ const serviceSchema = new mongoose.Schema(
     // Where the visit happens; an online and an in-clinic session are separate
     // services so each can have its own price and length.
     mode: { type: String, enum: Object.values(APPOINTMENT_MODE), default: APPOINTMENT_MODE.IN_PERSON },
+    // An operation (surgery or procedure). Contracts cover operations only for the doctors they name.
+    surgery: { type: Boolean, default: false },
     active: { type: Boolean, default: true },
   },
   { timestamps: true },
@@ -29,6 +31,7 @@ serviceSchema.methods.toSafeObject = function toSafeObject() {
     durationMinutes: this.durationMinutes,
     price: this.price,
     mode: this.mode || 'in-person',
+    surgery: Boolean(this.surgery),
     active: this.active,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

@@ -20,6 +20,9 @@ export const createAppointmentSchema = z.object({
     source: z.enum(Object.values(BOOKING_SOURCE)).optional(),
     mode: z.enum(Object.values(APPOINTMENT_MODE)).optional(),
     meetingUrl: meetingUrl.optional(),
+    payer: z.enum(['cash', 'contract']).optional(),
+    contractId: z.union([z.string().regex(/^[a-f\d]{24}$/i), z.literal(''), z.null()]).optional(),
+    approvalNumber: z.string().trim().max(60).optional(),
   }),
 })
 
@@ -45,6 +48,9 @@ export const updateAppointmentSchema = z.object({
     status: z.enum(Object.values(APPOINTMENT_STATUS)).optional(),
     mode: z.enum(Object.values(APPOINTMENT_MODE)).optional(),
     meetingUrl: meetingUrl.optional(),
+    payer: z.enum(['cash', 'contract']).optional(),
+    contractId: z.union([z.string().regex(/^[a-f\d]{24}$/i), z.literal(''), z.null()]).optional(),
+    approvalNumber: z.string().trim().max(60).optional(),
   }),
 })
 

@@ -13,6 +13,7 @@ import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { useAppointment, useAppointmentStatus, useCanDelete, useAppointments, useCancelAppointment, useCurrentClinic, useDoctors, useCan, useIsClinicalRole, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
+import { useContracts } from '../../../hooks/use-contracts.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -52,6 +53,7 @@ export function AppointmentDetailsPage() {
   const services = useServices()
   const records = useRecords()
   const packages = usePackages()
+  const contracts = useContracts()
   const updateStatus = useAppointmentStatus()
   const [editing, setEditing] = useState(false)
   const [writing, setWriting] = useState(false)
@@ -78,7 +80,9 @@ export function AppointmentDetailsPage() {
   })
   const currentPatient = patients.data?.find((item) => item.id === current?.patientId)
   const justCancelledLink = current ? cancellationWhatsappLink(t, i18n.language, current, currentPatient, clinic) : null
-  const coveredName = packages.data?.find((item) => item.id === coveredEnrollment?.packageId)?.name
+  // A visit a contract pays for doesn't use the patient's package (backend drawPackageSession).
+  const coveredName = current?.contractId ? undefined : packages.data?.find((item) => item.id === coveredEnrollment?.packageId)?.name
+  const contract = (contracts.data ?? []).find((item) => item.id === current?.contractId)
 
   function cancelSeries(scope: 'one' | 'following') {
     if (!current) return
@@ -152,6 +156,11 @@ export function AppointmentDetailsPage() {
                   <span className="ms-2 text-xs text-amber-700">{t('appointments.noMeetingUrl')}</span>
                 )
               ) : null}
+            </p>
+            <p>
+              <span className="block text-xs text-slate-500">{t('contracts.payer')}</span>
+              {current.contractId ? <bdi>{contract?.name ?? t('contracts.title')}</bdi> : t('contracts.cash')}
+              {current.approvalNumber ? <span className="ms-2 text-xs text-slate-500">{t('contracts.approvalNumber')}: <span dir="ltr">{current.approvalNumber}</span></span> : null}
             </p>
             {current.seriesId ? (
               <p><span className="block text-xs text-slate-500">{t('appointments.repeat')}</span>{t('appointments.partOfSeries')}</p>

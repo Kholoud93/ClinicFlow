@@ -25,6 +25,7 @@ export const createPatientSchema = z.object({
     tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
     insuranceCompany: z.string().trim().max(120).optional(),
     insuranceNumber: z.string().trim().max(60).optional(),
+    contractId: z.union([z.string().regex(/^[a-f\d]{24}$/i), z.literal(''), z.null()]).optional(),
     referralDetails: z.string().trim().max(300).optional(),
     referredByPatientId: z.string().trim().min(1).nullable().optional(),
     emergencyContact: z

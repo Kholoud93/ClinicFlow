@@ -33,6 +33,7 @@ export const updateInvoiceSchema = z.object({
     dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     items: z.array(item).min(1).optional(),
     discount: z.number().min(0).optional(),
+    approvalNumber: z.string().trim().max(60).optional(),
   }),
 })
 

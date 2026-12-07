@@ -67,6 +67,39 @@ function SpecialtyForm({ specialty, onDone }: { specialty?: Specialty; onDone: (
   )
 }
 
+// Departments a medical centre or hospital commonly opens, offered as one-tap additions.
+const PRESETS = ['surgery', 'operations', 'cardiology', 'orthopedics', 'internal', 'pediatrics', 'gynecology', 'urology', 'ent', 'ophthalmology'] as const
+
+function QuickAdd({ existing }: { existing: string[] }) {
+  const { t } = useTranslation()
+  const save = useSaveSpecialty()
+  const names = new Set(existing.map((name) => name.trim()))
+  const missing = PRESETS.filter((key) => !names.has(t(`specialties.presets.${key}.name`)))
+  if (missing.length === 0) return null
+  return (
+    <div className="mb-4 rounded-2xl border border-dashed border-slate-300 p-4 dark:border-slate-700">
+      <p className="text-sm font-medium">{t('specialties.quickAdd')}</p>
+      <p className="mb-3 text-xs text-slate-500">{t('specialties.quickAddHint')}</p>
+      <div className="flex flex-wrap gap-2">
+        {missing.map((key) => (
+          <Button
+            key={key}
+            variant="secondary"
+            size="sm"
+            disabled={save.isPending}
+            onClick={() => save.mutate(
+              { values: { department: 'general', name: t(`specialties.presets.${key}.name`), description: t(`specialties.presets.${key}.description`), active: true } },
+              { onSuccess: () => toast.success(t('specialties.saved')) },
+            )}
+          >
+            + {t(`specialties.presets.${key}.name`)}
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function SpecialtiesPage() {
   const { t } = useTranslation()
   const clinic = useCurrentClinic()
@@ -86,6 +119,7 @@ export function SpecialtiesPage() {
         <div className="w-full max-w-md"><SearchInput label={t('specialties.search')} value={search} onChange={setSearch} /></div>
         <DepartmentFilter value={department} onChange={setDepartment} />
       </div>
+      {!mentalHealth && query.data ? <QuickAdd existing={query.data.map((item) => contentText(t, item.nameKey, item.name))} /> : null}
       {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('specialties.empty')} /> : (
         <>
           <DataTable>

@@ -32,6 +32,9 @@ export type Appointment = {
   reasonKey: string
   reason: string
   patientPackageId: string | null
+  /** The contract paying for the visit (insurer, company, syndicate); null = the patient pays cash. */
+  contractId: string | null
+  approvalNumber: string
   mode: AppointmentMode
   meetingUrl: string
   seriesId: string | null
@@ -76,6 +79,9 @@ export type AppointmentFormValues = {
   meetingUrl: string
   repeatEvery: RepeatEvery
   repeatCount: number
+  /** '' = cash. */
+  contractId: string
+  approvalNumber: string
 }
 
 export type SeriesResult = {
