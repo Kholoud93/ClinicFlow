@@ -278,6 +278,20 @@ export function useMyClinicRole() {
   return useCurrentClinic().data?.myRole
 }
 
+/**
+ * Whether the signed-in member can write prescriptions, as the server decides:
+ * a psychiatrist in a mental-health clinic; a doctor (or an owner or admin with
+ * their own clinician profile) in a general clinic.
+ */
+export function useCanPrescribe() {
+  const clinic = useCurrentClinic().data
+  const me = useMyClinicianProfile()
+  const department = me.data?.department
+  if (!clinic || me.data?.status === 'on-leave') return false
+  if (clinic.type === 'general') return department === 'general' && ['doctor', 'owner', 'admin'].includes(clinic.myRole ?? '')
+  return department === 'psychiatry' && clinic.myRole === 'psychiatrist'
+}
+
 export function useIsClinicalRole() {
   const role = useMyClinicRole()
   return role ? clinicalRoles.includes(role) : false

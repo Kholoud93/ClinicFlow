@@ -12,7 +12,7 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
-import { useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, usePrescriptions, useRecord, useSignRecord } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useCanPrescribe, usePackages, usePatientPackages, usePatients, usePrescriptions, useRecord, useSignRecord } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { mentalStatusFields, organicHistoryFields, psychiatricRecordTypes } from '../../../types/record.types.ts'
 import { contentText } from '../../../utils/content.ts'
@@ -46,7 +46,6 @@ export function RecordDetailsPage() {
   const record = useRecord(recordId)
   const patients = usePatients()
   const doctors = useDoctors()
-  const me = useMyClinicianProfile()
   const current = record.data
   const prescriptions = usePrescriptions(current?.patientId)
   const [editing, setEditing] = useState(false)
@@ -59,7 +58,7 @@ export function RecordDetailsPage() {
   const therapy = current?.type === 'therapy-session'
   const usedPackage = (enrollments.data ?? []).find((item) => item.id === current?.patientPackageId)
   const usedPackageName = (packages.data ?? []).find((item) => item.id === usedPackage?.packageId)?.name
-  const canPrescribe = me.data?.department === 'psychiatry'
+  const canPrescribe = useCanPrescribe()
   const linked = (prescriptions.data ?? []).filter((item) => item.recordId === recordId)
 
   return (
@@ -86,7 +85,7 @@ export function RecordDetailsPage() {
               ) : null}
             </div>
             <div className="flex gap-2">
-              {canPrescribe && psychiatric ? <Button variant="secondary" onClick={() => setPrescribing(true)}>{t('prescriptions.add')}</Button> : null}
+              {canPrescribe && (psychiatric || current.type === 'general') ? <Button variant="secondary" onClick={() => setPrescribing(true)}>{t('prescriptions.add')}</Button> : null}
               {current.permissions.canEdit ? (
                 <RecordActions onEdit={() => setEditing(true)} onDelete={() => remove(`/medical-records/${current.id}`)} />
               ) : null}

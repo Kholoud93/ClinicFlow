@@ -19,12 +19,14 @@ function assertObjectId(value, message) {
   }
 }
 
-// Only a psychiatrist with a psychiatry clinician profile in this clinic can
-// prescribe. The prescriber is always the signed-in user, never a client value.
+// Only a clinician with a prescribing profile in this clinic can prescribe: a
+// psychiatrist, or a doctor in a general clinic (therapists never). The
+// prescriber is always the signed-in user, never a client value.
+const PRESCRIBING_DEPARTMENTS = [DEPARTMENT.PSYCHIATRY, DEPARTMENT.GENERAL]
 async function requirePrescriber(clinicId, user) {
   const doctor = await findClinicianForUser(clinicId, user)
-  if (!doctor || doctor.department !== DEPARTMENT.PSYCHIATRY) {
-    throw new ApiError(403, 'Only a psychiatrist in this clinic can prescribe')
+  if (!doctor || !PRESCRIBING_DEPARTMENTS.includes(doctor.department)) {
+    throw new ApiError(403, 'Only a doctor in this clinic can prescribe')
   }
   if (doctor.status !== 'active') {
     throw new ApiError(403, 'Your clinician profile is not active')
@@ -103,7 +105,7 @@ export async function cancelPrescription(clinicId, user, prescriptionId, { reaso
   const doctor = await requirePrescriber(clinicId, user)
   const prescription = await findScoped(clinicId, prescriptionId)
   if (prescription.doctorId.toString() !== doctor._id.toString()) {
-    throw new ApiError(403, 'Only the prescribing psychiatrist can cancel this prescription')
+    throw new ApiError(403, 'Only the prescribing doctor can cancel this prescription')
   }
   if (prescription.status === PRESCRIPTION_STATUS.CANCELLED) {
     throw new ApiError(409, 'Prescription is already cancelled')
@@ -119,7 +121,7 @@ export async function deletePrescription(clinicId, user, prescriptionId) {
   const doctor = await requirePrescriber(clinicId, user)
   const prescription = await findScoped(clinicId, prescriptionId)
   if (prescription.doctorId.toString() !== doctor._id.toString()) {
-    throw new ApiError(403, 'Only the prescribing psychiatrist can delete this prescription')
+    throw new ApiError(403, 'Only the prescribing doctor can delete this prescription')
   }
   const patientId = prescription.patientId.toString()
   await prescription.deleteOne()

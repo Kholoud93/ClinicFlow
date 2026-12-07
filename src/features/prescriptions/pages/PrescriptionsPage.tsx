@@ -11,7 +11,7 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useDoctors, useMyClinicianProfile, usePatients, usePrescriptions } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useCanPrescribe, usePatients, usePrescriptions } from '../../../hooks/use-clinic.ts'
 import type { Prescription } from '../../../types/prescription.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
@@ -30,10 +30,9 @@ export function PrescriptionsPage() {
   const prescriptions = usePrescriptions()
   const patients = usePatients()
   const doctors = useDoctors()
-  const me = useMyClinicianProfile()
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
-  const canPrescribe = me.data?.department === 'psychiatry'
+  const canPrescribe = useCanPrescribe()
   const remove = useRecordDelete()
   const term = search.trim().toLowerCase()
   const filtered = (prescriptions.data ?? []).filter((item) =>

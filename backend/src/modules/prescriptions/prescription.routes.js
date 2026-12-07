@@ -1,5 +1,7 @@
 import { Router } from 'express'
+import { CLINIC_TYPE } from '../../constants/clinic-types.js'
 import { CLINIC_ROLE, MEDICAL_RECORD_ROLES } from '../../constants/roles.js'
+import { ApiError } from '../../utils/api-error.js'
 import { authenticate } from '../../middleware/authenticate.js'
 import { requireClinicContext, requireClinicFeature, requireClinicRoles } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
@@ -13,6 +15,22 @@ import {
 } from './prescription.validation.js'
 
 export const prescriptionRouter = Router()
+
+// Who may prescribe: in a mental-health clinic, psychiatrists only (not therapists);
+// in a general clinic, doctors, and an owner or admin who also sees patients there.
+// The service then checks the signed-in user's own clinician profile.
+const PRESCRIBING_ROLES = {
+  [CLINIC_TYPE.MENTAL_HEALTH]: [CLINIC_ROLE.PSYCHIATRIST],
+  [CLINIC_TYPE.GENERAL]: [CLINIC_ROLE.DOCTOR, CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN],
+}
+function requirePrescribingRole(req, _res, next) {
+  const roles = PRESCRIBING_ROLES[req.clinic.type] ?? PRESCRIBING_ROLES[CLINIC_TYPE.MENTAL_HEALTH]
+  if (!req.membership || !roles.includes(req.membership.role)) {
+    next(new ApiError(403, 'Insufficient clinic permissions'))
+    return
+  }
+  next()
+}
 
 prescriptionRouter.use(authenticate, requireClinicContext, requireClinicFeature('prescriptions'))
 
@@ -28,22 +46,21 @@ prescriptionRouter.get(
   validate(prescriptionIdSchema),
   asyncHandler(prescriptionController.getById),
 )
-// Prescribing is limited to psychiatrists, whatever other role a user has.
 prescriptionRouter.post(
   '/',
-  requireClinicRoles(CLINIC_ROLE.PSYCHIATRIST),
+  requirePrescribingRole,
   validate(createPrescriptionSchema),
   asyncHandler(prescriptionController.create),
 )
 prescriptionRouter.delete(
   '/:prescriptionId',
-  requireClinicRoles(CLINIC_ROLE.PSYCHIATRIST),
+  requirePrescribingRole,
   validate(prescriptionIdSchema),
   asyncHandler(prescriptionController.remove),
 )
 prescriptionRouter.post(
   '/:prescriptionId/cancel',
-  requireClinicRoles(CLINIC_ROLE.PSYCHIATRIST),
+  requirePrescribingRole,
   validate(cancelPrescriptionSchema),
   asyncHandler(prescriptionController.cancel),
 )
