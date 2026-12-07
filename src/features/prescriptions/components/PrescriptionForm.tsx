@@ -43,7 +43,7 @@ type PrescriptionFormProps = {
 }
 
 // Issues a new prescription. The prescriber is always the signed-in
-// psychiatrist; the server rejects anyone else.
+// doctor; the server rejects anyone else.
 export function PrescriptionForm({ patientId, recordId, onDone }: PrescriptionFormProps) {
   const { t } = useTranslation()
   const patients = usePatients()

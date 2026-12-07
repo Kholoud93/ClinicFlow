@@ -1299,7 +1299,7 @@ export const en = {
   },
   prescriptions: {
     title: 'Prescriptions',
-    description: 'Prescriptions issued by the psychiatry department.',
+    description: "Prescriptions issued by the clinic's doctors.",
     add: 'Write prescription',
     issue: 'Issue prescription',
     saved: 'Prescription issued.',

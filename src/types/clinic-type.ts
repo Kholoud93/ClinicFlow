@@ -21,7 +21,7 @@ export const clinicTypeProfiles: Record<ClinicType, ClinicTypeProfile> = {
     departments: ['general'],
     clinicianRoles: ['doctor'],
     recordTypes: ['general'],
-    features: ['packages'],
+    features: ['prescriptions', 'packages'],
   },
   'mental-health': {
     departments: ['psychiatry', 'therapy'],
