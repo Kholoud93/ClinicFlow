@@ -1992,6 +1992,7 @@ export const ar = {
       'measure.request': 'إرسال رابط استبيان',
       'patient.delete': 'حذف مريض',
       'permissions.update': 'تعديل صلاحيات دور',
+      'clinic.export': 'تنزيل نسخة كاملة من بيانات العيادة',
       'record.delete': 'حذف مسودة ملاحظة',
       'plan.delete': 'حذف خطة علاجية',
       'prescription.delete': 'حذف روشتة',

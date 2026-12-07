@@ -1986,6 +1986,7 @@ export const en = {
       'measure.request': 'Sent questionnaire link',
       'patient.delete': 'Deleted patient',
       'permissions.update': 'Changed role permissions',
+      'clinic.export': 'Downloaded a full copy of the clinic data',
       'record.delete': 'Deleted draft note',
       'plan.delete': 'Deleted treatment plan',
       'prescription.delete': 'Deleted prescription',

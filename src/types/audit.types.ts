@@ -30,6 +30,7 @@ export const auditActions = [
   'plan.delete',
   'prescription.delete',
   'permissions.update',
+  'clinic.export',
   'dental.view',
   'dental.update',
   'photo.list',
