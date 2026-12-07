@@ -70,9 +70,11 @@ export function AppointmentDetailsPage() {
   const linkedNote = records.isSuccess ? (records.data ?? []).find((item) => item.appointmentId === current?.id) : undefined
   const coveredEnrollment = (enrollments.data ?? []).find((item) => {
     if (current?.patientPackageId) return item.id === current.patientPackageId
-    if (!current || current.department !== 'therapy' || current.status === 'completed' || current.status === 'cancelled' || current.status === 'no-show') return false
+    if (!current || current.status === 'completed' || current.status === 'cancelled' || current.status === 'no-show') return false
     const pack = packages.data?.find((entry) => entry.id === item.packageId)
-    return item.status === 'active' && item.sessionsUsed < item.sessionsTotal && pack?.department === 'therapy'
+    if (!pack || item.status !== 'active' || item.sessionsUsed >= item.sessionsTotal) return false
+    // Same rule as the server: a package tied to services covers those services; one without, therapy sessions.
+    return pack.serviceIds.length ? pack.serviceIds.includes(current.serviceId) : pack.department === 'therapy' && current.department === 'therapy'
   })
   const currentPatient = patients.data?.find((item) => item.id === current?.patientId)
   const justCancelledLink = current ? cancellationWhatsappLink(t, i18n.language, current, currentPatient, clinic) : null

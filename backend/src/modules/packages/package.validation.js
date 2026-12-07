@@ -12,6 +12,7 @@ export const createPackageSchema = z.object({
     sessionCount: z.number().int().min(1).max(100),
     price: z.number().min(0),
     validityDays: z.number().int().min(1).max(730),
+    serviceIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).max(50).transform((ids) => [...new Set(ids)]).optional(),
     active: z.boolean().optional(),
   }),
 })

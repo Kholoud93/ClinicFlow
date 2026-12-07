@@ -19,7 +19,7 @@ import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useAssignPackage, useCan, useCurrentClinic, usePackageSession, usePackages, usePatientPackages, usePatients, useSavePackage } from '../../../hooks/use-clinic.ts'
+import { useAssignPackage, useCan, useCurrentClinic, usePackageSession, usePackages, usePatientPackages, usePatients, useSavePackage, useServices } from '../../../hooks/use-clinic.ts'
 import { clinicTypeProfile } from '../../../types/clinic-type.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { departments } from '../../../types/department.types.ts'
@@ -35,6 +35,7 @@ const packageSchema = z.object({
   sessionCount: z.number().int().min(1, 'required'),
   price: z.number().min(0, 'required'),
   validityDays: z.number().int().min(1, 'required'),
+  serviceIds: z.array(z.string()),
   active: z.boolean(),
 })
 
@@ -53,6 +54,8 @@ function PackageForm({ item, onDone }: { item?: SessionPackage; onDone: () => vo
   const save = useSavePackage()
   const clinic = useCurrentClinic()
   const departmentOptions = clinicTypeProfile(clinic.data?.type).departments
+  const services = (useServices().data ?? []).filter((service) => service.active || item?.serviceIds.includes(service.id))
+  const therapyClinic = departmentOptions.includes('therapy')
   const form = useForm<PackageFormValues>({
     resolver: zodResolver(packageSchema),
     defaultValues: {
@@ -62,6 +65,7 @@ function PackageForm({ item, onDone }: { item?: SessionPackage; onDone: () => vo
       sessionCount: item?.sessionCount ?? 8,
       price: item?.price ?? 0,
       validityDays: item?.validityDays ?? 90,
+      serviceIds: item?.serviceIds ?? [],
       active: item?.active ?? true,
     },
   })
@@ -84,6 +88,18 @@ function PackageForm({ item, onDone }: { item?: SessionPackage; onDone: () => vo
       </div>
       <Input label={t('common.price')} type="number" min={0} {...form.register('price', { valueAsNumber: true })} />
       <Input label={t('packages.validity')} type="number" min={1} {...form.register('validityDays', { valueAsNumber: true })} />
+      <fieldset className="sm:col-span-2">
+        <legend className="mb-1 text-sm font-medium">{t('packages.coversServices')}</legend>
+        <p className="mb-2 text-xs text-slate-500">{therapyClinic ? t('packages.coversHintTherapy') : t('packages.coversHint')}</p>
+        <div className="grid max-h-48 gap-1 overflow-y-auto rounded-lg border border-slate-200 p-2 sm:grid-cols-2 dark:border-slate-700">
+          {services.map((service) => (
+            <label key={service.id} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" value={service.id} {...form.register('serviceIds')} />
+              {service.name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="sm:col-span-2">
         <Textarea label={t('common.notes')} rows={2} {...form.register('description')} />
       </div>
@@ -147,6 +163,7 @@ export function PackagesPage() {
   const remove = useRecordDelete()
   const [editing, setEditing] = useState<SessionPackage | null>(null)
   const [assigning, setAssigning] = useState(false)
+  const serviceNames = new Map((useServices().data ?? []).map((service) => [service.id, service.name]))
   const filtered = (packages.data ?? []).filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
 
   return (
@@ -172,7 +189,7 @@ export function PackagesPage() {
             <THead>
               <tr>
                 <Th>{t('common.name')}</Th>
-                <Th>{t('departments.label')}</Th>
+                <Th>{t('packages.covers')}</Th>
                 <Th>{t('packages.sessions')}</Th>
                 <Th>{t('common.price')}</Th>
                 <Th>{t('packages.validity')}</Th>
@@ -184,7 +201,7 @@ export function PackagesPage() {
               {filtered.map((item) => (
                 <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                   <Td className="font-medium">{item.name}</Td>
-                  <Td><DepartmentBadge department={item.department} /></Td>
+                  <Td>{item.serviceIds.length ? <span className="text-sm">{item.serviceIds.map((id) => serviceNames.get(id)).filter(Boolean).join('، ')}</span> : <DepartmentBadge department={item.department} />}</Td>
                   <Td>{item.sessionCount}</Td>
                   <Td>{formatMoney(item.price, i18n.language)}</Td>
                   <Td>{t('packages.days', { count: item.validityDays })}</Td>

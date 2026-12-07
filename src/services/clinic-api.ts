@@ -511,6 +511,7 @@ export const clinicApi = {
       sessionCount: values.sessionCount,
       price: values.price,
       validityDays: values.validityDays,
+      serviceIds: values.serviceIds,
       active: values.active,
     }
     const raw = id

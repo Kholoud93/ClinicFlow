@@ -446,9 +446,9 @@ async function drawPackageSession(clinicId, appointment) {
     }
     return
   }
-  const enrollment = await findActiveEnrollment(clinicId, appointment.patientId.toString(), DEPARTMENT.THERAPY)
+  const enrollment = await findActiveEnrollment(clinicId, appointment.patientId.toString(), appointment)
   if (!enrollment) return
-  await consumeEnrollment(clinicId, enrollment._id.toString(), appointment.patientId.toString(), DEPARTMENT.THERAPY)
+  await consumeEnrollment(clinicId, enrollment._id.toString(), appointment.patientId.toString())
   appointment.patientPackageId = enrollment._id
   if (note) {
     note.patientPackageId = enrollment._id
@@ -466,7 +466,7 @@ async function syncPackageForStatus(clinicId, appointment, nextStatus) {
       appointment.patientPackageId = null
     }
   }
-  if (nextStatus === APPOINTMENT_STATUS.COMPLETED && previous !== APPOINTMENT_STATUS.COMPLETED && appointment.department === DEPARTMENT.THERAPY) {
+  if (nextStatus === APPOINTMENT_STATUS.COMPLETED && previous !== APPOINTMENT_STATUS.COMPLETED) {
     await drawPackageSession(clinicId, appointment)
   }
 }
