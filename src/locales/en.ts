@@ -1512,6 +1512,14 @@ export const en = {
     newPatients: 'New patients',
   },
   settings: {
+    dataExport: {
+      title: 'Full copy of the clinic data',
+      hint: 'A ZIP with all of the clinic data: patients, appointments, medical records, prescriptions, invoices and payments, expenses, cash drawer, and photos. The tables open in Excel.',
+      privacy: 'The file holds patients\' medical data. Keep it somewhere safe, and do not send it on WhatsApp or by email.',
+      button: 'Download a full copy',
+      preparing: 'Preparing the file…',
+      done: 'Downloaded',
+    },
     twoFactor: {
       title: 'Two-step verification',
       hint: 'After your password, you’ll be asked for a code from an authenticator app on your phone (such as Google Authenticator or Microsoft Authenticator).',
@@ -1978,6 +1986,7 @@ export const en = {
       'measure.request': 'Sent questionnaire link',
       'patient.delete': 'Deleted patient',
       'permissions.update': 'Changed role permissions',
+      'clinic.export': 'Downloaded a full copy of the clinic data',
       'record.delete': 'Deleted draft note',
       'plan.delete': 'Deleted treatment plan',
       'prescription.delete': 'Deleted prescription',

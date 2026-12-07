@@ -6,6 +6,7 @@ import { ApiError } from '../../utils/api-error.js'
 import { audit } from '../audit-logs/audit-log.service.js'
 import { clinicProfile } from '../../constants/clinic-types.js'
 import * as clinicService from './clinic.service.js'
+import { exportClinic } from '../clinic-export/clinic-export.service.js'
 
 export async function create(req, res) {
   const data = await clinicService.createClinic(req.user, req.body)
@@ -65,4 +66,23 @@ export async function updateRolePermissions(req, res) {
   await clinic.save()
   await audit(req, 'permissions.update')
   return sendSuccess(res, { message: 'Role permissions saved', data: permissionTable(clinic) })
+}
+
+/** The owner's full copy of the clinic's data, as a ZIP download. */
+export async function exportAll(req, res) {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: req.clinic.timezone || 'Africa/Cairo' }).format(new Date())
+  const name = `eyadix-${req.clinic.slug || 'clinic'}-${day}.zip`
+  res.status(200)
+  res.setHeader('Content-Type', 'application/zip')
+  res.setHeader('Content-Disposition', `attachment; filename="${name}"`)
+  res.setHeader('Cache-Control', 'no-store')
+  await audit(req, 'clinic.export')
+  try {
+    await exportClinic(req.clinic, res)
+    res.end()
+  } catch (error) {
+    // Headers are already sent: cut the download so a broken file is not mistaken for a full one.
+    console.error('[export] failed', error.message)
+    res.destroy(error)
+  }
 }
