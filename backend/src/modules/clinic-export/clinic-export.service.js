@@ -9,6 +9,7 @@ import { MeasureRequest, MeasureResponse } from '../measures/measure.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { Membership } from '../memberships/membership.model.js'
 import { PatientPackage, SessionPackage } from '../packages/package.model.js'
+import { PatientFile } from '../patient-files/patient-file.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { CreditEntry } from '../payments/credit.model.js'
 import { Payment } from '../payments/payment.model.js'
@@ -37,6 +38,7 @@ const AR = {
   prescription: { active: 'سارية', cancelled: 'ملغية' },
   credit: { deposit: 'عربون', withdraw: 'سحب' },
   stage: { before: 'قبل', after: 'بعد', progress: 'أثناء العلاج' },
+  file: { lab: 'تحاليل', radiology: 'أشعة', report: 'تقرير', referral: 'تحويل', other: 'أخرى' },
 }
 const tr = (map, value) => (value ? map[value] ?? value : '')
 
@@ -155,7 +157,8 @@ export async function exportClinic(clinic, out) {
 
   const zip = new ZipWriter(out)
   const photoCount = await ClinicalPhoto.countDocuments(own)
-  await zip.add('اقرأني.txt', readme(clinic, at(new Date()), sheets, photoCount))
+  const fileCount = await PatientFile.countDocuments(own)
+  await zip.add('اقرأني.txt', readme(clinic, at(new Date()), sheets, photoCount, fileCount))
   for (const [name, headers, rows] of sheets) {
     await zip.add(`${name}.csv`, toCsv(headers, rows))
   }
@@ -170,6 +173,20 @@ export async function exportClinic(clinic, out) {
     await zip.add(`الصور/${folder}/${label} ${photo._id.toString().slice(-6)}.${ext}`, photo.data, { compress: false })
   }
 
+  // Lab results, scans and reports, the same way.
+  const fileList = []
+  const files = PatientFile.find(own).select('+data').sort({ patientId: 1, documentDate: 1 }).cursor()
+  for await (const file of files) {
+    const patient = patientById.get(file.patientId.toString())
+    const folder = safeName(`${patient?.fileNumber ?? ''} ${personName(patient)}`)
+    const ext = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/webp': 'webp' }[file.contentType] ?? 'jpg'
+    const label = safeName([file.documentDate, tr(AR.file, file.category), file.title].filter(Boolean).join(' '))
+    const path = `ملفات-المرضى/${folder}/${label} ${file._id.toString().slice(-6)}.${ext}`
+    await zip.add(path, file.data, { compress: false })
+    const { data: _data, ...details } = file.toObject()
+    fileList.push({ ...details, path })
+  }
+
   // Complete data as JSON, for moving to another system.
   const clinicCopy = { ...clinic.toObject() }
   delete clinicCopy.queueDisplayHash
@@ -178,16 +195,16 @@ export async function exportClinic(clinic, out) {
     creditEntries: credits, expenses, cashClosings: closings, dentalChart: teeth, growthMeasurements: growth, measureResponses: measures,
     measureRequests, sessionPackages: packages, patientPackages: enrollments, doctors, services, specialties,
     staff: memberships.map((m) => ({ ...m, userId: m.userId ? { id: m.userId._id, fullName: m.userId.fullName, email: m.userId.email, phone: m.userId.phone } : null })),
-    auditLogs,
+    auditLogs, patientFiles: fileList,
   }
   for (const [name, value] of Object.entries(raw)) {
     await zip.add(`data/${name}.json`, JSON.stringify(value, null, 2))
   }
   await zip.finish()
-  return { files: sheets.length, photos: photoCount }
+  return { files: sheets.length, photos: photoCount, patientFiles: fileCount }
 }
 
-function readme(clinic, when, sheets, photos) {
+function readme(clinic, when, sheets, photos, patientFiles) {
   return [
     `نسخة كاملة من بيانات ${clinic.name}`,
     `اتعملت: ${when}`,
@@ -196,6 +213,7 @@ function readme(clinic, when, sheets, photos) {
     ...sheets.map(([name, , rows]) => `  - ${name}.csv (${rows.length})`),
     '',
     `فولدر "الصور": صور المرضى (${photos})، كل مريض في فولدر باسمه ورقم ملفه.`,
+    `فولدر "ملفات-المرضى": التحاليل والأشعة والتقارير (${patientFiles})، بنفس الترتيب.`,
     'فولدر "data": نفس البيانات كاملة بصيغة JSON، لو حبيتوا تنقلوها لسيستم تاني.',
     '',
     'الملف ده فيه بيانات طبية للمرضى. احفظوه في مكان آمن ومتقفل، وماتبعتوهوش على واتساب أو إيميل.',
