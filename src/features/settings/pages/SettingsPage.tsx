@@ -16,6 +16,7 @@ import type { ClinicProfileValues } from '../../../types/clinic.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
+import { DataExportSettings } from '../components/DataExportSettings.tsx'
 import { ProfileSettings } from '../components/ProfileSettings.tsx'
 import { ReminderSettings } from '../components/ReminderSettings.tsx'
 import { QueueScreenSettings } from '../components/QueueScreenSettings.tsx'
@@ -115,6 +116,7 @@ export function SettingsPage() {
         ) : null}
         {canManageClinic && current ? <QueueScreenSettings enabled={current.queueDisplay} /> : null}
         {canManageClinic && current ? <SpecialtyToolsSettings key={current.specialtyTools.join()} initial={current.specialtyTools} /> : null}
+        {current?.myRole === 'owner' ? <DataExportSettings /> : null}
         <ProfileSettings />
         <TwoFactorSettings />
         <ThemeSettings />
