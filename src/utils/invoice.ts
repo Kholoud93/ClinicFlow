@@ -25,9 +25,21 @@ export function refundable(payment: Payment, payments: Payment[]): number {
   return Math.max(payment.amount - refunded, 0)
 }
 
+/** What the patient paid, leaving out the contract's settlement. */
+export function patientPaid(invoiceId: string, payments: Payment[]): number {
+  return amountPaid(invoiceId, payments.filter((payment) => payment.method !== 'contract'))
+}
+
+/** What the patient still owes. On a contract invoice that is their share only; the rest is claimed. */
 export function invoiceBalance(invoice: Invoice, payments: Payment[]): number {
   if (invoice.voided) return 0
-  return Math.max(invoiceTotal(invoice) - amountPaid(invoice.id, payments), 0)
+  return Math.max(invoiceTotal(invoice) - (invoice.contractShare ?? 0) - patientPaid(invoice.id, payments), 0)
+}
+
+/** What is still to come from the contract on an invoice. */
+export function contractBalance(invoice: Invoice, payments: Payment[]): number {
+  if (invoice.voided || !invoice.contractId) return 0
+  return Math.max((invoice.contractShare ?? 0) - (amountPaid(invoice.id, payments) - patientPaid(invoice.id, payments)), 0)
 }
 
 export function invoiceStatus(invoice: Invoice, payments: Payment[], today = new Date()): InvoiceStatus {

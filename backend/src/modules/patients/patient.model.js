@@ -72,6 +72,8 @@ const patientSchema = new mongoose.Schema(
     tags: { type: [String], default: [] },
     insuranceCompany: { type: String, default: '', trim: true },
     insuranceNumber: { type: String, default: '', trim: true },
+    // The clinic's contract this patient usually comes through (insurer, company or syndicate); none = pays cash.
+    contractId: { type: mongoose.Schema.Types.ObjectId, ref: 'Contract', default: null },
     referralDetails: { type: String, default: '', trim: true },
     referredByPatientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', default: null },
     emergencyContact: { type: emergencyContactSchema, default: () => ({}) },
@@ -114,6 +116,7 @@ patientSchema.methods.toSafeObject = function toSafeObject(options = {}) {
     tags: this.tags || [],
     insuranceCompany: this.insuranceCompany || '',
     insuranceNumber: this.insuranceNumber || '',
+    contractId: this.contractId ? this.contractId.toString() : null,
     referralDetails: this.referralDetails || '',
     referredByPatientId: this.referredByPatientId ? this.referredByPatientId.toString() : null,
     emergencyContact: {

@@ -14,6 +14,16 @@ export async function netPaid(clinicId, invoiceId) {
   return rows.reduce((sum, item) => sum + (item.kind === 'refund' ? -item.amount : item.amount), 0)
 }
 
+/** What has been paid on an invoice by the patient and by the contract (insurer or company), after refunds. */
+export async function paidBySource(clinicId, invoiceId) {
+  const rows = await Payment.find({ clinicId, invoiceId })
+  const paid = { patient: 0, contract: 0 }
+  for (const item of rows) {
+    paid[item.method === 'contract' ? 'contract' : 'patient'] += item.kind === 'refund' ? -item.amount : item.amount
+  }
+  return paid
+}
+
 export async function refreshInvoiceStatus(clinicId, invoiceId) {
   const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
   if (!invoice || invoice.status === INVOICE_STATUS.VOID) {
@@ -40,7 +50,9 @@ export async function createPayment(clinicId, input) {
   if (invoice.status === INVOICE_STATUS.VOID) {
     throw new ApiError(409, 'This invoice is cancelled')
   }
-  const balance = invoiceTotals(invoice).total - (await netPaid(clinicId, invoice._id))
+  // On a contract invoice the patient pays only their share; the rest is claimed from the contract.
+  const paid = await paidBySource(clinicId, invoice._id)
+  const balance = invoiceTotals(invoice).total - (invoice.contractShare ?? 0) - paid.patient
   if (input.amount > balance + EPSILON) {
     throw new ApiError(409, 'Payment is more than the invoice balance')
   }
@@ -69,6 +81,9 @@ export async function refundPayment(clinicId, paymentId, input) {
   }
   if (payment.kind === 'refund') {
     throw new ApiError(409, 'A refund cannot be refunded')
+  }
+  if (payment.method === 'contract') {
+    throw new ApiError(409, 'Reopen the claim instead')
   }
   const earlier = await Payment.find({ clinicId, refundOf: payment._id })
   const refundable = payment.amount - earlier.reduce((sum, item) => sum + item.amount, 0)
@@ -118,6 +133,9 @@ export async function deletePayment(clinicId, paymentId) {
   const payment = await Payment.findOne({ _id: paymentId, clinicId })
   if (!payment) {
     throw new ApiError(404, 'Payment not found')
+  }
+  if (payment.method === 'contract') {
+    throw new ApiError(409, 'Reopen the claim instead')
   }
   if (payment.kind !== 'refund' && (await Payment.exists({ clinicId, refundOf: payment._id }))) {
     throw new ApiError(409, 'Delete the refunds of this payment first')

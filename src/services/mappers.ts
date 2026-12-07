@@ -101,6 +101,7 @@ export function mapPatient(raw: Record<string, unknown>): Patient {
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
     insuranceCompany: String(raw.insuranceCompany ?? ''),
     insuranceNumber: String(raw.insuranceNumber ?? ''),
+    contractId: raw.contractId ? String(raw.contractId) : '',
     referralDetails: String(raw.referralDetails ?? ''),
     referredByPatientId: raw.referredByPatientId ? String(raw.referredByPatientId) : '',
     firstName: String(raw.firstName ?? ''),
@@ -161,6 +162,8 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     reasonKey: '',
     reason: String(raw.notes ?? raw.reason ?? ''),
     patientPackageId: raw.patientPackageId ? String(raw.patientPackageId) : null,
+    contractId: raw.payer === 'contract' && raw.contractId ? String(raw.contractId) : null,
+    approvalNumber: String(raw.approvalNumber ?? ''),
     mode: raw.mode === 'online' ? 'online' : 'in-person',
     meetingUrl: String(raw.meetingUrl ?? ''),
     seriesId: raw.seriesId ? String(raw.seriesId) : null,
@@ -260,6 +263,7 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
     durationMinutes: Number(raw.durationMinutes ?? 30),
     price: Number(raw.price ?? 0),
     mode: raw.mode === 'online' ? 'online' : 'in-person',
+    surgery: Boolean(raw.surgery),
     active: Boolean(raw.active ?? true),
   }
 }
@@ -435,6 +439,11 @@ export function mapInvoice(raw: Record<string, unknown>): Invoice & { status?: I
     status: mapInvoiceStatus(raw),
     voided: raw.status === 'void',
     total: Number(raw.total ?? 0),
+    contractId: raw.contractId ? String(raw.contractId) : null,
+    contractShare: Number(raw.contractShare ?? 0),
+    coveragePercent: Number(raw.coveragePercent ?? 0),
+    approvalNumber: String(raw.approvalNumber ?? ''),
+    claim: (raw.claim as Invoice['claim']) ?? null,
   }
 }
 
@@ -489,6 +498,9 @@ export function appointmentPayload(values: AppointmentFormValues, specialtyId: s
     source: values.source,
     mode: values.mode,
     meetingUrl: values.mode === 'online' ? values.meetingUrl.trim() : '',
+    payer: values.contractId ? 'contract' : 'cash',
+    contractId: values.contractId || null,
+    approvalNumber: values.contractId ? values.approvalNumber.trim() : '',
   }
 }
 

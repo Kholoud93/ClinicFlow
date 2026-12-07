@@ -153,6 +153,7 @@ export const clinicApi = {
       tags: values.tags,
       insuranceCompany: values.insuranceCompany,
       insuranceNumber: values.insuranceNumber,
+      contractId: values.contractId || null,
       referralDetails: values.referralDetails,
       referredByPatientId: values.referralSource === 'friend' ? values.referredByPatientId || null : null,
     }
@@ -351,6 +352,7 @@ export const clinicApi = {
       durationMinutes: values.durationMinutes,
       price: values.price,
       mode: values.mode,
+      surgery: values.surgery,
       active: values.active,
     }
     const raw = id

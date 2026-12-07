@@ -18,6 +18,7 @@ import { DoctorsPage } from '../features/doctors/pages/DoctorsPage.tsx'
 import { RecordDetailsPage } from '../features/medical-records/pages/RecordDetailsPage.tsx'
 import { RecordsPage } from '../features/medical-records/pages/RecordsPage.tsx'
 import { PackagesPage } from '../features/packages/pages/PackagesPage.tsx'
+import { ContractsPage } from '../features/contracts/pages/ContractsPage.tsx'
 import { PrescriptionDetailsPage } from '../features/prescriptions/pages/PrescriptionDetailsPage.tsx'
 import { TreatmentPlanDetailsPage } from '../features/treatment-plans/pages/TreatmentPlanDetailsPage.tsx'
 import { TreatmentPlansPage } from '../features/treatment-plans/pages/TreatmentPlansPage.tsx'
@@ -120,6 +121,7 @@ export function AppRoutes() {
           <Route element={<RequireFeature feature="packages" />}>
             <Route path="packages" element={<PackagesPage />} />
           </Route>
+          <Route path="contracts" element={<ContractsPage />} />
           <Route path="billing" element={<BillingPage />} />
           <Route path="billing/:invoiceId" element={<InvoiceDetailsPage />} />
           <Route path="cash-drawer" element={<CashDrawerPage />} />

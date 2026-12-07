@@ -3,6 +3,7 @@ import { appointmentRouter } from '../modules/appointments/appointment.routes.js
 import { auditLogRouter } from '../modules/audit-logs/audit-log.routes.js'
 import { authRouter } from '../modules/auth/auth.routes.js'
 import { cashDrawerRouter } from '../modules/cash-drawer/cash-drawer.routes.js'
+import { contractRouter } from '../modules/contracts/contract.routes.js'
 import { clinicRouter } from '../modules/clinics/clinic.routes.js'
 import { doctorRouter } from '../modules/doctors/doctor.routes.js'
 import { financeRouter } from '../modules/finance/finance.routes.js'
@@ -49,6 +50,7 @@ apiRouter.use('/cash-drawer', cashDrawerRouter)
 apiRouter.use('/measures', measureRouter)
 apiRouter.use('/specialty-tools', specialtyToolsRouter)
 apiRouter.use('/patient-files', patientFileRouter)
+apiRouter.use('/contracts', contractRouter)
 apiRouter.use('/reports', reportRouter)
 apiRouter.use('/audit-logs', auditLogRouter)
 apiRouter.use('/notifications', notificationRouter)

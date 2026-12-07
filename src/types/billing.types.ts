@@ -2,7 +2,8 @@ export const paymentMethods = ['cash', 'card', 'transfer', 'instapay', 'wallet']
 export type PaymentMethod = (typeof paymentMethods)[number]
 /** An invoice can also be paid from the patient's prepaid balance. */
 export const paymentSources = [...paymentMethods, 'balance'] as const
-export type PaymentSource = (typeof paymentSources)[number]
+/** 'contract' is the insurer or company settling its share; staff never record it as a patient payment. */
+export type PaymentSource = (typeof paymentSources)[number] | 'contract'
 
 export type InvoiceStatus = 'paid' | 'partial' | 'unpaid' | 'overdue' | 'cancelled'
 
@@ -26,6 +27,12 @@ export type Invoice = {
   discount: number
   voided?: boolean
   voidReason?: string
+  /** Billed to a contract (insurer, company, syndicate): it pays contractShare, the patient the rest. */
+  contractId?: string | null
+  contractShare?: number
+  coveragePercent?: number
+  approvalNumber?: string
+  claim?: { status: 'pending' | 'submitted' | 'paid' | 'rejected'; submittedOn: string; settledOn: string; rejectedAmount: number; note: string } | null
 }
 
 export type InvoiceFormValues = {
@@ -128,7 +135,7 @@ export type EarningsReport = {
 export type PaymentFormValues = {
   invoiceId: string
   amount: number
-  method: PaymentSource
+  method: (typeof paymentSources)[number]
   paidOn: string
 }
 

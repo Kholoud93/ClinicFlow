@@ -3,12 +3,13 @@ import { ApiError } from '../../utils/api-error.js'
 import { clinicToday } from '../../utils/clinic-time.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Appointment } from '../appointments/appointment.model.js'
+import { contractTermsForVisit } from '../contracts/contract.service.js'
 import { PatientPackage } from '../packages/package.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { Payment } from '../payments/payment.model.js'
-import { netPaid, refreshInvoiceStatus } from '../payments/payment.service.js'
+import { netPaid, paidBySource, refreshInvoiceStatus } from '../payments/payment.service.js'
 import { Service } from '../services/service.model.js'
-import { Invoice, invoiceTotals } from './invoice.model.js'
+import { Invoice, contractShareOf, invoiceTotals } from './invoice.model.js'
 
 async function nextInvoiceNumber(clinicId, date) {
   const prefix = `INV-${date.slice(0, 4)}-`
@@ -68,12 +69,15 @@ export async function createInvoice(clinicId, input) {
   if (!patient) {
     throw new ApiError(400, 'Patient does not belong to this clinic')
   }
+  let terms = {}
   if (input.appointmentId) {
     const appointment = await Appointment.findOne({ _id: input.appointmentId, clinicId })
     if (!appointment || appointment.patientId.toString() !== patient._id.toString()) {
       throw new ApiError(400, 'Appointment does not belong to this patient')
     }
     await assertBillable(clinicId, appointment)
+    const subtotal = input.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
+    terms = await contractTermsForVisit(clinicId, appointment, subtotal - Math.min(input.discount ?? 0, subtotal))
   }
 
   const invoice = await insertInvoice(
@@ -86,6 +90,7 @@ export async function createInvoice(clinicId, input) {
       status: input.status || INVOICE_STATUS.OPEN,
       items: input.items,
       discount: input.discount ?? 0,
+      ...terms,
     },
     input.issuedOn,
   )
@@ -105,6 +110,7 @@ export async function createInvoiceForAppointment(clinic, appointmentId) {
   }
 
   const today = clinicToday(clinic.timezone)
+  const terms = await contractTermsForVisit(clinic._id, appointment, service.price)
   const invoice = await insertInvoice(
     clinic._id,
     {
@@ -113,6 +119,7 @@ export async function createInvoiceForAppointment(clinic, appointmentId) {
       dueOn: today,
       status: INVOICE_STATUS.OPEN,
       items: [{ description: `${service.name} · ${appointment.date}`, quantity: 1, unitPrice: service.price }],
+      ...terms,
     },
     today,
   )
@@ -152,6 +159,8 @@ export async function listUnbilled(clinicId) {
       date: item.date,
       startTime: item.startTime,
       mode: item.mode,
+      payer: item.payer ?? 'cash',
+      contractId: item.contractId ? item.contractId.toString() : null,
     }
   })
 }
@@ -197,10 +206,22 @@ export async function updateInvoice(clinicId, invoiceId, input) {
   if (input.dueOn !== undefined) invoice.dueOn = input.dueOn
   if (input.items !== undefined) invoice.items = input.items
   if (input.discount !== undefined) invoice.discount = input.discount
+  if (input.approvalNumber !== undefined && invoice.contractId) invoice.approvalNumber = input.approvalNumber
   assertDiscount(invoice.items, invoice.discount)
   const paid = await netPaid(clinicId, invoice._id)
   if (invoiceTotals(invoice).total < paid - 0.005) {
     throw new ApiError(409, 'The new total is less than what the patient already paid; refund first')
+  }
+  if (invoice.contractId && (input.items !== undefined || input.discount !== undefined)) {
+    // The contract's share follows the new total until the claim is sent.
+    if (invoice.claim?.status !== 'pending') {
+      throw new ApiError(409, 'The claim for this invoice was already sent; reopen it before changing the amount')
+    }
+    invoice.contractShare = contractShareOf(invoiceTotals(invoice).total, invoice.coveragePercent, invoice.coverageCap)
+    const byPatient = (await paidBySource(clinicId, invoice._id)).patient
+    if (byPatient > invoiceTotals(invoice).total - invoice.contractShare + 0.005) {
+      throw new ApiError(409, 'The new total is less than what the patient already paid; refund first')
+    }
   }
   await invoice.save()
   // A discount or price change can settle or reopen the invoice.

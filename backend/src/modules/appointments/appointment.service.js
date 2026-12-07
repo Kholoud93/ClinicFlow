@@ -1,10 +1,11 @@
 import crypto from 'node:crypto'
 import mongoose from 'mongoose'
-import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, CLINIC_ROLE, DEPARTMENT, REPEAT_INTERVAL_DAYS } from '../../constants/roles.js'
+import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, CLINIC_ROLE, DEPARTMENT, INVOICE_STATUS, REPEAT_INTERVAL_DAYS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { buildSlots, combineDateTime, fromMinutes, isWithinWorkingHours, toMinutes } from '../../utils/hours.js'
 import { addDays } from '../../utils/clinic-time.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { resolvePayer } from '../contracts/contract.service.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
@@ -123,7 +124,8 @@ export async function getAvailability(clinicId, { doctorId, date, serviceId }) {
 }
 
 export async function createAppointment(clinicId, input, { createdBy = null, source, seriesId = null } = {}) {
-  const { doctor, specialty, service } = await loadScopedEntities(clinicId, input)
+  const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, input)
+  const billing = await resolvePayer(clinicId, { patient, doctorId: doctor._id, service, date: input.date, payer: input.payer, contractId: input.contractId, approvalNumber: input.approvalNumber })
   const endTime = computeEndTime(input.startTime, service.durationMinutes)
 
   if (!isWithinWorkingHours(doctor.workingHours, input.date, input.startTime, endTime)) {
@@ -151,6 +153,7 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
     mode: input.mode || service.mode || APPOINTMENT_MODE.IN_PERSON,
     meetingUrl: (input.mode || service.mode) === APPOINTMENT_MODE.ONLINE ? input.meetingUrl || '' : '',
     seriesId,
+    ...billing,
     bookingReference: bookingReference(),
     createdBy,
   }
@@ -388,9 +391,24 @@ export async function updateAppointment(clinicId, appointmentId, input, actorId 
     status: input.status || appointment.status,
     mode: input.mode || appointment.mode,
     meetingUrl: input.meetingUrl !== undefined ? input.meetingUrl : appointment.meetingUrl,
+    payer: input.payer ?? appointment.payer ?? 'cash',
+    contractId: input.contractId !== undefined ? input.contractId : appointment.contractId?.toString(),
+    approvalNumber: input.approvalNumber !== undefined ? input.approvalNumber : appointment.approvalNumber,
   }
 
-  const { doctor, specialty, service } = await loadScopedEntities(clinicId, next)
+  const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, next)
+  // Coverage is checked again only when something it depends on changes, so a
+  // contract stopped later doesn't block updating its past visits.
+  const same = (a, b) => String(a ?? '') === String(b ?? '')
+  const current = { ...appointment.toObject(), payer: appointment.payer ?? 'cash' }
+  const touched = ['patientId', 'doctorId', 'serviceId', 'date', 'payer', 'contractId'].some((key) => input[key] !== undefined && !same(input[key], current[key]))
+  const billing = touched
+    ? await resolvePayer(clinicId, { patient, doctorId: doctor._id, service, date: next.date, payer: next.payer, contractId: next.contractId, approvalNumber: next.approvalNumber })
+    : { payer: current.payer, contractId: appointment.contractId ?? null, approvalNumber: current.payer === 'contract' ? next.approvalNumber ?? '' : '' }
+  const billed = await Invoice.findOne({ clinicId, appointmentId: appointment._id, status: { $ne: INVOICE_STATUS.VOID } }).select('_id contractId')
+  if (billed && String(billed.contractId ?? '') !== String(billing.contractId ?? '')) {
+    throw new ApiError(409, 'This visit is already billed; cancel its invoice before changing who pays')
+  }
   const endTime = computeEndTime(next.startTime, service.durationMinutes)
   if (!isWithinWorkingHours(doctor.workingHours, next.date, next.startTime, endTime)) {
     throw new ApiError(400, 'Selected time is outside the doctor working hours')
@@ -423,6 +441,7 @@ export async function updateAppointment(clinicId, appointmentId, input, actorId 
   appointment.notes = next.notes
   appointment.mode = next.mode
   appointment.meetingUrl = next.mode === APPOINTMENT_MODE.ONLINE ? next.meetingUrl : ''
+  Object.assign(appointment, billing)
   const newlyCancelled = isNewlyCancelled(appointment.status, next.status)
   rejectReceptionFinish(role, appointment.status, next.status)
   if (isRestored(appointment.status, next.status)) appointment.reminderSentAt = null
@@ -437,6 +456,8 @@ export async function updateAppointment(clinicId, appointmentId, input, actorId 
 }
 
 async function drawPackageSession(clinicId, appointment) {
+  // A visit a contract pays for doesn't use up the patient's own package.
+  if (appointment.payer === 'contract') return
   const note = await MedicalRecord.findOne({ clinicId, appointmentId: appointment._id })
   if (appointment.patientPackageId || note?.patientPackageId) {
     appointment.patientPackageId = appointment.patientPackageId || note.patientPackageId

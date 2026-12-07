@@ -8,6 +8,7 @@ import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { useCreateSeries, useIsClinicalRole, useSaveAppointment } from '../../../hooks/use-clinic.ts'
+import { useContracts, useCoverage } from '../../../hooks/use-contracts.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { appointmentModes, appointmentStatuses, repeatOptions, type Appointment, type AppointmentFormValues } from '../../../types/appointment.types.ts'
 import type { ClinicService } from '../../../types/catalog.types.ts'
@@ -17,7 +18,7 @@ import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { fullName } from '../../../utils/people.ts'
 import { buildSlots } from '../../../utils/slots.ts'
-import { formatDate, formatTime } from '../../../utils/formatDate.ts'
+import { formatDate, formatMoney, formatTime } from '../../../utils/formatDate.ts'
 
 const schema = z.object({
   patientId: z.string().min(1, 'required'),
@@ -32,6 +33,8 @@ const schema = z.object({
   meetingUrl: z.string().trim().refine((value) => value === '' || /^https?:\/\/\S+$/i.test(value), 'url'),
   repeatEvery: z.enum(repeatOptions),
   repeatCount: z.number().int().min(2, 'repeatCount').max(12, 'repeatCount'),
+  contractId: z.string(),
+  approvalNumber: z.string().trim().max(60),
 })
 
 type AppointmentFormProps = {
@@ -81,8 +84,16 @@ export function AppointmentForm({
       meetingUrl: appointment?.meetingUrl ?? '',
       repeatEvery: '',
       repeatCount: 6,
+      contractId: appointment ? appointment.contractId ?? '' : patients.find((item) => item.id === (initialPatientId ?? patients[0]?.id))?.contractId ?? '',
+      approvalNumber: appointment?.approvalNumber ?? '',
     },
   })
+  const contracts = useContracts()
+  const contractOptions = (contracts.data ?? [])
+    .filter((item) => item.active || item.id === appointment?.contractId)
+    .map((item) => ({ value: item.id, label: item.name }))
+  const contractId = useWatch({ control: form.control, name: 'contractId' })
+  const serviceId = useWatch({ control: form.control, name: 'serviceId' })
   const doctorId = useWatch({ control: form.control, name: 'doctorId' })
   const date = useWatch({ control: form.control, name: 'date' })
   const time = useWatch({ control: form.control, name: 'time' })
@@ -91,6 +102,8 @@ export function AppointmentForm({
   const doctor = doctors.find((item) => item.id === doctorId)
   const doctorServices = services.filter((service) => doctor?.serviceIds.includes(service.id))
   const slots = doctor && date ? buildSlots(doctor.workingHours, appointments, doctor.id, date, appointment?.id) : []
+  const coverage = useCoverage(contractId, doctorId, serviceId, date)
+  const notCovered = Boolean(contractId && coverage.data && !coverage.data.covered)
   const pending = save.isPending || createSeries.isPending
 
   function onSubmit(values: AppointmentFormValues) {
@@ -126,7 +139,12 @@ export function AppointmentForm({
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Select label={t('common.patient')} options={patients.map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.patientId?.message)} {...form.register('patientId')} />
+      <Select label={t('common.patient')} options={patients.map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.patientId?.message)} {...form.register('patientId', {
+        // A patient on a contract is booked through it unless the desk changes it.
+        onChange: (event) => {
+          if (!appointment) form.setValue('contractId', patients.find((item) => item.id === event.target.value)?.contractId ?? '')
+        },
+      })} />
       <Select label={t('common.doctor')} options={doctors.map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.doctorId?.message)} {...form.register('doctorId')} />
       <Select label={t('common.service')} options={doctorServices.map((service) => ({ value: service.id, label: `${contentText(t, service.nameKey, service.name)} · ${t(`appointments.modes.${service.mode}`)}` }))} error={fieldError(t, form.formState.errors.serviceId?.message)} {...form.register('serviceId', {
         // An online service makes an online visit, and an in-clinic one an in-person visit.
@@ -176,6 +194,28 @@ export function AppointmentForm({
         <div className="hidden sm:block" />
       )}
 
+      {contractOptions.length ? (
+        <>
+          <Select label={t('contracts.payer')} options={[{ value: '', label: t('contracts.cash') }, ...contractOptions]} {...form.register('contractId')} />
+          {contractId ? (
+            <Input label={t('contracts.approvalNumber')} dir="ltr" hint={coverage.data?.requiresApproval ? t('contracts.approvalRequired') : undefined} {...form.register('approvalNumber')} />
+          ) : (
+            <div className="hidden sm:block" />
+          )}
+          {contractId && coverage.data ? (
+            <p className={`text-sm sm:col-span-2 ${coverage.data.covered ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600'}`} role="status">
+              {coverage.data.covered
+                ? t('contracts.coveredHint', {
+                    percent: coverage.data.coveragePercent,
+                    share: formatMoney(coverage.data.contractShare, i18n.language),
+                    patient: formatMoney(coverage.data.price - coverage.data.contractShare, i18n.language),
+                  })
+                : t(`contracts.problems.${coverage.data.problem}`)}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+
       {!appointment ? (
         <>
           <Select
@@ -214,7 +254,7 @@ export function AppointmentForm({
       </div>
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button variant="secondary" onClick={onCancel}>{t('common.cancel')}</Button>
-        <Button type="submit" disabled={pending}>{pending ? t('common.saving') : t('common.save')}</Button>
+        <Button type="submit" disabled={pending || notCovered}>{pending ? t('common.saving') : t('common.save')}</Button>
       </div>
     </form>
   )

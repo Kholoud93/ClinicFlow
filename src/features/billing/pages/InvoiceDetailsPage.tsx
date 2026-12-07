@@ -22,6 +22,7 @@ import {
   useRefundPayment,
   useVoidInvoice,
 } from '../../../hooks/use-clinic.ts'
+import { useContracts } from '../../../hooks/use-contracts.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { Payment } from '../../../types/billing.types.ts'
 import { contentText } from '../../../utils/content.ts'
@@ -84,6 +85,8 @@ export function InvoiceDetailsPage() {
   const patients = usePatients()
   const clinic = useCurrentClinic().data
   const canManage = useCan('billing.refund')
+  const canClaims = useCan('finance.view')
+  const contracts = useContracts()
   const voidInvoice = useVoidInvoice()
   const [refunding, setRefunding] = useState<Payment | null>(null)
   const [cancelling, setCancelling] = useState(false)
@@ -107,6 +110,8 @@ export function InvoiceDetailsPage() {
       },
     )
   }
+
+  const contract = (contracts.data ?? []).find((item) => item.id === current?.contractId)
 
   return (
     <QueryState isLoading={invoice.isLoading || payments.isLoading || patients.isLoading} isError={invoice.isError} onRetry={() => void invoice.refetch()}>
@@ -138,6 +143,17 @@ export function InvoiceDetailsPage() {
           {current.voided ? (
             <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 print:hidden dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">
               {t('billing.voidedBanner')} {current.voidReason}
+            </div>
+          ) : null}
+
+          {current.contractId && current.claim ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 print:hidden dark:border-sky-900 dark:bg-sky-950 dark:text-sky-100">
+              <span className="font-semibold"><bdi>{contract?.name ?? t('contracts.title')}</bdi></span>
+              <span>{t('contracts.coverage', { percent: current.coveragePercent ?? 0 })}</span>
+              {current.approvalNumber ? <span>{t('contracts.approvalNumber')}: <span dir="ltr">{current.approvalNumber}</span></span> : null}
+              <span>{t('contracts.claimStatus')}: {t(`contracts.claimStatuses.${current.claim.status}`)}</span>
+              {current.claim.status === 'rejected' ? <span>{t('contracts.rejectedNote', { amount: formatMoney(current.claim.rejectedAmount, i18n.language) })} <bdi>{current.claim.note}</bdi></span> : null}
+              {canClaims ? <Link className="font-medium text-teal-700 dark:text-teal-300" to={`/app/contracts?tab=claims&contractId=${current.contractId}`}>{t('contracts.openClaims')}</Link> : null}
             </div>
           ) : null}
 
@@ -190,6 +206,12 @@ export function InvoiceDetailsPage() {
                   <div className="flex justify-between gap-4 text-emerald-700"><dt>{t('billing.discount')}</dt><dd>-{formatMoney(current.discount, i18n.language)}</dd></div>
                 ) : null}
                 <div className="flex justify-between gap-4 font-semibold"><dt>{t('common.total')}</dt><dd>{formatMoney(invoiceTotal(current), i18n.language)}</dd></div>
+                {current.contractId ? (
+                  <>
+                    <div className="flex justify-between gap-4"><dt><bdi>{t('contracts.share', { name: contract?.name ?? t('contracts.title') })}</bdi></dt><dd>-{formatMoney(current.contractShare ?? 0, i18n.language)}</dd></div>
+                    <div className="flex justify-between gap-4 font-semibold"><dt>{t('contracts.patientShare')}</dt><dd>{formatMoney(invoiceTotal(current) - (current.contractShare ?? 0), i18n.language)}</dd></div>
+                  </>
+                ) : null}
                 <div className="flex justify-between gap-4"><dt>{t('billing.paid')}</dt><dd>{formatMoney(paid, i18n.language)}</dd></div>
                 <div className="flex justify-between gap-4 font-semibold"><dt>{t('common.balance')}</dt><dd>{formatMoney(invoiceBalance(current, allPayments), i18n.language)}</dd></div>
               </dl>
@@ -212,7 +234,7 @@ export function InvoiceDetailsPage() {
                           <span className={payment.kind === 'refund' ? 'text-rose-600' : undefined}>
                             {formatMoney(payment.kind === 'refund' ? -payment.amount : payment.amount, i18n.language)}
                           </span>
-                          {canManage && left > 0 ? (
+                          {canManage && left > 0 && payment.method !== 'contract' ? (
                             <Button variant="ghost" className="print:hidden" onClick={() => setRefunding(payment)}>{t('billing.refundAction')}</Button>
                           ) : null}
                         </span>

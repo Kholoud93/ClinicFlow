@@ -10,6 +10,21 @@ const invoiceItemSchema = new mongoose.Schema(
   { _id: false },
 )
 
+export const CLAIM_STATUSES = ['pending', 'submitted', 'paid', 'rejected']
+
+// What is asked of the insurer or company for a contract invoice.
+const claimSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: CLAIM_STATUSES, default: 'pending' },
+    submittedOn: { type: String, default: '' },
+    settledOn: { type: String, default: '' },
+    // A rejected claim moves its amount to the patient; this keeps what was asked.
+    rejectedAmount: { type: Number, default: 0 },
+    note: { type: String, default: '', trim: true },
+  },
+  { _id: false },
+)
+
 const invoiceSchema = new mongoose.Schema(
   {
     clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
@@ -27,6 +42,14 @@ const invoiceSchema = new mongoose.Schema(
     items: { type: [invoiceItemSchema], default: [] },
     // A fixed amount off the items' sum (EGP).
     discount: { type: Number, default: 0, min: 0 },
+    // Billed to an insurer or company contract: it pays contractShare and the patient the rest.
+    contractId: { type: mongoose.Schema.Types.ObjectId, ref: 'Contract', default: null },
+    contractShare: { type: Number, default: 0, min: 0 },
+    // The contract's terms when the invoice was raised, so later edits to the contract don't change it.
+    coveragePercent: { type: Number, default: 0 },
+    coverageCap: { type: Number, default: 0 },
+    approvalNumber: { type: String, default: '', trim: true },
+    claim: { type: claimSchema, default: null },
     // Invoices are cancelled with a reason rather than deleted once used.
     voidReason: { type: String, default: '', trim: true },
     voidedAt: { type: Date, default: null },
@@ -37,6 +60,13 @@ const invoiceSchema = new mongoose.Schema(
 invoiceSchema.index({ clinicId: 1, number: 1 }, { unique: true })
 invoiceSchema.index({ clinicId: 1, patientId: 1, issuedOn: -1 })
 invoiceSchema.index({ clinicId: 1, appointmentId: 1 })
+invoiceSchema.index({ clinicId: 1, contractId: 1, issuedOn: -1 }, { partialFilterExpression: { contractId: { $type: 'objectId' } } })
+
+/** The contract's part of a total: its percent, up to its cap per visit (0 = no cap). */
+export function contractShareOf(total, percent, cap = 0) {
+  const share = (total * percent) / 100
+  return Math.round(Math.min(share, cap > 0 ? cap : share) * 100) / 100
+}
 
 /** Items' sum, the discount, and what the patient owes after it. */
 export function invoiceTotals(invoice) {
@@ -60,6 +90,15 @@ invoiceSchema.methods.toSafeObject = function toSafeObject() {
     subtotal,
     discount,
     total,
+    contractId: this.contractId ? this.contractId.toString() : null,
+    contractShare: this.contractShare ?? 0,
+    patientShare: Math.round((total - (this.contractShare ?? 0)) * 100) / 100,
+    coveragePercent: this.coveragePercent ?? 0,
+    coverageCap: this.coverageCap ?? 0,
+    approvalNumber: this.approvalNumber ?? '',
+    claim: this.contractId && this.claim
+      ? { status: this.claim.status, submittedOn: this.claim.submittedOn, settledOn: this.claim.settledOn, rejectedAmount: this.claim.rejectedAmount, note: this.claim.note }
+      : null,
     voidReason: this.voidReason,
     voidedAt: this.voidedAt,
     createdAt: this.createdAt,
