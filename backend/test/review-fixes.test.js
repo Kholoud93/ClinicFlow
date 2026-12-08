@@ -177,3 +177,60 @@ test('third review: clinician bookings, races on slots and invoices, refunds and
   assert.equal(edited.json.data.status, 'draft')
   assert.equal((await request('/payments', { method: 'POST', ...owner, body: { invoiceId: draft.json.data.id, amount: 50, method: 'cash', paidOn: today } })).status, 409)
 })
+
+test('fourth review: invitations, imports, new-visit status, billed visits and drawer closing', async () => {
+  const { owner, doctor, specialtyId, serviceId, doctorId, addPatient } = await setUp('review-four', '09')
+  const today = clinicToday('Africa/Cairo')
+  const day = addDays(today, 2)
+
+  // An email registered by someone else first is only invited: its owner must accept.
+  const outsider = await request('/auth/register', { method: 'POST', body: { fullName: 'Early Bird', email: 'taken@review-four.test', phone: '+201000000930', password: 'password123' } })
+  assert.equal(outsider.status, 201)
+  const added = await request('/staff', { method: 'POST', ...owner, body: { fullName: 'Dr Real', email: 'taken@review-four.test', phone: '+201000000931', role: 'doctor', status: 'active', password: 'password123' } })
+  assert.equal(added.status, 201)
+  assert.equal(added.json.data.status, 'invited')
+  assert.equal(added.json.data.awaitingAcceptance, true)
+  assert.equal(added.json.data.fullName, 'Early Bird', 'the existing account keeps its own name')
+  assert.equal((await request(`/staff/${added.json.data.id}`, { method: 'PATCH', ...owner, body: { status: 'active' } })).status, 409)
+  assert.equal((await request(`/staff/${added.json.data.id}`, { method: 'PATCH', ...owner, body: { fullName: 'Renamed' } })).status, 403)
+  const signIn = await request('/auth/login', { method: 'POST', body: { email: 'taken@review-four.test', password: 'password123' } })
+  assert.equal(signIn.json.data.memberships.length, 0)
+  assert.equal(signIn.json.data.invitations.length, 1)
+  assert.equal(signIn.json.data.invitations[0].clinic.id, owner.clinicId)
+  const invitee = { token: signIn.json.data.token }
+  assert.equal((await request(`/auth/invitations/${added.json.data.id}/accept`, { method: 'POST', token: owner.token })).status, 404, 'only the invited account can accept')
+  const accepted = await request(`/auth/invitations/${added.json.data.id}/accept`, { method: 'POST', ...invitee })
+  assert.equal(accepted.status, 200)
+  assert.equal(accepted.json.data.memberships.length, 1)
+
+  // A clinician's note import only reaches patients on their care team, and names no one else.
+  await addPatient('Hidden', '+201000000932')
+  const imported = await request('/medical-records/import', {
+    method: 'POST',
+    ...doctor,
+    body: { dryRun: true, rows: [{ line: 2, phone: '+201000000932', author: 'Hala Fouad', text: 'Old note' }] },
+  })
+  assert.equal(imported.status, 200)
+  assert.equal(imported.json.data.rows[0].status, 'no-patient')
+  assert.notEqual(imported.json.data.rows[0].patientName, 'Hidden Test')
+
+  // A new visit can't start as finished.
+  const patientId = await addPatient('Sara', '+201000000933')
+  const visit = { patientId, doctorId, specialtyId, serviceId, date: day, startTime: '10:00' }
+  assert.equal((await request('/appointments', { method: 'POST', ...owner, body: { ...visit, status: 'completed' } })).status, 400)
+  const walkIn = await request('/appointments', { method: 'POST', ...owner, body: { ...visit, status: 'arrived' } })
+  assert.equal(walkIn.status, 201)
+
+  // Once billed, a visit stays with its patient.
+  assert.equal((await request(`/appointments/${walkIn.json.data.id}/status`, { method: 'PATCH', ...owner, body: { status: 'completed' } })).status, 200)
+  assert.equal((await request('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: walkIn.json.data.id } })).status, 201)
+  const other = await addPatient('Mai', '+201000000934')
+  assert.equal((await request(`/appointments/${walkIn.json.data.id}`, { method: 'PATCH', ...owner, body: { patientId: other } })).status, 409)
+
+  // Two closings at once never count the same takings twice.
+  await request('/payments', { method: 'POST', ...owner, body: { invoiceId: (await request(`/invoices?appointmentId=${walkIn.json.data.id}`, owner)).json.data[0].id, amount: 400, method: 'cash', paidOn: today } })
+  const closings = await Promise.all([1, 2].map(() => request('/cash-drawer/close', { method: 'POST', ...owner, body: { countedCash: 400 } })))
+  assert.ok(closings.every((item) => item.status === 201))
+  const expected = closings.map((item) => item.json.data.expectedCash).sort()
+  assert.deepEqual(expected, [0, 400])
+})

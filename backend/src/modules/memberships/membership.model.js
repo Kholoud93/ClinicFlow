@@ -11,6 +11,9 @@ const membershipSchema = new mongoose.Schema(
       enum: Object.values(MEMBERSHIP_STATUS),
       default: MEMBERSHIP_STATUS.ACTIVE,
     },
+    // Set when a clinic adds an account that already existed: only that
+    // account's owner, signed in, can accept it (see auth invitations).
+    needsAcceptance: { type: Boolean, default: false },
   },
   { timestamps: true },
 )

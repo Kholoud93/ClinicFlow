@@ -8,7 +8,8 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
-import { platformApi, type LoginSession } from '../../../services/platform-api.ts'
+import { fromApiStaffRole } from '../../../services/mappers.ts'
+import { platformApi, type Invitation, type LoginSession } from '../../../services/platform-api.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { useAuth } from '../use-auth.ts'
@@ -34,6 +35,9 @@ export function LoginPage() {
   const [challenge, setChallenge] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const [verifying, setVerifying] = useState(false)
+  // Set when clinics invited this existing account: it answers them before going in.
+  const [invited, setInvited] = useState<{ data: LoginSession; items: Invitation[]; joined: string | null } | null>(null)
+  const [answering, setAnswering] = useState<string | null>(null)
   const form = useForm<LoginValues>({
     resolver: zodResolver(schema),
     defaultValues: { email: '', password: '' },
@@ -43,16 +47,41 @@ export function LoginPage() {
     return <Navigate to={session.role === 'platform' ? '/admin' : '/app'} replace />
   }
 
-  function start(data: LoginSession) {
+  function enter(data: LoginSession, clinicId: string | null = null) {
     const role = data.user.isPlatformAdmin ? 'platform' : 'clinic'
     login({
       name: data.user.fullName,
       email: data.user.email,
       role,
-      clinicId: data.memberships[0]?.clinic.id ?? null,
+      clinicId: clinicId ?? data.memberships[0]?.clinic.id ?? null,
       token: data.token,
     })
     navigate(role === 'platform' ? '/admin' : '/app')
+  }
+
+  function start(data: LoginSession) {
+    if (data.invitations?.length) {
+      setInvited({ data, items: data.invitations, joined: null })
+      return
+    }
+    enter(data)
+  }
+
+  async function answer(invitation: Invitation, accept: boolean) {
+    if (!invited) return
+    setSubmitError('')
+    setAnswering(invitation.id)
+    try {
+      await platformApi.answerInvitation(invited.data.token, invitation.id, accept)
+      const items = invited.items.filter((item) => item.id !== invitation.id)
+      const joined = accept ? invitation.clinic.id : invited.joined
+      if (items.length === 0) enter(invited.data, joined)
+      else setInvited({ ...invited, items, joined })
+    } catch (error) {
+      setSubmitError(getApiErrorMessage(error, t('common.errorMessage')))
+    } finally {
+      setAnswering(null)
+    }
   }
 
   async function onSubmit(values: LoginValues) {
@@ -82,6 +111,33 @@ export function LoginPage() {
     } finally {
       setVerifying(false)
     }
+  }
+
+  if (invited) {
+    return (
+      <div className={cn(cardClass, 'login-card p-6 sm:p-8')}>
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('auth.invitations.title')}</h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t('auth.invitations.prompt')}</p>
+        <ul className="mt-6 space-y-3">
+          {invited.items.map((item) => (
+            <li key={item.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+              <p className="font-medium text-slate-900 dark:text-slate-50">{item.clinic.name}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-300">{t(`roles.${fromApiStaffRole(item.role)}.name`)}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button type="button" disabled={answering !== null} onClick={() => answer(item, true)}>{t('auth.invitations.accept')}</Button>
+                <Button type="button" variant="secondary" disabled={answering !== null} onClick={() => answer(item, false)}>{t('auth.invitations.decline')}</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {submitError ? <p className="mt-4 text-sm text-rose-600">{submitError}</p> : null}
+        <div className="mt-6 flex justify-end">
+          <button type="button" className="text-sm font-medium text-teal-700 hover:underline" onClick={() => enter(invited.data, invited.joined)}>
+            {t('auth.invitations.later')}
+          </button>
+        </div>
+      </div>
+    )
   }
 
   if (challenge) {

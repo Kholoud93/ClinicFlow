@@ -69,3 +69,18 @@ export async function disableTwoFactor(req, res) {
   const data = await authService.disableTwoFactor(req.user, req.body)
   return sendSuccess(res, { message: 'Two-step verification is off', data })
 }
+
+export async function invitations(req, res) {
+  const data = await authService.listInvitations(req.user)
+  return sendSuccess(res, { message: 'Invitations retrieved', data })
+}
+
+export async function acceptInvitation(req, res) {
+  const data = await authService.answerInvitation(req.user, req.params.membershipId, true)
+  return sendSuccess(res, { message: 'Invitation accepted', data })
+}
+
+export async function declineInvitation(req, res) {
+  const data = await authService.answerInvitation(req.user, req.params.membershipId, false)
+  return sendSuccess(res, { message: 'Invitation declined', data })
+}

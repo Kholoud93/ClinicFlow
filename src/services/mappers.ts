@@ -483,6 +483,7 @@ export function mapStaff(raw: Record<string, unknown>): StaffMember {
     phone: String(raw.phone ?? ''),
     role: fromApiStaffRole(String(raw.role ?? 'receptionist')),
     status: (String(raw.status) === 'invited' ? 'invited' : 'active') as StaffStatus,
+    awaitingAcceptance: Boolean(raw.awaitingAcceptance),
   }
 }
 

@@ -396,6 +396,13 @@ export const en = {
     resetLinkInvalid: 'This reset link is invalid or has expired.',
     requestNewLink: 'Request a new link',
     backToLogin: 'Back to sign in',
+    invitations: {
+      title: 'Clinic invitations',
+      prompt: 'These clinics added your account to their staff. Accept to start working there, or decline if you don’t recognise them.',
+      accept: 'Accept',
+      decline: 'Decline',
+      later: 'Decide later',
+    },
     twoFactor: {
       title: 'Two-step verification',
       prompt: 'Open the authenticator app on your phone and enter the 6-digit code.',
@@ -1243,6 +1250,8 @@ export const en = {
     search: 'Search services',
   },
   staff: {
+    invitedExisting: 'This email already has an Eyadix account, so they were invited. They will see the invitation when they sign in, and can work here once they accept it.',
+    awaitingAcceptance: 'Waiting for them to accept',
     created: 'Account created. Send them the clinic sign-in link (eyadix.app/login), their email and the temporary password, and ask them to change it from Settings.',
     tempPassword: 'Temporary password',
     tempPasswordHint: 'At least 10 characters. Share it privately; they change it after signing in. Not needed if this email already has an Eyadix account.',

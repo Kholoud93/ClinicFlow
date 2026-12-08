@@ -72,6 +72,8 @@ const clinicSchema = new mongoose.Schema(
     rolePermissions: { type: Map, of: [String], default: undefined },
     // The waiting-room screen's secret link, stored hashed. Empty when the screen is off.
     queueDisplayHash: { type: String, default: '', index: true },
+    // Held for a moment while the cash drawer is being closed (see closeShift).
+    drawerLockUntil: { type: Date, default: null, select: false },
     // Extra tools switched on for the clinic's specialty (dental chart, photos, growth).
     specialtyTools: { type: [{ type: String, enum: SPECIALTY_TOOLS }], default: [] },
     // The last patient file number handed out. Unset until the first one is needed.

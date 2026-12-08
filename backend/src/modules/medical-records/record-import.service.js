@@ -1,6 +1,6 @@
 import { DEPARTMENT } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
-import { OVERSIGHT_ROLES } from '../clinical-access/clinical-access.js'
+import { OVERSIGHT_ROLES, canReadPatient, clinicalScope } from '../clinical-access/clinical-access.js'
 import { findClinicianForUser } from '../doctors/doctor.service.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { latinDigits, normalizeDate, normalizeFileNumber, normalizePhone } from '../patients/patient-import.js'
@@ -77,8 +77,12 @@ export async function importRecords(req, { rows, authors = [], dryRun = false })
   const seen = new Set(existingNotes.map((item) => noteKey(item.patientId.toString(), item.date, item.notes)))
 
   const authorCounts = new Map()
+  // A clinician imports only onto files of patients already on their care team,
+  // like writing a note by hand; other patients are not even named back to them.
+  const scope = oversight ? null : await clinicalScope(req)
+  const visible = (patient) => (patient && (oversight || canReadPatient(scope, patient._id)) ? patient : null)
   const results = parsed.map((item) => {
-    const patient = (item.fileNumber && patientByNumber.get(item.fileNumber)) || patientByPhone.get(item.phone.replace(/\D/g, '')) || null
+    const patient = visible((item.fileNumber && patientByNumber.get(item.fileNumber)) || patientByPhone.get(item.phone.replace(/\D/g, '')) || null)
     const doctor = item.author ? authorDoctor(item.author) : null
     if (item.author) {
       const entry = authorCounts.get(item.author) ?? { name: item.author, doctorId: doctor?._id.toString() ?? null, count: 0 }

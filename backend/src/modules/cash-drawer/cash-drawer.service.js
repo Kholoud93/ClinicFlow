@@ -4,6 +4,8 @@ import { Membership } from '../memberships/membership.model.js'
 import { CreditEntry } from '../payments/credit.model.js'
 import { Payment } from '../payments/payment.model.js'
 import { CashClosing } from './cash-closing.model.js'
+import { Clinic } from '../clinics/clinic.model.js'
+import { withRecordLock } from '../../utils/record-lock.js'
 
 const round = (value) => Math.round(value * 100) / 100
 const name = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
@@ -85,7 +87,18 @@ export async function currentShift(clinic) {
 }
 
 /** Closes the open shift with the cash counted in the drawer. */
-export async function closeShift(clinic, user, { countedCash, notes = '' }) {
+export function closeShift(clinic, user, input) {
+  // One closing at a time per clinic, so a double click never counts a shift twice.
+  return withRecordLock(
+    Clinic,
+    { _id: clinic._id },
+    'drawerLockUntil',
+    { busy: 'The drawer is being closed; try again', missing: 'Clinic not found' },
+    () => closeShiftNow(clinic, user, input),
+  )
+}
+
+async function closeShiftNow(clinic, user, { countedCash, notes = '' }) {
   const to = new Date()
   const { from } = await shiftStart(clinic)
   const { items, byMethod } = await movementsBetween(clinic._id, from, to)

@@ -29,6 +29,7 @@ function toStaffMember(membership, user) {
     role: membership.role,
     status: membership.status === MEMBERSHIP_STATUS.INVITED ? 'invited' : membership.status,
     fullName: user.fullName,
+    awaitingAcceptance: Boolean(membership.needsAcceptance),
   }
 }
 
@@ -60,6 +61,7 @@ export async function createStaff(clinicId, input) {
   await assertClinicStaffRole(clinicId, input.role)
   const email = input.email.toLowerCase().trim()
   let user = await User.findOne({ email })
+  let created = false
   if (!user) {
     // A new account needs its own temporary password; there is no shared default.
     if (!input.password) {
@@ -75,6 +77,7 @@ export async function createStaff(clinicId, input) {
       accountStatus: ACCOUNT_STATUS.ACTIVE,
       isPlatformAdmin: false,
     })
+    created = true
   } else if (user.accountStatus !== ACCOUNT_STATUS.ACTIVE) {
     throw new ApiError(400, 'User account is disabled')
   }
@@ -84,11 +87,14 @@ export async function createStaff(clinicId, input) {
     throw new ApiError(409, 'User is already a member of this clinic')
   }
 
+  // An account that already existed is only invited: anyone can register an
+  // email, so its owner must accept from their own account before it works here.
   const membership = await Membership.create({
     userId: user._id,
     clinicId,
     role: input.role,
-    status: input.status || MEMBERSHIP_STATUS.INVITED,
+    status: created ? input.status || MEMBERSHIP_STATUS.INVITED : MEMBERSHIP_STATUS.INVITED,
+    needsAcceptance: !created,
   })
 
   return toStaffMember(membership, user)
@@ -111,11 +117,22 @@ export async function updateStaff(clinicId, membershipId, input, actorUserId = n
     throw new ApiError(404, 'User not found')
   }
 
-  // Only the owner edits their own name and phone (a form may send them unchanged).
+  if (membership.needsAcceptance && input.status === MEMBERSHIP_STATUS.ACTIVE) {
+    throw new ApiError(409, 'This person must accept the invitation from their own account')
+  }
+
+  // Name and phone belong to the person's account, shared by every clinic they work at.
+  // A clinic edits them only for an account it alone uses; the owner's only by the owner.
   const changesDetails = (input.fullName && input.fullName !== user.fullName) || (input.phone && input.phone !== user.phone)
   const isSelf = actorUserId && membership.userId.toString() === String(actorUserId)
-  if (membership.role === CLINIC_ROLE.OWNER && changesDetails && !isSelf) {
-    throw new ApiError(403, 'Only the clinic owner can change their own details')
+  if (changesDetails && !isSelf) {
+    if (membership.role === CLINIC_ROLE.OWNER) {
+      throw new ApiError(403, 'Only the clinic owner can change their own details')
+    }
+    const elsewhere = await Membership.exists({ userId: user._id, clinicId: { $ne: clinicId } })
+    if (elsewhere || membership.needsAcceptance || user.isPlatformAdmin) {
+      throw new ApiError(403, 'This person manages their own name and phone from their account')
+    }
   }
 
   if (input.fullName) {

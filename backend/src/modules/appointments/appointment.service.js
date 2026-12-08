@@ -3,8 +3,9 @@ import mongoose from 'mongoose'
 import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, CLINIC_ROLE, DEPARTMENT, INVOICE_STATUS, REPEAT_INTERVAL_DAYS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { buildSlots, combineDateTime, fromMinutes, isWithinWorkingHours, toMinutes } from '../../utils/hours.js'
-import { addDays, clinicNow } from '../../utils/clinic-time.js'
+import { addDays, clinicNow, clinicToday } from '../../utils/clinic-time.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { Clinic } from '../clinics/clinic.model.js'
 import { resolvePayer } from '../contracts/contract.service.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
@@ -17,6 +18,7 @@ import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { queuePositions } from '../queue/queue.service.js'
 import { withDoctorLock } from '../doctors/doctor-lock.js'
+import { withRecordLock } from '../../utils/record-lock.js'
 import { Appointment } from './appointment.model.js'
 
 // Once the patient is in with the clinician, only clinical staff change the visit.
@@ -124,7 +126,23 @@ export async function getAvailability(clinicId, { doctorId, date, serviceId }) {
   return buildSlots(doctor.workingHours, date, durationMinutes, busyRanges)
 }
 
-export async function createAppointment(clinicId, input, { createdBy = null, source, seriesId = null } = {}) {
+// A new visit starts booked, confirmed or (a walk-in) arrived. Going in and finishing
+// happen on the visit itself, where the role rules, package use and visit times apply.
+const NEW_VISIT_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED, APPOINTMENT_STATUS.ARRIVED]
+// Only for a day that has passed, and never by reception: entering how earlier visits ended.
+const PAST_VISIT_STATUSES = [APPOINTMENT_STATUS.COMPLETED, APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW]
+
+async function assertNewVisitStatus(clinicId, input, role) {
+  if (!input.status || NEW_VISIT_STATUSES.includes(input.status)) return
+  if (PAST_VISIT_STATUSES.includes(input.status) && role && role !== CLINIC_ROLE.RECEPTIONIST) {
+    const clinic = await Clinic.findById(clinicId).select('timezone')
+    if (input.date < clinicToday(clinic?.timezone)) return
+  }
+  throw new ApiError(400, 'A new visit can only be booked, confirmed or marked arrived')
+}
+
+export async function createAppointment(clinicId, input, { createdBy = null, source, seriesId = null, role = null } = {}) {
+  await assertNewVisitStatus(clinicId, input, role)
   const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, input)
   const billing = await resolvePayer(clinicId, { patient, doctorId: doctor._id, service, date: input.date, payer: input.payer, contractId: input.contractId, approvalNumber: input.approvalNumber })
   const endTime = computeEndTime(input.startTime, service.durationMinutes)
@@ -149,6 +167,7 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
     startAt,
     endAt,
     status: input.status || APPOINTMENT_STATUS.PENDING,
+    arrivedAt: input.status === APPOINTMENT_STATUS.ARRIVED ? new Date() : null,
     source: source || input.source || BOOKING_SOURCE.RECEPTION,
     notes: input.notes || '',
     mode: input.mode || service.mode || APPOINTMENT_MODE.IN_PERSON,
@@ -173,7 +192,7 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
       })
       const [appointment] = await Appointment.create([payload], { session })
       await session.commitTransaction()
-      return appointment.toSafeObject()
+      return finishPastVisit(clinicId, appointment)
     } catch (error) {
       await session.abortTransaction()
       if (error.message?.includes('Transaction numbers are only allowed') || error.codeName === 'IllegalOperation') {
@@ -184,13 +203,22 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
           endAt,
         })
         const appointment = await Appointment.create(payload)
-        return appointment.toSafeObject()
+        return finishPastVisit(clinicId, appointment)
       }
       throw error
     } finally {
       session.endSession()
     }
   })
+}
+
+/** A past visit entered as completed uses its package session like any finished visit. */
+async function finishPastVisit(clinicId, appointment) {
+  if (appointment.status === APPOINTMENT_STATUS.COMPLETED) {
+    await drawPackageSession(clinicId, appointment)
+    await appointment.save()
+  }
+  return appointment.toSafeObject()
 }
 
 /**
@@ -388,7 +416,7 @@ export async function getAppointment(clinicId, appointmentId) {
   return appointment.toSafeObject()
 }
 
-export async function updateAppointment(clinicId, appointmentId, input, actorId = null, role = null) {
+async function updateAppointmentNow(clinicId, appointmentId, input, actorId = null, role = null) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
@@ -430,6 +458,9 @@ export async function updateAppointment(clinicId, appointmentId, input, actorId 
   const billed = await Invoice.findOne({ clinicId, appointmentId: appointment._id, status: { $ne: INVOICE_STATUS.VOID } }).select('_id contractId')
   if (billed && String(billed.contractId ?? '') !== String(billing.contractId ?? '')) {
     throw new ApiError(409, 'This visit is already billed; cancel its invoice before changing who pays')
+  }
+  if (billed && (next.patientId !== appointment.patientId.toString() || next.serviceId !== appointment.serviceId.toString())) {
+    throw new ApiError(409, 'This visit is already billed; cancel its invoice before changing the patient or the service')
   }
   const endTime = computeEndTime(next.startTime, service.durationMinutes)
   if (!isWithinWorkingHours(doctor.workingHours, next.date, next.startTime, endTime)) {
@@ -556,7 +587,7 @@ function isRestored(previous, next) {
   return previous === APPOINTMENT_STATUS.CANCELLED && OPEN_STATUSES.includes(next)
 }
 
-export async function changeAppointmentStatus(clinicId, appointmentId, status, actorId = null, role = null) {
+async function changeAppointmentStatusNow(clinicId, appointmentId, status, actorId = null, role = null) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
@@ -608,7 +639,7 @@ export async function deleteAppointment(clinicId, appointmentId) {
 }
 
 /** Cancels one appointment, or it and the later open sessions of its series. */
-export async function cancelAppointment(clinicId, appointmentId, scope = 'one', role = null) {
+async function cancelAppointmentNow(clinicId, appointmentId, scope = 'one', role = null) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
@@ -648,4 +679,30 @@ export async function getBookingByReference(reference) {
     throw new ApiError(404, 'Booking not found')
   }
   return appointment
+}
+
+/**
+ * Changes to one visit run one at a time, so a double click can't finish it
+ * twice (and use two package sessions) or race an edit against a status change.
+ */
+function withVisitLock(clinicId, appointmentId, work) {
+  return withRecordLock(
+    Appointment,
+    { _id: appointmentId, clinicId },
+    'changeLockUntil',
+    { busy: 'This visit is being updated; try again', missing: 'Appointment not found' },
+    work,
+  )
+}
+
+export function updateAppointment(clinicId, appointmentId, ...rest) {
+  return withVisitLock(clinicId, appointmentId, () => updateAppointmentNow(clinicId, appointmentId, ...rest))
+}
+
+export function changeAppointmentStatus(clinicId, appointmentId, ...rest) {
+  return withVisitLock(clinicId, appointmentId, () => changeAppointmentStatusNow(clinicId, appointmentId, ...rest))
+}
+
+export function cancelAppointment(clinicId, appointmentId, ...rest) {
+  return withVisitLock(clinicId, appointmentId, () => cancelAppointmentNow(clinicId, appointmentId, ...rest))
 }

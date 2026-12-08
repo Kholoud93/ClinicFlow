@@ -52,6 +52,8 @@ const appointmentSchema = new mongoose.Schema(
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     // Held for a moment while the visit is being invoiced, so it is never billed twice.
     billingLockUntil: { type: Date, default: null, select: false },
+    // Held for a moment while the visit is being changed (see withVisitLock).
+    changeLockUntil: { type: Date, default: null, select: false },
   },
   { timestamps: true },
 )

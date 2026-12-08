@@ -1764,7 +1764,7 @@ test('finance: discounts, refunds, cancelled invoices, expenses, profit and clin
   assert.equal(mona.earned, 360)
   await request(`/finance/shares/${doctorId}`, { method: 'PUT', ...as, body: { type: 'fixed', value: 150 } })
   const fixed = await request(`/finance/earnings?from=${march.from}&to=${march.to}`, as)
-  assert.equal(fixed.json.data.clinicians.find((row) => row.doctorId === doctorId).earned, 450)
+  assert.equal(fixed.json.data.clinicians.find((row) => row.doctorId === doctorId).earned, 300, 'a fixed share is paid only on the two invoiced sessions')
 
   // Receptionists see neither expenses nor earnings.
   await request('/staff', {
@@ -2335,9 +2335,10 @@ test('moving from another system: patients keep file numbers, notes follow them,
   assert.equal(check.status, 200)
   assert.deepEqual(check.json.data.rows.map((row) => row.status), ['ready', 'ready', 'no-patient', 'no-author', 'empty'])
   assert.deepEqual(check.json.data.authors.find((item) => item.name === 'Psy Omnia'), { name: 'Psy Omnia', doctorId: null, count: 1 })
-  // A clinician may import only their own notes.
+  // A clinician imports only onto their own care team: other patients aren't even found or named.
   const mine = await request('/medical-records/import', { method: 'POST', ...therapist, body: { rows: notes, dryRun: true } })
-  assert.equal(mine.json.data.rows[1].status, 'not-yours')
+  assert.equal(mine.json.data.rows[1].status, 'no-patient')
+  assert.equal(mine.json.data.rows[1].patientName, 'خالد احمد', 'only the name typed in the file is shown')
   assert.equal((await request('/medical-records/import', { method: 'POST', ...desk, body: { rows: notes } })).status, 403)
 
   // Unknown authors can be pointed to a clinician on screen.

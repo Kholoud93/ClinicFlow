@@ -163,19 +163,35 @@ export async function submitPublicRequest(token, input) {
 
   const takenOn = clinicToday(clinic?.timezone)
   let safetyConcern = false
-  for (const measure of request.measures) {
-    const response = await saveResponse(
-      request.clinicId,
-      {
-        patientId: request.patientId,
-        measure,
-        answers: input.answers[measure],
-        takenOn,
-        source: MEASURE_SOURCE.PATIENT,
-      },
-      '',
-    )
-    safetyConcern ||= response.safetyAnswer > 0
+  const saved = []
+  const startedAt = new Date()
+  try {
+    for (const measure of request.measures) {
+      const response = await saveResponse(
+        request.clinicId,
+        {
+          patientId: request.patientId,
+          measure,
+          answers: input.answers[measure],
+          takenOn,
+          source: MEASURE_SOURCE.PATIENT,
+        },
+        '',
+      )
+      saved.push(response._id)
+      safetyConcern ||= response.safetyAnswer > 0
+    }
+  } catch (error) {
+    // Nothing half-saved: drop what was stored and reopen the link, so the patient can send again.
+    // (A response saved just before its safety flag failed isn't in `saved`, hence the time window.)
+    await MeasureResponse.deleteMany({
+      $or: [
+        { _id: { $in: saved } },
+        { clinicId: request.clinicId, patientId: request.patientId, source: MEASURE_SOURCE.PATIENT, createdAt: { $gte: startedAt } },
+      ],
+    })
+    await MeasureRequest.updateOne({ _id: request._id }, { $set: { completedAt: null } })
+    throw error
   }
   return { safetyConcern, clinic: { name: clinic?.name ?? '', phone: clinic?.phone ?? '' } }
 }

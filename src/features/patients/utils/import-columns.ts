@@ -1,4 +1,5 @@
 import type { PatientImportField, PatientImportRow } from '../../../types/patient.types.ts'
+import { csvCell } from './export.ts'
 
 /** Header names other systems commonly use, in English and Arabic. */
 const ALIASES: Record<PatientImportField, string[]> = {
@@ -105,10 +106,6 @@ export function buildImportRows(rows: string[][], headerIndex: number, columns: 
     result.push(row)
   })
   return result
-}
-
-function csvCell(value: string) {
-  return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
 
 /** A UTF-8 CSV (with BOM, so Excel shows Arabic correctly) holding just the header row. */
