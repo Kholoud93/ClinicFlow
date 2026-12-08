@@ -1,6 +1,7 @@
 import { addDays, differenceInMinutes, format } from 'date-fns'
+import { useNow } from '../../../hooks/use-now.ts'
 import { CalendarDays, ChevronLeft, ChevronRight, MessageCircle, MoreVertical, Pencil, Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -79,15 +80,6 @@ function isPast(item: DayAppointment, now: Date) {
 }
 
 /** Ticks once a minute so waiting times stay current. */
-function useNow() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000)
-    return () => window.clearInterval(timer)
-  }, [])
-  return now
-}
-
 function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointment; now: Date; canEdit: boolean; canFinish: boolean }) {
   const { t, i18n } = useTranslation()
   const setStatus = useAppointmentStatus()

@@ -1,4 +1,5 @@
 import { differenceInMinutes } from 'date-fns'
+import { useNow } from '../../hooks/use-now.ts'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
@@ -53,13 +54,14 @@ export function SessionPanel({ visit: initial, records, packages }: SessionPanel
   const status = useAppointmentStatus()
   const [writing, setWriting] = useState(false)
   const [prescribing, setPrescribing] = useState(false)
+  const now = useNow()
   const live = useAppointment(initial.id, { refetchInterval: LIVE_MS })
   const visit = live.data ?? initial
   const enrollments = usePatientPackages(visit.patientId, { refetchInterval: LIVE_MS })
   const service = services.data?.find((item) => item.id === visit.serviceId)
   const byPulse = (service?.pricePerPulse ?? 0) > 0
   const note = records.find((item) => item.appointmentId === visit.id)
-  const minutes = visit.startedAt ? Math.max(differenceInMinutes(new Date(), new Date(visit.startedAt)), 0) : null
+  const minutes = visit.startedAt ? Math.max(differenceInMinutes(now, new Date(visit.startedAt)), 0) : null
 
   function finish() {
     status.mutate(
@@ -71,7 +73,10 @@ export function SessionPanel({ visit: initial, records, packages }: SessionPanel
     )
   }
 
-  if (visit.status !== 'in-session') return null
+  // Once the session ends elsewhere the panel goes, but not while a note or
+  // prescription is being written in it: that work would be lost.
+  const ended = visit.status !== 'in-session'
+  if (ended && !writing && !prescribing) return null
 
   return (
     <section className="rounded-2xl border-2 border-violet-300 bg-violet-50 p-4 dark:border-violet-800 dark:bg-violet-950/40">
@@ -101,7 +106,7 @@ export function SessionPanel({ visit: initial, records, packages }: SessionPanel
           <Link to={`/app/appointments/${visit.id}`} className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
             {t('session.visitDetails')}
           </Link>
-          {canFinish && canEdit ? (
+          {canFinish && canEdit && !ended ? (
             <Button variant="secondary" disabled={status.isPending} onClick={finish}>{t('dayBoard.finishSession')}</Button>
           ) : null}
         </div>

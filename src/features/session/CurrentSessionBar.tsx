@@ -1,4 +1,5 @@
 import { differenceInMinutes } from 'date-fns'
+import { useNow } from '../../hooks/use-now.ts'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
@@ -16,6 +17,7 @@ const CLINICIAN_ROLES = ['doctor', 'psychiatrist', 'therapist']
 export function CurrentSessionBar() {
   const { t, i18n } = useTranslation()
   const location = useLocation()
+  const now = useNow()
   const role = useMyClinicRole()
   const canView = useCan('appointments.view')
   const me = useMyClinicianProfile()
@@ -42,7 +44,7 @@ export function CurrentSessionBar() {
         {inside.map((item) => {
           const to = `/app/patients/${item.patientId}`
           const here = location.pathname === to
-          const minutes = item.startedAt ? Math.max(differenceInMinutes(new Date(), new Date(item.startedAt)), 0) : null
+          const minutes = item.startedAt ? Math.max(differenceInMinutes(now, new Date(item.startedAt)), 0) : null
           const details = [clinician ? item.serviceName : item.doctorName, minutes != null ? t('session.since', { count: minutes }) : ''].filter(Boolean).join(' · ')
           return (
             <Link
