@@ -1,4 +1,5 @@
 import { Bell, BellOff, LogOut, Menu as MenuIcon, Volume2 } from 'lucide-react'
+import { BrandMark } from '../components/brand/BrandMark.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -65,7 +66,7 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
         <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t('common.menu')} onClick={onMenu}>
           <MenuIcon className="h-5 w-5" />
         </Button>
-        <p className="text-sm font-semibold text-teal-800 lg:hidden dark:text-teal-200">{t('appName')}</p>
+        <p className="font-logo flex items-center gap-2 text-sm font-bold text-teal-800 lg:hidden dark:text-teal-200"><BrandMark className="h-7 w-7" />{t('appName')}</p>
         <div className="ms-auto flex items-center gap-2">
           <ThemeToggle />
           <div className="hidden sm:block">

@@ -1,4 +1,6 @@
 import { LegalLinks } from '../../legal/LegalPage.tsx'
+import { useClinicLook } from '../../../hooks/use-clinic-look.ts'
+import { clinicLook } from '../../../utils/clinic-look.ts'
 import { addDays, getDay, parseISO } from 'date-fns'
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -34,6 +36,7 @@ import type { BookingPatientValues, BookingStep } from '../types/booking.types.t
 export function BookingPage() {
   const { clinicSlug = '' } = useParams()
   const query = useBookingPortal(clinicSlug)
+  useClinicLook(clinicLook(query.data?.clinic.name, query.data?.specialties))
   return (
     <BookingClinicTypeProvider value={query.data?.clinic.type ?? 'general'}>
       <BookingFlow clinicSlug={clinicSlug} query={query} />

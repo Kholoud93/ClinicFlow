@@ -16,7 +16,13 @@
   --chart-3: #d97706;
   --chart-grid: #e2e8f0;
   --chart-text: #64748b;
-  font-family: "Source Sans 3", "Noto Sans Arabic", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  /* Type for general clinics. Beauty clinics switch to the elegant set below. */
+  --font-body: "Readex Pro", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Alexandria", "Readex Pro", ui-sans-serif, system-ui, sans-serif;
+  --font-num: "Manrope", "Readex Pro", ui-sans-serif, system-ui, sans-serif;
+  --font-button: "Alexandria", "Readex Pro", ui-sans-serif, system-ui, sans-serif;
+  --font-logo: "Sora", "Alexandria", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-body);
   line-height: 1.5;
   font-weight: 400;
   color: var(--text);
@@ -25,6 +31,35 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* A clinic that picked the elegant look (beauty and dermatology). */
+:root[data-look="elegant"] {
+  --font-body: "Figtree", "IBM Plex Sans Arabic", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "El Messiri", "IBM Plex Sans Arabic", ui-serif, Georgia, serif;
+  --font-num: "Figtree", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-button: "Figtree", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+}
+
+.font-num,
+.tabular-nums {
+  font-family: var(--font-num);
+}
+
+.font-button {
+  font-family: var(--font-button);
+}
+
+.font-logo {
+  font-family: var(--font-logo);
+  letter-spacing: -0.02em;
 }
 
 .dark {
@@ -471,12 +506,16 @@ textarea:focus-visible {
 }
 
 .landing-page {
-  --landing-display: "Outfit", "Noto Sans Arabic", "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+  --landing-display: var(--font-heading);
 }
 
-.landing-display,
-.landing-brand-mark {
+.landing-display {
   font-family: var(--landing-display);
+}
+
+.landing-brand-mark {
+  font-family: var(--font-logo);
+  letter-spacing: -0.03em;
 }
 
 .landing-header {

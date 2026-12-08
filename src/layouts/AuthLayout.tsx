@@ -1,4 +1,5 @@
 import { CalendarDays, HeartPulse, Users } from 'lucide-react'
+import { BrandMark } from '../components/brand/BrandMark.tsx'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
@@ -16,11 +17,9 @@ export function AuthLayout() {
         <span className="float-delayed pointer-events-none absolute -bottom-20 end-0 h-72 w-72 rounded-full bg-fuchsia-400/25 blur-3xl" />
         <span className="float-slow pointer-events-none absolute top-1/3 end-8 h-24 w-24 rounded-full bg-white/15" />
         <div className="relative z-10 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 shadow-lg shadow-teal-950/20">
-            <HeartPulse className="h-6 w-6" />
-          </span>
+          <BrandMark tone="light" className="h-11 w-11 shadow-lg shadow-teal-950/20" />
           <div>
-            <p className="text-lg font-semibold">{t('appName')}</p>
+            <p className="font-logo text-xl font-bold">{t('appName')}</p>
             <p className="text-sm text-teal-100">{t('tagline')}</p>
           </div>
         </div>
@@ -42,7 +41,7 @@ export function AuthLayout() {
       </section>
       <section className="flex min-h-screen flex-col">
         <div className="flex items-center justify-between px-4 py-4 sm:px-8">
-          <p className="font-semibold text-teal-800 lg:hidden dark:text-teal-200">{t('appName')}</p>
+          <p className="font-logo flex items-center gap-2 font-bold text-teal-800 lg:hidden dark:text-teal-200"><BrandMark className="h-8 w-8" />{t('appName')}</p>
           <div className="ms-auto flex items-center gap-2">
             <ThemeToggle />
             <LanguageSwitcher />

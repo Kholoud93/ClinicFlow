@@ -55,7 +55,7 @@ export function StatCard({ label, value, hint, icon, tone = 'teal' }: StatCardPr
           <span className={cn('h-2.5 w-2.5 rounded-full', colors.bar)} />
         )}
       </div>
-      <p className="mt-3 text-2xl font-semibold text-slate-900 dark:text-slate-50">{value}</p>
+      <p className="font-num mt-3 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-50">{value}</p>
       {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
     </article>
   )
