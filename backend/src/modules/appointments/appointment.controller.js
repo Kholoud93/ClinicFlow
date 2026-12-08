@@ -52,6 +52,7 @@ export async function create(req, res) {
   const data = await appointmentService.createAppointment(req.clinicId, req.body, {
     createdBy: req.user._id,
     source: req.body.source || BOOKING_SOURCE.RECEPTION,
+    role: req.membership?.role,
   })
   return sendSuccess(res, { status: 201, message: 'Appointment created successfully', data })
 }
@@ -61,6 +62,7 @@ export async function createSeries(req, res) {
   const data = await appointmentService.createSeries(req.clinicId, req.body, {
     createdBy: req.user._id,
     source: req.body.source || BOOKING_SOURCE.RECEPTION,
+    role: req.membership?.role,
   })
   const message = data.skipped.length
     ? `Booked ${data.created.length} sessions; ${data.skipped.length} could not be booked`

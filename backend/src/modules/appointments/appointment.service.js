@@ -3,8 +3,9 @@ import mongoose from 'mongoose'
 import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, CLINIC_ROLE, DEPARTMENT, INVOICE_STATUS, REPEAT_INTERVAL_DAYS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { buildSlots, combineDateTime, fromMinutes, isWithinWorkingHours, toMinutes } from '../../utils/hours.js'
-import { addDays, clinicNow } from '../../utils/clinic-time.js'
+import { addDays, clinicNow, clinicToday } from '../../utils/clinic-time.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { Clinic } from '../clinics/clinic.model.js'
 import { resolvePayer } from '../contracts/contract.service.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
@@ -128,11 +129,20 @@ export async function getAvailability(clinicId, { doctorId, date, serviceId }) {
 // A new visit starts booked, confirmed or (a walk-in) arrived. Going in and finishing
 // happen on the visit itself, where the role rules, package use and visit times apply.
 const NEW_VISIT_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED, APPOINTMENT_STATUS.ARRIVED]
+// Only for a day that has passed, and never by reception: entering how earlier visits ended.
+const PAST_VISIT_STATUSES = [APPOINTMENT_STATUS.COMPLETED, APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW]
 
-export async function createAppointment(clinicId, input, { createdBy = null, source, seriesId = null } = {}) {
-  if (input.status && !NEW_VISIT_STATUSES.includes(input.status)) {
-    throw new ApiError(400, 'A new visit can only be booked, confirmed or marked arrived')
+async function assertNewVisitStatus(clinicId, input, role) {
+  if (!input.status || NEW_VISIT_STATUSES.includes(input.status)) return
+  if (PAST_VISIT_STATUSES.includes(input.status) && role && role !== CLINIC_ROLE.RECEPTIONIST) {
+    const clinic = await Clinic.findById(clinicId).select('timezone')
+    if (input.date < clinicToday(clinic?.timezone)) return
   }
+  throw new ApiError(400, 'A new visit can only be booked, confirmed or marked arrived')
+}
+
+export async function createAppointment(clinicId, input, { createdBy = null, source, seriesId = null, role = null } = {}) {
+  await assertNewVisitStatus(clinicId, input, role)
   const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, input)
   const billing = await resolvePayer(clinicId, { patient, doctorId: doctor._id, service, date: input.date, payer: input.payer, contractId: input.contractId, approvalNumber: input.approvalNumber })
   const endTime = computeEndTime(input.startTime, service.durationMinutes)
@@ -182,7 +192,7 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
       })
       const [appointment] = await Appointment.create([payload], { session })
       await session.commitTransaction()
-      return appointment.toSafeObject()
+      return finishPastVisit(clinicId, appointment)
     } catch (error) {
       await session.abortTransaction()
       if (error.message?.includes('Transaction numbers are only allowed') || error.codeName === 'IllegalOperation') {
@@ -193,13 +203,22 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
           endAt,
         })
         const appointment = await Appointment.create(payload)
-        return appointment.toSafeObject()
+        return finishPastVisit(clinicId, appointment)
       }
       throw error
     } finally {
       session.endSession()
     }
   })
+}
+
+/** A past visit entered as completed uses its package session like any finished visit. */
+async function finishPastVisit(clinicId, appointment) {
+  if (appointment.status === APPOINTMENT_STATUS.COMPLETED) {
+    await drawPackageSession(clinicId, appointment)
+    await appointment.save()
+  }
+  return appointment.toSafeObject()
 }
 
 /**
