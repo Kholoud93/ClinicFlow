@@ -95,7 +95,7 @@ export function AppointmentDetailsPage() {
       {
         onSuccess: (result) => {
           setCancellingSeries(false)
-          toast.success(t('appointments.seriesCancelled', { count: result.cancelled }))
+          if (result.cancelled > 0) toast.success(t('appointments.seriesCancelled', { count: result.cancelled }))
           if (result.kept > 0) toast.warning(t('appointments.seriesKept', { count: result.kept }))
           if (result.cancelled > 0) setJustCancelled(true)
         },
