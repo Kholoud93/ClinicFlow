@@ -676,11 +676,19 @@ async function deleteAppointmentNow(clinicId, appointmentId) {
   return { id: appointmentId }
 }
 
-/** Cancels one appointment, or it and the later open sessions of its series. */
-async function cancelAppointmentNow(clinicId, appointmentId, scope = 'one', role = null) {
+/**
+ * Cancels one appointment. For scope 'following' it also returns the later
+ * open sessions of its series, which the caller cancels once this visit's
+ * locks are released (see cancelAppointment).
+ */
+async function cancelAppointmentNow(clinicId, appointmentId, scope = 'one', role = null, { openOnly = false } = {}) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
+  }
+  // The patient's own link cancels only a visit that hasn't started; checked again here, under the lock.
+  if (openOnly && !OPEN_STATUSES.includes(appointment.status)) {
+    throw new ApiError(409, 'This visit cannot be cancelled')
   }
   rejectReceptionFinish(role, appointment.status, APPOINTMENT_STATUS.CANCELLED)
   let cancelled = 0
@@ -693,39 +701,39 @@ async function cancelAppointmentNow(clinicId, appointmentId, scope = 'one', role
     await returnHeldPulses(clinicId, appointment)
     cancelled += 1
   }
+  let later = []
   if (scope === 'following' && appointment.seriesId) {
-    const later = await Appointment.find({
+    later = (await Appointment.find({
       clinicId,
       seriesId: appointment.seriesId,
       _id: { $ne: appointment._id },
       startAt: { $gt: appointment.startAt },
       status: { $in: OPEN_STATUSES },
-    }).select('_id')
-    let kept = 0
-    for (const { _id } of later) {
-      // Each under its own locks, read afresh: pulses entered ahead of time go back too.
-      const item = await withVisitWork(clinicId, _id, async () => {
-        const fresh = await Appointment.findOne({ _id, clinicId, status: { $in: OPEN_STATUSES } })
-        if (!fresh) return null
-        if (await billedWithPulses(clinicId, fresh)) return 'kept'
-        await syncPackageForStatus(clinicId, fresh, APPOINTMENT_STATUS.CANCELLED)
-        fresh.status = APPOINTMENT_STATUS.CANCELLED
-        await fresh.save()
-        await returnHeldPulses(clinicId, fresh)
-        return fresh
-      })
-      if (item === 'kept') kept += 1
-      else if (item) {
-        notify.push(item)
-        cancelled += 1
-      }
-    }
-    if (notify.length) notifyCancellation(clinicId, notify)
-    // A later session billed for its pulses stays booked until its invoice is cancelled.
-    return { appointment: appointment.toSafeObject(), cancelled, kept }
+    }).select('_id')).map((item) => item._id)
   }
-  if (notify.length) notifyCancellation(clinicId, notify)
-  return { appointment: appointment.toSafeObject(), cancelled }
+  return { appointment, cancelled, notify, later }
+}
+
+/**
+ * Cancels one later session of a cancelled series, under its own locks and
+ * read afresh. A session billed for its pulses is kept; one busy or gone is skipped.
+ */
+async function cancelLaterSession(clinicId, appointmentId) {
+  try {
+    return await withVisitWork(clinicId, appointmentId, async () => {
+      const item = await Appointment.findOne({ _id: appointmentId, clinicId, status: { $in: OPEN_STATUSES } })
+      if (!item) return { skipped: true }
+      if (await billedWithPulses(clinicId, item)) return { kept: true }
+      await syncPackageForStatus(clinicId, item, APPOINTMENT_STATUS.CANCELLED)
+      item.status = APPOINTMENT_STATUS.CANCELLED
+      await item.save()
+      await returnHeldPulses(clinicId, item)
+      return { item }
+    })
+  } catch (error) {
+    if (error instanceof ApiError && [404, 409].includes(error.statusCode)) return { kept: true }
+    throw error
+  }
 }
 
 export async function getBookingByReference(reference) {
@@ -799,12 +807,12 @@ async function recordPulsesNow(clinicId, appointmentId, pulses) {
     let drawn = []
     try {
       for (const draw of previous) {
-        await restorePulses(clinicId, [draw])
-        returned.push(draw)
+        // Only what really went back is taken back if the save fails.
+        returned.push(...(await restorePulses(clinicId, [draw])))
       }
       // A visit a contract pays for doesn't use up the patient's own packages.
       if (pulses > 0 && (appointment.payer ?? 'cash') !== 'contract') {
-        drawn = await drawPulses(clinicId, appointment.patientId, appointment, pulses)
+        drawn = await drawPulses(clinicId, appointment.patientId, appointment, pulses, { sameAs: previous.map((draw) => draw.enrollmentId) })
       }
       appointment.pulseDraws = drawn
       appointment.pulses = pulses
@@ -823,6 +831,41 @@ export function recordPulses(clinicId, appointmentId, pulses) {
   return withVisitWork(clinicId, appointmentId, () => recordPulsesNow(clinicId, appointmentId, pulses))
 }
 
-export function cancelAppointment(clinicId, appointmentId, ...rest) {
-  return withVisitWork(clinicId, appointmentId, () => cancelAppointmentNow(clinicId, appointmentId, ...rest))
+export async function cancelAppointment(clinicId, appointmentId, scope = 'one', role = null, options = {}) {
+  const first = await withVisitWork(clinicId, appointmentId, () => cancelAppointmentNow(clinicId, appointmentId, scope, role, options))
+  // The rest of the series runs after the first visit's locks are released,
+  // so a long series never outlasts them; patients are told even if one fails.
+  const notify = [...first.notify]
+  let { cancelled } = first
+  let kept = 0
+  try {
+    for (const id of first.later) {
+      const result = await cancelLaterSession(clinicId, id)
+      if (result.item) {
+        notify.push(result.item)
+        cancelled += 1
+      } else if (result.kept) kept += 1
+    }
+  } finally {
+    if (notify.length) notifyCancellation(clinicId, notify)
+  }
+  return { appointment: first.appointment.toSafeObject(), cancelled, kept }
+}
+
+/** Runs work on one visit under the same locks as every change to it (see withVisitWork). */
+export function runOnVisit(clinicId, appointmentId, work) {
+  return withVisitWork(clinicId, appointmentId, work)
+}
+
+/** The patient confirms a pending visit from their own link, under the visit's locks. */
+export function confirmPendingVisit(clinicId, appointmentId) {
+  return withVisitWork(clinicId, appointmentId, async () => {
+    const updated = await Appointment.findOneAndUpdate(
+      { _id: appointmentId, clinicId, status: APPOINTMENT_STATUS.PENDING },
+      { $set: { status: APPOINTMENT_STATUS.CONFIRMED } },
+      { new: true },
+    )
+    if (!updated) throw new ApiError(409, 'This visit cannot be confirmed')
+    return updated
+  })
 }

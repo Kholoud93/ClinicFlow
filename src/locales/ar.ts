@@ -1145,6 +1145,7 @@ export const ar = {
     seriesBooked: 'عدد الجلسات المحجوزة: {{count}}.',
     seriesSkipped: 'هذه التواريخ كانت محجوزة ولم تُحجز: {{dates}}',
     seriesCancelled: 'عدد الجلسات الملغاة: {{count}}.',
+    seriesKept: 'جلسات لسه محجوزة: {{count}}. عليها فاتورة نبضات أو كانت بتتعدل؛ افتحيها والغيها.',
     cancelSeriesTitle: 'إلغاء جلسة متكررة',
     cancelSeriesMessage: 'هذه الجلسة ضمن سلسلة. هل تريد إلغاء هذه الجلسة فقط، أم هي وكل الجلسات التالية المحجوزة؟',
     cancelOnlyThis: 'هذه الجلسة فقط',

@@ -96,6 +96,7 @@ export function AppointmentDetailsPage() {
         onSuccess: (result) => {
           setCancellingSeries(false)
           toast.success(t('appointments.seriesCancelled', { count: result.cancelled }))
+          if (result.kept > 0) toast.warning(t('appointments.seriesKept', { count: result.kept }))
           if (result.cancelled > 0) setJustCancelled(true)
         },
         onError: () => toast.error(t('common.errorMessage')),
@@ -206,7 +207,7 @@ export function AppointmentDetailsPage() {
               key={`${current.id}-${current.pulses ?? 'none'}`}
               appointment={current}
               service={service}
-              left={pulsesLeft(enrollments.data ?? [], packages.data ?? [], current)}
+              left={pulsesLeft(enrollments.data ?? [], packages.data ?? [], current, clinic?.timezone)}
               canEdit={canEditAppointment}
             />
           ) : null}

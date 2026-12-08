@@ -167,8 +167,13 @@ test('a pulse package: each laser session takes its pulses, the rest is billed b
   const finished = await request(`/appointments/${third}/status`, { method: 'PATCH', ...owner, body: { status: 'completed' } })
   assert.equal(finished.json.data.patientPackageId, null)
 
-  // The service stays charged by the pulse while a visit holds pulses not billed yet; clearing them always works.
-  assert.equal((await request(`/services/${laser.id}`, { method: 'PATCH', ...owner, body: { pricePerPulse: 0, price: 500 } })).status, 409)
+  // The service stays charged by the pulse while a visit has pulses still to bill (700, with 600 left in the package)...
+  const changePrice = () => request(`/services/${laser.id}`, { method: 'PATCH', ...owner, body: { pricePerPulse: 0, price: 500 } })
+  assert.equal((await pulses(third, 700)).json.data.pulsesFromPackages, 600)
+  assert.equal((await changePrice()).status, 409)
+  // ...but not for a visit its package fully covered, which has nothing to bill.
+  assert.equal((await pulses(third, 50)).json.data.pulsesFromPackages, 50)
+  assert.equal((await changePrice()).status, 200)
+  // Clearing pulses works whatever the service is now.
   assert.equal((await pulses(third, null)).status, 200)
-  assert.equal((await request(`/services/${laser.id}`, { method: 'PATCH', ...owner, body: { pricePerPulse: 0, price: 500 } })).status, 200)
 })

@@ -1139,6 +1139,7 @@ export const en = {
     seriesBooked: 'Sessions booked: {{count}}.',
     seriesSkipped: 'These dates were already taken and were not booked: {{dates}}',
     seriesCancelled: 'Sessions cancelled: {{count}}.',
+    seriesKept: 'Sessions still booked: {{count}}. They are billed for their pulses or were being changed; open them to cancel.',
     cancelSeriesTitle: 'Cancel recurring session',
     cancelSeriesMessage: 'This session is part of a series. Cancel only this one, or this one and every later session that is still booked?',
     cancelOnlyThis: 'Only this session',

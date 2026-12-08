@@ -230,8 +230,8 @@ export const clinicApi = {
   },
 
   async cancelAppointment(id: string, scope: 'one' | 'following') {
-    const { data } = await api.post<{ data: Record<string, unknown>; meta?: { cancelled?: number } }>(`/appointments/${id}/cancel`, { scope })
-    return { appointment: mapAppointment(data.data), cancelled: data.meta?.cancelled ?? 1 }
+    const { data } = await api.post<{ data: Record<string, unknown>; meta?: { cancelled?: number; kept?: number } }>(`/appointments/${id}/cancel`, { scope })
+    return { appointment: mapAppointment(data.data), cancelled: data.meta?.cancelled ?? 1, kept: data.meta?.kept ?? 0 }
   },
 
   async remindAppointment(id: string) {
