@@ -11,7 +11,8 @@ import { cn } from '../../../utils/cn.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
 
 /** The session's invoice, or a button to raise one at the service price. */
-export function AppointmentBillingCard({ appointment, price, needsPulses = false }: { appointment: Appointment; price?: number; needsPulses?: boolean }) {
+export function AppointmentBillingCard({ appointment, price, byPulse = false }: { appointment: Appointment; price?: number; byPulse?: boolean }) {
+  const needsPulses = byPulse && appointment.pulses == null
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const invoices = useAppointmentInvoices(appointment.id, true)
@@ -33,7 +34,7 @@ export function AppointmentBillingCard({ appointment, price, needsPulses = false
         <p className="mt-2 text-sm text-slate-500">{t('appointments.billing.cancelled')}</p>
       ) : needsPulses ? (
         <p className="mt-2 text-sm text-slate-500">{t('pulses.recordFirst')}</p>
-      ) : price === 0 ? (
+      ) : byPulse && price === 0 ? (
         <p className="mt-2 text-sm text-slate-500">{t('pulses.covered')}</p>
       ) : (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">

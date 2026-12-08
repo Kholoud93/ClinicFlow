@@ -74,20 +74,25 @@ export async function setShare(clinicId, doctorId, share) {
  * What each clinician earned from the sessions they completed in a period.
  * A session's value is what its invoice charges after discount; for a
  * package session it is the package invoice (or list price) split evenly
- * across its sessions. Sessions not yet invoiced are counted but valued at 0
+ * across its sessions; for a laser session, the pulses it took from a pulse
+ * package at that package's price per pulse, plus its own invoice for any
+ * extra pulses. Sessions not yet invoiced are counted but valued at 0
  * until they are, so the report never pays on money not charged.
  */
 export async function earnings(clinicId, { from, to }) {
   const [doctors, sessions] = await Promise.all([
     Doctor.find({ clinicId }).select('firstName lastName share status'),
     Appointment.find({ clinicId, status: APPOINTMENT_STATUS.COMPLETED, date: { $gte: from, $lte: to } }).select(
-      'doctorId patientPackageId',
+      'doctorId patientPackageId pulseDraws',
     ),
   ])
 
   const [invoices, enrollments] = await Promise.all([
     Invoice.find({ clinicId, appointmentId: { $in: sessions.map((item) => item._id) }, status: { $ne: INVOICE_STATUS.VOID } }),
-    PatientPackage.find({ clinicId, _id: { $in: sessions.map((item) => item.patientPackageId).filter(Boolean) } }),
+    PatientPackage.find({
+      clinicId,
+      _id: { $in: [...sessions.map((item) => item.patientPackageId).filter(Boolean), ...sessions.flatMap((item) => (item.pulseDraws ?? []).map((draw) => draw.enrollmentId))] },
+    }),
   ])
   const [packageInvoices, packages] = await Promise.all([
     Invoice.find({ clinicId, _id: { $in: enrollments.map((item) => item.invoiceId).filter(Boolean) }, status: { $ne: INVOICE_STATUS.VOID } }),
@@ -96,10 +101,12 @@ export async function earnings(clinicId, { from, to }) {
   const invoiceBySession = new Map(invoices.map((item) => [item.appointmentId.toString(), invoiceTotals(item).total]))
   const packageInvoiceTotal = new Map(packageInvoices.map((item) => [item._id.toString(), invoiceTotals(item).total]))
   const packagePrice = new Map(packages.map((item) => [item._id.toString(), item.price]))
-  const perSessionOfEnrollment = new Map(
+  // What one session (or, for a pulse package, one pulse) of each package is worth.
+  const perUnitOfEnrollment = new Map(
     enrollments.map((item) => {
       const total = item.invoiceId ? packageInvoiceTotal.get(item.invoiceId.toString()) : undefined
-      return [item._id.toString(), (total ?? packagePrice.get(item.packageId.toString()) ?? 0) / item.sessionsTotal]
+      const units = item.unit === 'pulses' ? item.pulsesTotal : item.sessionsTotal
+      return [item._id.toString(), units > 0 ? (total ?? packagePrice.get(item.packageId.toString()) ?? 0) / units : 0]
     }),
   )
 
@@ -121,8 +128,13 @@ export async function earnings(clinicId, { from, to }) {
     const row = rows.get(session.doctorId.toString())
     if (!row) continue
     let value = null
-    if (session.patientPackageId) value = perSessionOfEnrollment.get(session.patientPackageId.toString()) ?? null
-    else if (invoiceBySession.has(session._id.toString())) value = invoiceBySession.get(session._id.toString())
+    if (session.patientPackageId) value = perUnitOfEnrollment.get(session.patientPackageId.toString()) ?? null
+    else {
+      const draws = session.pulseDraws ?? []
+      const fromPackages = draws.reduce((sum, draw) => sum + draw.pulses * (perUnitOfEnrollment.get(draw.enrollmentId.toString()) ?? 0), 0)
+      const invoiced = invoiceBySession.get(session._id.toString())
+      if (draws.length || invoiced !== undefined) value = fromPackages + (invoiced ?? 0)
+    }
     row.sessions += 1
     if (value === null) {
       row.unbilledSessions += 1

@@ -143,6 +143,16 @@ test('a pulse package: each laser session takes its pulses, the rest is billed b
   assert.equal(invoice.status, 201)
   assert.equal(invoice.json.data.total ?? invoice.json.data.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0), 200)
   assert.equal((await pulses(second, 900)).status, 409, 'a billed visit keeps its pulses')
+  assert.equal((await request(`/appointments/${second}/status`, { method: 'PATCH', ...owner, body: { status: 'no-show' } })).status, 409, 'nor gives them back while billed')
+  assert.equal((await request(`/appointments/${second}/cancel`, { method: 'POST', ...owner, body: {} })).status, 409)
+  // A sold package keeps counting what it was sold in.
+  assert.equal((await request(`/packages/${pack.json.data.id}`, { method: 'PATCH', ...owner, body: { unit: 'sessions', sessionCount: 5 } })).status, 409)
+
+  // The clinician's earnings value the package pulses at the package's price per pulse (1.5), plus the extra billed.
+  const earnings = (await request('/finance/earnings?from=2027-03-01&to=2027-03-01', owner)).json.data
+  const dina = earnings.clinicians.find((row) => row.doctorId === doctorId)
+  assert.equal(dina.unbilledSessions, 0)
+  assert.equal(dina.revenue, 400 * 1.5 + 200)
 
   // A cancelled session gives its pulses back.
   assert.equal((await request(`/appointments/${first}/cancel`, { method: 'POST', ...owner, body: {} })).status, 200)
