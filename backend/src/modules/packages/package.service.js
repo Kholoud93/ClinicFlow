@@ -5,10 +5,14 @@ import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { createInvoice } from '../invoices/invoice.service.js'
 import { Patient } from '../patients/patient.model.js'
 import { Service } from '../services/service.model.js'
+import { clinicToday } from '../../utils/clinic-time.js'
+import { Clinic } from '../clinics/clinic.model.js'
 import { ENROLLMENT_STATUS, PatientPackage, SessionPackage } from './package.model.js'
 
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
+/** Today in the clinic's own time zone: a package expires at the clinic's midnight, not UTC's. */
+async function clinicDate(clinicId) {
+  const clinic = await Clinic.findById(clinicId).select('timezone')
+  return clinicToday(clinic?.timezone || 'Africa/Cairo')
 }
 
 function addDays(iso, days) {
@@ -18,9 +22,8 @@ function addDays(iso, days) {
   return date.toISOString().slice(0, 10)
 }
 
-function refreshStatus(enrollment) {
+function refreshStatus(enrollment, today) {
   if (enrollment.status === ENROLLMENT_STATUS.CANCELLED) return false
-  const today = todayIso()
   let next = ENROLLMENT_STATUS.ACTIVE
   if (enrollment.sessionsUsed >= enrollment.sessionsTotal) next = ENROLLMENT_STATUS.COMPLETED
   else if (enrollment.expiresOn < today) next = ENROLLMENT_STATUS.EXPIRED
@@ -48,8 +51,8 @@ export function packageCovers(pack, visit) {
   return pack.department === DEPARTMENT.THERAPY && visit.department === DEPARTMENT.THERAPY
 }
 
-async function saveRefreshed(items) {
-  await Promise.all(items.filter(refreshStatus).map((item) => item.save()))
+async function saveRefreshed(items, today) {
+  await Promise.all(items.filter((item) => refreshStatus(item, today)).map((item) => item.save()))
 }
 
 export async function createPackage(clinicId, input) {
@@ -123,7 +126,7 @@ export async function createEnrollment(clinicId, input) {
     await PatientPackage.deleteOne({ _id: enrollment._id, clinicId })
     throw error
   }
-  refreshStatus(enrollment)
+  refreshStatus(enrollment, await clinicDate(clinicId))
   await enrollment.save()
   return enrollment.toSafeObject()
 }
@@ -134,7 +137,7 @@ export async function findActiveEnrollment(clinicId, patientId, visit) {
     clinicId,
     patientId,
     status: ENROLLMENT_STATUS.ACTIVE,
-    expiresOn: { $gte: todayIso() },
+    expiresOn: { $gte: await clinicDate(clinicId) },
     $expr: { $lt: ['$sessionsUsed', '$sessionsTotal'] },
   }).sort({ expiresOn: 1 })
   for (const enrollment of enrollments) {
@@ -150,7 +153,7 @@ export async function restoreEnrollment(clinicId, enrollmentId) {
     return enrollment ? enrollment.toSafeObject() : null
   }
   enrollment.sessionsUsed -= 1
-  refreshStatus(enrollment)
+  refreshStatus(enrollment, await clinicDate(clinicId))
   await enrollment.save()
   return enrollment.toSafeObject()
 }
@@ -164,7 +167,7 @@ export async function listEnrollments(clinicId, query) {
     PatientPackage.find(filter).sort({ purchasedOn: -1 }).skip(skip).limit(limit),
     PatientPackage.countDocuments(filter),
   ])
-  await saveRefreshed(items)
+  await saveRefreshed(items, await clinicDate(clinicId))
   return {
     items: items.map((item) => item.toSafeObject()),
     meta: buildMeta({ page, limit, total }),
@@ -174,7 +177,8 @@ export async function listEnrollments(clinicId, query) {
 export async function consumeEnrollment(clinicId, enrollmentId, patientId, department) {
   const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId, patientId })
   if (!enrollment) throw new ApiError(400, 'Package does not belong to this patient')
-  refreshStatus(enrollment)
+  const today = await clinicDate(clinicId)
+  refreshStatus(enrollment, today)
   if (enrollment.status !== ENROLLMENT_STATUS.ACTIVE) {
     await enrollment.save()
     throw new ApiError(400, 'This package has no sessions left')
@@ -191,7 +195,7 @@ export async function consumeEnrollment(clinicId, enrollmentId, patientId, depar
       clinicId,
       patientId,
       status: ENROLLMENT_STATUS.ACTIVE,
-      expiresOn: { $gte: todayIso() },
+      expiresOn: { $gte: today },
       $expr: { $lt: ['$sessionsUsed', '$sessionsTotal'] },
     },
     { $inc: { sessionsUsed: 1 } },
