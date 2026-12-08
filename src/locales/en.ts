@@ -789,7 +789,11 @@ export const en = {
   session: {
     inSession: 'Patient in session now',
     barLabel: 'In session:',
+    since_zero: 'for under a minute',
     since_one: 'for 1 min',
+    since_two: 'for {{count}} min',
+    since_few: 'for {{count}} min',
+    since_many: 'for {{count}} min',
     since_other: 'for {{count}} min',
     openFile: 'Open file',
     writeNote: 'Write visit note',
@@ -2249,7 +2253,11 @@ export const en = {
     openFile: 'Open file',
     packageEnded: 'Their package has run out; offer them a new one',
     pulsesLeft: '{{name}}: {{value}} pulses left',
+    sessionsLeft_zero: '{{name}}: no sessions left',
     sessionsLeft_one: '{{name}}: 1 session left',
+    sessionsLeft_two: '{{name}}: {{value}} sessions left',
+    sessionsLeft_few: '{{name}}: {{value}} sessions left',
+    sessionsLeft_many: '{{name}}: {{value}} sessions left',
     sessionsLeft_other: '{{name}}: {{value}} sessions left',
   },
   legal: {

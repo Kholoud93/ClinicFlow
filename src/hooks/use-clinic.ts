@@ -104,8 +104,8 @@ export function useAppointments() {
   return useQuery({ queryKey: ['appointments'], queryFn: () => clinicApi.appointments(), enabled })
 }
 
-export function useAppointment(id: string) {
-  return useQuery({ queryKey: ['appointments', id], queryFn: () => clinicApi.appointment(id) })
+export function useAppointment(id: string, options: { refetchInterval?: number } = {}) {
+  return useQuery({ queryKey: ['appointments', id], queryFn: () => clinicApi.appointment(id), ...options })
 }
 
 export function useSaveAppointment() {
@@ -390,12 +390,13 @@ export function useSavePackage() {
   })
 }
 
-export function usePatientPackages(patientId?: string) {
+export function usePatientPackages(patientId?: string, options: { refetchInterval?: number; refetchOnMount?: boolean | 'always' } = {}) {
   const enabled = useClinicFeature('packages')
   return useQuery({
     queryKey: ['patient-packages', patientId ?? 'all'],
     queryFn: () => clinicApi.patientPackages(patientId),
     enabled: enabled && patientId !== '',
+    ...options,
   })
 }
 

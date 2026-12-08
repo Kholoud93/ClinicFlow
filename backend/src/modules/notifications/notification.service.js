@@ -26,7 +26,8 @@ const TYPE_FOR_STATUS = {
 /**
  * Tells the right people about a step in a visit:
  * - the patient arrived: the clinician seeing them;
- * - the session started or finished: the front desk, so they can call the next patient.
+ * - the session started or finished: the front desk, so they can call the next patient;
+ *   a clinic with no active front desk account tells its owner and admins instead.
  * The member who made the change is never notified of it.
  */
 export async function notifyVisitStep(clinicId, appointment, status, actorId) {
@@ -42,7 +43,10 @@ export async function notifyVisitStep(clinicId, appointment, status, actorId) {
       const userId = doctor ? await clinicianUserId(clinicId, doctor) : null
       if (userId) recipients = [userId]
     } else {
-      const desk = await Membership.find({ clinicId, role: CLINIC_ROLE.RECEPTIONIST, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
+      let desk = await Membership.find({ clinicId, role: CLINIC_ROLE.RECEPTIONIST, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
+      if (!desk.length) {
+        desk = await Membership.find({ clinicId, role: { $in: [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN] }, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
+      }
       recipients = desk.map((item) => item.userId)
     }
     recipients = recipients.filter((id) => String(id) !== String(actorId ?? ''))

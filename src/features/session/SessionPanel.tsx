@@ -6,17 +6,19 @@ import { toast } from 'sonner'
 import { Button } from '../../components/ui/Button.tsx'
 import { Modal } from '../../components/ui/Modal.tsx'
 import {
+  useAppointment,
   useAppointmentStatus,
   useCan,
   useCanPrescribe,
   useCurrentClinic,
   useIsClinicalRole,
   useMyClinicianProfile,
+  usePatientPackages,
   useServices,
 } from '../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../lib/api.ts'
 import type { Appointment } from '../../types/appointment.types.ts'
-import type { PatientPackage, SessionPackage } from '../../types/package.types.ts'
+import type { SessionPackage } from '../../types/package.types.ts'
 import type { MedicalRecord } from '../../types/record.types.ts'
 import { contentText } from '../../utils/content.ts'
 import { pulsesLeft } from '../../utils/pulses.ts'
@@ -27,7 +29,6 @@ import { PrescriptionForm } from '../prescriptions/components/PrescriptionForm.t
 type SessionPanelProps = {
   visit: Appointment
   records: MedicalRecord[]
-  enrollments?: PatientPackage[]
   packages: SessionPackage[]
 }
 
@@ -36,7 +37,11 @@ type SessionPanelProps = {
  * clinician writes the visit note, the prescription and the laser pulses,
  * and finishes the session, without leaving the file.
  */
-export function SessionPanel({ visit, records, enrollments, packages }: SessionPanelProps) {
+// Someone else (the clinician or the front desk) may finish the session or record
+// the pulses from their own screen: the panel checks the visit this often.
+const LIVE_MS = 15_000
+
+export function SessionPanel({ visit: initial, records, packages }: SessionPanelProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const clinic = useCurrentClinic().data
@@ -48,6 +53,9 @@ export function SessionPanel({ visit, records, enrollments, packages }: SessionP
   const status = useAppointmentStatus()
   const [writing, setWriting] = useState(false)
   const [prescribing, setPrescribing] = useState(false)
+  const live = useAppointment(initial.id, { refetchInterval: LIVE_MS })
+  const visit = live.data ?? initial
+  const enrollments = usePatientPackages(visit.patientId, { refetchInterval: LIVE_MS })
   const service = services.data?.find((item) => item.id === visit.serviceId)
   const byPulse = (service?.pricePerPulse ?? 0) > 0
   const note = records.find((item) => item.appointmentId === visit.id)
@@ -62,6 +70,8 @@ export function SessionPanel({ visit, records, enrollments, packages }: SessionP
       },
     )
   }
+
+  if (visit.status !== 'in-session') return null
 
   return (
     <section className="rounded-2xl border-2 border-violet-300 bg-violet-50 p-4 dark:border-violet-800 dark:bg-violet-950/40">
@@ -102,7 +112,7 @@ export function SessionPanel({ visit, records, enrollments, packages }: SessionP
             key={`${visit.id}-${visit.pulses ?? 'none'}`}
             appointment={visit}
             service={service}
-            left={pulsesLeft(enrollments ?? [], packages, visit, clinic?.timezone)}
+            left={pulsesLeft((enrollments.data ?? []).filter((item) => item.patientId === visit.patientId), packages, visit, clinic?.timezone)}
             canEdit={canEdit}
           />
         </div>

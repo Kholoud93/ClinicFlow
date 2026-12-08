@@ -2234,6 +2234,8 @@ test('visit flow: check-in, session start and finish, day board, notifications a
   assert.equal(read.status, 200)
   assert.ok(read.json.data.every((item) => item.read))
   assert.equal((await request('/notifications', desk)).json.data.filter((item) => item.read).length, 0)
+  // With a front desk account, the owner is not told about sessions.
+  assert.equal((await request('/notifications', owner)).json.data.some((item) => item.type === 'session-finished'), false)
 
   // A finished visit stays as it is for the front desk; the clinician can reopen it,
   // and going back to booked clears the visit times.
@@ -2242,6 +2244,18 @@ test('visit flow: check-in, session start and finish, day board, notifications a
   assert.equal(reopened.json.data.arrivedAt, null)
   assert.equal(reopened.json.data.startedAt, null)
   assert.equal(reopened.json.data.finishedAt, null)
+
+  // A clinic with no active front desk account tells its owner instead.
+  const deskMember = (await request('/staff', owner)).json.data.find((item) => item.email === 'desk@flow.test')
+  assert.equal((await request(`/staff/${deskMember.id}`, { method: 'PATCH', ...owner, body: { status: 'suspended' } })).status, 200)
+  await setStatus(therapist, 'arrived')
+  await setStatus(therapist, 'in-session')
+  await setStatus(therapist, 'completed')
+  const ownerNotes = (await request('/notifications', owner)).json.data
+  assert.deepEqual(ownerNotes.slice(0, 2).map((item) => item.type), ['session-finished', 'session-started'])
+  assert.equal(ownerNotes[0].patientId, patientId)
+  await request(`/staff/${deskMember.id}`, { method: 'PATCH', ...owner, body: { status: 'active' } })
+  await setStatus(therapist, 'confirmed')
 
   // The year summary adds up income and expenses month by month.
   await setStatus(therapist, 'completed')
