@@ -104,6 +104,23 @@ const SPECIALTIES = [
   },
 ]
 
+// Who and what the clinic is called. The public demo (on the login page) gets its own
+// names, so it never looks like the demo clinic shown in sales meetings.
+const VARIANTS = {
+  default: {
+    clinic: { name: 'مجمّع عيادات الشفاء', description: 'مجمّع عيادات تجريبي لعرض Eyadix: باطنة وأطفال وجلدية وأسنان.', address: 'شارع التسعين، التجمع الخامس', city: 'القاهرة' },
+    owner: 'د. أحمد سامي',
+    reception: 'سارة محمود',
+    doctors: { internal: ['أحمد', 'سامي'], kids: ['منى', 'الشريف'], derma: ['ريم', 'عادل'], dental: ['كريم', 'فوزي'] },
+  },
+  public: {
+    clinic: { name: 'مركز الحياة الطبي (تجريبي)', description: 'عيادة تجريبية مفتوحة لتجربة Eyadix: باطنة وأطفال وجلدية وأسنان. كل البيانات وهمية.', address: 'شارع مصدق، الدقي', city: 'الجيزة' },
+    owner: 'د. خالد منصور',
+    reception: 'نهى عبد الله',
+    doctors: { internal: ['خالد', 'منصور'], kids: ['هبة', 'رشدي'], derma: ['دينا', 'فاروق'], dental: ['شريف', 'نبيل'] },
+  },
+}
+
 const doctorList = (EMAIL) => [
   { key: 'internal', firstName: 'أحمد', lastName: 'سامي', email: EMAIL, phone: '01000000010', years: 15, bio: 'استشاري الباطنة والسكر والضغط.' },
   { key: 'kids', firstName: 'منى', lastName: 'الشريف', email: 'mona.demo@example.com', phone: '01000000011', years: 11, bio: 'أخصائية طب الأطفال وحديثي الولادة.' },
@@ -156,7 +173,7 @@ const EXPENSES = [
 // ---- Build -------------------------------------------------------------------
 
 /** Builds the demo clinic through the API at `api` and returns a short summary. */
-export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmail = 'demo-reception@eyadix.app', doctorEmail = null, password, slug = 'eyadix-demo' }) {
+export async function createDemo({ variant = 'default', api, email = 'demo@eyadix.app', receptionEmail = 'demo-reception@eyadix.app', doctorEmail = null, password, slug = 'eyadix-demo' }) {
   if (!password || password.length < 8) throw new Error('The demo password needs 8 characters or more.')
   API = api.replace(/\/$/, '')
   calls = 0
@@ -168,25 +185,30 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
   const PASSWORD = password
   const SLUG = slug
   // With doctorEmail, the paediatrician gets her own sign-in too.
-  const DOCTORS = doctorList(EMAIL).map((doctor) => (doctor.key === 'kids' && doctorEmail ? { ...doctor, email: doctorEmail } : doctor))
+  const NAMES = VARIANTS[variant] ?? VARIANTS.default
+  const DOCTORS = doctorList(EMAIL).map((doctor) => {
+    const [firstName, lastName] = NAMES.doctors[doctor.key]
+    return { ...doctor, firstName, lastName, ...(doctor.key === 'kids' && doctorEmail ? { email: doctorEmail } : {}) }
+  })
+  const kids = DOCTORS.find((doctor) => doctor.key === 'kids')
 
   const registered = await call('/auth/register', {
     method: 'POST',
-    body: { fullName: 'د. أحمد سامي', email: EMAIL, phone: '01000000001', password: PASSWORD },
+    body: { fullName: NAMES.owner, email: EMAIL, phone: '01000000001', password: PASSWORD },
   })
   const owner = { token: registered.token }
   const created = await call('/clinics', {
     method: 'POST',
     ...owner,
     body: {
-      name: 'مجمّع عيادات الشفاء',
+      name: NAMES.clinic.name,
       slug: SLUG,
       type: 'general',
-      description: 'مجمّع عيادات تجريبي لعرض Eyadix: باطنة وأطفال وجلدية وأسنان.',
+      description: NAMES.clinic.description,
       phone: '01000000002',
       email: EMAIL,
-      address: 'شارع التسعين، التجمع الخامس',
-      city: 'القاهرة',
+      address: NAMES.clinic.address,
+      city: NAMES.clinic.city,
       country: 'Egypt',
       timezone: TIMEZONE,
       workingHours: WORKING_HOURS,
@@ -204,13 +226,13 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
   await call('/staff', {
     method: 'POST',
     ...owner,
-    body: { fullName: 'سارة محمود', email: RECEPTION_EMAIL, phone: '01000000003', role: 'receptionist', status: 'active', password: PASSWORD },
+    body: { fullName: NAMES.reception, email: RECEPTION_EMAIL, phone: '01000000003', role: 'receptionist', status: 'active', password: PASSWORD },
   })
   if (doctorEmail) {
     await call('/staff', {
       method: 'POST',
       ...owner,
-      body: { fullName: 'د. منى الشريف', email: doctorEmail, phone: '01000000011', role: 'doctor', status: 'active', password: PASSWORD },
+      body: { fullName: `د. ${kids.firstName} ${kids.lastName}`, email: doctorEmail, phone: '01000000011', role: 'doctor', status: 'active', password: PASSWORD },
     })
   }
 

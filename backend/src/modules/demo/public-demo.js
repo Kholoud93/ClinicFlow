@@ -29,7 +29,7 @@ export const isPublicDemoClinic = (clinic) => clinic?.slug === PUBLIC_DEMO.slug
 
 /** Refuses account changes for the shared demo sign-ins. */
 export function keepDemoAccount(req, _res, next) {
-  if (isPublicDemoEmail(req.user?.email)) {
+  if (isPublicDemoEmail(req.user?.email) && !req.app.locals.demoBuilder) {
     return next(new ApiError(403, 'The demo account keeps its sign-in settings'))
   }
   return next()
@@ -89,6 +89,7 @@ export function rebuildPublicDemo() {
     try {
       const [owner, doctor, reception] = PUBLIC_DEMO.accounts
       await createDemo({
+        variant: 'public',
         api: `http://127.0.0.1:${server.address().port}/api/v1`,
         email: owner.email,
         doctorEmail: doctor.email,
@@ -96,6 +97,10 @@ export function rebuildPublicDemo() {
         password: PUBLIC_DEMO.password,
         slug: PUBLIC_DEMO.slug,
       })
+    } catch (error) {
+      // Never leave half a demo behind.
+      await removeDemo()
+      throw error
     } finally {
       await new Promise((resolve) => server.close(resolve))
     }

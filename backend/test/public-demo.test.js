@@ -59,6 +59,10 @@ test('the public demo: built by the platform, one-click sign-ins, read-only wher
   const doctor = await signIn('doctor')
   const desk = await signIn('receptionist')
   assert.equal((await request('/appointments', doctor)).status, 200)
+  // Its own name, never the sales-meeting demo's.
+  const clinic = (await request('/clinics/current', owner)).json.data
+  assert.match(clinic.name, /تجريبي/)
+  assert.doesNotMatch(clinic.name, /الشفاء/)
   assert.ok((await request('/patients', desk)).json.data.length > 0)
 
   // The shared sign-ins and the clinic's staff and settings stay as they are.
