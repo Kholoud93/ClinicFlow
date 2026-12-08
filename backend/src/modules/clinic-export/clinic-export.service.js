@@ -43,8 +43,14 @@ const AR = {
 }
 const tr = (map, value) => (value ? map[value] ?? value : '')
 
+// A cell starting with = + - @ (or a tab/CR) runs as a formula in Excel; a leading ' keeps it text.
+// Plain numbers and phone numbers (+2010…, -50) are left as they are.
+const FORMULA_START = /^[=+\-@\t\r]/
+const PLAIN_NUMBER = /^[+-]?[\d\s().-]+$/
+
 function csvCell(value) {
-  const text = value === null || value === undefined ? '' : String(value)
+  let text = value === null || value === undefined ? '' : String(value)
+  if (FORMULA_START.test(text) && !PLAIN_NUMBER.test(text)) text = `'${text}`
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 /** UTF-8 with BOM, so Excel shows Arabic correctly. */

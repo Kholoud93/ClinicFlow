@@ -1764,7 +1764,7 @@ test('finance: discounts, refunds, cancelled invoices, expenses, profit and clin
   assert.equal(mona.earned, 360)
   await request(`/finance/shares/${doctorId}`, { method: 'PUT', ...as, body: { type: 'fixed', value: 150 } })
   const fixed = await request(`/finance/earnings?from=${march.from}&to=${march.to}`, as)
-  assert.equal(fixed.json.data.clinicians.find((row) => row.doctorId === doctorId).earned, 450)
+  assert.equal(fixed.json.data.clinicians.find((row) => row.doctorId === doctorId).earned, 300, 'a fixed share is paid only on the two invoiced sessions')
 
   // Receptionists see neither expenses nor earnings.
   await request('/staff', {

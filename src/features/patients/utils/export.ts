@@ -7,8 +7,14 @@ import { fullName } from '../../../utils/people.ts'
 // Exports use the same Arabic column names as Dentolize's, so a file taken
 // out of here can be brought back in (here or there) without renaming columns.
 
-function csvCell(value: string | number | null | undefined) {
-  const text = value === null || value === undefined ? '' : String(value)
+// A cell starting with = + - @ (or a tab/CR) runs as a formula in Excel; a leading ' keeps it text.
+// Plain numbers and phone numbers (+2010…, -50) are left as they are.
+const FORMULA_START = /^[=+\-@\t\r]/
+const PLAIN_NUMBER = /^[+-]?[\d\s().-]+$/
+
+export function csvCell(value: string | number | null | undefined) {
+  let text = value === null || value === undefined ? '' : String(value)
+  if (FORMULA_START.test(text) && !PLAIN_NUMBER.test(text)) text = `'${text}`
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 

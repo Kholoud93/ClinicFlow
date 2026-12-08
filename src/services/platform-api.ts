@@ -85,7 +85,11 @@ export type LoginSession = {
     isPlatformAdmin: boolean
   }
   memberships: Array<{ clinic: { id: string } }>
+  /** Clinics that added this existing account and wait for it to accept. */
+  invitations?: Invitation[]
 }
+
+export type Invitation = { id: string; role: string; clinic: { id: string; name: string } }
 
 /** Either a session, or a challenge to finish with an authenticator code. */
 export type LoginResult = LoginSession | { twoFactorRequired: true; challengeToken: string }
@@ -94,6 +98,11 @@ export const platformApi = {
   async login(email: string, password: string) {
     const { data } = await api.post<ApiEnvelope<LoginResult>>('/auth/login', { email, password })
     return data.data
+  },
+
+  /** Accepts or declines a clinic's invitation, with the token from the sign-in that just happened. */
+  async answerInvitation(token: string, id: string, accept: boolean) {
+    await api.post(`/auth/invitations/${id}/${accept ? 'accept' : 'decline'}`, {}, { headers: { Authorization: `Bearer ${token}` } })
   },
 
   async loginTwoFactor(challengeToken: string, code: string) {

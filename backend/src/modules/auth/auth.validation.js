@@ -19,6 +19,10 @@ export const loginSchema = z.object({
   }),
 })
 
+export const invitationSchema = z.object({
+  params: z.object({ membershipId: z.string().regex(/^[a-f\d]{24}$/i, 'Invitation not found') }),
+})
+
 export const selectClinicSchema = z.object({
   body: z.object({
     clinicId: z.string().min(1),

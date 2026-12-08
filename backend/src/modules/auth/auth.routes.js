@@ -9,6 +9,7 @@ import {
   changePasswordSchema,
   disableTwoFactorSchema,
   forgotPasswordSchema,
+  invitationSchema,
   loginSchema,
   registerSchema,
   resetPasswordSchema,
@@ -67,5 +68,8 @@ authRouter.get('/me', authenticate, asyncHandler(authController.me))
 authRouter.patch('/me', authenticate, validate(updateProfileSchema), asyncHandler(authController.updateProfile))
 authRouter.post('/change-password', changePasswordLimiter, authenticate, validate(changePasswordSchema), asyncHandler(authController.changePassword))
 authRouter.get('/memberships', authenticate, asyncHandler(authController.listMemberships))
+authRouter.get('/invitations', authenticate, asyncHandler(authController.invitations))
+authRouter.post('/invitations/:membershipId/accept', authenticate, validate(invitationSchema), asyncHandler(authController.acceptInvitation))
+authRouter.post('/invitations/:membershipId/decline', authenticate, validate(invitationSchema), asyncHandler(authController.declineInvitation))
 authRouter.post('/select-clinic', authenticate, validate(selectClinicSchema), asyncHandler(authController.selectClinic))
 authRouter.post('/logout', authenticate, asyncHandler(authController.logout))

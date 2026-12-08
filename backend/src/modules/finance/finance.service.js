@@ -132,7 +132,8 @@ export async function earnings(clinicId, { from, to }) {
     if (row.share.type === 'percent') row.earned += (value * row.share.value) / 100
   }
   for (const row of rows.values()) {
-    if (row.share.type === 'fixed') row.earned = row.share.value * row.sessions
+    // Like a percent share, a fixed one is paid only on sessions that were charged.
+    if (row.share.type === 'fixed') row.earned = row.share.value * (row.sessions - row.unbilledSessions)
     row.revenue = round(row.revenue)
     row.earned = round(row.earned)
   }

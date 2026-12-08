@@ -60,8 +60,9 @@ function StaffForm({ member, onDone }: { member?: StaffMember; onDone: () => voi
     save.mutate(
       { values, id: member?.id },
       {
-        onSuccess: () => {
-          toast.success(member ? t('staff.saved') : t('staff.created'), { duration: member ? 4000 : 10_000 })
+        onSuccess: (saved) => {
+          if (!member && saved.awaitingAcceptance) toast.info(t('staff.invitedExisting'), { duration: 10_000 })
+          else toast.success(member ? t('staff.saved') : t('staff.created'), { duration: member ? 4000 : 10_000 })
           onDone()
         },
         onError: (error) => {
@@ -127,7 +128,7 @@ export function StaffPage() {
                   <Td className="font-medium">{fullName(member)}</Td>
                   <Td>{t(`roles.${member.role}.name`)}</Td>
                   <Td>{member.email}</Td>
-                  <Td><StatusBadge status={member.status} /></Td>
+                  <Td><StatusBadge status={member.status} />{member.awaitingAcceptance ? <p className="mt-1 text-xs text-slate-500">{t('staff.awaitingAcceptance')}</p> : null}</Td>
                   <Td><RecordActions onEdit={() => setEditing(member)} onDelete={() => remove(`/staff/${member.id}`)} /></Td>
                 </tr>
               ))}
@@ -135,7 +136,7 @@ export function StaffPage() {
           </DataTable>
           <MobileCards>
             {filtered.map((member) => (
-              <RecordCard key={member.id} title={fullName(member)} meta={<div className="flex flex-wrap gap-2"><StatusBadge status={member.status} /><span>{t(`roles.${member.role}.name`)}</span></div>} action={<RecordActions onEdit={() => setEditing(member)} onDelete={() => remove(`/staff/${member.id}`)} />} />
+              <RecordCard key={member.id} title={fullName(member)} meta={<div className="flex flex-wrap gap-2"><StatusBadge status={member.status} /><span>{t(`roles.${member.role}.name`)}</span>{member.awaitingAcceptance ? <span className="text-xs text-slate-500">{t('staff.awaitingAcceptance')}</span> : null}</div>} action={<RecordActions onEdit={() => setEditing(member)} onDelete={() => remove(`/staff/${member.id}`)} />} />
             ))}
           </MobileCards>
         </>

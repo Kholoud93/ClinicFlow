@@ -17,6 +17,8 @@ export type StaffMember = {
   phone: string
   role: StaffRole
   status: StaffStatus
+  /** Added from an account that already existed: waits for that person to accept. */
+  awaitingAcceptance?: boolean
 }
 
 export type StaffFormValues = {

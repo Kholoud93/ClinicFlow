@@ -52,6 +52,8 @@ type AppointmentFormProps = {
   onCancel: () => void
 }
 
+const NEW_VISIT_STATUSES: string[] = ['pending', 'confirmed', 'arrived']
+
 export function AppointmentForm({
   appointment,
   initialDate,
@@ -68,7 +70,10 @@ export function AppointmentForm({
   const save = useSaveAppointment()
   const createSeries = useCreateSeries()
   const canFinish = useIsClinicalRole()
-  const statuses = appointmentStatuses.filter((status) => canFinish || status !== 'completed' || appointment?.status === 'completed')
+  // A new visit starts as booked, confirmed or arrived (walk-in); the later steps happen on the visit itself.
+  const statuses = appointment
+    ? appointmentStatuses.filter((status) => canFinish || status !== 'completed' || appointment.status === 'completed')
+    : appointmentStatuses.filter((status) => NEW_VISIT_STATUSES.includes(status))
   const form = useForm<AppointmentFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {

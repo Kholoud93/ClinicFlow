@@ -93,7 +93,34 @@ async function sessionFor(user) {
     token: signAccessToken({ sub: user._id.toString() }),
     user: user.toSafeObject(),
     memberships: await membershipsForUser(user._id),
+    invitations: await listInvitations(user),
   }
+}
+
+/** Clinics that added this existing account as staff, waiting for the account's owner to accept. */
+export async function listInvitations(user) {
+  const pending = await Membership.find({ userId: user._id, status: MEMBERSHIP_STATUS.INVITED, needsAcceptance: true })
+  const clinics = await Clinic.find({ _id: { $in: pending.map((item) => item.clinicId) } }).select('name')
+  const names = new Map(clinics.map((clinic) => [clinic._id.toString(), clinic.name]))
+  return pending
+    .filter((item) => names.has(item.clinicId.toString()))
+    .map((item) => ({ id: item._id.toString(), role: item.role, clinic: { id: item.clinicId.toString(), name: names.get(item.clinicId.toString()) } }))
+}
+
+/** The signed-in account's owner accepts or declines a clinic's invitation. */
+export async function answerInvitation(user, membershipId, accept) {
+  const membership = await Membership.findOne({ _id: membershipId, userId: user._id, status: MEMBERSHIP_STATUS.INVITED, needsAcceptance: true })
+  if (!membership) {
+    throw new ApiError(404, 'Invitation not found')
+  }
+  if (!accept) {
+    await membership.deleteOne()
+    return { id: membershipId, accepted: false }
+  }
+  membership.status = MEMBERSHIP_STATUS.ACTIVE
+  membership.needsAcceptance = false
+  await membership.save()
+  return { id: membershipId, accepted: true, memberships: await membershipsForUser(user._id) }
 }
 
 const TWO_FACTOR_FIELDS = '+twoFactor.secret +twoFactor.pendingSecret +twoFactor.recoveryCodes +twoFactor.lastStep'
@@ -195,6 +222,7 @@ export async function getCurrentUser(user) {
   return {
     user: user.toSafeObject(),
     memberships,
+    invitations: await listInvitations(user),
   }
 }
 
