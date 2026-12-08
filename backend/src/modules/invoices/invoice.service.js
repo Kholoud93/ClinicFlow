@@ -32,7 +32,7 @@ export function withBillingLock(clinicId, appointmentId, work) {
     Appointment,
     { _id: appointmentId, clinicId },
     'billingLockUntil',
-    { busy: 'This session is being invoiced; try again', missing: 'Appointment not found' },
+    { busy: 'This visit is being updated; try again', missing: 'Appointment not found' },
     work,
   )
 }

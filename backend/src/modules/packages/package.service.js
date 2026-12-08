@@ -181,16 +181,25 @@ export async function findActiveEnrollment(clinicId, patientId, visit) {
  * soonest-expiring first. Returns what each package gave; whatever is left over
  * is billed on the visit at the service's price per pulse.
  */
-export async function drawPulses(clinicId, patientId, visit, pulses) {
+export async function drawPulses(clinicId, patientId, visit, pulses, { sameAs = [] } = {}) {
   const today = await clinicDate(clinicId)
-  const enrollments = await PatientPackage.find({
+  // A correction draws from the packages the visit already used first, even if
+  // they have expired since: the session happened while they were valid.
+  const earlier = sameAs.map(String)
+  const found = await PatientPackage.find({
     clinicId,
     patientId,
     unit: PACKAGE_UNIT.PULSES,
-    status: ENROLLMENT_STATUS.ACTIVE,
-    expiresOn: { $gte: today },
     $expr: { $lt: ['$pulsesUsed', '$pulsesTotal'] },
+    $or: [
+      { status: ENROLLMENT_STATUS.ACTIVE, expiresOn: { $gte: today } },
+      { _id: { $in: earlier }, status: { $ne: ENROLLMENT_STATUS.CANCELLED } },
+    ],
   }).sort({ expiresOn: 1, purchasedOn: 1 })
+  const enrollments = [
+    ...found.filter((item) => earlier.includes(item._id.toString())),
+    ...found.filter((item) => !earlier.includes(item._id.toString())),
+  ]
   const draws = []
   let needed = pulses
   for (const enrollment of enrollments) {
@@ -200,7 +209,7 @@ export async function drawPulses(clinicId, patientId, visit, pulses) {
     const take = Math.min(needed, enrollment.pulsesTotal - enrollment.pulsesUsed)
     // Only if the pulses are still there: another visit may have just used them.
     const updated = await PatientPackage.findOneAndUpdate(
-      { _id: enrollment._id, clinicId, status: ENROLLMENT_STATUS.ACTIVE, $expr: { $lte: [{ $add: ['$pulsesUsed', take] }, '$pulsesTotal'] } },
+      { _id: enrollment._id, clinicId, status: { $ne: ENROLLMENT_STATUS.CANCELLED }, $expr: { $lte: [{ $add: ['$pulsesUsed', take] }, '$pulsesTotal'] } },
       { $inc: { pulsesUsed: take } },
       { new: true },
     )
@@ -212,9 +221,10 @@ export async function drawPulses(clinicId, patientId, visit, pulses) {
   return draws
 }
 
-/** Gives a visit's pulses back to the packages they came from. */
+/** Gives a visit's pulses back to the packages they came from; returns the draws actually given back. */
 export async function restorePulses(clinicId, draws = []) {
-  if (!draws.length) return
+  const returned = []
+  if (!draws.length) return returned
   const today = await clinicDate(clinicId)
   for (const draw of draws) {
     const updated = await PatientPackage.findOneAndUpdate(
@@ -222,8 +232,11 @@ export async function restorePulses(clinicId, draws = []) {
       { $inc: { pulsesUsed: -draw.pulses } },
       { new: true },
     )
-    if (updated && refreshStatus(updated, today)) await updated.save()
+    if (!updated) continue
+    returned.push(draw)
+    if (refreshStatus(updated, today)) await updated.save()
   }
+  return returned
 }
 
 /**

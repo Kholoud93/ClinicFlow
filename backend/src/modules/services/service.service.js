@@ -1,5 +1,5 @@
 import { ApiError } from '../../utils/api-error.js'
-import { Appointment } from '../appointments/appointment.model.js'
+import { Appointment, pulsesFromPackages } from '../appointments/appointment.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
 import { APPOINTMENT_STATUS, INVOICE_STATUS } from '../../constants/roles.js'
@@ -40,19 +40,21 @@ export async function listServices(clinicId, { activeOnly = false, department } 
 }
 
 /**
- * A service stops being charged by the pulse only once no visit of it holds
- * pulses still to be billed, or those visits would bill the flat price instead.
+ * A service stops being charged by the pulse only once no visit of it has
+ * pulses still to bill, or those visits would bill the flat price instead.
+ * A visit its packages fully covered (and with no session fee) has nothing to bill.
  */
-async function assertNoPulsesToBill(clinicId, serviceId) {
+async function assertNoPulsesToBill(clinicId, service) {
   const visits = await Appointment.find({
     clinicId,
-    serviceId,
+    serviceId: service._id,
     pulses: { $ne: null },
     status: { $nin: [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW] },
-  }).select('_id')
-  if (visits.length === 0) return
-  const billed = await Invoice.countDocuments({ clinicId, appointmentId: { $in: visits.map((item) => item._id) }, status: { $ne: INVOICE_STATUS.VOID } })
-  if (billed < visits.length) {
+  }).select('_id pulses pulseDraws')
+  const toBill = visits.filter((visit) => service.price > 0 || visit.pulses > pulsesFromPackages(visit))
+  if (toBill.length === 0) return
+  const billed = await Invoice.countDocuments({ clinicId, appointmentId: { $in: toBill.map((item) => item._id) }, status: { $ne: INVOICE_STATUS.VOID } })
+  if (billed < toBill.length) {
     throw new ApiError(409, 'Some visits of this service have pulses not billed yet; bill or clear them first')
   }
 }
@@ -77,7 +79,7 @@ export async function updateService(clinicId, serviceId, input) {
     service.department = specialty.department
   }
 
-  if (service.pricePerPulse > 0 && input.pricePerPulse === 0) await assertNoPulsesToBill(clinicId, service._id)
+  if (service.pricePerPulse > 0 && input.pricePerPulse === 0) await assertNoPulsesToBill(clinicId, service)
   Object.assign(service, input)
   await service.save()
   return service.toSafeObject()

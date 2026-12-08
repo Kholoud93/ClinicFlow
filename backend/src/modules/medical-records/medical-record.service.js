@@ -1,6 +1,7 @@
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Appointment } from '../appointments/appointment.model.js'
+import { runOnVisit } from '../appointments/appointment.service.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { DEPARTMENT } from '../../constants/roles.js'
@@ -83,7 +84,18 @@ async function findReadable(ctx, recordId) {
   return record
 }
 
-export async function createRecord(ctx, input) {
+/**
+ * A session note for a visit may use a package session, as finishing the
+ * visit may: both run under the visit's locks, so only one of them uses it.
+ */
+export function createRecord(ctx, input) {
+  if (input.type === RECORD_TYPE.THERAPY_SESSION && input.appointmentId) {
+    return runOnVisit(ctx.clinicId, input.appointmentId, () => createRecordNow(ctx, input))
+  }
+  return createRecordNow(ctx, input)
+}
+
+async function createRecordNow(ctx, input) {
   const { clinicId } = ctx
   const doctor = requireClinician(ctx)
   if (input.doctorId && input.doctorId !== doctor._id.toString()) {

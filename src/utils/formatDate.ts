@@ -14,6 +14,16 @@ export function todayIso(): string {
   return isoDate(new Date())
 }
 
+/** Today's date (YYYY-MM-DD) at the clinic, wherever the browser is. */
+export function clinicTodayIso(timezone?: string): string {
+  if (!timezone) return todayIso()
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  } catch {
+    return todayIso()
+  }
+}
+
 function dateLocale(language: string) {
   return language.startsWith('ar') ? ar : enUS
 }
