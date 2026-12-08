@@ -15,6 +15,7 @@ import {
   verifyTotp,
 } from '../../utils/totp.js'
 import { Clinic } from '../clinics/clinic.model.js'
+import { isPublicDemoEmail } from '../demo/public-demo.js'
 import { Membership } from '../memberships/membership.model.js'
 import { User } from '../users/user.model.js'
 
@@ -288,6 +289,8 @@ function hashResetToken(token) {
 // Always succeeds, so the response does not reveal whether an email has an
 // account. Only the newest link works, and only for a limited time.
 export async function requestPasswordReset({ email }) {
+  // The shared demo sign-ins keep the password shown on the login page.
+  if (isPublicDemoEmail(email)) return
   const user = await User.findOne({ email: email.toLowerCase() })
   if (!user || user.accountStatus !== ACCOUNT_STATUS.ACTIVE) {
     return

@@ -18,6 +18,7 @@ import {
   twoFactorLoginSchema,
   updateProfileSchema,
 } from './auth.validation.js'
+import { keepDemoAccount } from '../demo/public-demo.js'
 
 export const authRouter = Router()
 
@@ -59,17 +60,17 @@ const twoFactorLimiter = rateLimit({
 authRouter.post('/register', authLimiter, validate(registerSchema), asyncHandler(authController.register))
 authRouter.post('/login', authLimiter, validate(loginSchema), asyncHandler(authController.login))
 authRouter.post('/login/two-factor', authLimiter, validate(twoFactorLoginSchema), asyncHandler(authController.loginTwoFactor))
-authRouter.post('/two-factor/setup', twoFactorLimiter, authenticate, asyncHandler(authController.setupTwoFactor))
-authRouter.post('/two-factor/enable', twoFactorLimiter, authenticate, validate(twoFactorCodeSchema), asyncHandler(authController.enableTwoFactor))
-authRouter.post('/two-factor/disable', twoFactorLimiter, authenticate, validate(disableTwoFactorSchema), asyncHandler(authController.disableTwoFactor))
+authRouter.post('/two-factor/setup', twoFactorLimiter, authenticate, keepDemoAccount, asyncHandler(authController.setupTwoFactor))
+authRouter.post('/two-factor/enable', twoFactorLimiter, authenticate, keepDemoAccount, validate(twoFactorCodeSchema), asyncHandler(authController.enableTwoFactor))
+authRouter.post('/two-factor/disable', twoFactorLimiter, authenticate, keepDemoAccount, validate(disableTwoFactorSchema), asyncHandler(authController.disableTwoFactor))
 authRouter.post('/forgot-password', resetLimiter, validate(forgotPasswordSchema), asyncHandler(authController.forgotPassword))
 authRouter.post('/reset-password', resetLimiter, validate(resetPasswordSchema), asyncHandler(authController.resetPassword))
 authRouter.get('/me', authenticate, asyncHandler(authController.me))
-authRouter.patch('/me', authenticate, validate(updateProfileSchema), asyncHandler(authController.updateProfile))
-authRouter.post('/change-password', changePasswordLimiter, authenticate, validate(changePasswordSchema), asyncHandler(authController.changePassword))
+authRouter.patch('/me', authenticate, keepDemoAccount, validate(updateProfileSchema), asyncHandler(authController.updateProfile))
+authRouter.post('/change-password', changePasswordLimiter, authenticate, keepDemoAccount, validate(changePasswordSchema), asyncHandler(authController.changePassword))
 authRouter.get('/memberships', authenticate, asyncHandler(authController.listMemberships))
 authRouter.get('/invitations', authenticate, asyncHandler(authController.invitations))
-authRouter.post('/invitations/:membershipId/accept', authenticate, validate(invitationSchema), asyncHandler(authController.acceptInvitation))
+authRouter.post('/invitations/:membershipId/accept', authenticate, keepDemoAccount, validate(invitationSchema), asyncHandler(authController.acceptInvitation))
 authRouter.post('/invitations/:membershipId/decline', authenticate, validate(invitationSchema), asyncHandler(authController.declineInvitation))
 authRouter.post('/select-clinic', authenticate, validate(selectClinicSchema), asyncHandler(authController.selectClinic))
 authRouter.post('/logout', authenticate, asyncHandler(authController.logout))

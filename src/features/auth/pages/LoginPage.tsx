@@ -14,10 +14,11 @@ import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { useAuth } from '../use-auth.ts'
 import { demoAccounts } from '../demo-accounts.ts'
+import { DemoLogin } from '../../demo/DemoLogin.tsx'
 
-// Seed accounts are listed only in development, or when a demo deployment
-// opts in with VITE_SHOW_DEMO_ACCOUNTS=true.
-const showDemoAccounts = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true'
+// The development seed accounts are listed only in development. Visitors get
+// the public demo clinic instead (DemoLogin), when the platform has built it.
+const showDemoAccounts = import.meta.env.DEV
 
 const schema = z.object({
   email: z.string().trim().email('email'),
@@ -38,6 +39,7 @@ export function LoginPage() {
   // Set when clinics invited this existing account: it answers them before going in.
   const [invited, setInvited] = useState<{ data: LoginSession; items: Invitation[]; joined: string | null } | null>(null)
   const [answering, setAnswering] = useState<string | null>(null)
+  const [demoSigningIn, setDemoSigningIn] = useState(false)
   const form = useForm<LoginValues>({
     resolver: zodResolver(schema),
     defaultValues: { email: '', password: '' },
@@ -96,6 +98,16 @@ export function LoginPage() {
       start(data)
     } catch (error) {
       setSubmitError(getApiErrorMessage(error, t('auth.invalid')))
+    }
+  }
+
+  async function signInToDemo(email: string, password: string) {
+    form.reset({ email, password })
+    setDemoSigningIn(true)
+    try {
+      await onSubmit({ email, password })
+    } finally {
+      setDemoSigningIn(false)
     }
   }
 
@@ -186,6 +198,7 @@ export function LoginPage() {
           <Button type="submit" disabled={form.formState.isSubmitting}>{t('auth.loginTitle')}</Button>
         </div>
       </form>
+      <DemoLogin busy={demoSigningIn || form.formState.isSubmitting} onSignIn={(email, password) => void signInToDemo(email, password)} />
       {showDemoAccounts ? (
         <section className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">{t('auth.demoTitle')}</h2>
