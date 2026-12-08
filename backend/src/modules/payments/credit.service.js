@@ -1,5 +1,4 @@
 import { ApiError } from '../../utils/api-error.js'
-import { balanceLock, withLocks } from '../../utils/lock.js'
 import { Invoice } from '../invoices/invoice.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { CreditEntry } from './credit.model.js'
@@ -74,10 +73,7 @@ export async function addDeposit(clinicId, patientId, input) {
 /** Hands deposited money back to the patient. */
 export async function withdraw(clinicId, patientId, input) {
   await assertPatient(clinicId, patientId)
-  // Checked and written under the balance lock, so two withdrawals can't both pass.
-  return withLocks([balanceLock(clinicId, patientId)], async () => {
-    await assertBalanceCovers(clinicId, patientId, input.amount)
-    const entry = await CreditEntry.create({ clinicId, patientId, kind: 'withdraw', ...input, notes: input.notes || '' })
-    return entry.toSafeObject()
-  })
+  await assertBalanceCovers(clinicId, patientId, input.amount)
+  const entry = await CreditEntry.create({ clinicId, patientId, kind: 'withdraw', ...input, notes: input.notes || '' })
+  return entry.toSafeObject()
 }

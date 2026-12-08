@@ -1,5 +1,4 @@
 import { APPOINTMENT_STATUS, DEPARTMENT } from '../../constants/roles.js'
-import { clinicNow } from '../../utils/clinic-time.js'
 import { Appointment } from '../appointments/appointment.model.js'
 
 const { ARRIVED, IN_SESSION, PENDING, CONFIRMED } = APPOINTMENT_STATUS
@@ -22,19 +21,13 @@ const keepsBookedTime = (item) => item.department === DEPARTMENT.THERAPY
  * Patients booked for soon who have not arrived yet come after everyone at the
  * clinic, in appointment order, and never sooner than their own appointment
  * time. They are marked `booked`, so they can be told to set off.
- *
- * startAt/endAt hold the clinic's wall-clock time written as UTC, so they are
- * compared with the clinic's current time (`wall`); startedAt and arrivedAt are
- * real moments and are compared with the real `now`. Without a timezone the two
- * are the same.
  */
-export function buildQueues(visits, now = new Date(), timezone = null) {
-  const wall = timezone ? clinicNow(timezone, now) : now
+export function buildQueues(visits, now = new Date()) {
   const byDoctor = new Map()
   for (const visit of visits) {
     const booked = [PENDING, CONFIRMED].includes(visit.status)
     if (!booked && ![ARRIVED, IN_SESSION].includes(visit.status)) continue
-    if (booked && (visit.startAt < wall - BOOKED_GRACE || visit.startAt > wall.getTime() + BOOKED_LOOKAHEAD)) continue
+    if (booked && (visit.startAt < now - BOOKED_GRACE || visit.startAt > now.getTime() + BOOKED_LOOKAHEAD)) continue
     const key = String(visit.doctorId?._id ?? visit.doctorId)
     const row = byDoctor.get(key) ?? { doctorId: key, doctor: visit.doctorId, inSession: [], waiting: [], booked: [] }
     row[booked ? 'booked' : visit.status === IN_SESSION ? 'inSession' : 'waiting'].push(visit)
@@ -48,13 +41,13 @@ export function buildQueues(visits, now = new Date(), timezone = null) {
       return sum + Math.max(0, minutesOf(item) - elapsed)
     }, 0)
     row.waiting.forEach((item, index) => {
-      if (keepsBookedTime(item)) wait = Math.max(wait, (item.startAt - wall) / MINUTE)
+      if (keepsBookedTime(item)) wait = Math.max(wait, (item.startAt - now) / MINUTE)
       positions.set(String(item._id), { ahead: row.inSession.length + index, waitMinutes: Math.round(wait) })
       wait += minutesOf(item)
     })
     row.booked.sort((a, b) => a.startAt - b.startAt)
     row.booked.forEach((item, index) => {
-      const untilStart = Math.max(0, (item.startAt - wall) / MINUTE)
+      const untilStart = Math.max(0, (item.startAt - now) / MINUTE)
       const ahead = row.inSession.length + row.waiting.length + index
       positions.set(String(item._id), { ahead, waitMinutes: Math.round(Math.max(wait, untilStart)), booked: true })
       wait = Math.max(wait, untilStart) + minutesOf(item)
@@ -64,7 +57,7 @@ export function buildQueues(visits, now = new Date(), timezone = null) {
 }
 
 /** The queue position of every patient waiting at the clinic on a day, and of those due soon. */
-export async function queuePositions(clinicId, date, now = new Date(), timezone = null) {
+export async function queuePositions(clinicId, date, now = new Date()) {
   const visits = await Appointment.find({ clinicId, date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId department status startAt endAt arrivedAt startedAt')
-  return buildQueues(visits, now, timezone).positions
+  return buildQueues(visits, now).positions
 }

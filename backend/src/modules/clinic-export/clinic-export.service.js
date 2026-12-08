@@ -42,13 +42,8 @@ const AR = {
 }
 const tr = (map, value) => (value ? map[value] ?? value : '')
 
-// Text that Excel would run as a formula: = @ tab CR, or + / - followed by more
-// than a plain number or phone (so "+20 100…" and "-150" stay as they are).
-const FORMULA_START = /^[=@\t\r]|^[+-](?![\d\s().-]*$)/
-
 function csvCell(value) {
-  let text = value === null || value === undefined ? '' : String(value)
-  if (typeof value === 'string' && FORMULA_START.test(text)) text = `'${text}`
+  const text = value === null || value === undefined ? '' : String(value)
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 /** UTF-8 with BOM, so Excel shows Arabic correctly. */

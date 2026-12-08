@@ -4,7 +4,6 @@ import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, CLINIC_ROLE, DEPA
 import { ApiError } from '../../utils/api-error.js'
 import { buildSlots, combineDateTime, fromMinutes, isWithinWorkingHours, toMinutes } from '../../utils/hours.js'
 import { addDays } from '../../utils/clinic-time.js'
-import { withLocks } from '../../utils/lock.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
@@ -63,10 +62,6 @@ async function loadScopedEntities(clinicId, input) {
 function computeEndTime(startTime, durationMinutes) {
   return fromMinutes(toMinutes(startTime) + durationMinutes)
 }
-
-// One lock per clinician and day: the overlap check and the write that follows
-// run alone, so two bookings for the same time can't both pass the check.
-const slotLock = (clinicId, doctorId, date) => `slot:${clinicId}:${doctorId}:${date}`
 
 async function assertNoOverlap({
   clinicId,
@@ -160,11 +155,35 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
     createdBy,
   }
 
-  return withLocks([slotLock(clinicId, doctor._id, input.date)], async () => {
-    await assertNoOverlap({ clinicId, doctorId: doctor._id, startAt, endAt })
-    const appointment = await Appointment.create(payload)
+  const session = await mongoose.startSession()
+  try {
+    session.startTransaction()
+    await assertNoOverlap({
+      clinicId,
+      doctorId: doctor._id,
+      startAt,
+      endAt,
+      session,
+    })
+    const [appointment] = await Appointment.create([payload], { session })
+    await session.commitTransaction()
     return appointment.toSafeObject()
-  })
+  } catch (error) {
+    await session.abortTransaction()
+    if (error.message?.includes('Transaction numbers are only allowed') || error.codeName === 'IllegalOperation') {
+      await assertNoOverlap({
+        clinicId,
+        doctorId: doctor._id,
+        startAt,
+        endAt,
+      })
+      const appointment = await Appointment.create(payload)
+      return appointment.toSafeObject()
+    }
+    throw error
+  } finally {
+    session.endSession()
+  }
 }
 
 /**
@@ -220,10 +239,10 @@ export async function listAppointments(clinicId, query) {
  * One day's appointments with the names the front desk needs, for the
  * dashboard's day view. Cancelled visits are included so they can be shown.
  */
-export async function dayBoard(clinicId, { date, doctorId, timezone = null }) {
+export async function dayBoard(clinicId, { date, doctorId }) {
   const filter = { clinicId, date }
   if (doctorId) filter.doctorId = doctorId
-  const queue = await queuePositions(clinicId, date, new Date(), timezone)
+  const queue = await queuePositions(clinicId, date)
   const items = await Appointment.find(filter)
     .sort({ startAt: 1 })
     .populate('patientId', 'firstName lastName phone fileNumber')
@@ -353,15 +372,6 @@ export async function getAppointment(clinicId, appointmentId) {
 }
 
 export async function updateAppointment(clinicId, appointmentId, input, actorId = null, role = null) {
-  const current = await Appointment.findOne({ _id: appointmentId, clinicId }).select('doctorId date')
-  if (!current) {
-    throw new ApiError(404, 'Appointment not found')
-  }
-  const key = slotLock(clinicId, input.doctorId || current.doctorId, input.date || current.date)
-  return withLocks([key], () => applyAppointmentUpdate(clinicId, appointmentId, input, actorId, role))
-}
-
-async function applyAppointmentUpdate(clinicId, appointmentId, input, actorId, role) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
@@ -501,14 +511,6 @@ function isRestored(previous, next) {
 }
 
 export async function changeAppointmentStatus(clinicId, appointmentId, status, actorId = null, role = null) {
-  const current = await Appointment.findOne({ _id: appointmentId, clinicId }).select('doctorId date')
-  if (!current) {
-    throw new ApiError(404, 'Appointment not found')
-  }
-  return withLocks([slotLock(clinicId, current.doctorId, current.date)], () => applyStatusChange(clinicId, appointmentId, status, actorId, role))
-}
-
-async function applyStatusChange(clinicId, appointmentId, status, actorId, role) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')

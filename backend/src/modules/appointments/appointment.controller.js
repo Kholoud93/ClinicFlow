@@ -31,24 +31,7 @@ async function assertOwnAppointment(req) {
   if (appointment && String(appointment.doctorId) !== doctorId) throw new ApiError(404, 'Appointment not found')
 }
 
-/**
- * Clinicians book only on their own calendar and only for patients already on
- * their care team, so a booking can't be used to reach someone else's file.
- */
-async function assertCanBook(req, body) {
-  const scope = await clinicalScope(req)
-  if (!scope.ownPatients) return
-  if (!scope.doctor) throw new ApiError(403, 'Only your own patients can be booked')
-  if (body.doctorId !== undefined && String(body.doctorId) !== String(scope.doctor._id)) {
-    throw new ApiError(403, 'You can only book on your own calendar')
-  }
-  if (body.patientId !== undefined && !scope.patientIds.has(String(body.patientId))) {
-    throw new ApiError(404, 'Patient not found')
-  }
-}
-
 export async function create(req, res) {
-  await assertCanBook(req, req.body)
   const data = await appointmentService.createAppointment(req.clinicId, req.body, {
     createdBy: req.user._id,
     source: req.body.source || BOOKING_SOURCE.RECEPTION,
@@ -57,7 +40,6 @@ export async function create(req, res) {
 }
 
 export async function createSeries(req, res) {
-  await assertCanBook(req, req.body)
   const data = await appointmentService.createSeries(req.clinicId, req.body, {
     createdBy: req.user._id,
     source: req.body.source || BOOKING_SOURCE.RECEPTION,
@@ -77,7 +59,7 @@ export async function list(req, res) {
 export async function day(req, res) {
   const date = req.query.date || clinicToday(req.clinic.timezone)
   const own = await ownDoctorId(req)
-  const data = await appointmentService.dayBoard(req.clinicId, { date, doctorId: ownFilter(own, req.query.doctorId), timezone: req.clinic.timezone })
+  const data = await appointmentService.dayBoard(req.clinicId, { date, doctorId: ownFilter(own, req.query.doctorId) })
   return sendSuccess(res, { message: 'Day appointments', data, meta: { date } })
 }
 
@@ -89,7 +71,6 @@ export async function getById(req, res) {
 
 export async function update(req, res) {
   await assertOwnAppointment(req)
-  await assertCanBook(req, req.body)
   const data = await appointmentService.updateAppointment(req.clinicId, req.params.appointmentId, req.body, req.user._id, req.membership?.role)
   return sendSuccess(res, { message: 'Appointment updated successfully', data })
 }

@@ -1,7 +1,5 @@
 import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
-import { clinicNow } from '../../utils/clinic-time.js'
-import { combineDateTime } from '../../utils/hours.js'
 import { createAppointment, getAvailability, getBookingByReference } from '../appointments/appointment.service.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { getPublicClinicBySlug } from '../clinics/clinic.service.js'
@@ -51,33 +49,8 @@ export async function getPublicSlots(slug, query) {
   return getAvailability(clinic._id, query)
 }
 
-const sameName = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase()
-
-/** When the phone matched a file under another name, staff see the name the booker typed. */
-function bookingNotes(patient, input) {
-  const reason = input.reason || ''
-  if (sameName(patient.firstName, input.firstName) && sameName(patient.lastName, input.lastName)) return reason
-  const typed = `Booked online as: ${input.firstName} ${input.lastName}`.trim()
-  return reason ? `${typed}\n${reason}` : typed
-}
-
-// Online bookings are for the coming year only, and never for a time that has passed.
-const MAX_DAYS_AHEAD = 365
-
-function assertBookableTime(clinic, input) {
-  const now = clinicNow(clinic.timezone)
-  const startAt = combineDateTime(input.date, input.startTime)
-  if (startAt.getTime() <= now.getTime()) {
-    throw new ApiError(400, 'This time has already passed')
-  }
-  if (startAt.getTime() > now.getTime() + MAX_DAYS_AHEAD * 86_400_000) {
-    throw new ApiError(400, 'Bookings can only be made up to a year ahead')
-  }
-}
-
 export async function createPublicBooking(slug, input) {
   const clinic = await getPublicClinicBySlug(slug)
-  assertBookableTime(clinic, input)
   const patient = await findOrCreateOnlinePatient(clinic._id, {
     firstName: input.firstName,
     lastName: input.lastName,
@@ -96,7 +69,7 @@ export async function createPublicBooking(slug, input) {
       serviceId: input.serviceId,
       date: input.date,
       startTime: input.startTime,
-      notes: bookingNotes(patient, input),
+      notes: input.reason || '',
       status: APPOINTMENT_STATUS.PENDING,
     },
     {
@@ -105,19 +78,15 @@ export async function createPublicBooking(slug, input) {
     },
   )
 
-  // The caller only proves they know a phone number, so the answer never carries
-  // what the clinic already stored for that patient, nor the visit-page token:
-  // that link reaches the patient through their own reminders.
-  const { visitToken: _visitToken, ...publicAppointment } = appointment
   return {
     reference: appointment.bookingReference,
-    appointment: publicAppointment,
+    appointment,
     clinic: clinic.toPublicObject(),
     patient: {
-      firstName: input.firstName,
-      lastName: input.lastName,
-      phone: input.phone,
-      email: input.email || '',
+      firstName: patient.firstName,
+      lastName: patient.lastName,
+      phone: patient.phone,
+      email: patient.email,
     },
   }
 }

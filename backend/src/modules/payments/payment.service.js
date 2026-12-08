@@ -1,6 +1,5 @@
 import { INVOICE_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
-import { balanceLock, invoiceLock, withLocks } from '../../utils/lock.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
 import { assertBalanceCovers } from './credit.service.js'
@@ -34,17 +33,6 @@ export async function refreshInvoiceStatus(clinicId, invoiceId) {
 }
 
 export async function createPayment(clinicId, input) {
-  const found = await Invoice.findOne({ _id: input.invoiceId, clinicId }).select('patientId')
-  if (!found) {
-    throw new ApiError(400, 'Invoice does not belong to this clinic')
-  }
-  // The balance checks and the insert run under one lock per invoice (and per
-  // patient balance), so two payments at once can't both pass the same check.
-  const keys = [invoiceLock(found._id), input.method === 'balance' ? balanceLock(clinicId, found.patientId) : null]
-  return withLocks(keys, () => recordPayment(clinicId, input))
-}
-
-async function recordPayment(clinicId, input) {
   const invoice = await Invoice.findOne({ _id: input.invoiceId, clinicId })
   if (!invoice) {
     throw new ApiError(400, 'Invoice does not belong to this clinic')
@@ -75,14 +63,6 @@ async function recordPayment(clinicId, input) {
 
 /** Gives back all or part of a payment. The refund is dated, so reports count it on that day. */
 export async function refundPayment(clinicId, paymentId, input) {
-  const found = await Payment.findOne({ _id: paymentId, clinicId }).select('invoiceId')
-  if (!found) {
-    throw new ApiError(404, 'Payment not found')
-  }
-  return withLocks([invoiceLock(found.invoiceId)], () => recordRefund(clinicId, paymentId, input))
-}
-
-async function recordRefund(clinicId, paymentId, input) {
   const payment = await Payment.findOne({ _id: paymentId, clinicId })
   if (!payment) {
     throw new ApiError(404, 'Payment not found')
@@ -135,16 +115,6 @@ export async function getPayment(clinicId, paymentId) {
 }
 
 export async function deletePayment(clinicId, paymentId) {
-  const found = await Payment.findOne({ _id: paymentId, clinicId }).select('invoiceId')
-  if (!found) {
-    throw new ApiError(404, 'Payment not found')
-  }
-  const invoice = await Invoice.findOne({ _id: found.invoiceId, clinicId }).select('patientId')
-  const keys = [invoiceLock(found.invoiceId), invoice ? balanceLock(clinicId, invoice.patientId) : null]
-  return withLocks(keys, () => removePayment(clinicId, paymentId))
-}
-
-async function removePayment(clinicId, paymentId) {
   const payment = await Payment.findOne({ _id: paymentId, clinicId })
   if (!payment) {
     throw new ApiError(404, 'Payment not found')

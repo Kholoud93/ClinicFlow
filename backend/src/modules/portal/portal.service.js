@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { APPOINTMENT_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
-import { clinicNow, clinicToday } from '../../utils/clinic-time.js'
+import { clinicToday } from '../../utils/clinic-time.js'
 import { appointmentIdFromToken } from '../../utils/visit-token.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { cancelAppointment } from '../appointments/appointment.service.js'
@@ -48,7 +48,7 @@ export async function queueDisplay(token) {
   const visits = await Appointment.find({ clinicId: clinic._id, date, status: { $in: [ARRIVED, IN_SESSION] } })
     .populate('patientId', 'firstName lastName fileNumber')
     .populate('doctorId', 'firstName lastName')
-  const { byDoctor, positions } = buildQueues(visits, new Date(), clinic.timezone)
+  const { byDoctor, positions } = buildQueues(visits)
   const label = (item) => ({ name: shortName(item.patientId), fileNumber: item.patientId?.fileNumber ?? null })
   return {
     clinic: { name: clinic.name, logo: clinic.logo },
@@ -78,9 +78,8 @@ async function findVisit(token) {
   return { appointment, clinic }
 }
 
-// endAt is the clinic's wall-clock time stored as UTC, so it is compared with the clinic's own clock.
-function isUpcoming(appointment, clinic) {
-  return [PENDING, CONFIRMED].includes(appointment.status) && appointment.endAt.getTime() > clinicNow(clinic.timezone).getTime()
+function isUpcoming(appointment) {
+  return [PENDING, CONFIRMED].includes(appointment.status) && appointment.endAt.getTime() > Date.now()
 }
 
 /**
@@ -103,7 +102,7 @@ export async function getVisit(token) {
   } else if ([PENDING, CONFIRMED, ARRIVED].includes(appointment.status)) {
     // Booked patients see their turn too, once their visit is close.
     const visits = await Appointment.find({ clinicId: clinic._id, date: appointment.date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId department status startAt endAt arrivedAt startedAt')
-    const place = buildQueues(visits, new Date(), clinic.timezone).positions.get(String(appointment._id))
+    const place = buildQueues(visits).positions.get(String(appointment._id))
     if (place) queue = { ...place, inSession: false }
     else if (appointment.status === ARRIVED) queue = { ahead: 0, waitMinutes: 0, inSession: false }
   }
@@ -127,8 +126,8 @@ export async function getVisit(token) {
       doctorName: fullName(appointment.doctorId),
       serviceName: appointment.serviceId?.name ?? '',
       reference: appointment.bookingReference,
-      canConfirm: appointment.status === PENDING && isUpcoming(appointment, clinic),
-      canCancel: isUpcoming(appointment, clinic),
+      canConfirm: appointment.status === PENDING && isUpcoming(appointment),
+      canCancel: isUpcoming(appointment),
     },
     queue,
     bills,
@@ -147,16 +146,16 @@ export async function getVisit(token) {
 }
 
 export async function confirmVisit(token) {
-  const { appointment, clinic } = await findVisit(token)
-  if (appointment.status !== PENDING || !isUpcoming(appointment, clinic)) throw new ApiError(409, 'This visit cannot be confirmed')
+  const { appointment } = await findVisit(token)
+  if (appointment.status !== PENDING || !isUpcoming(appointment)) throw new ApiError(409, 'This visit cannot be confirmed')
   appointment.status = CONFIRMED
   await appointment.save()
   return getVisit(token)
 }
 
 export async function cancelVisit(token) {
-  const { appointment, clinic } = await findVisit(token)
-  if (!isUpcoming(appointment, clinic)) throw new ApiError(409, 'This visit cannot be cancelled')
+  const { appointment } = await findVisit(token)
+  if (!isUpcoming(appointment)) throw new ApiError(409, 'This visit cannot be cancelled')
   await cancelAppointment(appointment.clinicId, appointment._id)
   return getVisit(token)
 }

@@ -4,7 +4,6 @@ import { Appointment } from '../appointments/appointment.model.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { Doctor, doctorSpecialtyFilter } from './doctor.model.js'
-import { escapeRegExp } from '../../utils/regexp.js'
 
 // The specialties chosen in a request: the list, or the single older field.
 function requestedSpecialtyIds(input) {
@@ -74,7 +73,7 @@ export async function listDoctors(clinicId, query) {
     filter.status = query.status
   }
   if (query.search) {
-    const search = escapeRegExp(query.search.trim())
+    const search = query.search.trim()
     filter.$or = [
       { firstName: new RegExp(search, 'i') },
       { lastName: new RegExp(search, 'i') },
