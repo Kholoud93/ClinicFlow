@@ -4,6 +4,10 @@ export const slugSchema = z.object({
   params: z.object({ slug: z.string().min(1) }),
 })
 
+export const publicDoctorSchema = z.object({
+  params: z.object({ slug: z.string().min(1), doctorId: z.string().regex(/^[a-f\d]{24}$/i, 'Doctor not found') }),
+})
+
 export const publicDoctorsSchema = z.object({
   params: z.object({ slug: z.string().min(1) }),
   query: z.object({

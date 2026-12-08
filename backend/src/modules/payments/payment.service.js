@@ -33,6 +33,10 @@ export async function refreshInvoiceStatus(clinicId, invoiceId) {
   const paid = await netPaid(clinicId, invoiceId)
   const { total } = invoiceTotals(invoice)
 
+  // A draft is not issued yet: it stays a draft until someone issues it.
+  if (invoice.status === INVOICE_STATUS.DRAFT && paid <= EPSILON) {
+    return
+  }
   if (paid <= EPSILON) {
     invoice.status = INVOICE_STATUS.OPEN
   } else if (paid >= total - EPSILON) {
@@ -50,6 +54,9 @@ export async function createPayment(clinicId, input) {
   }
   if (invoice.status === INVOICE_STATUS.VOID) {
     throw new ApiError(409, 'This invoice is cancelled')
+  }
+  if (invoice.status === INVOICE_STATUS.DRAFT) {
+    throw new ApiError(409, 'Issue this draft invoice before recording a payment')
   }
   // Checking what is left and saving the payment happen under the patient's lock.
   return withPatientLock(clinicId, invoice.patientId, () => savePayment(clinicId, invoice, input))
@@ -152,12 +159,21 @@ export async function deletePayment(clinicId, paymentId) {
     throw new ApiError(409, 'Delete the refunds of this payment first')
   }
   const invoiceId = payment.invoiceId
-  if (payment.kind === 'refund' && payment.method === 'balance') {
-    // Taking back a refund to the balance must not leave the balance negative.
-    const invoice = await Invoice.findOne({ _id: payment.invoiceId, clinicId }).select('patientId')
+  if (payment.kind === 'refund') {
+    // Taking back a refund counts its money as paid again: under the patient's lock,
+    // it must fit in what is left on the invoice and, for a refund to the balance,
+    // must not leave the balance negative.
+    const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
     if (invoice) {
       await withPatientLock(clinicId, invoice.patientId, async () => {
-        await assertBalanceCovers(clinicId, invoice.patientId, payment.amount)
+        const paid = await paidBySource(clinicId, invoiceId)
+        const patientDue = invoiceTotals(invoice).total - (invoice.contractShare ?? 0)
+        if (paid.patient + payment.amount > patientDue + EPSILON) {
+          throw new ApiError(409, 'The invoice was paid again after this refund; deleting it would count more than the invoice total')
+        }
+        if (payment.method === 'balance') {
+          await assertBalanceCovers(clinicId, invoice.patientId, payment.amount)
+        }
         await payment.deleteOne()
       })
       await refreshInvoiceStatus(clinicId, invoiceId)

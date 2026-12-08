@@ -50,6 +50,8 @@ const appointmentSchema = new mongoose.Schema(
     approvalNumber: { type: String, default: '', trim: true },
     bookingReference: { type: String, required: true, unique: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    // Held for a moment while the visit is being invoiced, so it is never billed twice.
+    billingLockUntil: { type: Date, default: null, select: false },
   },
   { timestamps: true },
 )

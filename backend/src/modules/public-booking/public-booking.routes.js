@@ -5,6 +5,7 @@ import { asyncHandler } from '../../utils/async-handler.js'
 import * as publicBookingController from './public-booking.controller.js'
 import {
   publicBookSchema,
+  publicDoctorSchema,
   publicDoctorsSchema,
   publicSlotsSchema,
   referenceSchema,
@@ -25,7 +26,7 @@ publicBookingRouter.get('/clinics/:slug', validate(slugSchema), asyncHandler(pub
 publicBookingRouter.get('/clinics/:slug/specialties', validate(slugSchema), asyncHandler(publicBookingController.getSpecialties))
 publicBookingRouter.get('/clinics/:slug/services', validate(slugSchema), asyncHandler(publicBookingController.getServices))
 publicBookingRouter.get('/clinics/:slug/doctors', validate(publicDoctorsSchema), asyncHandler(publicBookingController.getDoctors))
-publicBookingRouter.get('/clinics/:slug/doctors/:doctorId', validate(slugSchema), asyncHandler(publicBookingController.getDoctor))
+publicBookingRouter.get('/clinics/:slug/doctors/:doctorId', validate(publicDoctorSchema), asyncHandler(publicBookingController.getDoctor))
 publicBookingRouter.get('/clinics/:slug/slots', validate(publicSlotsSchema), asyncHandler(publicBookingController.getSlots))
 publicBookingRouter.post(
   '/clinics/:slug/bookings',
