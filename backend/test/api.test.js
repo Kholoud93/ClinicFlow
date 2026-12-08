@@ -2226,6 +2226,8 @@ test('visit flow: check-in, session start and finish, day board, notifications a
   const deskNotes = (await request('/notifications', desk)).json.data
   assert.deepEqual(deskNotes.map((item) => item.type), ['session-finished', 'session-started'])
   assert.equal(deskNotes[0].doctorName, 'Salma Adel')
+  // The finished-session notice opens the patient's file.
+  assert.equal(deskNotes[0].patientId, finished.json.data.patientId)
 
   // Notices are private to each member and can be marked read.
   const read = await request('/notifications/read', { method: 'POST', ...therapist })

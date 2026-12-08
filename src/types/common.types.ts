@@ -19,6 +19,7 @@ export type AppNotification = {
   id: string
   type: 'patient-arrived' | 'session-started' | 'session-finished'
   appointmentId: string | null
+  patientId: string | null
   patientName: string
   doctorName: string
   createdAt: string

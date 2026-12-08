@@ -200,6 +200,7 @@ export function mapNotification(raw: Record<string, unknown>): AppNotification {
     id: String(raw.id),
     type: String(raw.type ?? '') as AppNotification['type'],
     appointmentId: raw.appointmentId ? String(raw.appointmentId) : null,
+    patientId: raw.patientId ? String(raw.patientId) : null,
     patientName: String(raw.patientName ?? ''),
     doctorName: String(raw.doctorName ?? ''),
     read: Boolean(raw.read),
