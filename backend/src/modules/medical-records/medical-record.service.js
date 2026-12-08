@@ -4,7 +4,8 @@ import { Appointment } from '../appointments/appointment.model.js'
 import { runOnVisit } from '../appointments/appointment.service.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Patient } from '../patients/patient.model.js'
-import { DEPARTMENT } from '../../constants/roles.js'
+import { APPOINTMENT_STATUS, DEPARTMENT, INVOICE_STATUS } from '../../constants/roles.js'
+import { Invoice } from '../invoices/invoice.model.js'
 import { assertClinicRecordType } from '../clinics/clinic-type.js'
 import { consumeEnrollment } from '../packages/package.service.js'
 import { syncRiskFlagFromRecord } from '../patients/patient.service.js'
@@ -88,14 +89,7 @@ async function findReadable(ctx, recordId) {
  * A session note for a visit may use a package session, as finishing the
  * visit may: both run under the visit's locks, so only one of them uses it.
  */
-export function createRecord(ctx, input) {
-  if (input.type === RECORD_TYPE.THERAPY_SESSION && input.appointmentId) {
-    return runOnVisit(ctx.clinicId, input.appointmentId, () => createRecordNow(ctx, input))
-  }
-  return createRecordNow(ctx, input)
-}
-
-async function createRecordNow(ctx, input) {
+export async function createRecord(ctx, input) {
   const { clinicId } = ctx
   const doctor = requireClinician(ctx)
   if (input.doctorId && input.doctorId !== doctor._id.toString()) {
@@ -117,6 +111,15 @@ async function createRecordNow(ctx, input) {
       .select('diagnosis diagnosisCode')
     input = { ...input, diagnosis: latest?.diagnosis ?? '', diagnosisCode: input.diagnosisCode || latest?.diagnosisCode || '' }
   }
+  // Only after the checks above, so nobody can hold a visit's locks they may not write on.
+  if (input.type === RECORD_TYPE.THERAPY_SESSION && input.appointmentId) {
+    return runOnVisit(clinicId, input.appointmentId, () => createRecordNow(ctx, input))
+  }
+  return createRecordNow(ctx, input)
+}
+
+async function createRecordNow(ctx, input) {
+  const { clinicId } = ctx
   const therapy = input.type === RECORD_TYPE.THERAPY_SESSION
   let packageId = therapy ? input.patientPackageId || null : null
   let alreadyDrawn = false
@@ -132,6 +135,11 @@ async function createRecordNow(ctx, input) {
     } else if (appointment?.payer === 'contract') {
       // The contract pays for this visit: keep the patient's own package sessions.
       packageId = null
+    } else if (appointment && packageId) {
+      // A visit already billed (paid another way) or that didn't happen never uses a package session.
+      const offBooks = [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW].includes(appointment.status)
+        || (await Invoice.exists({ clinicId, appointmentId: appointment._id, status: { $ne: INVOICE_STATUS.VOID } }))
+      if (offBooks) packageId = null
     }
   }
   const record = await MedicalRecord.create({

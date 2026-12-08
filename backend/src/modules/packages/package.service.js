@@ -184,8 +184,11 @@ export async function findActiveEnrollment(clinicId, patientId, visit) {
 export async function drawPulses(clinicId, patientId, visit, pulses, { sameAs = [] } = {}) {
   const today = await clinicDate(clinicId)
   // A correction draws from the packages the visit already used first, even if
-  // they have expired since: the session happened while they were valid.
-  const earlier = sameAs.map(String)
+  // they have expired since (the session happened while they were valid), but
+  // from one no longer valid only up to what the visit had taken from it.
+  const earlierAmount = new Map()
+  for (const draw of sameAs) earlierAmount.set(String(draw.enrollmentId), (earlierAmount.get(String(draw.enrollmentId)) ?? 0) + draw.pulses)
+  const earlier = [...earlierAmount.keys()]
   const found = await PatientPackage.find({
     clinicId,
     patientId,
@@ -206,7 +209,10 @@ export async function drawPulses(clinicId, patientId, visit, pulses, { sameAs = 
     if (needed <= 0) break
     const pack = await SessionPackage.findOne({ _id: enrollment.packageId, clinicId })
     if (!packageCovers(pack, visit)) continue
-    const take = Math.min(needed, enrollment.pulsesTotal - enrollment.pulsesUsed)
+    const valid = enrollment.status === ENROLLMENT_STATUS.ACTIVE && enrollment.expiresOn >= today
+    const cap = valid ? Infinity : earlierAmount.get(enrollment._id.toString()) ?? 0
+    const take = Math.min(needed, enrollment.pulsesTotal - enrollment.pulsesUsed, cap)
+    if (take <= 0) continue
     // Only if the pulses are still there: another visit may have just used them.
     const updated = await PatientPackage.findOneAndUpdate(
       { _id: enrollment._id, clinicId, status: { $ne: ENROLLMENT_STATUS.CANCELLED }, $expr: { $lte: [{ $add: ['$pulsesUsed', take] }, '$pulsesTotal'] } },

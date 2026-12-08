@@ -692,9 +692,13 @@ async function cancelAppointmentNow(clinicId, appointmentId, scope = 'one', role
   }
   rejectReceptionFinish(role, appointment.status, APPOINTMENT_STATUS.CANCELLED)
   let cancelled = 0
+  let kept = 0
   const notify = []
-  if (isNewlyCancelled(appointment.status, APPOINTMENT_STATUS.CANCELLED)) notify.push(appointment)
-  if (appointment.status !== APPOINTMENT_STATUS.CANCELLED) {
+  // With its later sessions, a visit billed for its pulses stays booked and the rest are still cancelled.
+  const keepFirst = scope === 'following' && appointment.seriesId && (await billedWithPulses(clinicId, appointment))
+  if (keepFirst) kept += 1
+  else if (isNewlyCancelled(appointment.status, APPOINTMENT_STATUS.CANCELLED)) notify.push(appointment)
+  if (!keepFirst && appointment.status !== APPOINTMENT_STATUS.CANCELLED) {
     await syncPackageForStatus(clinicId, appointment, APPOINTMENT_STATUS.CANCELLED)
     appointment.status = APPOINTMENT_STATUS.CANCELLED
     await appointment.save()
@@ -711,7 +715,7 @@ async function cancelAppointmentNow(clinicId, appointmentId, scope = 'one', role
       status: { $in: OPEN_STATUSES },
     }).select('_id')).map((item) => item._id)
   }
-  return { appointment, cancelled, notify, later }
+  return { appointment, cancelled, kept, notify, later }
 }
 
 /**
@@ -731,8 +735,10 @@ async function cancelLaterSession(clinicId, appointmentId) {
       return { item }
     })
   } catch (error) {
-    if (error instanceof ApiError && [404, 409].includes(error.statusCode)) return { kept: true }
-    throw error
+    // Gone meanwhile: nothing to cancel. Busy, or any other failure: still booked, and counted.
+    if (error instanceof ApiError && error.statusCode === 404) return { skipped: true }
+    if (!(error instanceof ApiError)) console.error('Could not cancel a later series session', String(appointmentId), error)
+    return { kept: true }
   }
 }
 
@@ -810,9 +816,18 @@ async function recordPulsesNow(clinicId, appointmentId, pulses) {
         // Only what really went back is taken back if the save fails.
         returned.push(...(await restorePulses(clinicId, [draw])))
       }
+      if (returned.length < previous.length) {
+        // Saving now would forget pulses still counted on a package.
+        throw new ApiError(409, 'This visit\'s earlier pulses could not be given back to their package; contact support')
+      }
       // A visit a contract pays for doesn't use up the patient's own packages.
       if (pulses > 0 && (appointment.payer ?? 'cash') !== 'contract') {
-        drawn = await drawPulses(clinicId, appointment.patientId, appointment, pulses, { sameAs: previous.map((draw) => draw.enrollmentId) })
+        drawn = await drawPulses(clinicId, appointment.patientId, appointment, pulses, { sameAs: previous })
+      }
+      // The service may have stopped being charged by the pulse meanwhile.
+      if (pulses != null) {
+        const current = await Service.findOne({ _id: appointment.serviceId, clinicId }).select('pricePerPulse')
+        if (!(current?.pricePerPulse > 0)) throw new ApiError(409, 'This service is no longer charged by the pulse')
       }
       appointment.pulseDraws = drawn
       appointment.pulses = pulses
@@ -836,19 +851,15 @@ export async function cancelAppointment(clinicId, appointmentId, scope = 'one', 
   // The rest of the series runs after the first visit's locks are released,
   // so a long series never outlasts them; patients are told even if one fails.
   const notify = [...first.notify]
-  let { cancelled } = first
-  let kept = 0
-  try {
-    for (const id of first.later) {
-      const result = await cancelLaterSession(clinicId, id)
-      if (result.item) {
-        notify.push(result.item)
-        cancelled += 1
-      } else if (result.kept) kept += 1
-    }
-  } finally {
-    if (notify.length) notifyCancellation(clinicId, notify)
+  let { cancelled, kept } = first
+  for (const id of first.later) {
+    const result = await cancelLaterSession(clinicId, id)
+    if (result.item) {
+      notify.push(result.item)
+      cancelled += 1
+    } else if (result.kept) kept += 1
   }
+  if (notify.length) notifyCancellation(clinicId, notify)
   return { appointment: first.appointment.toSafeObject(), cancelled, kept }
 }
 

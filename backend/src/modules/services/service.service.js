@@ -44,14 +44,15 @@ export async function listServices(clinicId, { activeOnly = false, department } 
  * pulses still to bill, or those visits would bill the flat price instead.
  * A visit its packages fully covered (and with no session fee) has nothing to bill.
  */
-async function assertNoPulsesToBill(clinicId, service) {
+async function assertNoPulsesToBill(clinicId, service, newPrice) {
   const visits = await Appointment.find({
     clinicId,
     serviceId: service._id,
     pulses: { $ne: null },
     status: { $nin: [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW] },
   }).select('_id pulses pulseDraws')
-  const toBill = visits.filter((visit) => service.price > 0 || visit.pulses > pulsesFromPackages(visit))
+  // Still owed by the pulse, or about to be billed the new flat price instead.
+  const toBill = visits.filter((visit) => newPrice > 0 || service.price > 0 || visit.pulses > pulsesFromPackages(visit))
   if (toBill.length === 0) return
   const billed = await Invoice.countDocuments({ clinicId, appointmentId: { $in: toBill.map((item) => item._id) }, status: { $ne: INVOICE_STATUS.VOID } })
   if (billed < toBill.length) {
@@ -79,9 +80,21 @@ export async function updateService(clinicId, serviceId, input) {
     service.department = specialty.department
   }
 
-  if (service.pricePerPulse > 0 && input.pricePerPulse === 0) await assertNoPulsesToBill(clinicId, service)
+  const stopsPulses = service.pricePerPulse > 0 && input.pricePerPulse === 0
+  const before = { price: service.price, pricePerPulse: service.pricePerPulse }
+  if (stopsPulses) await assertNoPulsesToBill(clinicId, service, input.price ?? service.price)
   Object.assign(service, input)
   await service.save()
+  if (stopsPulses) {
+    // Checked again once saved: pulses recorded meanwhile undo the change.
+    try {
+      await assertNoPulsesToBill(clinicId, { ...before, _id: service._id }, service.price)
+    } catch (error) {
+      Object.assign(service, before)
+      await service.save()
+      throw error
+    }
+  }
   return service.toSafeObject()
 }
 
