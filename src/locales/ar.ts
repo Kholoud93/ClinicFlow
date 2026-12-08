@@ -1764,6 +1764,8 @@ export const ar = {
     used: 'اتستخدم في الجلسة',
     fromPackage: 'من الباقة',
     extra: 'زيادة (بتتحاسب)',
+    extraNone: 'زيادة',
+    allCovered: 'مفيش، الباقة غطّت كل النبضات',
     count: 'عدد النبضات',
     record: 'سجّل النبضات',
     update: 'تعديل',

@@ -48,7 +48,11 @@ export function PulsesCard({ appointment, service, left, canEdit }: { appointmen
         <dl className="grid gap-1 text-sm sm:grid-cols-3">
           <div><dt className="text-xs text-slate-500">{t('pulses.used')}</dt><dd className="font-semibold">{number(appointment.pulses ?? 0)}</dd></div>
           <div><dt className="text-xs text-slate-500">{t('pulses.fromPackage')}</dt><dd className="font-semibold">{number(appointment.pulsesFromPackages)}</dd></div>
-          <div><dt className="text-xs text-slate-500">{t('pulses.extra')}</dt><dd className="font-semibold">{number(extra)} · {formatMoney(amount, i18n.language)}</dd></div>
+          {extra > 0 ? (
+            <div><dt className="text-xs text-slate-500">{t('pulses.extra')}</dt><dd className="font-semibold text-amber-700 dark:text-amber-300">{number(extra)} · {formatMoney(amount, i18n.language)}</dd></div>
+          ) : (
+            <div><dt className="text-xs text-slate-500">{t('pulses.extraNone')}</dt><dd className="font-semibold text-emerald-700 dark:text-emerald-300">{t('pulses.allCovered')}</dd></div>
+          )}
         </dl>
       ) : null}
       {canEdit && !closed ? (

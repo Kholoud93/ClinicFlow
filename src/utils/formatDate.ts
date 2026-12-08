@@ -71,7 +71,9 @@ export function formatMoney(amount: number, language = 'en'): string {
   return new Intl.NumberFormat(language.startsWith('ar') ? 'ar-EG' : 'en-EG', {
     style: 'currency',
     currency: 'EGP',
-    maximumFractionDigits: 0,
+    // Whole pounds show no decimals; a price like 1.5 per pulse keeps its piastres.
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount)
 }
 
