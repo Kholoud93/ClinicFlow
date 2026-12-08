@@ -6,13 +6,13 @@ import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as clinicController from './clinic.controller.js'
 import { createClinicSchema, rolePermissionsSchema, updateClinicSchema } from './clinic.validation.js'
-import { keepDemoAccount, keepDemoClinic } from '../demo/public-demo.js'
+import { keepDemoAccount, keepDemoClinic, reserveDemoNames } from '../demo/public-demo.js'
 
 export const clinicRouter = Router()
 
 clinicRouter.use(authenticate)
 
-clinicRouter.post('/', keepDemoAccount, validate(createClinicSchema), asyncHandler(clinicController.create))
+clinicRouter.post('/', keepDemoAccount, reserveDemoNames, validate(createClinicSchema), asyncHandler(clinicController.create))
 clinicRouter.get('/current', requireClinicContext, asyncHandler(clinicController.getCurrent))
 clinicRouter.get('/current/settings', requireClinicContext, asyncHandler(clinicController.getSettings))
 clinicRouter.patch(

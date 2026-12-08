@@ -18,7 +18,7 @@ import {
   twoFactorLoginSchema,
   updateProfileSchema,
 } from './auth.validation.js'
-import { keepDemoAccount } from '../demo/public-demo.js'
+import { keepDemoAccount, reserveDemoNames } from '../demo/public-demo.js'
 
 export const authRouter = Router()
 
@@ -57,7 +57,7 @@ const twoFactorLimiter = rateLimit({
   message: { success: false, message: 'Too many attempts', errors: [] },
 })
 
-authRouter.post('/register', authLimiter, validate(registerSchema), asyncHandler(authController.register))
+authRouter.post('/register', authLimiter, reserveDemoNames, validate(registerSchema), asyncHandler(authController.register))
 authRouter.post('/login', authLimiter, validate(loginSchema), asyncHandler(authController.login))
 authRouter.post('/login/two-factor', authLimiter, validate(twoFactorLoginSchema), asyncHandler(authController.loginTwoFactor))
 authRouter.post('/two-factor/setup', twoFactorLimiter, authenticate, keepDemoAccount, asyncHandler(authController.setupTwoFactor))
@@ -71,6 +71,6 @@ authRouter.post('/change-password', changePasswordLimiter, authenticate, keepDem
 authRouter.get('/memberships', authenticate, asyncHandler(authController.listMemberships))
 authRouter.get('/invitations', authenticate, asyncHandler(authController.invitations))
 authRouter.post('/invitations/:membershipId/accept', authenticate, keepDemoAccount, validate(invitationSchema), asyncHandler(authController.acceptInvitation))
-authRouter.post('/invitations/:membershipId/decline', authenticate, validate(invitationSchema), asyncHandler(authController.declineInvitation))
+authRouter.post('/invitations/:membershipId/decline', authenticate, keepDemoAccount, validate(invitationSchema), asyncHandler(authController.declineInvitation))
 authRouter.post('/select-clinic', authenticate, validate(selectClinicSchema), asyncHandler(authController.selectClinic))
 authRouter.post('/logout', authenticate, asyncHandler(authController.logout))

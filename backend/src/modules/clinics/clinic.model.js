@@ -39,6 +39,9 @@ const clinicSchema = new mongoose.Schema(
     city: { type: String, required: true, trim: true },
     country: { type: String, required: true, trim: true },
     timezone: { type: String, default: 'Africa/Cairo' },
+    // The public demo on the login page. Only the demo builder sets it, and the
+    // demo is found and removed by it, never by name.
+    isPublicDemo: { type: Boolean, default: false, index: true },
     status: {
       type: String,
       enum: Object.values(CLINIC_STATUS),

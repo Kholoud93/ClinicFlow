@@ -6,10 +6,11 @@ import { ApiError } from '../../utils/api-error.js'
 import { audit } from '../audit-logs/audit-log.service.js'
 import { clinicProfile } from '../../constants/clinic-types.js'
 import * as clinicService from './clinic.service.js'
+import { isPublicDemoBuild } from '../demo/public-demo.js'
 import { exportClinic } from '../clinic-export/clinic-export.service.js'
 
 export async function create(req, res) {
-  const data = await clinicService.createClinic(req.user, req.body)
+  const data = await clinicService.createClinic(req.user, req.body, { publicDemo: isPublicDemoBuild(req) })
   return sendSuccess(res, { status: 201, message: 'Clinic created successfully', data })
 }
 

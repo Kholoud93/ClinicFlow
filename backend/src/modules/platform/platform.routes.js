@@ -4,7 +4,7 @@ import { requirePlatformAdmin } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import { clinicIdParamSchema, platformStatusSchema } from '../clinics/clinic.validation.js'
-import { deletePublicDemo, publicDemoAccounts, rebuildPublicDemo } from '../demo/public-demo.js'
+import { deletePublicDemo, publicDemoAccounts, rebuildPublicDemo, reserveDemoNames } from '../demo/public-demo.js'
 import { sendSuccess } from '../../utils/response.js'
 import * as platformController from './platform.controller.js'
 import {
@@ -25,6 +25,7 @@ platformRouter.get(
 )
 platformRouter.post(
   '/clinics',
+  reserveDemoNames,
   validate(createPlatformClinicSchema),
   asyncHandler(platformController.createClinic),
 )
@@ -35,6 +36,7 @@ platformRouter.get(
 )
 platformRouter.patch(
   '/clinics/:clinicId',
+  reserveDemoNames,
   validate(updatePlatformClinicSchema),
   asyncHandler(platformController.updateClinic),
 )
