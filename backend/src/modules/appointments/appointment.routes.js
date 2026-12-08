@@ -16,6 +16,7 @@ import {
   statusSchema,
   updateAppointmentSchema,
 } from './appointment.validation.js'
+import { keepDemoClinic } from '../demo/public-demo.js'
 
 export const appointmentRouter = Router()
 
@@ -32,6 +33,6 @@ appointmentRouter.patch('/:appointmentId', validate(updateAppointmentSchema), as
 appointmentRouter.patch('/:appointmentId/status', validate(statusSchema), asyncHandler(appointmentController.changeStatus))
 appointmentRouter.delete('/:appointmentId', requirePermission('appointments.delete'), validate(appointmentIdSchema), asyncHandler(appointmentController.remove))
 appointmentRouter.post('/:appointmentId/cancel', validate(cancelAppointmentSchema), asyncHandler(appointmentController.cancel))
-appointmentRouter.post('/:appointmentId/remind', validate(appointmentIdSchema), asyncHandler(appointmentController.remind))
+appointmentRouter.post('/:appointmentId/remind', keepDemoClinic, validate(appointmentIdSchema), asyncHandler(appointmentController.remind))
 appointmentRouter.patch('/:appointmentId/follow-up', validate(followUpSchema), asyncHandler(appointmentController.followUp))
 appointmentRouter.post('/:appointmentId/whatsapp-reminded', validate(appointmentIdSchema), asyncHandler(appointmentController.whatsappReminded))

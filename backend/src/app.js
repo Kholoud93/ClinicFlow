@@ -7,8 +7,10 @@ import { errorHandler } from './middleware/error-handler.js'
 import { notFound } from './middleware/not-found.js'
 import { apiRouter } from './routes/index.js'
 
-export function createApp() {
+/** `demoBuilder`: the private copy the public demo is built through (see modules/demo). */
+export function createApp({ demoBuilder = false } = {}) {
   const app = express()
+  app.locals.demoBuilder = demoBuilder
 
   app.disable('x-powered-by')
   if (env.trustProxy > 0) {

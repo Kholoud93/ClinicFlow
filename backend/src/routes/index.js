@@ -26,11 +26,13 @@ import { publicBookingRouter } from '../modules/public-booking/public-booking.ro
 import { serviceRouter } from '../modules/services/service.routes.js'
 import { specialtyRouter } from '../modules/specialties/specialty.routes.js'
 import { staffRouter } from '../modules/staff/staff.routes.js'
+import { demoRouter } from '../modules/demo/demo.routes.js'
 
 export const apiRouter = Router()
 
 apiRouter.use(healthRouter)
 apiRouter.use('/auth', authRouter)
+apiRouter.use('/demo', demoRouter)
 apiRouter.use('/clinics/current/queue-display', queueDisplayRouter)
 apiRouter.use('/clinics', clinicRouter)
 apiRouter.use('/patients', patientRouter)

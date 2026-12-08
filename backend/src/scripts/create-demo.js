@@ -156,7 +156,7 @@ const EXPENSES = [
 // ---- Build -------------------------------------------------------------------
 
 /** Builds the demo clinic through the API at `api` and returns a short summary. */
-export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmail = 'demo-reception@eyadix.app', password, slug = 'eyadix-demo' }) {
+export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmail = 'demo-reception@eyadix.app', doctorEmail = null, password, slug = 'eyadix-demo' }) {
   if (!password || password.length < 8) throw new Error('The demo password needs 8 characters or more.')
   API = api.replace(/\/$/, '')
   calls = 0
@@ -167,7 +167,8 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
   const RECEPTION_EMAIL = receptionEmail
   const PASSWORD = password
   const SLUG = slug
-  const DOCTORS = doctorList(EMAIL)
+  // With doctorEmail, the paediatrician gets her own sign-in too.
+  const DOCTORS = doctorList(EMAIL).map((doctor) => (doctor.key === 'kids' && doctorEmail ? { ...doctor, email: doctorEmail } : doctor))
 
   const registered = await call('/auth/register', {
     method: 'POST',
@@ -205,6 +206,13 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
     ...owner,
     body: { fullName: 'سارة محمود', email: RECEPTION_EMAIL, phone: '01000000003', role: 'receptionist', status: 'active', password: PASSWORD },
   })
+  if (doctorEmail) {
+    await call('/staff', {
+      method: 'POST',
+      ...owner,
+      body: { fullName: 'د. منى الشريف', email: doctorEmail, phone: '01000000011', role: 'doctor', status: 'active', password: PASSWORD },
+    })
+  }
 
   // Specialties, services and clinicians.
   const specialty = {}
@@ -405,7 +413,7 @@ export async function createDemo({ api, email = 'demo@eyadix.app', receptionEmai
     }
   }
 
-  return { clinicId: owner.clinicId, requests: calls, patients: patients.length, finishedVisits: done.length, ownerEmail: EMAIL, receptionEmail: RECEPTION_EMAIL }
+  return { clinicId: owner.clinicId, requests: calls, patients: patients.length, finishedVisits: done.length, ownerEmail: EMAIL, receptionEmail: RECEPTION_EMAIL, doctorEmail }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

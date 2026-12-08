@@ -6,18 +6,20 @@ import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as clinicController from './clinic.controller.js'
 import { createClinicSchema, rolePermissionsSchema, updateClinicSchema } from './clinic.validation.js'
+import { keepDemoAccount, keepDemoClinic } from '../demo/public-demo.js'
 
 export const clinicRouter = Router()
 
 clinicRouter.use(authenticate)
 
-clinicRouter.post('/', validate(createClinicSchema), asyncHandler(clinicController.create))
+clinicRouter.post('/', keepDemoAccount, validate(createClinicSchema), asyncHandler(clinicController.create))
 clinicRouter.get('/current', requireClinicContext, asyncHandler(clinicController.getCurrent))
 clinicRouter.get('/current/settings', requireClinicContext, asyncHandler(clinicController.getSettings))
 clinicRouter.patch(
   '/current',
   requireClinicContext,
   requirePermission('settings.edit'),
+  keepDemoClinic,
   validate(updateClinicSchema),
   asyncHandler(clinicController.updateCurrent),
 )
@@ -36,6 +38,7 @@ clinicRouter.put(
   '/current/permissions/:role',
   requireClinicContext,
   requireClinicRoles(CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN),
+  keepDemoClinic,
   validate(rolePermissionsSchema),
   asyncHandler(clinicController.updateRolePermissions),
 )

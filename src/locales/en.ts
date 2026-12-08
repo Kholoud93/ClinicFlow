@@ -1729,6 +1729,27 @@ export const en = {
       saved: 'Reminder settings saved.',
     },
   },
+  demo: {
+    title: 'Try Eyadix yourself',
+    hint: 'A demo clinic with made-up data. Sign in with one click as the owner, a doctor or reception, and try everything.',
+    roles: {
+      owner: 'Clinic owner',
+      doctor: 'Doctor',
+      receptionist: 'Reception',
+    },
+    admin: {
+      title: 'Public demo clinic',
+      live: 'Live: the demo sign-in buttons show on the login page for anyone.',
+      off: 'Not built. Build it to show demo sign-in buttons on the login page.',
+      resetHint: 'Visitors change it; rebuild it now and then to bring it back clean and dated from today.',
+      build: 'Build the demo clinic',
+      rebuild: 'Rebuild',
+      building: 'Building… (about a minute)',
+      remove: 'Remove it',
+      built: 'The demo clinic is ready.',
+      removed: 'The demo clinic was removed.',
+    },
+  },
   admin: {
     title: 'Platform overview',
     description: 'Clinics using Eyadix and their subscriptions.',

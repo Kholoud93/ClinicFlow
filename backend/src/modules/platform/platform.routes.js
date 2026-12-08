@@ -4,6 +4,8 @@ import { requirePlatformAdmin } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import { clinicIdParamSchema, platformStatusSchema } from '../clinics/clinic.validation.js'
+import { deletePublicDemo, publicDemoAccounts, rebuildPublicDemo } from '../demo/public-demo.js'
+import { sendSuccess } from '../../utils/response.js'
 import * as platformController from './platform.controller.js'
 import {
   createPlatformClinicSchema,
@@ -46,3 +48,14 @@ platformRouter.delete(
   validate(clinicIdParamSchema),
   asyncHandler(platformController.removeClinic),
 )
+
+// The public demo clinic on the login page: build or rebuild it (dated from today), or remove it.
+platformRouter.get('/demo', asyncHandler(async (_req, res) => {
+  sendSuccess(res, { message: 'Demo status', data: await publicDemoAccounts() })
+}))
+platformRouter.post('/demo', asyncHandler(async (_req, res) => {
+  sendSuccess(res, { message: 'Demo ready', data: await rebuildPublicDemo() })
+}))
+platformRouter.delete('/demo', asyncHandler(async (_req, res) => {
+  sendSuccess(res, { message: 'Demo removed', data: await deletePublicDemo() })
+}))

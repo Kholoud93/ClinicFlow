@@ -6,6 +6,7 @@ import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { useAdminOverview } from '../../../hooks/use-clinic.ts'
+import { DemoAdminCard } from '../../demo/DemoAdminCard.tsx'
 import { cn } from '../../../utils/cn.ts'
 import { formatMoney, formatNumber } from '../../../utils/formatDate.ts'
 
@@ -24,6 +25,7 @@ export function AdminOverviewPage() {
             <StatCard tone="amber" label={t('admin.trialClinics')} value={formatNumber(query.data.trial, i18n.language)} />
             <StatCard tone="violet" label={t('admin.arr')} value={formatMoney(query.data.arr, i18n.language)} />
           </div>
+          <DemoAdminCard />
           <section className={cn(cardClass, 'p-5')}>
             <h2 className="mb-3 text-base font-semibold">{t('admin.clinics')}</h2>
             <ul className="space-y-2">
