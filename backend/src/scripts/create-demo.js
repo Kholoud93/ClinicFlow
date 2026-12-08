@@ -247,6 +247,8 @@ export async function createDemo({ variant = 'default', api, email = 'demo@eyadi
       services[item.key].push({ ...service, id: saved.id })
     }
   }
+  // Charged by the pulse; booked only for the laser package patient below, never at random.
+  const pulseLaser = await call('/services', { method: 'POST', ...owner, body: { specialtyId: specialty.derma, name: 'ليزر إزالة شعر (بالنبضة)', durationMinutes: 45, price: 0, pricePerPulse: 1.5 } })
   const doctors = {}
   for (const doctor of DOCTORS) {
     const saved = await call('/doctors', {
@@ -260,7 +262,7 @@ export async function createDemo({ variant = 'default', api, email = 'demo@eyadi
         phone: doctor.phone,
         yearsExperience: doctor.years,
         bio: doctor.bio,
-        serviceIds: services[doctor.key].map((service) => service.id),
+        serviceIds: [...services[doctor.key].map((service) => service.id), ...(doctor.key === 'derma' ? [pulseLaser.id] : [])],
         workingHours: WORKING_HOURS,
       },
     })
@@ -437,7 +439,6 @@ export async function createDemo({ variant = 'default', api, email = 'demo@eyadi
 
   // Laser by the pulse: a 3,000-pulse package sold to one patient, and two sessions
   // that drew on it; the second ran past the package, so its extra pulses are billed.
-  const pulseLaser = await call('/services', { method: 'POST', ...owner, body: { specialtyId: specialty.derma, name: 'ليزر إزالة شعر (بالنبضة)', durationMinutes: 45, price: 0, pricePerPulse: 1.5 } })
   const pulsePackage = await call('/packages', {
     method: 'POST',
     ...owner,
