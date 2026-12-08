@@ -1,4 +1,4 @@
-import { HeartPulse } from 'lucide-react'
+import { BrandMark } from '../components/brand/BrandMark.tsx'
 import { NavLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../utils/cn.ts'
@@ -64,11 +64,9 @@ export function Sidebar({ items = clinicNav, tone = 'light', eyebrow, title }: S
       )}
     >
       <div className={cn('group flex items-center gap-3 px-5 py-5', tone === 'ink' ? 'border-b border-white/10' : 'border-b border-slate-200 dark:border-slate-800')}>
-        <span className={cn('logo-3d flex h-10 w-10 items-center justify-center rounded-2xl shadow-lg', tone === 'ink' ? 'bg-gradient-to-br from-teal-300 to-cyan-400 text-slate-950 shadow-teal-400/30' : 'bg-gradient-to-br from-teal-500 via-cyan-500 to-sky-600 text-white shadow-teal-700/30')}>
-          <HeartPulse className="h-5 w-5" />
-        </span>
+        <BrandMark tone={tone === 'ink' ? 'light' : 'teal'} className="logo-3d shadow-lg shadow-teal-900/20" />
         <div className="min-w-0">
-          <p className={cn('text-xs font-semibold tracking-[0.16em] uppercase', tone === 'ink' ? 'text-teal-200' : 'text-teal-700 dark:text-teal-300')}>
+          <p className={cn('font-logo text-lg font-bold leading-tight', tone === 'ink' ? 'text-teal-200' : 'text-teal-700 dark:text-teal-300')}>
             {eyebrow}
           </p>
           <p className={cn('truncate text-sm', tone === 'ink' ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400')}>{title}</p>

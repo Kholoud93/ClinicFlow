@@ -3,7 +3,6 @@ import {
   ChevronDown,
   ClipboardPlus,
   Globe2,
-  HeartPulse,
   Languages,
   LayoutDashboard,
   Receipt,
@@ -13,6 +12,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
+import { BrandMark } from '../../../components/brand/BrandMark.tsx'
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -69,10 +69,8 @@ export function LandingPage() {
       <header className="landing-header absolute inset-x-0 top-0 z-20">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-4 sm:gap-4 sm:px-8 sm:py-5">
           <a href="#top" className="landing-brand flex min-w-0 items-center gap-2 text-white">
-            <span className="landing-logo flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-white/15 backdrop-blur sm:h-10 sm:w-10">
-              <HeartPulse className="h-5 w-5" />
-            </span>
-            <span className="truncate text-lg font-semibold tracking-tight sm:text-xl">{t('appName')}</span>
+            <BrandMark tone="light" className="landing-logo h-9 w-9 sm:h-10 sm:w-10" />
+            <span className="font-logo truncate text-lg font-bold sm:text-xl">{t('appName')}</span>
           </a>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <a
@@ -222,7 +220,7 @@ export function LandingPage() {
 
       <footer className="border-t border-slate-200 px-4 py-6 dark:border-slate-800 sm:px-8 sm:py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-3 text-sm text-slate-500 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
-          <p className="font-semibold text-teal-800 dark:text-teal-200">{t('appName')}</p>
+          <p className="font-logo flex items-center gap-2 font-bold text-teal-800 dark:text-teal-200"><BrandMark className="h-7 w-7" />{t('appName')}</p>
           <nav className="flex flex-wrap items-center gap-x-4 gap-y-2" aria-label={t('legal.label')}>
             <Link to="/privacy" className="transition hover:text-teal-700 dark:hover:text-teal-300">
               {t('landing.footerPrivacy')}

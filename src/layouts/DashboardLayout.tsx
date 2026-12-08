@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { EmptyState } from '../components/ui/EmptyState.tsx'
 import { useTranslation } from 'react-i18next'
-import { useCurrentClinic } from '../hooks/use-clinic.ts'
+import { useCurrentClinic, useSpecialties } from '../hooks/use-clinic.ts'
+import { useClinicLook } from '../hooks/use-clinic-look.ts'
+import { clinicLook } from '../utils/clinic-look.ts'
 import { clinicTypeProfile } from '../types/clinic-type.ts'
 import { Header } from './Header.tsx'
 import { MobileNavigation } from './MobileNavigation.tsx'
@@ -14,6 +16,8 @@ export function DashboardLayout() {
   const [open, setOpen] = useState(false)
   const clinic = useCurrentClinic()
   const location = useLocation()
+  const specialties = useSpecialties()
+  useClinicLook(clinicLook(clinic.data?.name, specialties.data))
   const myRole = clinic.data?.myRole
   const section = navItemFor(location.pathname)
   // The server refuses these pages too; this avoids showing a page that cannot load.
