@@ -27,7 +27,7 @@ async function nextInvoiceNumber(clinicId, date) {
 }
 
 /** Runs `work` while holding the visit's billing lock, so two clicks can't both bill it. */
-function withBillingLock(clinicId, appointmentId, work) {
+export function withBillingLock(clinicId, appointmentId, work) {
   return withRecordLock(
     Appointment,
     { _id: appointmentId, clinicId },
@@ -127,7 +127,8 @@ export function visitCharges(service, appointment) {
   if (!(service.pricePerPulse > 0)) return [{ description: label, quantity: 1, unitPrice: service.price }]
   const items = service.price > 0 ? [{ description: label, quantity: 1, unitPrice: service.price }] : []
   const extra = Math.max(0, (appointment.pulses ?? 0) - pulsesFromPackages(appointment))
-  if (extra > 0) items.push({ description: `${label} · نبضات`, quantity: extra, unitPrice: service.pricePerPulse })
+  // The quantity is the pulse count, so the line needs no word in any one language.
+  if (extra > 0) items.push({ description: label, quantity: extra, unitPrice: service.pricePerPulse })
   return items
 }
 
@@ -135,38 +136,35 @@ const chargeTotal = (items) => items.reduce((sum, item) => sum + item.quantity *
 
 /** Bills one session at its service price (or by the pulse, see visitCharges). */
 export async function createInvoiceForAppointment(clinic, appointmentId) {
-  const appointment = await Appointment.findOne({ _id: appointmentId, clinicId: clinic._id })
-  if (!appointment) {
+  if (!(await Appointment.exists({ _id: appointmentId, clinicId: clinic._id }))) {
     throw new ApiError(404, 'Appointment not found')
   }
-  await assertBillable(clinic._id, appointment)
-  const service = await Service.findOne({ _id: appointment.serviceId, clinicId: clinic._id })
-  if (!service) {
-    throw new ApiError(400, 'The service for this session no longer exists')
-  }
-
-  if (service.pricePerPulse > 0 && appointment.pulses == null) {
-    throw new ApiError(409, 'Record the pulses this session used before billing it')
-  }
-  const items = visitCharges(service, appointment)
-  if (items.length === 0) {
-    throw new ApiError(409, 'This session is covered by a package')
-  }
-
   const today = clinicToday(clinic.timezone)
-  const terms = await contractTermsForVisit(clinic._id, appointment, chargeTotal(items))
-  const payload = {
-    patientId: appointment.patientId,
-    appointmentId: appointment._id,
-    dueOn: today,
-    status: INVOICE_STATUS.OPEN,
-    items,
-    ...terms,
-  }
-  const invoice = await withBillingLock(clinic._id, appointment._id, async () => {
-    // Checked again under the lock, so a double click bills the session only once.
-    await assertBillable(clinic._id, await Appointment.findOne({ _id: appointment._id, clinicId: clinic._id }))
-    return insertInvoice(clinic._id, payload, today)
+  const invoice = await withBillingLock(clinic._id, appointmentId, async () => {
+    // Read under the lock, which recording pulses also takes: the bill always
+    // has the pulses as saved, and a double click bills the session only once.
+    const appointment = await Appointment.findOne({ _id: appointmentId, clinicId: clinic._id })
+    await assertBillable(clinic._id, appointment)
+    const service = await Service.findOne({ _id: appointment.serviceId, clinicId: clinic._id })
+    if (!service) {
+      throw new ApiError(400, 'The service for this session no longer exists')
+    }
+    if (service.pricePerPulse > 0 && appointment.pulses == null) {
+      throw new ApiError(409, 'Record the pulses this session used before billing it')
+    }
+    const items = visitCharges(service, appointment)
+    if (items.length === 0) {
+      throw new ApiError(409, 'This session is covered by a package')
+    }
+    const terms = await contractTermsForVisit(clinic._id, appointment, chargeTotal(items))
+    return insertInvoice(clinic._id, {
+      patientId: appointment.patientId,
+      appointmentId: appointment._id,
+      dueOn: today,
+      status: INVOICE_STATUS.OPEN,
+      items,
+      ...terms,
+    }, today)
   })
   return invoice.toSafeObject()
 }

@@ -72,6 +72,20 @@ async function exclusive(task) {
   }
 }
 
+/**
+ * A demo built before clinics carried the demo mark is found by its name and
+ * marked, but only when its owner is the demo's own owner account, so a real
+ * clinic that happens to have the name is never taken for it.
+ */
+export async function markLegacyPublicDemo() {
+  const clinic = await Clinic.findOne({ slug: PUBLIC_DEMO.slug, isPublicDemo: { $ne: true } }).select('_id')
+  if (!clinic) return false
+  const owner = await User.findOne({ email: PUBLIC_DEMO.accounts[0].email }).select('_id')
+  if (!owner || !(await Membership.exists({ clinicId: clinic._id, userId: owner._id, role: 'owner' }))) return false
+  await Clinic.updateOne({ _id: clinic._id }, { $set: { isPublicDemo: true } })
+  return true
+}
+
 /** The sign-ins the login page offers, or none while the demo isn't built. */
 export async function publicDemoAccounts() {
   if (!(await Clinic.exists({ isPublicDemo: true }))) return { accounts: [], password: null }
@@ -103,6 +117,7 @@ async function removeDemo() {
 /** Builds the demo clinic afresh, dated from today, through the API like a real sign-up. */
 export function rebuildPublicDemo() {
   return exclusive(async () => {
+    await markLegacyPublicDemo()
     // Checked before anything is removed, so a refused rebuild leaves the demo as it was.
     const demoClinicIds = (await Clinic.find({ isPublicDemo: true }).select('_id')).map((clinic) => clinic._id)
     const users = await User.find({ email: { $in: DEMO_EMAILS } }).select('_id')
@@ -144,6 +159,7 @@ export function rebuildPublicDemo() {
 
 export function deletePublicDemo() {
   return exclusive(async () => {
+    await markLegacyPublicDemo()
     await removeDemo()
     return publicDemoAccounts()
   })

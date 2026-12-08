@@ -3,6 +3,7 @@ import { connectDatabase } from './config/database.js'
 import { env } from './config/env.js'
 import { CLINIC_TYPE } from './constants/clinic-types.js'
 import { Clinic } from './modules/clinics/clinic.model.js'
+import { markLegacyPublicDemo } from './modules/demo/public-demo.js'
 import { startReminderScheduler } from './modules/reminders/reminder.service.js'
 
 const app = createApp()
@@ -13,6 +14,7 @@ connectDatabase(env.mongodbUri)
       { $or: [{ type: { $exists: false } }, { type: null }, { type: '' }] },
       { $set: { type: CLINIC_TYPE.MENTAL_HEALTH } },
     )
+    await markLegacyPublicDemo()
     app.listen(env.port, () => {
       console.log(`Eyadix API listening on port ${env.port}`)
     })

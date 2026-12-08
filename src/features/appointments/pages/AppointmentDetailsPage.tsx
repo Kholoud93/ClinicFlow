@@ -214,7 +214,7 @@ export function AppointmentDetailsPage() {
             <AppointmentBillingCard
               appointment={current}
               price={byPulse && service ? (current.pulses == null ? undefined : pulseCharge(service, current).amount) : coveredName ? undefined : service?.price}
-              needsPulses={byPulse && current.pulses == null}
+              byPulse={byPulse}
             />
           ) : null}
           <Modal open={cancellingSeries} title={t('appointments.cancelSeriesTitle')} onClose={() => setCancellingSeries(false)}>

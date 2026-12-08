@@ -151,12 +151,17 @@ export async function exportClinic(clinic, out) {
       growth.map((g) => [g.takenOn, fileNumber(g.patientId), patientName(g.patientId), g.weightKg, g.heightCm, g.headCm, g.notes, g.recordedByName])],
     ['المقاييس-النفسية', ['التاريخ', 'رقم الملف', 'المريض', 'المقياس', 'الدرجة', 'المستوى', 'ملاحظات', 'سجّلها'],
       measures.map((m) => [m.takenOn, fileNumber(m.patientId), patientName(m.patientId), m.measure, m.score, m.severity, m.notes, m.recordedByName])],
-    ['باقات-الجلسات', ['تاريخ الشراء', 'ينتهي', 'رقم الملف', 'المريض', 'الباقة', 'عدد الجلسات', 'المستخدم', 'الحالة'],
-      enrollments.map((e) => [e.purchasedOn, e.expiresOn, fileNumber(e.patientId), patientName(e.patientId), packageById.get(e.packageId?.toString())?.name ?? '', e.sessionsTotal, e.sessionsUsed, e.status])],
+    ['باقات-الجلسات', ['تاريخ الشراء', 'ينتهي', 'رقم الملف', 'المريض', 'الباقة', 'النوع', 'العدد', 'المستخدم', 'الفاضل', 'الحالة'],
+      enrollments.map((e) => {
+        const pulses = e.unit === 'pulses'
+        const total = pulses ? e.pulsesTotal : e.sessionsTotal
+        const used = pulses ? e.pulsesUsed : e.sessionsUsed
+        return [e.purchasedOn, e.expiresOn, fileNumber(e.patientId), patientName(e.patientId), packageById.get(e.packageId?.toString())?.name ?? '', pulses ? 'نبضات' : 'جلسات', total, used, Math.max(0, total - used), e.status]
+      })],
     ['الأطباء', ['الاسم', 'التخصص', 'الموبايل', 'الإيميل', 'سنين الخبرة', 'الحالة'],
       doctors.map((d) => [personName(d), specialtyById.get(d.specialtyId?.toString())?.name ?? '', d.phone, d.email, d.yearsExperience, d.status])],
-    ['الخدمات', ['الخدمة', 'التخصص', 'المدة (دقيقة)', 'السعر', 'شغالة'],
-      services.map((s) => [s.name, specialtyById.get(s.specialtyId?.toString())?.name ?? '', s.durationMinutes, s.price, s.active === false ? 'لأ' : 'أيوه'])],
+    ['الخدمات', ['الخدمة', 'التخصص', 'المدة (دقيقة)', 'السعر', 'سعر النبضة', 'شغالة'],
+      services.map((s) => [s.name, specialtyById.get(s.specialtyId?.toString())?.name ?? '', s.durationMinutes, s.price, s.pricePerPulse ?? 0, s.active === false ? 'لأ' : 'أيوه'])],
     ['الموظفين', ['الاسم', 'الإيميل', 'الموبايل', 'الدور', 'الحالة'],
       memberships.map((m) => [m.userId?.fullName, m.userId?.email, m.userId?.phone, tr(AR.role, m.role), m.status])],
     ['سجل-المراجعة', ['الوقت', 'المستخدم', 'الدور', 'العملية', 'رقم الملف', 'المريض'],

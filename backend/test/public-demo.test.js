@@ -125,3 +125,17 @@ test('the demo name and emails are reserved, and only the marked demo clinic is 
   assert.equal((await request('/platform/demo', { method: 'DELETE', ...admin })).status, 200)
   assert.equal(await Clinic.countDocuments({}), 1)
 })
+
+test('a demo built before the demo mark is recognised by its owner and marked', async () => {
+  const { markLegacyPublicDemo, PUBLIC_DEMO } = await import('../src/modules/demo/public-demo.js')
+  const { Membership } = await import('../src/modules/memberships/membership.model.js')
+  const owner = await User.create({ fullName: 'Demo owner', email: PUBLIC_DEMO.accounts[0].email, phone: '+201000000997', passwordHash: await hashPassword(PUBLIC_DEMO.password), accountStatus: 'active' })
+  const legacy = await Clinic.create({ name: 'Old demo', slug: PUBLIC_DEMO.slug, phone: '+201000000998', email: 'old@public-demo.test', address: 'Street', city: 'Cairo', country: 'Egypt' })
+  await Membership.create({ userId: owner._id, clinicId: legacy._id, role: 'owner', status: 'active' })
+  assert.equal(await markLegacyPublicDemo(), true)
+  assert.equal((await Clinic.findById(legacy._id)).isPublicDemo, true)
+  assert.equal((await request('/demo/accounts')).json.data.accounts.length, 3)
+  const admin = { token: (await request('/auth/login', { method: 'POST', body: { email: 'admin@public-demo.test', password: 'password123' } })).json.data.token }
+  assert.equal((await request('/platform/demo', { method: 'DELETE', ...admin })).status, 200)
+  assert.equal(await Clinic.countDocuments({ _id: legacy._id }), 0)
+})

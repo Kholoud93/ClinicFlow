@@ -111,6 +111,10 @@ export async function updatePackage(clinicId, packageId, input) {
   if (!current) throw new ApiError(404, 'Package not found')
   if (input.department) await assertClinicDepartment(clinicId, input.department)
   await assertClinicServices(clinicId, input.serviceIds)
+  // Sold packages keep what they hold; the patients' balances are counted in it.
+  if (input.unit && input.unit !== (current.unit ?? PACKAGE_UNIT.SESSIONS) && (await PatientPackage.exists({ clinicId, packageId: current._id }))) {
+    throw new ApiError(409, 'This package is already sold; make a new package to count it differently')
+  }
   Object.assign(current, input)
   assertPackageSize(current)
   await current.save()
@@ -218,6 +222,16 @@ export async function restorePulses(clinicId, draws = []) {
       { $inc: { pulsesUsed: -draw.pulses } },
       { new: true },
     )
+    if (updated && refreshStatus(updated, today)) await updated.save()
+  }
+}
+
+/** Takes back pulses that were given back too soon (a save that failed afterwards). */
+export async function retakePulses(clinicId, draws = []) {
+  if (!draws.length) return
+  const today = await clinicDate(clinicId)
+  for (const draw of draws) {
+    const updated = await PatientPackage.findOneAndUpdate({ _id: draw.enrollmentId, clinicId }, { $inc: { pulsesUsed: draw.pulses } }, { new: true })
     if (updated && refreshStatus(updated, today)) await updated.save()
   }
 }
