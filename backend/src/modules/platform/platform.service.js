@@ -18,6 +18,7 @@ import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { User } from '../users/user.model.js'
+import { escapeRegExp } from '../../utils/regexp.js'
 
 function normalizeSpecialties(specialties) {
   const seen = new Set()
@@ -291,11 +292,12 @@ export async function listPlatformClinics({ page, limit, skip, search, status, s
     filter.subscriptionStatus = subscriptionStatus
   }
   if (search) {
+    const pattern = escapeRegExp(String(search).trim())
     filter.$or = [
-      { name: new RegExp(search, 'i') },
-      { slug: new RegExp(search, 'i') },
-      { email: new RegExp(search, 'i') },
-      { city: new RegExp(search, 'i') },
+      { name: new RegExp(pattern, 'i') },
+      { slug: new RegExp(pattern, 'i') },
+      { email: new RegExp(pattern, 'i') },
+      { city: new RegExp(pattern, 'i') },
     ]
   }
 

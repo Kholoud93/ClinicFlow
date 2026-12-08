@@ -1,3 +1,4 @@
+import mongoose from 'mongoose'
 import { APPOINTMENT_STATUS, INVOICE_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicToday } from '../../utils/clinic-time.js'
@@ -12,10 +13,14 @@ import { Invoice, invoiceTotals } from './invoice.model.js'
 
 async function nextInvoiceNumber(clinicId, date) {
   const prefix = `INV-${date.slice(0, 4)}-`
-  const last = await Invoice.findOne({ clinicId, number: { $regex: `^${prefix}\\d+$` } })
-    .sort({ number: -1 })
-    .select('number')
-  const next = last ? Number(last.number.slice(prefix.length)) + 1 : 1
+  // Compared as numbers, not text: as text "INV-2026-10000" sorts before "INV-2026-9999".
+  const [last] = await Invoice.aggregate([
+    { $match: { clinicId: new mongoose.Types.ObjectId(String(clinicId)), number: { $regex: `^${prefix}\\d{1,15}$` } } },
+    { $project: { sequence: { $toLong: { $substrCP: ['$number', prefix.length, 15] } } } },
+    { $sort: { sequence: -1 } },
+    { $limit: 1 },
+  ])
+  const next = last ? Number(last.sequence) + 1 : 1
   return `${prefix}${String(next).padStart(4, '0')}`
 }
 

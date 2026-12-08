@@ -12,7 +12,7 @@ export async function create(req, res) {
 }
 
 export async function update(req, res) {
-  const data = await staffService.updateStaff(req.clinicId, req.params.membershipId, req.body)
+  const data = await staffService.updateStaff(req.clinicId, req.params.membershipId, req.body, req.membership?.role)
   return sendSuccess(res, { message: 'Staff member updated', data })
 }
 

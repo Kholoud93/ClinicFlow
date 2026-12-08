@@ -12,14 +12,12 @@ import { Prescription } from '../prescriptions/prescription.model.js'
 import { TreatmentPlan } from '../treatment-plans/treatment-plan.model.js'
 import { normalizeImportRow } from './patient-import.js'
 import { Patient, RISK_FLAG_LEVELS } from './patient.model.js'
+import { escapeRegExp } from '../../utils/regexp.js'
 
 function digits(value) {
   return String(value).replace(/\D/g, '')
 }
 
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
 
 function today() {
   return new Date().toISOString().slice(0, 10)

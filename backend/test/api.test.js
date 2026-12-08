@@ -22,6 +22,14 @@ import { User } from '../src/modules/users/user.model.js'
 import { totpCode } from '../src/utils/totp.js'
 
 const app = createApp()
+
+// A Tuesday at least a week ahead, so online bookings stay in the future whenever the tests run.
+const nextTuesday = (() => {
+  const day = new Date()
+  day.setUTCDate(day.getUTCDate() + 7)
+  while (day.getUTCDay() !== 2) day.setUTCDate(day.getUTCDate() + 1)
+  return day.toISOString().slice(0, 10)
+})()
 let server
 let baseUrl
 
@@ -464,7 +472,7 @@ test('public booking creates pending online appointment', async () => {
       specialtyId: specialty._id.toString(),
       doctorId: doctor._id.toString(),
       serviceId: service._id.toString(),
-      date: '2026-11-24',
+      date: nextTuesday,
       startTime: '11:00',
       firstName: 'Lama',
       lastName: 'Saeed',
@@ -501,7 +509,7 @@ test('public booking creates pending online appointment', async () => {
       specialtyId: specialty._id.toString(),
       doctorId: doctor._id.toString(),
       serviceId: online._id.toString(),
-      date: '2026-11-24',
+      date: nextTuesday,
       startTime: '13:00',
       firstName: 'Lama',
       lastName: 'Saeed',

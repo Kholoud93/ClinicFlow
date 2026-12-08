@@ -94,10 +94,20 @@ export async function createStaff(clinicId, input) {
   return toStaffMember(membership, user)
 }
 
-export async function updateStaff(clinicId, membershipId, input) {
+export async function updateStaff(clinicId, membershipId, input, actorRole) {
   const membership = await Membership.findOne({ _id: membershipId, clinicId })
   if (!membership) {
     throw new ApiError(404, 'Staff member not found')
+  }
+  if (membership.role === CLINIC_ROLE.OWNER) {
+    // Nobody can suspend the owner (that would lock them out of their own clinic),
+    // and only the owner edits the owner's own details.
+    if (actorRole !== CLINIC_ROLE.OWNER) {
+      throw new ApiError(403, 'Only the owner can edit the owner account')
+    }
+    if (input.status && input.status !== membership.status) {
+      throw new ApiError(400, 'Cannot change the clinic owner status')
+    }
   }
 
   const user = await User.findById(membership.userId)

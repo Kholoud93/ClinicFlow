@@ -38,3 +38,12 @@ test('therapy patients who come early wait for their booked time; others go in b
   assert.deepEqual(positions.get('therapy'), { ahead: 0, waitMinutes: 30 })
   assert.deepEqual(positions.get('psychiatry'), { ahead: 0, waitMinutes: 0 })
 })
+
+test('booked times are read in the clinic\'s own clock, not UTC', () => {
+  // 10:00Z is 12:00 in Cairo (winter). A visit booked for 12:00 Cairo time is stored as 12:00Z.
+  const real = new Date('2027-01-10T10:00:00Z')
+  const due = { _id: 'due', doctorId: 'doc', status: 'confirmed', startAt: new Date('2027-01-10T12:15:00Z'), endAt: new Date('2027-01-10T12:35:00Z') }
+  const { positions } = buildQueues([due], real, 'Africa/Cairo')
+  // Fifteen minutes away at the clinic, not two hours and a quarter.
+  assert.deepEqual(positions.get('due'), { ahead: 0, waitMinutes: 15, booked: true })
+})
