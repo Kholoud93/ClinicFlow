@@ -792,6 +792,17 @@ export const ar = {
     expired: 'اللينك بيشتغل لحد شهر بعد الموعد. كلّم العيادة لو محتاج حاجة.',
     reminderLink: 'تفاصيل موعدك، وتأكيده أو إلغاؤه، من هنا: {{link}}',
   },
+  session: {
+    inSession: 'المريض جوه الجلسة دلوقتي',
+    barLabel: 'جوه الجلسة:',
+    since_one: 'من دقيقة',
+    since_other: 'من {{count}} دقيقة',
+    openFile: 'افتح الملف',
+    writeNote: 'اكتب الكشف',
+    openNote: 'افتح الكشف',
+    noteSaved: 'اتحفظ الكشف',
+    visitDetails: 'تفاصيل الموعد',
+  },
   dayBoard: {
     title: 'المواعيد',
     book: 'حجز موعد',

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SessionPanel } from '../../session/SessionPanel.tsx'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
@@ -72,6 +73,9 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
   const oversight = role === 'owner' || role === 'admin'
   const canEditRisk = Boolean(me.data) && (oversight || onCareTeam)
   const contact = patient.emergencyContact
+  // A visit of this patient in session now: the clinician's own first.
+  const inSession = clinical ? visits.filter((item) => item.status === 'in-session') : []
+  const sessionVisit = inSession.find((item) => item.doctorId === me.data?.id) ?? inSession[0]
 
   return (
     <div className="space-y-6">
@@ -100,6 +104,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           <RecordActions onEdit={canEdit ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(`/patients/${patient.id}`) : undefined} />
         </div>
       </div>
+      {sessionVisit ? <SessionPanel visit={sessionVisit} records={history} enrollments={enrollments} packages={packages} /> : null}
       {isIncomplete(patient) ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           {t('patients.incompleteNotice')}

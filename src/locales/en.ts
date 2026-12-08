@@ -786,6 +786,17 @@ export const en = {
     expired: 'The link works until a month after the visit. Call the clinic if you need anything.',
     reminderLink: 'Your visit details, to confirm or cancel: {{link}}',
   },
+  session: {
+    inSession: 'Patient in session now',
+    barLabel: 'In session:',
+    since_one: 'for 1 min',
+    since_other: 'for {{count}} min',
+    openFile: 'Open file',
+    writeNote: 'Write visit note',
+    openNote: 'Open visit note',
+    noteSaved: 'Visit note saved',
+    visitDetails: 'Visit details',
+  },
   dayBoard: {
     title: 'Appointments',
     book: 'Book',

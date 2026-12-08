@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CurrentSessionBar } from '../features/session/CurrentSessionBar.tsx'
 import { Outlet, useLocation } from 'react-router-dom'
 import { EmptyState } from '../components/ui/EmptyState.tsx'
 import { useTranslation } from 'react-i18next'
@@ -45,6 +46,7 @@ export function DashboardLayout() {
         <Sidebar items={items} eyebrow={t('appName')} title={clinic.data?.name ?? t('tagline')} />
         <div className="min-w-0 flex-1">
           <Header onMenu={() => setOpen(true)} settingsTo="/app/settings" />
+          <CurrentSessionBar />
           <main id="main" className="px-4 py-6 sm:px-6 lg:px-8">
             <div key={location.pathname} className="page-enter mx-auto max-w-7xl">
               {forbidden ? <EmptyState title={t('common.noAccessTitle')} description={t('common.noAccess')} /> : <Outlet />}
