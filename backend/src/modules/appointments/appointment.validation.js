@@ -68,6 +68,14 @@ export const appointmentIdSchema = z.object({
   params: z.object({ appointmentId: z.string().min(1) }),
 })
 
+export const pulsesSchema = z.object({
+  params: z.object({ appointmentId: z.string().min(1) }),
+  body: z.object({
+    // null clears them.
+    pulses: z.number().int().min(0).max(1000000).nullable(),
+  }),
+})
+
 export const statusSchema = z.object({
   params: z.object({ appointmentId: z.string().min(1) }),
   body: z.object({

@@ -163,6 +163,8 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     reasonKey: '',
     reason: String(raw.notes ?? raw.reason ?? ''),
     patientPackageId: raw.patientPackageId ? String(raw.patientPackageId) : null,
+    pulses: raw.pulses == null ? null : Number(raw.pulses),
+    pulsesFromPackages: Number(raw.pulsesFromPackages ?? 0),
     contractId: raw.payer === 'contract' && raw.contractId ? String(raw.contractId) : null,
     approvalNumber: String(raw.approvalNumber ?? ''),
     mode: raw.mode === 'online' ? 'online' : 'in-person',
@@ -213,6 +215,7 @@ export function mapUnbilledSession(raw: Record<string, unknown>): UnbilledSessio
     serviceId: String(raw.serviceId),
     serviceName: String(raw.serviceName ?? ''),
     price: Number(raw.price ?? 0),
+    needsPulses: Boolean(raw.needsPulses),
     date: String(raw.date ?? ''),
     time: String(raw.startTime ?? ''),
   }
@@ -265,6 +268,7 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
     price: Number(raw.price ?? 0),
     mode: raw.mode === 'online' ? 'online' : 'in-person',
     surgery: Boolean(raw.surgery),
+    pricePerPulse: Number(raw.pricePerPulse ?? 0),
     active: Boolean(raw.active ?? true),
   }
 }
@@ -360,7 +364,9 @@ export function mapPackage(raw: Record<string, unknown>): SessionPackage {
     department: department(raw.department),
     name: String(raw.name ?? ''),
     description: String(raw.description ?? ''),
+    unit: raw.unit === 'pulses' ? 'pulses' : 'sessions',
     sessionCount: Number(raw.sessionCount ?? 0),
+    pulseCount: Number(raw.pulseCount ?? 0),
     price: Number(raw.price ?? 0),
     validityDays: Number(raw.validityDays ?? 0),
     serviceIds: Array.isArray(raw.serviceIds) ? raw.serviceIds.map(String) : [],
@@ -377,8 +383,11 @@ export function mapPatientPackage(raw: Record<string, unknown>): PatientPackage 
     patientId: String(raw.patientId),
     purchasedOn: dateOnly(raw.purchasedOn),
     expiresOn: dateOnly(raw.expiresOn),
+    unit: raw.unit === 'pulses' ? 'pulses' : 'sessions',
     sessionsTotal: Number(raw.sessionsTotal ?? 0),
     sessionsUsed: Number(raw.sessionsUsed ?? 0),
+    pulsesTotal: Number(raw.pulsesTotal ?? 0),
+    pulsesUsed: Number(raw.pulsesUsed ?? 0),
     status,
     invoiceId: raw.invoiceId ? String(raw.invoiceId) : null,
   }

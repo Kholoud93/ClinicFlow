@@ -435,6 +435,27 @@ export async function createDemo({ variant = 'default', api, email = 'demo@eyadi
     }
   }
 
+  // Laser by the pulse: a 3,000-pulse package sold to one patient, and two sessions
+  // that drew on it; the second ran past the package, so its extra pulses are billed.
+  const pulseLaser = await call('/services', { method: 'POST', ...owner, body: { specialtyId: specialty.derma, name: 'ليزر إزالة شعر (بالنبضة)', durationMinutes: 45, price: 0, pricePerPulse: 1.5 } })
+  const pulsePackage = await call('/packages', {
+    method: 'POST',
+    ...owner,
+    body: { department: 'general', name: 'باقة ليزر 3000 نبضة', unit: 'pulses', pulseCount: 3000, price: 3600, validityDays: 365, serviceIds: [pulseLaser.id] },
+  })
+  const laserPatient = patients.find((p) => !p.kid && !p.reserved && p !== dentalPatient)
+  await call('/packages/enrollments', { method: 'POST', ...owner, body: { packageId: pulsePackage.id, patientId: laserPatient.id, purchasedOn: iso(day(-30)) } })
+  for (const [offset, pulses] of [[-21, 1400], [-7, 1900]]) {
+    let date = day(offset)
+    if (weekday(date) === 5) date = day(offset - 1)
+    const visit = await book('derma', date, { status: 'completed', service: pulseLaser, patient: laserPatient })
+    if (!visit) continue
+    const recorded = await call(`/appointments/${visit.appointment.id}/pulses`, { method: 'PATCH', ...owner, body: { pulses } })
+    if (recorded.pulses > recorded.pulsesFromPackages) {
+      await call('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: visit.appointment.id } })
+    }
+  }
+
   return { clinicId: owner.clinicId, requests: calls, patients: patients.length, finishedVisits: done.length, ownerEmail: EMAIL, receptionEmail: RECEPTION_EMAIL, doctorEmail }
 }
 

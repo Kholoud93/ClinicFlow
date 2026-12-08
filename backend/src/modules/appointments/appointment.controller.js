@@ -96,6 +96,12 @@ export async function update(req, res) {
   return sendSuccess(res, { message: 'Appointment updated successfully', data })
 }
 
+export async function pulses(req, res) {
+  await assertOwnAppointment(req)
+  const data = await appointmentService.recordPulses(req.clinicId, req.params.appointmentId, req.body.pulses)
+  return sendSuccess(res, { message: 'Pulses recorded', data })
+}
+
 export async function changeStatus(req, res) {
   await assertOwnAppointment(req)
   const data = await appointmentService.changeAppointmentStatus(

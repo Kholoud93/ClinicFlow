@@ -88,3 +88,65 @@ test('a general clinic sells a laser package; finishing a laser visit takes a se
   await request(`/appointments/${laserVisit.id}/status`, { method: 'PATCH', ...owner, body: { status: 'in-session' } })
   assert.equal((await request(`/packages/enrollments?patientId=${patientId}`, owner)).json.data[0].sessionsUsed, 0)
 })
+
+test('a pulse package: each laser session takes its pulses, the rest is billed by the pulse', async () => {
+  const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Laser Owner', email: 'laser@example.com', phone: '+201000000910', password: 'password123' } })).json.data.token }
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: { name: 'مركز ليزر', slug: 'laser-centre', type: 'general', phone: '+201000000911', email: 'centre@laser.test', address: 'Street 91', city: 'Cairo', country: 'Egypt' },
+  })).json.data.clinic.id
+  const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'الليزر', department: 'general' } })).json.data.id
+  const laser = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, name: 'ليزر', durationMinutes: 30, price: 0, pricePerPulse: 2 } })).json.data
+  assert.equal(laser.pricePerPulse, 2)
+  const facial = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, name: 'تنظيف بشرة', durationMinutes: 30, price: 800 } })).json.data.id
+  const doctorId = (await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Dina', lastName: 'Farouk', specialtyId, email: 'dina@laser.test', phone: '+201000000912', serviceIds: [laser.id, facial] } })).json.data.id
+  const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'سلمى', lastName: 'حسن', phone: '+201000000913', dateOfBirth: '1992-01-01', gender: 'female' } })).json.data.id
+
+  assert.equal((await request('/packages', { method: 'POST', ...owner, body: { department: 'general', name: 'بلا عدد', unit: 'pulses', price: 1, validityDays: 30 } })).status, 400)
+  const pack = await request('/packages', { method: 'POST', ...owner, body: { department: 'general', name: '1000 نبضة', unit: 'pulses', pulseCount: 1000, price: 1500, validityDays: 365 } })
+  assert.equal(pack.status, 201)
+  const enrollment = (await request('/packages/enrollments', { method: 'POST', ...owner, body: { packageId: pack.json.data.id, patientId, purchasedOn: today() } })).json.data
+  assert.equal(enrollment.pulsesTotal, 1000)
+  // Pulses are taken on the visit, never as a whole session.
+  assert.equal((await request(`/packages/enrollments/${enrollment.id}/use`, { method: 'POST', ...owner })).status, 400)
+  const balance = async () => (await request(`/packages/enrollments?patientId=${patientId}`, owner)).json.data[0]
+
+  const book = async (serviceId, startTime) => (await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId, date: '2027-03-01', startTime, status: 'confirmed' } })).json.data.id
+  const pulses = (id, count) => request(`/appointments/${id}/pulses`, { method: 'PATCH', ...owner, body: { pulses: count } })
+  const bill = (id) => request('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: id } })
+
+  // A flat-price service has no pulses.
+  assert.equal((await pulses(await book(facial, '13:00'), 100)).status, 400)
+
+  // First session: 600 pulses, all from the package; nothing to bill.
+  const first = await book(laser.id, '10:00')
+  assert.equal((await bill(first)).status, 409, 'pulses must be recorded first')
+  const recorded = await pulses(first, 600)
+  assert.equal(recorded.status, 200)
+  assert.equal(recorded.json.data.pulsesFromPackages, 600)
+  assert.equal((await balance()).pulsesUsed, 600)
+  assert.equal((await bill(first)).status, 409)
+
+  // Second session: 700 pulses, 400 left in the package, 300 billed at 2 each.
+  const second = await book(laser.id, '11:00')
+  assert.equal((await pulses(second, 700)).json.data.pulsesFromPackages, 400)
+  assert.equal((await balance()).status, 'completed')
+  assert.equal((await request(`/appointments/${second}/status`, { method: 'PATCH', ...owner, body: { status: 'completed' } })).status, 200)
+  const unbilled = (await request('/invoices/unbilled', owner)).json.data
+  assert.equal(unbilled.find((item) => item.appointmentId === second).price, 600)
+  assert.equal(unbilled.some((item) => item.appointmentId === first), false)
+
+  // Corrected to 500: the package still gives 400, and 100 are billed.
+  assert.equal((await pulses(second, 500)).json.data.pulsesFromPackages, 400)
+  const invoice = await bill(second)
+  assert.equal(invoice.status, 201)
+  assert.equal(invoice.json.data.total ?? invoice.json.data.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0), 200)
+  assert.equal((await pulses(second, 900)).status, 409, 'a billed visit keeps its pulses')
+
+  // A cancelled session gives its pulses back.
+  assert.equal((await request(`/appointments/${first}/cancel`, { method: 'POST', ...owner, body: {} })).status, 200)
+  const after = await balance()
+  assert.equal(after.pulsesUsed, 400)
+  assert.equal(after.status, 'active')
+})

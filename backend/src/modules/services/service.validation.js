@@ -9,6 +9,7 @@ export const createServiceSchema = z.object({
     price: z.number().min(0),
     mode: z.enum(Object.values(APPOINTMENT_MODE)).optional(),
     surgery: z.boolean().optional(),
+    pricePerPulse: z.number().min(0).max(100000).optional(),
     active: z.boolean().optional(),
   }),
 })

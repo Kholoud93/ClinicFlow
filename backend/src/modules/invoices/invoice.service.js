@@ -4,7 +4,7 @@ import { ApiError } from '../../utils/api-error.js'
 import { clinicToday } from '../../utils/clinic-time.js'
 import { withRecordLock } from '../../utils/record-lock.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
-import { Appointment } from '../appointments/appointment.model.js'
+import { Appointment, pulsesFromPackages } from '../appointments/appointment.model.js'
 import { contractTermsForVisit } from '../contracts/contract.service.js'
 import { PatientPackage } from '../packages/package.model.js'
 import { Patient } from '../patients/patient.model.js'
@@ -118,7 +118,22 @@ export async function createInvoice(clinicId, input) {
   return invoice.toSafeObject()
 }
 
-/** Bills one session at its service price. */
+/**
+ * What a session is billed: its service price, and for a pulse-charged service
+ * the pulses its patient's packages didn't cover, at the price per pulse.
+ */
+export function visitCharges(service, appointment) {
+  const label = `${service.name} · ${appointment.date}`
+  if (!(service.pricePerPulse > 0)) return [{ description: label, quantity: 1, unitPrice: service.price }]
+  const items = service.price > 0 ? [{ description: label, quantity: 1, unitPrice: service.price }] : []
+  const extra = Math.max(0, (appointment.pulses ?? 0) - pulsesFromPackages(appointment))
+  if (extra > 0) items.push({ description: `${label} · نبضات`, quantity: extra, unitPrice: service.pricePerPulse })
+  return items
+}
+
+const chargeTotal = (items) => items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
+
+/** Bills one session at its service price (or by the pulse, see visitCharges). */
 export async function createInvoiceForAppointment(clinic, appointmentId) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId: clinic._id })
   if (!appointment) {
@@ -130,14 +145,22 @@ export async function createInvoiceForAppointment(clinic, appointmentId) {
     throw new ApiError(400, 'The service for this session no longer exists')
   }
 
+  if (service.pricePerPulse > 0 && appointment.pulses == null) {
+    throw new ApiError(409, 'Record the pulses this session used before billing it')
+  }
+  const items = visitCharges(service, appointment)
+  if (items.length === 0) {
+    throw new ApiError(409, 'This session is covered by a package')
+  }
+
   const today = clinicToday(clinic.timezone)
-  const terms = await contractTermsForVisit(clinic._id, appointment, service.price)
+  const terms = await contractTermsForVisit(clinic._id, appointment, chargeTotal(items))
   const payload = {
     patientId: appointment.patientId,
     appointmentId: appointment._id,
     dueOn: today,
     status: INVOICE_STATUS.OPEN,
-    items: [{ description: `${service.name} · ${appointment.date}`, quantity: 1, unitPrice: service.price }],
+    items,
     ...terms,
   }
   const invoice = await withBillingLock(clinic._id, appointment._id, async () => {
@@ -174,21 +197,27 @@ export async function listUnbilled(clinicId) {
 
   const services = await Service.find({ clinicId, _id: { $in: [...new Set(open.map((item) => item.serviceId.toString()))] } })
   const byId = new Map(services.map((item) => [item._id.toString(), item]))
-  return open.map((item) => {
+  return open.flatMap((item) => {
     const service = byId.get(item.serviceId.toString())
-    return {
+    const byPulse = service?.pricePerPulse > 0
+    const price = service ? chargeTotal(visitCharges(service, item)) : 0
+    // A pulse session its packages fully covered has nothing to bill.
+    if (byPulse && item.pulses != null && price === 0) return []
+    return [{
       appointmentId: item._id.toString(),
       patientId: item.patientId.toString(),
       doctorId: item.doctorId.toString(),
       serviceId: item.serviceId.toString(),
       serviceName: service?.name ?? '',
-      price: service?.price ?? 0,
+      price,
+      // A pulse session needs its pulses recorded before it can be billed.
+      needsPulses: byPulse && item.pulses == null,
       date: item.date,
       startTime: item.startTime,
       mode: item.mode,
       payer: item.payer ?? 'cash',
       contractId: item.contractId ? item.contractId.toString() : null,
-    }
+    }]
   })
 }
 
