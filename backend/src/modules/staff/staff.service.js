@@ -94,15 +94,28 @@ export async function createStaff(clinicId, input) {
   return toStaffMember(membership, user)
 }
 
-export async function updateStaff(clinicId, membershipId, input) {
+export async function updateStaff(clinicId, membershipId, input, actorUserId = null) {
   const membership = await Membership.findOne({ _id: membershipId, clinicId })
   if (!membership) {
     throw new ApiError(404, 'Staff member not found')
+  }
+  if (membership.role === CLINIC_ROLE.OWNER) {
+    // Nobody can switch the owner off, the owner included: the clinic would be left without one.
+    if (input.status && input.status !== membership.status) {
+      throw new ApiError(409, 'Cannot change the clinic owner status')
+    }
   }
 
   const user = await User.findById(membership.userId)
   if (!user) {
     throw new ApiError(404, 'User not found')
+  }
+
+  // Only the owner edits their own name and phone (a form may send them unchanged).
+  const changesDetails = (input.fullName && input.fullName !== user.fullName) || (input.phone && input.phone !== user.phone)
+  const isSelf = actorUserId && membership.userId.toString() === String(actorUserId)
+  if (membership.role === CLINIC_ROLE.OWNER && changesDetails && !isSelf) {
+    throw new ApiError(403, 'Only the clinic owner can change their own details')
   }
 
   if (input.fullName) {

@@ -23,8 +23,10 @@ async function assertPatient(clinicId, patientId) {
   return patient
 }
 
-export async function createPlan(clinicId, user, input) {
+export async function createPlan(clinicId, user, input, scope = null) {
   const doctor = await requireTherapist(clinicId, user)
+  // Only for a patient on the therapist's care team; writing one would otherwise add them to it.
+  if (scope) assertCanReadPatient(scope, input.patientId, 'Patient not found')
   await assertPatient(clinicId, input.patientId)
   const plan = await TreatmentPlan.create({
     clinicId,
@@ -67,7 +69,7 @@ export async function getPlan(clinicId, scope, planId) {
   return plan.toSafeObject()
 }
 
-export async function updatePlan(clinicId, user, planId, input) {
+export async function updatePlan(clinicId, user, planId, input, scope = null) {
   const doctor = await requireTherapist(clinicId, user)
   const plan = await TreatmentPlan.findOne({ _id: planId, clinicId })
   if (!plan) throw new ApiError(404, 'Treatment plan not found')
@@ -75,7 +77,10 @@ export async function updatePlan(clinicId, user, planId, input) {
     throw new ApiError(403, 'Only the therapist who wrote this plan can change it')
   }
   delete input.doctorId
-  if (input.patientId) await assertPatient(clinicId, input.patientId)
+  if (input.patientId && input.patientId !== plan.patientId.toString()) {
+    if (scope) assertCanReadPatient(scope, input.patientId, 'Patient not found')
+    await assertPatient(clinicId, input.patientId)
+  }
   Object.assign(plan, input)
   await plan.save()
   return plan.toSafeObject()

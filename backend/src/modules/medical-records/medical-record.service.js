@@ -90,6 +90,9 @@ export async function createRecord(ctx, input) {
     throw new ApiError(403, 'You can only write notes under your own clinician profile')
   }
   input = { ...input, doctorId: doctor._id.toString() }
+  // A note goes only on the file of a patient on the clinician's care team.
+  // Otherwise writing one would put the patient on the team and open their whole file.
+  assertCanReadPatient(ctx.scope, input.patientId, 'Patient not found')
   await assertLinks(clinicId, input)
   if (!input.diagnosis) {
     // A quick follow-up or session note keeps the diagnosis already on file.
@@ -205,6 +208,9 @@ export async function updateRecord(ctx, recordId, input) {
     throw new ApiError(403, 'A note cannot be moved to another clinician')
   }
 
+  if (input.patientId && input.patientId !== record.patientId.toString()) {
+    assertCanReadPatient(ctx.scope, input.patientId, 'Patient not found')
+  }
   const next = {
     patientId: input.patientId || record.patientId.toString(),
     doctorId: record.doctorId.toString(),

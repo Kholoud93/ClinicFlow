@@ -22,7 +22,9 @@ const keepsBookedTime = (item) => item.department === DEPARTMENT.THERAPY
  * clinic, in appointment order, and never sooner than their own appointment
  * time. They are marked `booked`, so they can be told to set off.
  */
-export function buildQueues(visits, now = new Date()) {
+export function buildQueues(visits, now = new Date(), realNow = new Date()) {
+  // `now` is the clinic's local clock, the same form as stored visit times;
+  // `realNow` is the actual instant, the same form as startedAt.
   const byDoctor = new Map()
   for (const visit of visits) {
     const booked = [PENDING, CONFIRMED].includes(visit.status)
@@ -37,7 +39,7 @@ export function buildQueues(visits, now = new Date()) {
   for (const row of byDoctor.values()) {
     row.waiting.sort((a, b) => a.startAt - b.startAt || (a.arrivedAt ?? 0) - (b.arrivedAt ?? 0))
     let wait = row.inSession.reduce((sum, item) => {
-      const elapsed = item.startedAt ? (now - item.startedAt) / MINUTE : 0
+      const elapsed = item.startedAt ? (realNow - item.startedAt) / MINUTE : 0
       return sum + Math.max(0, minutesOf(item) - elapsed)
     }, 0)
     row.waiting.forEach((item, index) => {

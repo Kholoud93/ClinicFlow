@@ -21,6 +21,7 @@ import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { clinicPlans, planPrices } from '../../../utils/plans.ts'
 import type { ClinicPlan } from '../../../types/clinic.types.ts'
+import { todayIso } from '../../../utils/formatDate.ts'
 
 const schema = z.object({
   name: z.string().trim().min(2, 'min'),
@@ -93,7 +94,7 @@ function detailsToValues(details?: PlatformClinicDetails | null): PlatformClinic
     plan: clinic?.plan ?? 'yearly',
     annualFee: clinic?.annualFee ?? planPrices.yearly,
     subscriptionStatus: clinic?.subscriptionStatus ?? 'trial',
-    subscriptionStartsAt: clinic?.subscriptionStartsAt ? String(clinic.subscriptionStartsAt).slice(0, 10) : new Date().toISOString().slice(0, 10),
+    subscriptionStartsAt: clinic?.subscriptionStartsAt ? String(clinic.subscriptionStartsAt).slice(0, 10) : todayIso(),
     subscriptionEndsAt: clinic?.subscriptionEndsAt ? String(clinic.subscriptionEndsAt).slice(0, 10) : '',
     status: clinic?.status ?? 'active',
   }

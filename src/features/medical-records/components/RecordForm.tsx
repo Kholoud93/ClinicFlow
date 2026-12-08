@@ -30,6 +30,7 @@ import { cn } from '../../../utils/cn.ts'
 import { learnFromNotes } from '../assistant/note-suggestions.ts'
 import { PlanSuggestions } from '../assistant/PlanSuggestions.tsx'
 import { VoiceButton } from '../assistant/VoiceButton.tsx'
+import { todayIso } from '../../../utils/formatDate.ts'
 
 const riskLevel = z.enum(riskLevels)
 
@@ -60,7 +61,7 @@ const schema = z.object({
 })
 
 function today() {
-  return new Date().toISOString().slice(0, 10)
+  return todayIso()
 }
 
 type RecordFormProps = {

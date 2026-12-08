@@ -14,7 +14,7 @@ import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
-import { useEarnings, useExpenses, useInvoices, usePatients, usePayments, useProfit, useSaveExpense, useSaveShare, useYearSummary } from '../../../hooks/use-clinic.ts'
+import { useCan, useEarnings, useExpenses, useInvoices, usePatients, usePayments, useProfit, useSaveExpense, useSaveShare, useYearSummary } from '../../../hooks/use-clinic.ts'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import {
@@ -255,6 +255,8 @@ export function FinancePage() {
   const { t, i18n } = useTranslation()
   const [month, setMonth] = useState(todayIso().slice(0, 7))
   const [tab, setTab] = useState('profit')
+  // Seeing finance is not enough to change expenses or clinicians' pay.
+  const canEdit = useCan('finance.edit')
   const [year, setYear] = useState(Number(todayIso().slice(0, 4)))
   const { from, to } = monthRange(month)
   const profit = useProfit(from, to)
@@ -275,7 +277,7 @@ export function FinancePage() {
         actions={
           <>
             <Input label={t('finance.month')} type="month" value={month} onChange={(event) => event.target.value && setMonth(event.target.value)} />
-            <Button onClick={() => setEditingExpense('new')}>{t('finance.addExpense')}</Button>
+            {canEdit ? <Button onClick={() => setEditingExpense('new')}>{t('finance.addExpense')}</Button> : null}
           </>
         }
       />
@@ -339,7 +341,7 @@ export function FinancePage() {
                         <Td>{item.description}</Td>
                         <Td>{t(`methods.${item.method}`)}</Td>
                         <Td>{money(item.amount)}</Td>
-                        <Td><RecordActions onEdit={() => setEditingExpense(item)} onDelete={() => remove(`/finance/expenses/${item.id}`)} /></Td>
+                        <Td>{canEdit ? <RecordActions onEdit={() => setEditingExpense(item)} onDelete={() => remove(`/finance/expenses/${item.id}`)} /> : null}</Td>
                       </tr>
                     ))}
                   </tbody>
@@ -350,7 +352,7 @@ export function FinancePage() {
                       key={item.id}
                       title={item.description}
                       meta={<p>{formatDate(item.paidOn, i18n.language)} · {t(`finance.categories.${item.category}`)} · {money(item.amount)}</p>}
-                      action={<RecordActions onEdit={() => setEditingExpense(item)} onDelete={() => remove(`/finance/expenses/${item.id}`)} />}
+                      action={canEdit ? <RecordActions onEdit={() => setEditingExpense(item)} onDelete={() => remove(`/finance/expenses/${item.id}`)} /> : undefined}
                     />
                   ))}
                 </MobileCards>
@@ -390,7 +392,7 @@ export function FinancePage() {
                         </Td>
                         <Td>{money(row.revenue)}</Td>
                         <Td className="font-semibold">{money(row.earned)}</Td>
-                        <Td><Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button></Td>
+                        <Td>{canEdit ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}</Td>
                       </tr>
                     ))}
                   </tbody>
@@ -401,7 +403,7 @@ export function FinancePage() {
                       key={row.doctorId}
                       title={row.name}
                       meta={<p>{shareLabel(row.share)} · {t('finance.sessionsCount', { count: row.sessions })} · {money(row.earned)}</p>}
-                      action={<Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button>}
+                      action={canEdit ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : undefined}
                     />
                   ))}
                 </MobileCards>

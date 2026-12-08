@@ -17,6 +17,7 @@ import {
 } from '../../../types/prescription.types.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { findName, fullName } from '../../../utils/people.ts'
+import { todayIso } from '../../../utils/formatDate.ts'
 
 const item = z.object({
   drugName: z.string().trim().min(2, 'min'),
@@ -53,7 +54,7 @@ export function PrescriptionForm({ patientId, recordId, onDone }: PrescriptionFo
     defaultValues: {
       patientId: patientId ?? patients.data?.[0]?.id ?? '',
       recordId: recordId ?? '',
-      date: new Date().toISOString().slice(0, 10),
+      date: todayIso(),
       items: [emptyPrescriptionItem()],
       notes: '',
     },

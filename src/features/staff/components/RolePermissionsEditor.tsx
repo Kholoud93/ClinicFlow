@@ -14,7 +14,7 @@ const GROUPS: Array<{ key: string; items: string[] }> = [
   { key: 'patients', items: ['patients.view', 'patients.edit', 'patients.delete', 'patients.import'] },
   { key: 'appointments', items: ['appointments.view', 'appointments.edit', 'appointments.delete'] },
   { key: 'billing', items: ['billing.view', 'billing.edit', 'billing.refund'] },
-  { key: 'management', items: ['finance.view', 'catalog.edit', 'settings.edit', 'audit.view'] },
+  { key: 'management', items: ['finance.view', 'finance.edit', 'catalog.edit', 'settings.edit', 'audit.view'] },
 ]
 
 /** An edit right needs the matching view right; the server applies the same rule. */
@@ -26,6 +26,7 @@ const REQUIRES: Record<string, string> = {
   'appointments.delete': 'appointments.view',
   'billing.edit': 'billing.view',
   'billing.refund': 'billing.view',
+  'finance.edit': 'finance.view',
 }
 
 const label = (permission: string) => `permissions.items.${permission.replace('.', '_')}`

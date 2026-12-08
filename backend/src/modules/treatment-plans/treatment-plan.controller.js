@@ -4,7 +4,7 @@ import { clinicalScope } from '../clinical-access/clinical-access.js'
 import * as planService from './treatment-plan.service.js'
 
 export async function create(req, res) {
-  const data = await planService.createPlan(req.clinicId, req.user, req.body)
+  const data = await planService.createPlan(req.clinicId, req.user, req.body, await clinicalScope(req))
   await audit(req, 'plan.create', { entityId: data.id, patientId: data.patientId })
   return sendSuccess(res, { status: 201, message: 'Treatment plan saved', data })
 }
@@ -30,7 +30,7 @@ export async function remove(req, res) {
 }
 
 export async function update(req, res) {
-  const data = await planService.updatePlan(req.clinicId, req.user, req.params.planId, req.body)
+  const data = await planService.updatePlan(req.clinicId, req.user, req.params.planId, req.body, await clinicalScope(req))
   await audit(req, 'plan.update', { entityId: data.id, patientId: data.patientId })
   return sendSuccess(res, { message: 'Treatment plan updated', data })
 }

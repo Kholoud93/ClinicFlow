@@ -2,6 +2,7 @@ import { ApiError } from '../../utils/api-error.js'
 import { Invoice } from '../invoices/invoice.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { CreditEntry } from './credit.model.js'
+import { withPatientLock } from './patient-lock.js'
 import { Payment } from './payment.model.js'
 
 const EPSILON = 0.005
@@ -73,7 +74,9 @@ export async function addDeposit(clinicId, patientId, input) {
 /** Hands deposited money back to the patient. */
 export async function withdraw(clinicId, patientId, input) {
   await assertPatient(clinicId, patientId)
-  await assertBalanceCovers(clinicId, patientId, input.amount)
-  const entry = await CreditEntry.create({ clinicId, patientId, kind: 'withdraw', ...input, notes: input.notes || '' })
-  return entry.toSafeObject()
+  return withPatientLock(clinicId, patientId, async () => {
+    await assertBalanceCovers(clinicId, patientId, input.amount)
+    const entry = await CreditEntry.create({ clinicId, patientId, kind: 'withdraw', ...input, notes: input.notes || '' })
+    return entry.toSafeObject()
+  })
 }

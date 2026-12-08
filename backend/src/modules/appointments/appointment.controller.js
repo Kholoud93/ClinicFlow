@@ -59,7 +59,7 @@ export async function list(req, res) {
 export async function day(req, res) {
   const date = req.query.date || clinicToday(req.clinic.timezone)
   const own = await ownDoctorId(req)
-  const data = await appointmentService.dayBoard(req.clinicId, { date, doctorId: ownFilter(own, req.query.doctorId) })
+  const data = await appointmentService.dayBoard(req.clinicId, { date, doctorId: ownFilter(own, req.query.doctorId), timezone: req.clinic.timezone })
   return sendSuccess(res, { message: 'Day appointments', data, meta: { date } })
 }
 

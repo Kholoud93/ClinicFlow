@@ -1,5 +1,6 @@
 import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
+import { clinicNow } from '../../utils/clinic-time.js'
 import { createAppointment, getAvailability, getBookingByReference } from '../appointments/appointment.service.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { getPublicClinicBySlug } from '../clinics/clinic.service.js'
@@ -44,13 +45,20 @@ export async function getPublicServices(slug) {
   return services.map((item) => item.toSafeObject())
 }
 
+// Visit times are stored as clinic-local times, so "already passed" is judged by the clinic's clock.
+const hasPassed = (clinic, date, time) => new Date(`${date}T${time}:00.000Z`) <= clinicNow(clinic.timezone)
+
 export async function getPublicSlots(slug, query) {
   const clinic = await getPublicClinicBySlug(slug)
-  return getAvailability(clinic._id, query)
+  const slots = await getAvailability(clinic._id, query)
+  return slots.filter((slot) => !hasPassed(clinic, query.date, slot.time))
 }
 
 export async function createPublicBooking(slug, input) {
   const clinic = await getPublicClinicBySlug(slug)
+  if (hasPassed(clinic, input.date, input.startTime)) {
+    throw new ApiError(400, 'This time has already passed; choose a later one')
+  }
   const patient = await findOrCreateOnlinePatient(clinic._id, {
     firstName: input.firstName,
     lastName: input.lastName,
@@ -82,11 +90,12 @@ export async function createPublicBooking(slug, input) {
     reference: appointment.bookingReference,
     appointment,
     clinic: clinic.toPublicObject(),
+    // Only what the visitor typed: never details from a file already on record.
     patient: {
-      firstName: patient.firstName,
-      lastName: patient.lastName,
-      phone: patient.phone,
-      email: patient.email,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      phone: input.phone,
+      email: input.email || '',
     },
   }
 }

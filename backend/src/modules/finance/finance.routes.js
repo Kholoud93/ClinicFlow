@@ -8,14 +8,15 @@ import { createExpenseSchema, expenseIdSchema, periodSchema, shareSchema, update
 
 export const financeRouter = Router()
 
-// Expenses, profit and clinicians' pay.
+// Expenses, profit and clinicians' pay. Seeing them needs finance.view;
+// changing expenses or pay shares also needs finance.edit.
 financeRouter.use(authenticate, requireClinicContext, requirePermission('finance.view'))
 
 financeRouter.get('/expenses', validate(periodSchema), asyncHandler(financeController.listExpenses))
-financeRouter.post('/expenses', validate(createExpenseSchema), asyncHandler(financeController.createExpense))
-financeRouter.patch('/expenses/:expenseId', validate(updateExpenseSchema), asyncHandler(financeController.updateExpense))
-financeRouter.delete('/expenses/:expenseId', validate(expenseIdSchema), asyncHandler(financeController.deleteExpense))
+financeRouter.post('/expenses', requirePermission('finance.edit'), validate(createExpenseSchema), asyncHandler(financeController.createExpense))
+financeRouter.patch('/expenses/:expenseId', requirePermission('finance.edit'), validate(updateExpenseSchema), asyncHandler(financeController.updateExpense))
+financeRouter.delete('/expenses/:expenseId', requirePermission('finance.edit'), validate(expenseIdSchema), asyncHandler(financeController.deleteExpense))
 financeRouter.get('/profit', validate(periodSchema), asyncHandler(financeController.profit))
 financeRouter.get('/yearly', validate(yearSchema), asyncHandler(financeController.yearly))
 financeRouter.get('/earnings', validate(periodSchema), asyncHandler(financeController.earnings))
-financeRouter.put('/shares/:doctorId', validate(shareSchema), asyncHandler(financeController.setShare))
+financeRouter.put('/shares/:doctorId', requirePermission('finance.edit'), validate(shareSchema), asyncHandler(financeController.setShare))

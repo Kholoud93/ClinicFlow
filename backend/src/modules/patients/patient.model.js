@@ -74,6 +74,8 @@ const patientSchema = new mongoose.Schema(
     insuranceNumber: { type: String, default: '', trim: true },
     // The clinic's contract this patient usually comes through (insurer, company or syndicate); none = pays cash.
     contractId: { type: mongoose.Schema.Types.ObjectId, ref: 'Contract', default: null },
+    // Held briefly while a payment for this patient is checked and saved (see patient-lock.js).
+    moneyLockUntil: { type: Date, default: null, select: false },
     referralDetails: { type: String, default: '', trim: true },
     referredByPatientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', default: null },
     emergencyContact: { type: emergencyContactSchema, default: () => ({}) },
