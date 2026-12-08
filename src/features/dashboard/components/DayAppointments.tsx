@@ -222,6 +222,11 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
             </button>
           ) : null}
           {item.status === 'in-session' && canFinish ? (
+            <Link to={`/app/patients/${item.patientId}`} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-violet-800 hover:bg-white/90">
+              {t('session.openFile')}
+            </Link>
+          ) : null}
+          {item.status === 'in-session' && canFinish ? (
             <button type="button" disabled={busy} onClick={() => move('completed', 'dayBoard.finishedToast')} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-white/90 disabled:opacity-60">
               {t('dayBoard.finishSession')}
             </button>
