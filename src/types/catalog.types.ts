@@ -32,6 +32,8 @@ export type ClinicService = {
   mode: AppointmentMode
   /** An operation (surgery or procedure); contracts cover these only for doctors they name. */
   surgery: boolean
+  /** Charged by the pulse (laser): 0 means a flat-price service. */
+  pricePerPulse: number
   active: boolean
 }
 
@@ -42,5 +44,6 @@ export type ServiceFormValues = {
   price: number
   mode: AppointmentMode
   surgery: boolean
+  pricePerPulse: number
   active: boolean
 }

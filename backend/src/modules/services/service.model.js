@@ -14,6 +14,9 @@ const serviceSchema = new mongoose.Schema(
     mode: { type: String, enum: Object.values(APPOINTMENT_MODE), default: APPOINTMENT_MODE.IN_PERSON },
     // An operation (surgery or procedure). Contracts cover operations only for the doctors they name.
     surgery: { type: Boolean, default: false },
+    // Charged by the pulse (laser and similar): the visit bills the pulses it used
+    // at this price, after any pulse package the patient has. 0: a flat-price service.
+    pricePerPulse: { type: Number, default: 0, min: 0 },
     active: { type: Boolean, default: true },
   },
   { timestamps: true },
@@ -32,6 +35,7 @@ serviceSchema.methods.toSafeObject = function toSafeObject() {
     price: this.price,
     mode: this.mode || 'in-person',
     surgery: Boolean(this.surgery),
+    pricePerPulse: this.pricePerPulse ?? 0,
     active: this.active,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

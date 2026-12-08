@@ -131,7 +131,7 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
   const therapy = type === 'therapy-session'
   const assessment = type === 'psychiatric-assessment'
   const openPackages = (enrollments.data ?? []).filter((item) => {
-    if (item.status !== 'active' || item.sessionsUsed >= item.sessionsTotal) return false
+    if (item.unit === 'pulses' || item.status !== 'active' || item.sessionsUsed >= item.sessionsTotal) return false
     if (!catalog.data) return true
     return catalog.data.find((entry) => entry.id === item.packageId)?.department === 'therapy'
   })

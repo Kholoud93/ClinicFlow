@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -29,10 +29,14 @@ const schema = z.object({
   specialtyId: z.string().min(1, 'required'),
   name: z.string().trim().min(2, 'min'),
   durationMinutes: z.number().min(10, 'required'),
-  price: z.number().min(1, 'required'),
+  price: z.number().min(0, 'required'),
   mode: z.enum(appointmentModes),
   surgery: z.boolean(),
+  pricePerPulse: z.number().min(0, 'required'),
   active: z.boolean(),
+}).superRefine((value, ctx) => {
+  // A flat-price service needs its price; one charged by the pulse may have none.
+  if (!(value.pricePerPulse > 0) && !(value.price >= 1)) ctx.addIssue({ code: 'custom', message: 'required', path: ['price'] })
 })
 
 function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () => void }) {
@@ -48,9 +52,11 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
       price: service?.price ?? 150,
       mode: service?.mode ?? 'in-person',
       surgery: service?.surgery ?? false,
+      pricePerPulse: service?.pricePerPulse ?? 0,
       active: service?.active ?? true,
     },
   })
+  const byPulse = useWatch({ control: form.control, name: 'pricePerPulse' }) > 0
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: service?.id }, { onSuccess: () => { toast.success(t('services.saved')); onDone() } }))} noValidate>
@@ -69,7 +75,11 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
         <Input label={t('services.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
       </div>
       <Input label={t('common.duration')} type="number" min={10} error={fieldError(t, form.formState.errors.durationMinutes?.message)} {...form.register('durationMinutes', { valueAsNumber: true })} />
-      <Input label={t('common.price')} type="number" min={1} error={fieldError(t, form.formState.errors.price?.message)} {...form.register('price', { valueAsNumber: true })} />
+      <Input label={byPulse ? t('services.sessionFee') : t('common.price')} type="number" min={0} error={fieldError(t, form.formState.errors.price?.message)} {...form.register('price', { valueAsNumber: true })} />
+      <div className="sm:col-span-2">
+        <Input label={t('services.pricePerPulse')} type="number" min={0} step="0.01" error={fieldError(t, form.formState.errors.pricePerPulse?.message)} {...form.register('pricePerPulse', { valueAsNumber: true })} />
+        <p className="mt-1 text-xs text-slate-500">{t('services.pricePerPulseHint')}</p>
+      </div>
       <label className="flex items-start gap-2 text-sm sm:col-span-2">
         <input type="checkbox" className="mt-1" {...form.register('surgery')} />
         <span>{t('services.surgery')}<span className="block text-xs text-slate-500">{t('services.surgeryHint')}</span></span>
@@ -95,6 +105,9 @@ export function ServicesPage() {
   const [editing, setEditing] = useState<ClinicService | null>(null)
   const [creating, setCreating] = useState(false)
   const remove = useRecordDelete()
+  const servicePrice = (item: ClinicService) => item.pricePerPulse > 0
+    ? t('services.perPulse', { price: formatMoney(item.pricePerPulse, i18n.language) })
+    : formatMoney(item.price, i18n.language)
   const filtered = (services.data ?? []).filter((item) => department === 'all' || item.department === department).filter((item) => contentText(t, item.nameKey, item.name).toLowerCase().includes(search.trim().toLowerCase()))
 
   return (
@@ -129,7 +142,7 @@ export function ServicesPage() {
                     <Td>{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</Td>
                     <Td>{t(`appointments.modes.${item.mode}`)}</Td>
                     <Td>{t('common.minutes', { count: item.durationMinutes })}</Td>
-                    <Td>{formatMoney(item.price, i18n.language)}</Td>
+                    <Td>{servicePrice(item)}</Td>
                     <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
                     <Td><RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/services/${item.id}`)} /></Td>
                   </tr>
@@ -139,7 +152,7 @@ export function ServicesPage() {
           </DataTable>
           <MobileCards>
             {filtered.map((item) => (
-              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2"><DepartmentBadge department={item.department} /><span>{t(`appointments.modes.${item.mode}`)}</span><span>{formatMoney(item.price, i18n.language)}</span></div>} action={<RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/services/${item.id}`)} />} />
+              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2"><DepartmentBadge department={item.department} /><span>{t(`appointments.modes.${item.mode}`)}</span><span>{servicePrice(item)}</span></div>} action={<RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/services/${item.id}`)} />} />
             ))}
           </MobileCards>
         </>

@@ -32,6 +32,9 @@ export type Appointment = {
   reasonKey: string
   reason: string
   patientPackageId: string | null
+  /** Pulses a pulse-charged session used (null: not recorded yet), and how many the patient's packages covered. */
+  pulses: number | null
+  pulsesFromPackages: number
   /** The contract paying for the visit (insurer, company, syndicate); null = the patient pays cash. */
   contractId: string | null
   approvalNumber: string

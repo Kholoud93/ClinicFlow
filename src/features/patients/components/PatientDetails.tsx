@@ -17,6 +17,7 @@ import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatDateTime } from '../../../utils/formatDate.ts'
 import { formatPhone } from '../../../utils/formatPhone.ts'
+import { packageUsage } from '../../../utils/packages.ts'
 import { findName, fullName } from '../../../utils/people.ts'
 import { useCan, useCanDelete, useClinicFeature, useIsClinicalRole, useMyClinicianProfile, useMyClinicRole, usePatients } from '../../../hooks/use-clinic.ts'
 import { OutcomeMeasuresCard } from '../../measures/components/OutcomeMeasuresCard.tsx'
@@ -208,7 +209,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
                 <li key={item.id} className="flex items-center justify-between gap-3 rounded-xl px-2 py-2">
                   <span>
                     <span className="block text-sm font-medium">{pack?.name}</span>
-                    <span className="block text-xs text-slate-500">{t('packages.usedOf', { used: item.sessionsUsed, total: item.sessionsTotal })}</span>
+                    <span className="block text-xs text-slate-500">{packageUsage(t, item, i18n.language)}</span>
                   </span>
                   <span className="flex items-center gap-3">
                     {item.invoiceId ? <Link className="text-sm font-medium text-teal-700" to={`/app/billing/${item.invoiceId}`}>{t('packages.openInvoice')}</Link> : null}

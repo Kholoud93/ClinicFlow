@@ -2,6 +2,11 @@ import mongoose from 'mongoose'
 import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, DEPARTMENTS } from '../../constants/roles.js'
 import { visitToken } from '../../utils/visit-token.js'
 
+/** How many of a visit's pulses its patient's packages covered. */
+export function pulsesFromPackages(appointment) {
+  return (appointment.pulseDraws ?? []).reduce((sum, draw) => sum + draw.pulses, 0)
+}
+
 const appointmentSchema = new mongoose.Schema(
   {
     clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
@@ -43,6 +48,17 @@ const appointmentSchema = new mongoose.Schema(
     startedAt: { type: Date, default: null },
     finishedAt: { type: Date, default: null },
     patientPackageId: { type: mongoose.Schema.Types.ObjectId, ref: 'PatientPackage', default: null },
+    // Pulses used in a pulse-charged session (laser), as read off the device, and
+    // how many each of the patient's pulse packages gave. The rest is billed.
+    pulses: { type: Number, default: null, min: 0 },
+    pulseDraws: {
+      type: [{
+        enrollmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'PatientPackage', required: true },
+        pulses: { type: Number, required: true, min: 1 },
+        _id: false,
+      }],
+      default: [],
+    },
     // Who pays: the patient (cash) or a contract (insurer, company, syndicate) with the patient paying the rest.
     payer: { type: String, enum: ['cash', 'contract'], default: 'cash' },
     contractId: { type: mongoose.Schema.Types.ObjectId, ref: 'Contract', default: null },
@@ -94,6 +110,8 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     startedAt: this.startedAt,
     finishedAt: this.finishedAt,
     patientPackageId: this.patientPackageId ? this.patientPackageId.toString() : null,
+    pulses: this.pulses ?? null,
+    pulsesFromPackages: pulsesFromPackages(this),
     payer: this.payer ?? 'cash',
     contractId: this.contractId ? this.contractId.toString() : null,
     approvalNumber: this.approvalNumber ?? '',

@@ -7,7 +7,7 @@ import { Patient } from '../patients/patient.model.js'
 import { Service } from '../services/service.model.js'
 import { clinicToday } from '../../utils/clinic-time.js'
 import { Clinic } from '../clinics/clinic.model.js'
-import { ENROLLMENT_STATUS, PatientPackage, SessionPackage } from './package.model.js'
+import { ENROLLMENT_STATUS, PACKAGE_UNIT, PatientPackage, SessionPackage } from './package.model.js'
 
 /** Today in the clinic's own time zone: a package expires at the clinic's midnight, not UTC's. */
 async function clinicDate(clinicId) {
@@ -22,10 +22,18 @@ function addDays(iso, days) {
   return date.toISOString().slice(0, 10)
 }
 
+const isPulses = (item) => item?.unit === PACKAGE_UNIT.PULSES
+
+function usedUp(enrollment) {
+  return isPulses(enrollment)
+    ? enrollment.pulsesUsed >= enrollment.pulsesTotal
+    : enrollment.sessionsUsed >= enrollment.sessionsTotal
+}
+
 function refreshStatus(enrollment, today) {
   if (enrollment.status === ENROLLMENT_STATUS.CANCELLED) return false
   let next = ENROLLMENT_STATUS.ACTIVE
-  if (enrollment.sessionsUsed >= enrollment.sessionsTotal) next = ENROLLMENT_STATUS.COMPLETED
+  if (usedUp(enrollment)) next = ENROLLMENT_STATUS.COMPLETED
   else if (enrollment.expiresOn < today) next = ENROLLMENT_STATUS.EXPIRED
   if (enrollment.status === next) return false
   enrollment.status = next
@@ -48,6 +56,8 @@ export function packageCovers(pack, visit) {
   if (pack.serviceIds?.length) {
     return Boolean(visit.serviceId) && pack.serviceIds.some((id) => id.toString() === visit.serviceId.toString())
   }
+  // A pulse package with no services listed covers any pulse-charged visit of its department.
+  if (isPulses(pack)) return pack.department === visit.department
   return pack.department === DEPARTMENT.THERAPY && visit.department === DEPARTMENT.THERAPY
 }
 
@@ -55,15 +65,25 @@ async function saveRefreshed(items, today) {
   await Promise.all(items.filter((item) => refreshStatus(item, today)).map((item) => item.save()))
 }
 
+/** A pulse package needs its pulse count, a session package its session count. */
+function assertPackageSize(pack) {
+  if (isPulses(pack) ? !(pack.pulseCount >= 1) : !(pack.sessionCount >= 1)) {
+    throw new ApiError(400, isPulses(pack) ? 'Set the number of pulses' : 'Set the number of sessions')
+  }
+}
+
 export async function createPackage(clinicId, input) {
   await assertClinicDepartment(clinicId, input.department)
   await assertClinicServices(clinicId, input.serviceIds)
+  const unit = input.unit ?? PACKAGE_UNIT.SESSIONS
   const created = await SessionPackage.create({
     clinicId,
     department: input.department,
     name: input.name,
     description: input.description || '',
-    sessionCount: input.sessionCount,
+    unit,
+    sessionCount: unit === PACKAGE_UNIT.PULSES ? 0 : input.sessionCount,
+    pulseCount: unit === PACKAGE_UNIT.PULSES ? input.pulseCount : 0,
     price: input.price,
     validityDays: input.validityDays,
     serviceIds: input.serviceIds ?? [],
@@ -92,6 +112,7 @@ export async function updatePackage(clinicId, packageId, input) {
   if (input.department) await assertClinicDepartment(clinicId, input.department)
   await assertClinicServices(clinicId, input.serviceIds)
   Object.assign(current, input)
+  assertPackageSize(current)
   await current.save()
   return current.toSafeObject()
 }
@@ -109,8 +130,11 @@ export async function createEnrollment(clinicId, input) {
     patientId: patient._id,
     purchasedOn: input.purchasedOn,
     expiresOn: addDays(input.purchasedOn, pack.validityDays),
-    sessionsTotal: pack.sessionCount,
+    unit: pack.unit ?? PACKAGE_UNIT.SESSIONS,
+    sessionsTotal: isPulses(pack) ? 0 : pack.sessionCount,
     sessionsUsed: 0,
+    pulsesTotal: isPulses(pack) ? pack.pulseCount : 0,
+    pulsesUsed: 0,
     status: ENROLLMENT_STATUS.ACTIVE,
   })
   try {
@@ -136,6 +160,7 @@ export async function findActiveEnrollment(clinicId, patientId, visit) {
   const enrollments = await PatientPackage.find({
     clinicId,
     patientId,
+    unit: { $ne: PACKAGE_UNIT.PULSES },
     status: ENROLLMENT_STATUS.ACTIVE,
     expiresOn: { $gte: await clinicDate(clinicId) },
     $expr: { $lt: ['$sessionsUsed', '$sessionsTotal'] },
@@ -145,6 +170,56 @@ export async function findActiveEnrollment(clinicId, patientId, visit) {
     if (packageCovers(pack, visit)) return enrollment
   }
   return null
+}
+
+/**
+ * Takes a visit's pulses from the patient's pulse packages that cover it, the
+ * soonest-expiring first. Returns what each package gave; whatever is left over
+ * is billed on the visit at the service's price per pulse.
+ */
+export async function drawPulses(clinicId, patientId, visit, pulses) {
+  const today = await clinicDate(clinicId)
+  const enrollments = await PatientPackage.find({
+    clinicId,
+    patientId,
+    unit: PACKAGE_UNIT.PULSES,
+    status: ENROLLMENT_STATUS.ACTIVE,
+    expiresOn: { $gte: today },
+    $expr: { $lt: ['$pulsesUsed', '$pulsesTotal'] },
+  }).sort({ expiresOn: 1, purchasedOn: 1 })
+  const draws = []
+  let needed = pulses
+  for (const enrollment of enrollments) {
+    if (needed <= 0) break
+    const pack = await SessionPackage.findOne({ _id: enrollment.packageId, clinicId })
+    if (!packageCovers(pack, visit)) continue
+    const take = Math.min(needed, enrollment.pulsesTotal - enrollment.pulsesUsed)
+    // Only if the pulses are still there: another visit may have just used them.
+    const updated = await PatientPackage.findOneAndUpdate(
+      { _id: enrollment._id, clinicId, status: ENROLLMENT_STATUS.ACTIVE, $expr: { $lte: [{ $add: ['$pulsesUsed', take] }, '$pulsesTotal'] } },
+      { $inc: { pulsesUsed: take } },
+      { new: true },
+    )
+    if (!updated) continue
+    if (refreshStatus(updated, today)) await updated.save()
+    draws.push({ enrollmentId: updated._id, pulses: take })
+    needed -= take
+  }
+  return draws
+}
+
+/** Gives a visit's pulses back to the packages they came from. */
+export async function restorePulses(clinicId, draws = []) {
+  if (!draws.length) return
+  const today = await clinicDate(clinicId)
+  for (const draw of draws) {
+    const updated = await PatientPackage.findOneAndUpdate(
+      { _id: draw.enrollmentId, clinicId, pulsesUsed: { $gte: draw.pulses } },
+      { $inc: { pulsesUsed: -draw.pulses } },
+      { new: true },
+    )
+    if (updated && refreshStatus(updated, today)) await updated.save()
+  }
 }
 
 export async function restoreEnrollment(clinicId, enrollmentId) {
@@ -177,6 +252,7 @@ export async function listEnrollments(clinicId, query) {
 export async function consumeEnrollment(clinicId, enrollmentId, patientId, department) {
   const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId, patientId })
   if (!enrollment) throw new ApiError(400, 'Package does not belong to this patient')
+  if (isPulses(enrollment)) throw new ApiError(400, 'This package is counted in pulses; record the pulses on the visit')
   const today = await clinicDate(clinicId)
   refreshStatus(enrollment, today)
   if (enrollment.status !== ENROLLMENT_STATUS.ACTIVE) {
@@ -227,7 +303,7 @@ export async function deleteEnrollment(clinicId, enrollmentId) {
   if (!enrollment) {
     throw new ApiError(404, 'Package assignment not found')
   }
-  if (enrollment.sessionsUsed > 0 || enrollment.invoiceId) {
+  if (enrollment.sessionsUsed > 0 || enrollment.pulsesUsed > 0 || enrollment.invoiceId) {
     throw new ApiError(409, 'Package assignment is in use')
   }
   await enrollment.deleteOne()

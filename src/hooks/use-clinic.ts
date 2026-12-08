@@ -187,6 +187,12 @@ export function useDaySummary(date?: string) {
   return useQuery({ queryKey: ['reports', 'day-summary', date ?? 'today'], queryFn: () => clinicApi.daySummary(date), enabled })
 }
 
+export function useRecordPulses() {
+  return useMutation({
+    mutationFn: ({ id, pulses }: { id: string; pulses: number | null }) => saved(() => clinicApi.recordPulses(id, pulses)),
+  })
+}
+
 export function useAppointmentStatus() {
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: AppointmentStatus }) =>

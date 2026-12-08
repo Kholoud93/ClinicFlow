@@ -10,7 +10,7 @@ import { resolvePayer } from '../contracts/contract.service.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
-import { consumeEnrollment, findActiveEnrollment, restoreEnrollment } from '../packages/package.service.js'
+import { consumeEnrollment, drawPulses, findActiveEnrollment, restoreEnrollment, restorePulses } from '../packages/package.service.js'
 import { Patient } from '../patients/patient.model.js'
 import { notifyVisitStep } from '../notifications/notification.service.js'
 import { notifyCancellation } from '../reminders/reminder.service.js'
@@ -462,6 +462,12 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
   if (billed && (next.patientId !== appointment.patientId.toString() || next.serviceId !== appointment.serviceId.toString())) {
     throw new ApiError(409, 'This visit is already billed; cancel its invoice before changing the patient or the service')
   }
+  // Recorded pulses came out of this patient's packages for this service.
+  const pulsesSettled = appointment.pulses != null
+    && (next.patientId !== appointment.patientId.toString() || next.serviceId !== appointment.serviceId.toString() || billing.payer !== current.payer)
+  if (pulsesSettled) {
+    throw new ApiError(409, 'Pulses are recorded for this visit; clear them before changing the patient, the service or who pays')
+  }
   const endTime = computeEndTime(next.startTime, service.durationMinutes)
   if (!isWithinWorkingHours(doctor.workingHours, next.date, next.startTime, endTime)) {
     throw new ApiError(400, 'Selected time is outside the doctor working hours')
@@ -536,6 +542,12 @@ async function drawPackageSession(clinicId, appointment) {
 async function syncPackageForStatus(clinicId, appointment, nextStatus) {
   const previous = appointment.status
   if (previous === nextStatus) return
+  // A visit that didn't happen gives its pulses back to the patient's packages.
+  if ([APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW].includes(nextStatus) && appointment.pulses != null) {
+    await restorePulses(clinicId, appointment.pulseDraws)
+    appointment.pulseDraws = []
+    appointment.pulses = null
+  }
   if (previous === APPOINTMENT_STATUS.COMPLETED && nextStatus !== APPOINTMENT_STATUS.COMPLETED && appointment.patientPackageId) {
     const note = await MedicalRecord.findOne({ clinicId, appointmentId: appointment._id })
     if (!note) {
@@ -634,6 +646,7 @@ export async function deleteAppointment(clinicId, appointmentId) {
   if (appointment.patientPackageId && appointment.status !== APPOINTMENT_STATUS.CANCELLED) {
     await restoreEnrollment(clinicId, appointment.patientPackageId)
   }
+  await restorePulses(clinicId, appointment.pulseDraws)
   await appointment.deleteOne()
   return { id: appointmentId }
 }
@@ -701,6 +714,44 @@ export function updateAppointment(clinicId, appointmentId, ...rest) {
 
 export function changeAppointmentStatus(clinicId, appointmentId, ...rest) {
   return withVisitLock(clinicId, appointmentId, () => changeAppointmentStatusNow(clinicId, appointmentId, ...rest))
+}
+
+/**
+ * Records the pulses a pulse-charged session used (laser), or clears them with
+ * null. They come out of the patient's pulse packages for the service first;
+ * the rest is billed at the service's price per pulse.
+ */
+async function recordPulsesNow(clinicId, appointmentId, pulses) {
+  const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
+  if (!appointment) throw new ApiError(404, 'Appointment not found')
+  if ([APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW].includes(appointment.status)) {
+    throw new ApiError(409, 'This visit did not take place')
+  }
+  const service = await Service.findOne({ _id: appointment.serviceId, clinicId })
+  if (!(service?.pricePerPulse > 0)) {
+    throw new ApiError(400, 'This service is not charged by the pulse')
+  }
+  if (await Invoice.exists({ clinicId, appointmentId: appointment._id, status: { $ne: INVOICE_STATUS.VOID } })) {
+    throw new ApiError(409, 'This visit is already billed; cancel its invoice before changing the pulses')
+  }
+  await restorePulses(clinicId, appointment.pulseDraws)
+  appointment.pulseDraws = []
+  appointment.pulses = pulses
+  // A visit a contract pays for doesn't use up the patient's own packages.
+  if (pulses > 0 && (appointment.payer ?? 'cash') !== 'contract') {
+    appointment.pulseDraws = await drawPulses(clinicId, appointment.patientId, appointment, pulses)
+  }
+  try {
+    await appointment.save()
+  } catch (error) {
+    await restorePulses(clinicId, appointment.pulseDraws)
+    throw error
+  }
+  return appointment.toSafeObject()
+}
+
+export function recordPulses(clinicId, appointmentId, pulses) {
+  return withVisitLock(clinicId, appointmentId, () => recordPulsesNow(clinicId, appointmentId, pulses))
 }
 
 export function cancelAppointment(clinicId, appointmentId, ...rest) {

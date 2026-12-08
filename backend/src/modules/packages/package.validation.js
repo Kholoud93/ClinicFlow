@@ -1,25 +1,35 @@
 import { z } from 'zod'
 import { DEPARTMENTS } from '../../constants/roles.js'
-import { ENROLLMENT_STATUS } from './package.model.js'
+import { ENROLLMENT_STATUS, PACKAGE_UNIT } from './package.model.js'
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
+const packageBody = z.object({
+  department: z.enum(DEPARTMENTS),
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(1000).optional(),
+  unit: z.enum(Object.values(PACKAGE_UNIT)).optional(),
+  sessionCount: z.number().int().min(1).max(100).optional(),
+  pulseCount: z.number().int().min(1).max(1000000).optional(),
+  price: z.number().min(0),
+  validityDays: z.number().int().min(1).max(730),
+  serviceIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).max(50).transform((ids) => [...new Set(ids)]).optional(),
+  active: z.boolean().optional(),
+})
+
 export const createPackageSchema = z.object({
-  body: z.object({
-    department: z.enum(DEPARTMENTS),
-    name: z.string().trim().min(2).max(120),
-    description: z.string().trim().max(1000).optional(),
-    sessionCount: z.number().int().min(1).max(100),
-    price: z.number().min(0),
-    validityDays: z.number().int().min(1).max(730),
-    serviceIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).max(50).transform((ids) => [...new Set(ids)]).optional(),
-    active: z.boolean().optional(),
+  body: packageBody.superRefine((value, ctx) => {
+    if ((value.unit ?? PACKAGE_UNIT.SESSIONS) === PACKAGE_UNIT.PULSES) {
+      if (!value.pulseCount) ctx.addIssue({ code: 'custom', message: 'Set the number of pulses', path: ['pulseCount'] })
+    } else if (!value.sessionCount) {
+      ctx.addIssue({ code: 'custom', message: 'Set the number of sessions', path: ['sessionCount'] })
+    }
   }),
 })
 
 export const updatePackageSchema = z.object({
   params: z.object({ packageId: z.string().min(1) }),
-  body: createPackageSchema.shape.body.partial(),
+  body: packageBody.partial(),
 })
 
 export const packageIdSchema = z.object({

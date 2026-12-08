@@ -34,6 +34,11 @@ export function UnbilledSessions() {
     return <EmptyState title={t('billing.unbilledEmptyTitle')} description={t('billing.unbilledEmpty')} />
   }
 
+  // A laser session is billed once its pulses are recorded, on the visit's page.
+  const action = (item: (typeof items)[number]) => item.needsPulses
+    ? <Link className="text-sm font-medium text-teal-700" to={`/app/appointments/${item.appointmentId}`}>{t('pulses.record')}</Link>
+    : <Button size="sm" disabled={create.isPending} onClick={() => invoice(item.appointmentId)}>{t('billing.createInvoice')}</Button>
+
   return (
     <>
       <p className="mb-3 text-sm text-slate-500">{t('billing.unbilledHint')}</p>
@@ -57,10 +62,8 @@ export function UnbilledSessions() {
               <Td>{findName(patients.data, item.patientId)}</Td>
               <Td>{findName(doctors.data, item.doctorId)}</Td>
               <Td><span dir="auto">{item.serviceName}</span></Td>
-              <Td>{formatMoney(item.price, i18n.language)}</Td>
-              <Td>
-                <Button size="sm" disabled={create.isPending} onClick={() => invoice(item.appointmentId)}>{t('billing.createInvoice')}</Button>
-              </Td>
+              <Td>{item.needsPulses ? <span className="text-amber-700 dark:text-amber-300">{t('pulses.notRecorded')}</span> : formatMoney(item.price, i18n.language)}</Td>
+              <Td>{action(item)}</Td>
             </tr>
           ))}
         </tbody>
@@ -73,10 +76,10 @@ export function UnbilledSessions() {
             meta={
               <>
                 <p>{formatDateTime(item.date, item.time, i18n.language)} · {findName(doctors.data, item.doctorId)}</p>
-                <p dir="auto">{item.serviceName} · {formatMoney(item.price, i18n.language)}</p>
+                <p dir="auto">{item.serviceName} · {item.needsPulses ? t('pulses.notRecorded') : formatMoney(item.price, i18n.language)}</p>
               </>
             }
-            action={<Button size="sm" disabled={create.isPending} onClick={() => invoice(item.appointmentId)}>{t('billing.createInvoice')}</Button>}
+            action={action(item)}
           />
         ))}
       </MobileCards>

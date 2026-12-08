@@ -274,6 +274,11 @@ export const clinicApi = {
     return mapAppointment(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/whatsapp-reminded`)))
   },
 
+  /** Records the pulses a laser session used; null clears them. */
+  async recordPulses(id: string, pulses: number | null) {
+    return mapAppointment(unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/pulses`, { pulses })))
+  },
+
   async setAppointmentStatus(id: string, status: AppointmentStatus) {
     const raw = unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/status`, { status }))
     return mapAppointment(raw)
@@ -353,6 +358,7 @@ export const clinicApi = {
       price: values.price,
       mode: values.mode,
       surgery: values.surgery,
+      pricePerPulse: values.pricePerPulse,
       active: values.active,
     }
     const raw = id
@@ -510,7 +516,8 @@ export const clinicApi = {
       department: values.department,
       name: values.name,
       description: values.description,
-      sessionCount: values.sessionCount,
+      unit: values.unit,
+      ...(values.unit === 'pulses' ? { pulseCount: values.pulseCount } : { sessionCount: values.sessionCount }),
       price: values.price,
       validityDays: values.validityDays,
       serviceIds: values.serviceIds,

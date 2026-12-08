@@ -247,6 +247,8 @@ export async function createDemo({ variant = 'default', api, email = 'demo@eyadi
       services[item.key].push({ ...service, id: saved.id })
     }
   }
+  // Charged by the pulse; booked only for the laser package patient below, never at random.
+  const pulseLaser = await call('/services', { method: 'POST', ...owner, body: { specialtyId: specialty.derma, name: 'ليزر إزالة شعر (بالنبضة)', durationMinutes: 45, price: 0, pricePerPulse: 1.5 } })
   const doctors = {}
   for (const doctor of DOCTORS) {
     const saved = await call('/doctors', {
@@ -260,7 +262,7 @@ export async function createDemo({ variant = 'default', api, email = 'demo@eyadi
         phone: doctor.phone,
         yearsExperience: doctor.years,
         bio: doctor.bio,
-        serviceIds: services[doctor.key].map((service) => service.id),
+        serviceIds: [...services[doctor.key].map((service) => service.id), ...(doctor.key === 'derma' ? [pulseLaser.id] : [])],
         workingHours: WORKING_HOURS,
       },
     })
@@ -432,6 +434,26 @@ export async function createDemo({ variant = 'default', api, email = 'demo@eyadi
           heightCm: Math.round((6 * years + 77 + rand() * 2) * 10) / 10,
         },
       })
+    }
+  }
+
+  // Laser by the pulse: a 3,000-pulse package sold to one patient, and two sessions
+  // that drew on it; the second ran past the package, so its extra pulses are billed.
+  const pulsePackage = await call('/packages', {
+    method: 'POST',
+    ...owner,
+    body: { department: 'general', name: 'باقة ليزر 3000 نبضة', unit: 'pulses', pulseCount: 3000, price: 3600, validityDays: 365, serviceIds: [pulseLaser.id] },
+  })
+  const laserPatient = patients.find((p) => !p.kid && !p.reserved && p !== dentalPatient)
+  await call('/packages/enrollments', { method: 'POST', ...owner, body: { packageId: pulsePackage.id, patientId: laserPatient.id, purchasedOn: iso(day(-30)) } })
+  for (const [offset, pulses] of [[-21, 1400], [-7, 1900]]) {
+    let date = day(offset)
+    if (weekday(date) === 5) date = day(offset - 1)
+    const visit = await book('derma', date, { status: 'completed', service: pulseLaser, patient: laserPatient })
+    if (!visit) continue
+    const recorded = await call(`/appointments/${visit.appointment.id}/pulses`, { method: 'PATCH', ...owner, body: { pulses } })
+    if (recorded.pulses > recorded.pulsesFromPackages) {
+      await call('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: visit.appointment.id } })
     }
   }
 
