@@ -100,7 +100,7 @@ test('access, booking and search fixes from the second review', async () => {
   // Nobody can switch the owner off, and only the owner changes their own name.
   const staff = (await request('/staff', owner)).json.data
   const ownerRow = (staff.items ?? staff).find((item) => item.role === 'owner')
-  assert.equal((await request(`/staff/${ownerRow.id}`, { method: 'PATCH', ...owner, body: { status: 'inactive' } })).status, 409)
+  assert.equal((await request(`/staff/${ownerRow.id}`, { method: 'PATCH', ...owner, body: { status: 'suspended' } })).status, 409)
 
   // A clinician writes notes only for patients on their care team.
   const stranger = await addPatient('Nour', '+201000000711')

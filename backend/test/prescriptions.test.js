@@ -59,6 +59,9 @@ test('in a general clinic, doctors (and an owner who sees patients) write prescr
   }
   const doctor = await member('doctor', 'doctor@rx.test', '+201000000704', true)
   const desk = await member('receptionist', 'desk@rx.test', '+201000000705', false)
+  // A doctor prescribes only for patients on their care team: here, as the primary doctor.
+  const doctorProfileId = (await request('/doctors/me', doctor)).json.data.id
+  assert.equal((await request(`/patients/${patientId}`, { method: 'PATCH', ...owner, body: { primaryDoctorId: doctorProfileId } })).status, 200)
 
   const byDoctor = await request('/prescriptions', { method: 'POST', ...doctor, body: rx })
   assert.equal(byDoctor.status, 201)

@@ -597,6 +597,10 @@ test('psychiatric notes and prescriptions are limited to psychiatrists', async (
     body: { firstName: 'Omar', lastName: 'Faris', phone: '+201222222222', dateOfBirth: '1988-09-03', gender: 'male' },
   })
   const patientId = patient.json.data.id
+  // Clinicians write only for patients on their care team: here, through the primary clinician.
+  const assignTo = async (doctorId) =>
+    assert.equal((await request(`/patients/${patientId}`, { method: 'PATCH', ...owner, body: { primaryDoctorId: doctorId } })).status, 200)
+  await assignTo(therapistMe.json.data.id)
 
   const wrongDepartmentNote = await request('/medical-records', {
     method: 'POST',
@@ -610,6 +614,7 @@ test('psychiatric notes and prescriptions are limited to psychiatrists', async (
     },
   })
   assert.equal(wrongDepartmentNote.status, 400)
+  await assignTo(me.json.data.id)
 
   const note = await request('/medical-records', {
     method: 'POST',
@@ -769,6 +774,8 @@ test('clinical notes: authorship, care team access, signing, private notes and a
   assert.equal((await request('/medical-records', { method: 'POST', ...owner, body: noteBody })).status, 403)
   assert.equal((await request('/medical-records', { method: 'POST', ...omar, body: { ...noteBody, doctorId: mariam.doctorId } })).status, 403)
 
+  // Clinicians write only for patients on their care team: Mariam is Salma's primary clinician.
+  assert.equal((await request(`/patients/${patientId}`, { method: 'PATCH', ...owner, body: { primaryDoctorId: mariam.doctorId } })).status, 200)
   const created = await request('/medical-records', { method: 'POST', ...mariam, body: noteBody })
   assert.equal(created.status, 201)
   const note = created.json.data
@@ -995,6 +1002,9 @@ test('patient file: emergency contact, consents and risk flag', async () => {
   assert.equal((await request(`/patients/${patientId}/consents/${consentId}/withdraw`, { method: 'POST', ...desk })).status, 409)
 
   // A psychiatric assessment with high suicide risk flags the patient.
+  // (Clinicians write only for patients on their care team: Ahmed is Laila's primary psychiatrist.)
+  const doctorId = (await request('/doctors/me', doctor)).json.data.id
+  assert.equal((await request(`/patients/${patientId}`, { method: 'PATCH', ...owner, body: { primaryDoctorId: doctorId } })).status, 200)
   const assessment = await request('/medical-records', {
     method: 'POST',
     ...doctor,
