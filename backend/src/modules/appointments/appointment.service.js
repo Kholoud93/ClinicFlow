@@ -12,6 +12,7 @@ import { Invoice } from '../invoices/invoice.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { consumeEnrollment, drawPulses, findActiveEnrollment, restoreEnrollment, restorePulses, retakePulses } from '../packages/package.service.js'
 import { withBillingLock } from '../invoices/invoice.service.js'
+import { withPulseLock } from '../payments/patient-lock.js'
 import { Patient } from '../patients/patient.model.js'
 import { notifyVisitStep } from '../notifications/notification.service.js'
 import { notifyCancellation } from '../reminders/reminder.service.js'
@@ -522,6 +523,9 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
 async function drawPackageSession(clinicId, appointment) {
   // A visit a contract pays for doesn't use up the patient's own package.
   if (appointment.payer === 'contract') return
+  // A pulse-charged visit takes pulses (recordPulses), never a whole session.
+  const service = await Service.findOne({ _id: appointment.serviceId, clinicId }).select('pricePerPulse')
+  if (service?.pricePerPulse > 0) return
   const note = await MedicalRecord.findOne({ clinicId, appointmentId: appointment._id })
   if (appointment.patientPackageId || note?.patientPackageId) {
     appointment.patientPackageId = appointment.patientPackageId || note.patientPackageId
@@ -541,6 +545,10 @@ async function drawPackageSession(clinicId, appointment) {
   }
 }
 
+async function billedWithPulses(clinicId, appointment) {
+  return appointment.pulses != null && Boolean(await Invoice.exists({ clinicId, appointmentId: appointment._id, status: { $ne: INVOICE_STATUS.VOID } }))
+}
+
 /** Gives back the pulses of a visit that was just saved as cancelled or no-show. */
 async function returnHeldPulses(clinicId, appointment) {
   const held = appointment.$locals.heldPulses
@@ -555,7 +563,7 @@ async function syncPackageForStatus(clinicId, appointment, nextStatus) {
   // A visit that didn't happen gives its pulses back to the patient's packages,
   // once it is saved (see returnHeldPulses). A billed one keeps them.
   if ([APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW].includes(nextStatus) && appointment.pulses != null) {
-    if (await Invoice.exists({ clinicId, appointmentId: appointment._id, status: { $ne: INVOICE_STATUS.VOID } })) {
+    if (await billedWithPulses(clinicId, appointment)) {
       throw new ApiError(409, 'This visit is billed for its pulses; cancel its invoice first')
     }
     appointment.$locals.heldPulses = appointment.pulseDraws.map((draw) => ({ enrollmentId: draw.enrollmentId, pulses: draw.pulses }))
@@ -646,7 +654,7 @@ async function changeAppointmentStatusNow(clinicId, appointmentId, status, actor
   return isRestored(appointment.status, status) ? withDoctorLock(clinicId, appointment.doctorId, apply) : apply()
 }
 
-export async function deleteAppointment(clinicId, appointmentId) {
+async function deleteAppointmentNow(clinicId, appointmentId) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
@@ -661,8 +669,10 @@ export async function deleteAppointment(clinicId, appointmentId) {
   if (appointment.patientPackageId && appointment.status !== APPOINTMENT_STATUS.CANCELLED) {
     await restoreEnrollment(clinicId, appointment.patientPackageId)
   }
-  await restorePulses(clinicId, appointment.pulseDraws)
+  const held = appointment.pulseDraws.map((draw) => ({ enrollmentId: draw.enrollmentId, pulses: draw.pulses }))
   await appointment.deleteOne()
+  // Only once the visit is gone, so its pulses can't be given back twice.
+  await restorePulses(clinicId, held)
   return { id: appointmentId }
 }
 
@@ -690,16 +700,29 @@ async function cancelAppointmentNow(clinicId, appointmentId, scope = 'one', role
       _id: { $ne: appointment._id },
       startAt: { $gt: appointment.startAt },
       status: { $in: OPEN_STATUSES },
-    })
-    for (const item of later) {
-      // Pulses entered ahead of time on a later session go back too.
-      await syncPackageForStatus(clinicId, item, APPOINTMENT_STATUS.CANCELLED)
-      item.status = APPOINTMENT_STATUS.CANCELLED
-      await item.save()
-      await returnHeldPulses(clinicId, item)
-      notify.push(item)
-      cancelled += 1
+    }).select('_id')
+    let kept = 0
+    for (const { _id } of later) {
+      // Each under its own locks, read afresh: pulses entered ahead of time go back too.
+      const item = await withVisitWork(clinicId, _id, async () => {
+        const fresh = await Appointment.findOne({ _id, clinicId, status: { $in: OPEN_STATUSES } })
+        if (!fresh) return null
+        if (await billedWithPulses(clinicId, fresh)) return 'kept'
+        await syncPackageForStatus(clinicId, fresh, APPOINTMENT_STATUS.CANCELLED)
+        fresh.status = APPOINTMENT_STATUS.CANCELLED
+        await fresh.save()
+        await returnHeldPulses(clinicId, fresh)
+        return fresh
+      })
+      if (item === 'kept') kept += 1
+      else if (item) {
+        notify.push(item)
+        cancelled += 1
+      }
     }
+    if (notify.length) notifyCancellation(clinicId, notify)
+    // A later session billed for its pulses stays booked until its invoice is cancelled.
+    return { appointment: appointment.toSafeObject(), cancelled, kept }
   }
   if (notify.length) notifyCancellation(clinicId, notify)
   return { appointment: appointment.toSafeObject(), cancelled }
@@ -727,12 +750,25 @@ function withVisitLock(clinicId, appointmentId, work) {
   )
 }
 
+/**
+ * Every change that can touch a visit's package use or pulses holds both its
+ * change lock and its billing lock (always in that order): no two of them, nor
+ * an invoice for it, ever run on one visit at once.
+ */
+function withVisitWork(clinicId, appointmentId, work) {
+  return withVisitLock(clinicId, appointmentId, () => withBillingLock(clinicId, appointmentId, work))
+}
+
 export function updateAppointment(clinicId, appointmentId, ...rest) {
-  return withVisitLock(clinicId, appointmentId, () => updateAppointmentNow(clinicId, appointmentId, ...rest))
+  return withVisitWork(clinicId, appointmentId, () => updateAppointmentNow(clinicId, appointmentId, ...rest))
 }
 
 export function changeAppointmentStatus(clinicId, appointmentId, ...rest) {
-  return withVisitLock(clinicId, appointmentId, () => changeAppointmentStatusNow(clinicId, appointmentId, ...rest))
+  return withVisitWork(clinicId, appointmentId, () => changeAppointmentStatusNow(clinicId, appointmentId, ...rest))
+}
+
+export function deleteAppointment(clinicId, appointmentId) {
+  return withVisitWork(clinicId, appointmentId, () => deleteAppointmentNow(clinicId, appointmentId))
 }
 
 /**
@@ -746,19 +782,26 @@ async function recordPulsesNow(clinicId, appointmentId, pulses) {
   if ([APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW].includes(appointment.status)) {
     throw new ApiError(409, 'This visit did not take place')
   }
-  const service = await Service.findOne({ _id: appointment.serviceId, clinicId })
-  if (!(service?.pricePerPulse > 0)) {
-    throw new ApiError(400, 'This service is not charged by the pulse')
-  }
-  // Under the billing lock too, so an invoice is never made from pulses being changed.
-  return withBillingLock(clinicId, appointment._id, async () => {
-    if (await Invoice.exists({ clinicId, appointmentId: appointment._id, status: { $ne: INVOICE_STATUS.VOID } })) {
-      throw new ApiError(409, 'This visit is already billed; cancel its invoice before changing the pulses')
+  // Clearing works whatever the service is now, so pulses are never stuck on a visit.
+  if (pulses != null) {
+    const service = await Service.findOne({ _id: appointment.serviceId, clinicId })
+    if (!(service?.pricePerPulse > 0)) {
+      throw new ApiError(400, 'This service is not charged by the pulse')
     }
+  }
+  if (await Invoice.exists({ clinicId, appointmentId: appointment._id, status: { $ne: INVOICE_STATUS.VOID } })) {
+    throw new ApiError(409, 'This visit is already billed; cancel its invoice before changing the pulses')
+  }
+  // No other visit of the patient draws pulses meanwhile, so an undo below always fits.
+  return withPulseLock(clinicId, appointment.patientId, async () => {
     const previous = appointment.pulseDraws.map((draw) => ({ enrollmentId: draw.enrollmentId, pulses: draw.pulses }))
-    await restorePulses(clinicId, previous)
+    const returned = []
     let drawn = []
     try {
+      for (const draw of previous) {
+        await restorePulses(clinicId, [draw])
+        returned.push(draw)
+      }
       // A visit a contract pays for doesn't use up the patient's own packages.
       if (pulses > 0 && (appointment.payer ?? 'cash') !== 'contract') {
         drawn = await drawPulses(clinicId, appointment.patientId, appointment, pulses)
@@ -769,7 +812,7 @@ async function recordPulsesNow(clinicId, appointmentId, pulses) {
     } catch (error) {
       // Put the packages back as the saved visit still has them.
       await restorePulses(clinicId, drawn)
-      await retakePulses(clinicId, previous)
+      await retakePulses(clinicId, returned)
       throw error
     }
     return appointment.toSafeObject()
@@ -777,9 +820,9 @@ async function recordPulsesNow(clinicId, appointmentId, pulses) {
 }
 
 export function recordPulses(clinicId, appointmentId, pulses) {
-  return withVisitLock(clinicId, appointmentId, () => recordPulsesNow(clinicId, appointmentId, pulses))
+  return withVisitWork(clinicId, appointmentId, () => recordPulsesNow(clinicId, appointmentId, pulses))
 }
 
 export function cancelAppointment(clinicId, appointmentId, ...rest) {
-  return withVisitLock(clinicId, appointmentId, () => cancelAppointmentNow(clinicId, appointmentId, ...rest))
+  return withVisitWork(clinicId, appointmentId, () => cancelAppointmentNow(clinicId, appointmentId, ...rest))
 }

@@ -122,13 +122,13 @@ export async function remove(req, res) {
 
 export async function cancel(req, res) {
   await assertOwnAppointment(req)
-  const { appointment, cancelled } = await appointmentService.cancelAppointment(
+  const { appointment, cancelled, kept = 0 } = await appointmentService.cancelAppointment(
     req.clinicId,
     req.params.appointmentId,
     req.body?.scope,
     req.membership?.role,
   )
-  return sendSuccess(res, { message: 'Appointment cancelled', data: appointment, meta: { cancelled } })
+  return sendSuccess(res, { message: 'Appointment cancelled', data: appointment, meta: { cancelled, kept } })
 }
 
 export async function remind(req, res) {

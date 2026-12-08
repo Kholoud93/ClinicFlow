@@ -1,6 +1,8 @@
 import { ApiError } from '../../utils/api-error.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
+import { Invoice } from '../invoices/invoice.model.js'
+import { APPOINTMENT_STATUS, INVOICE_STATUS } from '../../constants/roles.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { Service } from './service.model.js'
 
@@ -37,6 +39,24 @@ export async function listServices(clinicId, { activeOnly = false, department } 
   return items.map((item) => item.toSafeObject())
 }
 
+/**
+ * A service stops being charged by the pulse only once no visit of it holds
+ * pulses still to be billed, or those visits would bill the flat price instead.
+ */
+async function assertNoPulsesToBill(clinicId, serviceId) {
+  const visits = await Appointment.find({
+    clinicId,
+    serviceId,
+    pulses: { $ne: null },
+    status: { $nin: [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW] },
+  }).select('_id')
+  if (visits.length === 0) return
+  const billed = await Invoice.countDocuments({ clinicId, appointmentId: { $in: visits.map((item) => item._id) }, status: { $ne: INVOICE_STATUS.VOID } })
+  if (billed < visits.length) {
+    throw new ApiError(409, 'Some visits of this service have pulses not billed yet; bill or clear them first')
+  }
+}
+
 export async function updateService(clinicId, serviceId, input) {
   const service = await Service.findOne({ _id: serviceId, clinicId })
   if (!service) {
@@ -57,6 +77,7 @@ export async function updateService(clinicId, serviceId, input) {
     service.department = specialty.department
   }
 
+  if (service.pricePerPulse > 0 && input.pricePerPulse === 0) await assertNoPulsesToBill(clinicId, service._id)
   Object.assign(service, input)
   await service.save()
   return service.toSafeObject()
