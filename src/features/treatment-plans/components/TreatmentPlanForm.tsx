@@ -12,6 +12,7 @@ import { getApiErrorMessage } from '../../../lib/api.ts'
 import { planStatuses, type TreatmentPlan, type TreatmentPlanFormValues } from '../../../types/treatment-plan.types.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { fullName } from '../../../utils/people.ts'
+import { todayIso } from '../../../utils/formatDate.ts'
 
 const schema = z.object({
   patientId: z.string().min(1, 'required'),
@@ -26,7 +27,7 @@ const schema = z.object({
 })
 
 function today() {
-  return new Date().toISOString().slice(0, 10)
+  return todayIso()
 }
 
 export function TreatmentPlanForm({ plan, onDone }: { plan?: TreatmentPlan; onDone: () => void }) {

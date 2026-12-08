@@ -4,6 +4,7 @@ import { Appointment } from '../appointments/appointment.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice, contractShareOf, invoiceTotals } from '../invoices/invoice.model.js'
 import { Patient } from '../patients/patient.model.js'
+import { withPatientLock } from '../payments/patient-lock.js'
 import { Payment } from '../payments/payment.model.js'
 import { paidBySource, refreshInvoiceStatus } from '../payments/payment.service.js'
 import { Service } from '../services/service.model.js'
@@ -244,17 +245,22 @@ export async function payClaims(clinicId, { invoiceIds, paidOn, note }) {
   for (const invoice of invoices) {
     if (!['pending', 'submitted'].includes(invoice.claim?.status)) throw new ApiError(409, `The claim for ${invoice.number} is already settled`)
   }
-  for (const invoice of invoices) {
-    const due = round(invoice.contractShare - (await paidBySource(clinicId, invoice._id)).contract)
-    if (due > EPSILON) {
-      await Payment.create({ clinicId, invoiceId: invoice._id, amount: due, method: 'contract', paidOn, notes: note || '' })
-    }
-    invoice.claim.status = 'paid'
-    invoice.claim.settledOn = paidOn
-    if (!invoice.claim.submittedOn) invoice.claim.submittedOn = paidOn
-    if (note) invoice.claim.note = note
-    await invoice.save()
-    await refreshInvoiceStatus(clinicId, invoice._id)
+  for (const { _id, patientId } of invoices) {
+    // Under the patient's lock, and checked again inside it, so two clicks never pay one claim twice.
+    await withPatientLock(clinicId, patientId, async () => {
+      const invoice = await Invoice.findOne({ _id, clinicId })
+      if (!['pending', 'submitted'].includes(invoice?.claim?.status)) return
+      const due = round(invoice.contractShare - (await paidBySource(clinicId, invoice._id)).contract)
+      if (due > EPSILON) {
+        await Payment.create({ clinicId, invoiceId: invoice._id, amount: due, method: 'contract', paidOn, notes: note || '' })
+      }
+      invoice.claim.status = 'paid'
+      invoice.claim.settledOn = paidOn
+      if (!invoice.claim.submittedOn) invoice.claim.submittedOn = paidOn
+      if (note) invoice.claim.note = note
+      await invoice.save()
+      await refreshInvoiceStatus(clinicId, invoice._id)
+    })
   }
   return (await Invoice.find({ _id: { $in: invoiceIds } })).map((item) => item.toSafeObject())
 }

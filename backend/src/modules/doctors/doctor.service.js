@@ -1,4 +1,5 @@
 import { ApiError } from '../../utils/api-error.js'
+import { escapeRegExp } from '../../utils/regexp.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Service } from '../services/service.model.js'
@@ -73,7 +74,7 @@ export async function listDoctors(clinicId, query) {
     filter.status = query.status
   }
   if (query.search) {
-    const search = query.search.trim()
+    const search = escapeRegExp(query.search.trim())
     filter.$or = [
       { firstName: new RegExp(search, 'i') },
       { lastName: new RegExp(search, 'i') },

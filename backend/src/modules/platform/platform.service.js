@@ -7,6 +7,7 @@ import {
 } from '../../constants/roles.js'
 import { PLAN_PRICES } from '../../constants/plans.js'
 import { ApiError } from '../../utils/api-error.js'
+import { escapeRegExp } from '../../utils/regexp.js'
 import { assertSpecialtiesForType } from '../clinics/clinic-type.js'
 import { defaultWorkingHours } from '../../utils/hours.js'
 import { hashPassword } from '../../utils/password.js'
@@ -291,11 +292,12 @@ export async function listPlatformClinics({ page, limit, skip, search, status, s
     filter.subscriptionStatus = subscriptionStatus
   }
   if (search) {
+    const pattern = escapeRegExp(String(search).trim())
     filter.$or = [
-      { name: new RegExp(search, 'i') },
-      { slug: new RegExp(search, 'i') },
-      { email: new RegExp(search, 'i') },
-      { city: new RegExp(search, 'i') },
+      { name: new RegExp(pattern, 'i') },
+      { slug: new RegExp(pattern, 'i') },
+      { email: new RegExp(pattern, 'i') },
+      { city: new RegExp(pattern, 'i') },
     ]
   }
 

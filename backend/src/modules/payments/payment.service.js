@@ -3,6 +3,7 @@ import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
 import { assertBalanceCovers } from './credit.service.js'
+import { withPatientLock } from './patient-lock.js'
 import { Payment } from './payment.model.js'
 
 // Money is compared to the piastre, so float sums don't block an exact payment.
@@ -50,6 +51,11 @@ export async function createPayment(clinicId, input) {
   if (invoice.status === INVOICE_STATUS.VOID) {
     throw new ApiError(409, 'This invoice is cancelled')
   }
+  // Checking what is left and saving the payment happen under the patient's lock.
+  return withPatientLock(clinicId, invoice.patientId, () => savePayment(clinicId, invoice, input))
+}
+
+async function savePayment(clinicId, invoice, input) {
   // On a contract invoice the patient pays only their share; the rest is claimed from the contract.
   const paid = await paidBySource(clinicId, invoice._id)
   const balance = invoiceTotals(invoice).total - (invoice.contractShare ?? 0) - paid.patient
@@ -85,6 +91,11 @@ export async function refundPayment(clinicId, paymentId, input) {
   if (payment.method === 'contract') {
     throw new ApiError(409, 'Reopen the claim instead')
   }
+  const invoice = await Invoice.findOne({ _id: payment.invoiceId, clinicId }).select('patientId')
+  return withPatientLock(clinicId, invoice.patientId, () => saveRefund(clinicId, payment, input))
+}
+
+async function saveRefund(clinicId, payment, input) {
   const earlier = await Payment.find({ clinicId, refundOf: payment._id })
   const refundable = payment.amount - earlier.reduce((sum, item) => sum + item.amount, 0)
   if (input.amount > refundable + EPSILON) {
@@ -140,12 +151,19 @@ export async function deletePayment(clinicId, paymentId) {
   if (payment.kind !== 'refund' && (await Payment.exists({ clinicId, refundOf: payment._id }))) {
     throw new ApiError(409, 'Delete the refunds of this payment first')
   }
+  const invoiceId = payment.invoiceId
   if (payment.kind === 'refund' && payment.method === 'balance') {
     // Taking back a refund to the balance must not leave the balance negative.
     const invoice = await Invoice.findOne({ _id: payment.invoiceId, clinicId }).select('patientId')
-    if (invoice) await assertBalanceCovers(clinicId, invoice.patientId, payment.amount)
+    if (invoice) {
+      await withPatientLock(clinicId, invoice.patientId, async () => {
+        await assertBalanceCovers(clinicId, invoice.patientId, payment.amount)
+        await payment.deleteOne()
+      })
+      await refreshInvoiceStatus(clinicId, invoiceId)
+      return { id: paymentId }
+    }
   }
-  const invoiceId = payment.invoiceId
   await payment.deleteOne()
   await refreshInvoiceStatus(clinicId, invoiceId)
   return { id: paymentId }

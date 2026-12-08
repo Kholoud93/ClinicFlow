@@ -1,4 +1,5 @@
 import { ApiError } from '../../utils/api-error.js'
+import { escapeRegExp } from '../../utils/regexp.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Clinic } from '../clinics/clinic.model.js'
@@ -16,10 +17,6 @@ import { Patient, RISK_FLAG_LEVELS } from './patient.model.js'
 
 function digits(value) {
   return String(value).replace(/\D/g, '')
-}
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 function today() {
@@ -467,14 +464,33 @@ export async function deletePatient(clinicId, patientId) {
   return { id: patientId }
 }
 
+// Arabic names are typed many ways: ignore case, diacritics and alef/yaa/taa marbuta forms.
+function sameName(a, b) {
+  const plain = (value) => String(value ?? '')
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return plain(a) !== '' && plain(a) === plain(b)
+}
+
+/**
+ * The patient for an online booking. Anyone can type any phone number, so a
+ * booking joins an existing file only when the first name matches too;
+ * otherwise it gets a new file, marked for the desk to check and merge.
+ */
 export async function findOrCreateOnlinePatient(clinicId, input) {
   const phoneDigits = digits(input.phone)
-  let patient = await Patient.findOne({ clinicId, phoneDigits })
-  if (patient) {
-    return patient
+  const samePhone = await Patient.find({ clinicId, phoneDigits })
+  const match = samePhone.find((item) => sameName(item.firstName, input.firstName))
+  if (match) {
+    return match
   }
 
-  patient = await Patient.create({
+  const patient = await Patient.create({
     fileNumber: await nextFileNumbers(clinicId),
     clinicId,
     firstName: input.firstName,
@@ -485,7 +501,7 @@ export async function findOrCreateOnlinePatient(clinicId, input) {
     dateOfBirth: input.dateOfBirth,
     gender: input.gender,
     status: 'active',
-    notes: '',
+    notes: samePhone.length ? 'حجز أونلاين: رقم الهاتف مسجَّل لمريض آخر باسم مختلف. راجِع الملفين وادمجهما إن كانا للشخص نفسه.' : '',
   })
   return patient
 }

@@ -39,6 +39,7 @@ import { emptyPrescriptionItem, type Prescription, type PrescriptionItem } from 
 import type { StaffMember, StaffRole, StaffStatus } from '../types/staff.types.ts'
 import { specialtyTools, type SpecialtyTool } from '../types/specialty-tools.types.ts'
 import { toClinicPlan } from '../utils/plans.ts'
+import { todayIso } from '../utils/formatDate.ts'
 
 function department(value: unknown): Department {
   return isDepartment(value) ? value : 'psychiatry'
@@ -408,7 +409,7 @@ export function mapInvoiceStatus(raw: Record<string, unknown>): InvoiceStatus {
   if (status === 'void') return 'cancelled'
   if (status === 'draft') return 'unpaid'
   const dueOn = dateOnly(raw.dueOn)
-  if (dueOn && dueOn < new Date().toISOString().slice(0, 10) && status === 'open') {
+  if (dueOn && dueOn < todayIso() && status === 'open') {
     return 'overdue'
   }
   return status === 'open' ? 'unpaid' : 'unpaid'

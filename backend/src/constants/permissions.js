@@ -22,6 +22,8 @@ export const PERMISSIONS = [
   'billing.edit',
   'billing.refund',
   'finance.view',
+  // Add or change expenses and clinicians' pay shares.
+  'finance.edit',
   'catalog.edit',
   'settings.edit',
   'audit.view',
@@ -36,6 +38,7 @@ export const PERMISSION_REQUIRES = {
   'appointments.delete': 'appointments.view',
   'billing.edit': 'billing.view',
   'billing.refund': 'billing.view',
+  'finance.edit': 'finance.view',
 }
 
 const { OWNER, ADMIN, DOCTOR, PSYCHIATRIST, THERAPIST, RECEPTIONIST, ACCOUNTANT } = CLINIC_ROLE
@@ -58,7 +61,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     'billing.view',
     'billing.edit',
   ],
-  [ACCOUNTANT]: ['billing.view', 'billing.edit', 'billing.refund', 'finance.view'],
+  [ACCOUNTANT]: ['billing.view', 'billing.edit', 'billing.refund', 'finance.view', 'finance.edit'],
 }
 
 /** Roles whose permissions a clinic can change. The owner's never change. */

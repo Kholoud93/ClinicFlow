@@ -34,9 +34,11 @@ async function requirePrescriber(clinicId, user) {
   return doctor
 }
 
-export async function createPrescription(clinicId, user, input) {
+export async function createPrescription(clinicId, user, input, scope = null) {
   const doctor = await requirePrescriber(clinicId, user)
   assertObjectId(input.patientId, 'Patient does not belong to this clinic')
+  // Only for a patient on the prescriber's care team; issuing one would otherwise add them to it.
+  if (scope) assertCanReadPatient(scope, input.patientId, 'Patient not found')
   const patient = await Patient.findOne({ _id: input.patientId, clinicId })
   if (!patient) {
     throw new ApiError(400, 'Patient does not belong to this clinic')

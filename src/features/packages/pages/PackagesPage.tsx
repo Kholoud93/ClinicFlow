@@ -25,7 +25,7 @@ import { getApiErrorMessage } from '../../../lib/api.ts'
 import { departments } from '../../../types/department.types.ts'
 import type { EnrollmentFormValues, PackageFormValues, SessionPackage } from '../../../types/package.types.ts'
 import { fieldError } from '../../../utils/forms.ts'
-import { formatDate, formatMoney } from '../../../utils/formatDate.ts'
+import { formatDate, formatMoney, todayIso } from '../../../utils/formatDate.ts'
 import { findName, fullName } from '../../../utils/people.ts'
 
 const packageSchema = z.object({
@@ -46,7 +46,7 @@ const enrollmentSchema = z.object({
 })
 
 function today() {
-  return new Date().toISOString().slice(0, 10)
+  return todayIso()
 }
 
 function PackageForm({ item, onDone }: { item?: SessionPackage; onDone: () => void }) {

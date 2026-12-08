@@ -4,7 +4,7 @@ import { clinicalScope } from '../clinical-access/clinical-access.js'
 import * as prescriptionService from './prescription.service.js'
 
 export async function create(req, res) {
-  const data = await prescriptionService.createPrescription(req.clinicId, req.user, req.body)
+  const data = await prescriptionService.createPrescription(req.clinicId, req.user, req.body, await clinicalScope(req))
   await audit(req, 'prescription.create', { entityId: data.id, patientId: data.patientId })
   return sendSuccess(res, { status: 201, message: 'Prescription issued', data })
 }

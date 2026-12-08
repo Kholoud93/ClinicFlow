@@ -3,7 +3,7 @@ import mongoose from 'mongoose'
 import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, CLINIC_ROLE, DEPARTMENT, INVOICE_STATUS, REPEAT_INTERVAL_DAYS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { buildSlots, combineDateTime, fromMinutes, isWithinWorkingHours, toMinutes } from '../../utils/hours.js'
-import { addDays } from '../../utils/clinic-time.js'
+import { addDays, clinicNow } from '../../utils/clinic-time.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { resolvePayer } from '../contracts/contract.service.js'
 import { Doctor } from '../doctors/doctor.model.js'
@@ -251,10 +251,11 @@ export async function listAppointments(clinicId, query) {
  * One day's appointments with the names the front desk needs, for the
  * dashboard's day view. Cancelled visits are included so they can be shown.
  */
-export async function dayBoard(clinicId, { date, doctorId }) {
+export async function dayBoard(clinicId, { date, doctorId, timezone }) {
   const filter = { clinicId, date }
   if (doctorId) filter.doctorId = doctorId
-  const queue = await queuePositions(clinicId, date)
+  // Visit times are stored as clinic-local times, so the queue counts from the clinic's own clock.
+  const queue = await queuePositions(clinicId, date, clinicNow(timezone))
   const items = await Appointment.find(filter)
     .sort({ startAt: 1 })
     .populate('patientId', 'firstName lastName phone fileNumber')
@@ -387,6 +388,10 @@ export async function updateAppointment(clinicId, appointmentId, input, actorId 
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
+  }
+  // Once the patient is in, reception can't move, re-price or reassign the visit either.
+  if (role === CLINIC_ROLE.RECEPTIONIST && LOCKED_FOR_RECEPTION.includes(appointment.status)) {
+    throw new ApiError(403, 'Reception cannot change a visit once the patient is in session')
   }
 
   const next = {

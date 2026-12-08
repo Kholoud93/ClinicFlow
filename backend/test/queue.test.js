@@ -16,7 +16,7 @@ test('patients booked for soon get a turn after everyone at the clinic', () => {
     visit('later', 'pending', 90),
     visit('tooLate', 'confirmed', -45),
     visit('farOff', 'confirmed', 180),
-  ], now)
+  ], now, now)
 
   // At the clinic: unchanged.
   assert.deepEqual(positions.get('waiting'), { ahead: 1, waitMinutes: 10 })
@@ -34,7 +34,7 @@ test('therapy patients who come early wait for their booked time; others go in b
   const { positions } = buildQueues([
     visit('therapy', 'arrived', 30, 50, { arrivedAt: at(-1), department: 'therapy', doctorId: 'therapist' }),
     visit('psychiatry', 'arrived', 30, 20, { arrivedAt: at(-1), department: 'psychiatry' }),
-  ], now)
+  ], now, now)
   assert.deepEqual(positions.get('therapy'), { ahead: 0, waitMinutes: 30 })
   assert.deepEqual(positions.get('psychiatry'), { ahead: 0, waitMinutes: 0 })
 })
