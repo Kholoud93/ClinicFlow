@@ -74,7 +74,8 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
   const canEditRisk = Boolean(me.data) && (oversight || onCareTeam)
   const contact = patient.emergencyContact
   // A visit of this patient in session now: the clinician's own first.
-  const inSession = clinical ? visits.filter((item) => item.status === 'in-session') : []
+  // The front desk sees it too, to record pulses and bill when it ends.
+  const inSession = visits.filter((item) => item.status === 'in-session')
   const sessionVisit = inSession.find((item) => item.doctorId === me.data?.id) ?? inSession[0]
 
   return (

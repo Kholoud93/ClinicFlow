@@ -221,7 +221,7 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
               {t('dayBoard.startSession')}
             </button>
           ) : null}
-          {item.status === 'in-session' && canFinish ? (
+          {item.status === 'in-session' ? (
             <Link to={`/app/patients/${item.patientId}`} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-violet-800 hover:bg-white/90">
               {t('session.openFile')}
             </Link>
