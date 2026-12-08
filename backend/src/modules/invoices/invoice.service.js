@@ -1,3 +1,4 @@
+import mongoose from 'mongoose'
 import { APPOINTMENT_STATUS, INVOICE_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicToday } from '../../utils/clinic-time.js'
@@ -13,10 +14,14 @@ import { Invoice, contractShareOf, invoiceTotals } from './invoice.model.js'
 
 async function nextInvoiceNumber(clinicId, date) {
   const prefix = `INV-${date.slice(0, 4)}-`
-  const last = await Invoice.findOne({ clinicId, number: { $regex: `^${prefix}\\d+$` } })
-    .sort({ number: -1 })
-    .select('number')
-  const next = last ? Number(last.number.slice(prefix.length)) + 1 : 1
+  // Compare the numbers as numbers: as text, INV-2026-9999 sorts after INV-2026-10000.
+  const [last] = await Invoice.aggregate([
+    { $match: { clinicId: new mongoose.Types.ObjectId(String(clinicId)), number: { $regex: `^${prefix}\\d+$` } } },
+    { $project: { sequence: { $toLong: { $substrCP: ['$number', prefix.length, 20] } } } },
+    { $sort: { sequence: -1 } },
+    { $limit: 1 },
+  ])
+  const next = last ? Number(last.sequence) + 1 : 1
   return `${prefix}${String(next).padStart(4, '0')}`
 }
 
@@ -87,7 +92,8 @@ export async function createInvoice(clinicId, input) {
       appointmentId: input.appointmentId || null,
       number: input.number,
       dueOn: input.dueOn,
-      status: input.status || INVOICE_STATUS.OPEN,
+      // Paid or partly paid comes from recorded payments, never from the request.
+      status: input.status === INVOICE_STATUS.DRAFT ? INVOICE_STATUS.DRAFT : INVOICE_STATUS.OPEN,
       items: input.items,
       discount: input.discount ?? 0,
       ...terms,
@@ -128,22 +134,27 @@ export async function createInvoiceForAppointment(clinic, appointmentId) {
 
 /** Completed sessions that are neither invoiced nor covered by a package. */
 export async function listUnbilled(clinicId) {
-  const completed = await Appointment.find({
-    clinicId,
-    status: APPOINTMENT_STATUS.COMPLETED,
-    patientPackageId: null,
-  })
-    .sort({ startAt: -1 })
-    .limit(500)
-  if (completed.length === 0) return []
-
-  const billed = await Invoice.find({
-    clinicId,
-    appointmentId: { $in: completed.map((item) => item._id) },
-    status: { $ne: INVOICE_STATUS.VOID },
-  }).select('appointmentId')
-  const billedIds = new Set(billed.map((item) => item.appointmentId.toString()))
-  const open = completed.filter((item) => !billedIds.has(item._id.toString()))
+  // Leave out invoiced sessions in the query itself, so the limit counts only
+  // unbilled ones and an old unbilled session is never pushed out by billed ones.
+  const open = await Appointment.aggregate([
+    { $match: { clinicId: new mongoose.Types.ObjectId(String(clinicId)), status: APPOINTMENT_STATUS.COMPLETED, patientPackageId: null } },
+    {
+      $lookup: {
+        from: Invoice.collection.name,
+        let: { appointmentId: '$_id' },
+        pipeline: [
+          { $match: { $expr: { $eq: ['$appointmentId', '$$appointmentId'] }, status: { $ne: INVOICE_STATUS.VOID } } },
+          { $limit: 1 },
+          { $project: { _id: 1 } },
+        ],
+        as: 'invoices',
+      },
+    },
+    { $match: { invoices: { $size: 0 } } },
+    { $sort: { startAt: -1 } },
+    { $limit: 500 },
+  ])
+  if (open.length === 0) return []
 
   const services = await Service.find({ clinicId, _id: { $in: [...new Set(open.map((item) => item.serviceId.toString()))] } })
   const byId = new Map(services.map((item) => [item._id.toString(), item]))

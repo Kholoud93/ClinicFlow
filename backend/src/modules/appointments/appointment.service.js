@@ -199,9 +199,18 @@ export async function createSeries(clinicId, input, options = {}) {
   const seriesId = new mongoose.Types.ObjectId()
   const created = []
   const skipped = []
+  const dates = Array.from({ length: repeat.count }, (_, index) => addDays(first.date, index * REPEAT_INTERVAL_DAYS[repeat.every]))
 
-  for (let index = 0; index < repeat.count; index += 1) {
-    const date = addDays(first.date, index * REPEAT_INTERVAL_DAYS[repeat.every])
+  // Coverage depends on the date (a contract can end mid-series), so check
+  // every date before booking any, rather than failing halfway through.
+  if (first.payer === 'contract') {
+    const { patient, doctor, service } = await loadScopedEntities(clinicId, first)
+    for (const date of dates) {
+      await resolvePayer(clinicId, { patient, doctorId: doctor._id, service, date, payer: first.payer, contractId: first.contractId, approvalNumber: first.approvalNumber })
+    }
+  }
+
+  for (const date of dates) {
     try {
       created.push(await createAppointment(clinicId, { ...first, date }, { ...options, seriesId }))
     } catch (error) {
@@ -405,6 +414,10 @@ export async function updateAppointment(clinicId, appointmentId, input, actorId 
   const billing = touched
     ? await resolvePayer(clinicId, { patient, doctorId: doctor._id, service, date: next.date, payer: next.payer, contractId: next.contractId, approvalNumber: next.approvalNumber })
     : { payer: current.payer, contractId: appointment.contractId ?? null, approvalNumber: current.payer === 'contract' ? next.approvalNumber ?? '' : '' }
+  if (billing.payer === 'contract' && appointment.patientPackageId) {
+    // The visit already used a package session, and a package visit is never invoiced.
+    throw new ApiError(409, 'This visit used a session from the patient package; it cannot be moved to a contract')
+  }
   const billed = await Invoice.findOne({ clinicId, appointmentId: appointment._id, status: { $ne: INVOICE_STATUS.VOID } }).select('_id contractId')
   if (billed && String(billed.contractId ?? '') !== String(billing.contractId ?? '')) {
     throw new ApiError(409, 'This visit is already billed; cancel its invoice before changing who pays')

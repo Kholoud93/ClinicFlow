@@ -114,6 +114,9 @@ export async function createRecord(ctx, input) {
     if (appointment?.patientPackageId) {
       packageId = appointment.patientPackageId.toString()
       alreadyDrawn = true
+    } else if (appointment?.payer === 'contract') {
+      // The contract pays for this visit: keep the patient's own package sessions.
+      packageId = null
     }
   }
   const record = await MedicalRecord.create({

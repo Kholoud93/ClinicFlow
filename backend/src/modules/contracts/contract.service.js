@@ -24,8 +24,10 @@ const PROBLEMS = {
 }
 
 /** Null when the contract covers this visit, otherwise the reason it doesn't. */
-export function coverageProblem(contract, { doctorId, service, date }) {
-  if (!contract.active) return 'inactive'
+export function coverageProblem(contract, { doctorId, service, date }, { billing = false } = {}) {
+  // A visit that took place under a contract can still be billed after the
+  // contract is stopped: stopping it only blocks new bookings.
+  if (!contract.active && !billing) return 'inactive'
   if (contract.validFrom && date < contract.validFrom) return 'notStarted'
   if (contract.validTo && date > contract.validTo) return 'expired'
   if (contract.doctorIds.length && !has(contract.doctorIds, doctorId)) return 'doctor'
@@ -66,7 +68,7 @@ export async function contractTermsForVisit(clinicId, appointment, total) {
     Service.findOne({ _id: appointment.serviceId, clinicId }),
   ])
   if (!service) throw new ApiError(400, 'The service for this session no longer exists')
-  const problem = coverageProblem(contract, { doctorId: appointment.doctorId, service, date: appointment.date })
+  const problem = coverageProblem(contract, { doctorId: appointment.doctorId, service, date: appointment.date }, { billing: true })
   if (problem) throw notCovered(problem)
   if (contract.requiresApproval && !appointment.approvalNumber) {
     throw new ApiError(409, 'Add the approval number from the insurer before billing this visit', [{ path: 'approvalNumber', message: 'required' }])

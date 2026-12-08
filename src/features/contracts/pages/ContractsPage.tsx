@@ -290,12 +290,17 @@ function ClaimsTab({ initialContract }: { initialContract: string }) {
   const [to, setTo] = useState(todayIso())
   const claims = useClaims({ contractId: contractId || undefined, status: status || undefined, from, to })
   const reopen = useReopenClaim()
+  // Sending and paying write payments; rejecting and reopening undo them.
+  const canBill = useCan('billing.edit')
+  const canRefund = useCan('billing.refund')
   const [selected, setSelected] = useState<string[]>([])
   const [action, setAction] = useState<DateAction | null>(null)
   const items = claims.data?.items ?? []
   const totals = claims.data?.totals
   const money = (value: number) => formatMoney(value, i18n.language)
   const chosen = items.filter((item) => selected.includes(item.invoiceId))
+  // Only rows still on screen: a filter or a reopen can drop rows the user ticked earlier.
+  const chosenIds = chosen.map((item) => item.invoiceId)
   const canSend = chosen.length > 0 && chosen.every((item) => item.claim.status === 'pending')
   const canPay = chosen.length > 0 && chosen.every((item) => ['pending', 'submitted'].includes(item.claim.status))
   const amountOf = (item: Claim) => (item.claim.status === 'rejected' ? item.claim.rejectedAmount : item.contractShare)
@@ -309,17 +314,20 @@ function ClaimsTab({ initialContract }: { initialContract: string }) {
 
   function reopenClaim(item: Claim) {
     reopen.mutate(item.invoiceId, {
-      onSuccess: () => toast.success(t('contracts.claimsUpdated')),
+      onSuccess: () => {
+        setSelected((ids) => ids.filter((id) => id !== item.invoiceId))
+        toast.success(t('contracts.claimsUpdated'))
+      },
       onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
     })
   }
 
   const rowActions = (item: Claim) => (
     <div className="flex flex-wrap gap-1">
-      {['pending', 'submitted'].includes(item.claim.status) ? (
+      {canRefund && ['pending', 'submitted'].includes(item.claim.status) ? (
         <Button variant="ghost" size="sm" onClick={() => setAction({ kind: 'reject', ids: [item.invoiceId] })}>{t('contracts.reject')}</Button>
       ) : null}
-      {['paid', 'rejected'].includes(item.claim.status) ? (
+      {canRefund && ['paid', 'rejected'].includes(item.claim.status) ? (
         <Button variant="ghost" size="sm" disabled={reopen.isPending} onClick={() => reopenClaim(item)}>{t('contracts.reopen')}</Button>
       ) : null}
     </div>
@@ -330,8 +338,8 @@ function ClaimsTab({ initialContract }: { initialContract: string }) {
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Select label={t('contracts.title')} value={contractId} options={[{ value: '', label: t('contracts.allContracts') }, ...contracts.map((item) => ({ value: item.id, label: item.name }))]} onChange={(event) => { setContractId(event.target.value); setSelected([]) }} />
         <Select label={t('contracts.claimStatus')} value={status} options={[{ value: '', label: t('contracts.allStatuses') }, ...claimStatuses.map((value) => ({ value, label: t(`contracts.claimStatuses.${value}`) }))]} onChange={(event) => { setStatus(event.target.value as ClaimStatus | ''); setSelected([]) }} />
-        <Input label={t('contracts.from')} type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
-        <Input label={t('contracts.to')} type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+        <Input label={t('contracts.from')} type="date" value={from} onChange={(event) => { setFrom(event.target.value); setSelected([]) }} />
+        <Input label={t('contracts.to')} type="date" value={to} onChange={(event) => { setTo(event.target.value); setSelected([]) }} />
       </div>
       {totals ? (
         <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -342,8 +350,12 @@ function ClaimsTab({ initialContract }: { initialContract: string }) {
         </div>
       ) : null}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Button variant="secondary" disabled={!canSend} onClick={() => setAction({ kind: 'submit', ids: selected })}>{t('contracts.markSent', { count: chosen.length })}</Button>
-        <Button disabled={!canPay} onClick={() => setAction({ kind: 'pay', ids: selected })}>{t('contracts.markPaid', { count: chosen.length })}</Button>
+        {canBill ? (
+          <>
+            <Button variant="secondary" disabled={!canSend} onClick={() => setAction({ kind: 'submit', ids: chosenIds })}>{t('contracts.markSent', { count: chosen.length })}</Button>
+            <Button disabled={!canPay} onClick={() => setAction({ kind: 'pay', ids: chosenIds })}>{t('contracts.markPaid', { count: chosen.length })}</Button>
+          </>
+        ) : null}
         <Button variant="ghost" disabled={items.length === 0} onClick={exportStatement}>
           <Download className="me-2 size-4" aria-hidden />
           {t('contracts.exportStatement')}
