@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { useSeesOwnOnly } from '../../../hooks/use-clinic.ts'
+import { cn } from '../../../utils/cn.ts'
 import { DateField } from '../../../components/ui/DateField.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import type { Doctor } from '../../../types/doctor.types.ts'
@@ -17,9 +19,11 @@ type AppointmentFiltersProps = {
 
 export function AppointmentFilters({ status, doctorId, date, doctors, onStatus, onDoctor, onDate }: AppointmentFiltersProps) {
   const { t } = useTranslation()
+  // A clinician only ever sees their own appointments.
+  const ownOnly = useSeesOwnOnly()
 
   return (
-    <div className="mb-4 grid gap-3 md:grid-cols-3">
+    <div className={cn('mb-4 grid gap-3', ownOnly ? 'md:grid-cols-2' : 'md:grid-cols-3')}>
       <Select
         label={t('common.status')}
         hideLabel
@@ -30,13 +34,13 @@ export function AppointmentFilters({ status, doctorId, date, doctors, onStatus, 
         ]}
         onChange={(event) => onStatus(event.target.value)}
       />
-      <Select
+      {ownOnly ? null : <Select
         label={t('appointments.doctorFilter')}
         hideLabel
         value={doctorId}
         options={[{ value: 'all', label: t('common.all') }, ...doctors.map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}
         onChange={(event) => onDoctor(event.target.value)}
-      />
+      />}
       <DateField
         aria-label={t('appointments.dateFilter')}
         value={date}
