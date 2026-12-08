@@ -104,7 +104,7 @@ test('access, booking and search fixes from the second review', async () => {
 
   // A clinician writes notes only for patients on their care team.
   const stranger = await addPatient('Nour', '+201000000711')
-  const note = { patientId: stranger, date: today, reason: 'Headache' }
+  const note = { patientId: stranger, date: today, reason: 'Headache', diagnosis: 'Tension headache' }
   assert.equal((await request('/medical-records', { method: 'POST', ...doctor, body: note })).status, 404)
   const visit = await request('/appointments', { method: 'POST', ...owner, body: { patientId: stranger, doctorId, specialtyId, serviceId, date: tomorrow, startTime: '12:00', status: 'confirmed' } })
   assert.equal(visit.status, 201)
