@@ -14,7 +14,8 @@ connectDatabase(env.mongodbUri)
       { $or: [{ type: { $exists: false } }, { type: null }, { type: '' }] },
       { $set: { type: CLINIC_TYPE.MENTAL_HEALTH } },
     )
-    await markLegacyPublicDemo()
+    // A one-off mark for an older demo; serving traffic doesn't depend on it.
+    await markLegacyPublicDemo().catch((error) => console.error('Could not check the public demo clinic:', error.message))
     app.listen(env.port, () => {
       console.log(`Eyadix API listening on port ${env.port}`)
     })

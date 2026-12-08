@@ -1,12 +1,15 @@
 import type { Appointment } from '../types/appointment.types.ts'
 import type { ClinicService } from '../types/catalog.types.ts'
 import type { PatientPackage, SessionPackage } from '../types/package.types.ts'
+import { todayIso } from './formatDate.ts'
 import { packageBalance } from './packages.ts'
 
 /** Pulses the patient still has for this service, across their pulse packages (same rule as the server). */
 export function pulsesLeft(enrollments: PatientPackage[], packages: SessionPackage[], appointment: Appointment) {
+  const today = todayIso()
   return enrollments.reduce((sum, item) => {
-    if (item.unit !== 'pulses' || item.status !== 'active') return sum
+    // Expired today is expired, even before the server marks it (same rule as drawPulses).
+    if (item.unit !== 'pulses' || item.status !== 'active' || item.expiresOn < today) return sum
     const pack = packages.find((entry) => entry.id === item.packageId)
     if (!pack) return sum
     const covers = pack.serviceIds.length ? pack.serviceIds.includes(appointment.serviceId) : pack.department === appointment.department

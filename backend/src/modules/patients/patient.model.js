@@ -76,6 +76,8 @@ const patientSchema = new mongoose.Schema(
     contractId: { type: mongoose.Schema.Types.ObjectId, ref: 'Contract', default: null },
     // Held briefly while a payment for this patient is checked and saved (see patient-lock.js).
     moneyLockUntil: { type: Date, default: null, select: false },
+    // Held while a visit takes pulses from this patient's pulse packages (see withPulseLock).
+    pulseLockUntil: { type: Date, default: null, select: false },
     referralDetails: { type: String, default: '', trim: true },
     referredByPatientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', default: null },
     emergencyContact: { type: emergencyContactSchema, default: () => ({}) },

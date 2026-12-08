@@ -159,4 +159,16 @@ test('a pulse package: each laser session takes its pulses, the rest is billed b
   const after = await balance()
   assert.equal(after.pulsesUsed, 400)
   assert.equal(after.status, 'active')
+  // A sessions package that lists the laser service never gives a pulse visit a whole session.
+  const sessions = (await request('/packages', { method: 'POST', ...owner, body: { department: 'general', name: '3 جلسات ليزر', sessionCount: 3, price: 900, validityDays: 365, serviceIds: [laser.id] } })).json.data
+  await request('/packages/enrollments', { method: 'POST', ...owner, body: { packageId: sessions.id, patientId, purchasedOn: today() } })
+  const third = await book(laser.id, '11:30')
+  assert.equal((await pulses(third, 50)).status, 200)
+  const finished = await request(`/appointments/${third}/status`, { method: 'PATCH', ...owner, body: { status: 'completed' } })
+  assert.equal(finished.json.data.patientPackageId, null)
+
+  // The service stays charged by the pulse while a visit holds pulses not billed yet; clearing them always works.
+  assert.equal((await request(`/services/${laser.id}`, { method: 'PATCH', ...owner, body: { pricePerPulse: 0, price: 500 } })).status, 409)
+  assert.equal((await pulses(third, null)).status, 200)
+  assert.equal((await request(`/services/${laser.id}`, { method: 'PATCH', ...owner, body: { pricePerPulse: 0, price: 500 } })).status, 200)
 })

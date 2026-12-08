@@ -226,13 +226,24 @@ export async function restorePulses(clinicId, draws = []) {
   }
 }
 
-/** Takes back pulses that were given back too soon (a save that failed afterwards). */
+/**
+ * Takes back pulses that were given back too soon (a save that failed
+ * afterwards), never past what the package holds.
+ */
 export async function retakePulses(clinicId, draws = []) {
   if (!draws.length) return
   const today = await clinicDate(clinicId)
   for (const draw of draws) {
-    const updated = await PatientPackage.findOneAndUpdate({ _id: draw.enrollmentId, clinicId }, { $inc: { pulsesUsed: draw.pulses } }, { new: true })
-    if (updated && refreshStatus(updated, today)) await updated.save()
+    const updated = await PatientPackage.findOneAndUpdate(
+      { _id: draw.enrollmentId, clinicId, $expr: { $lte: [{ $add: ['$pulsesUsed', draw.pulses] }, '$pulsesTotal'] } },
+      { $inc: { pulsesUsed: draw.pulses } },
+      { new: true },
+    )
+    if (!updated) {
+      console.error('Could not take back pulses for package', String(draw.enrollmentId), draw.pulses)
+      continue
+    }
+    if (refreshStatus(updated, today)) await updated.save()
   }
 }
 
