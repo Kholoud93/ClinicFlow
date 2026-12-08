@@ -11,6 +11,7 @@ import { useAuth } from '../features/auth/use-auth.ts'
 import { useMarkNotificationsRead, useNotifications } from '../hooks/use-clinic.ts'
 import type { AppNotification } from '../types/common.types.ts'
 import { formatTimestamp } from '../utils/formatDate.ts'
+import { noticeLink } from '../utils/notice-link.ts'
 import { notificationSoundOn, playArrivalChime, setNotificationSoundOn, unlockNotificationSound } from '../utils/notification-sound.ts'
 import { VisitPopups } from './VisitPopups.tsx'
 
@@ -57,7 +58,9 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
     if (!shown.length) return
     setPopups((current) => [...shown, ...current].slice(0, 3))
     if (soundRef.current && shown.some((item) => item.type === 'patient-arrived')) playArrivalChime()
-    shown.forEach((item) => setTimeout(() => dismiss(item.id), 15_000))
+    // A finished session stays up until the front desk opens or closes it: the
+    // patient is on the way out and may want to renew their package.
+    shown.filter((item) => item.type !== 'session-finished').forEach((item) => setTimeout(() => dismiss(item.id), 15_000))
   }, [notifications.data])
 
   return (
@@ -106,7 +109,7 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
                 notifications.data.map((item) => (
                   <Link
                     key={item.id}
-                    to={item.appointmentId ? `/app/appointments/${item.appointmentId}` : '/app'}
+                    to={noticeLink(item)}
                     className={`block rounded-xl px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${item.read ? '' : 'bg-teal-50/70 dark:bg-teal-950/40'}`}
                   >
                     <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{text(item)}</p>

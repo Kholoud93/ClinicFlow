@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { CheckCircle2, LogIn, UserCheck, X, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { AppNotification } from '../../types/common.types.ts'
@@ -33,10 +34,14 @@ function named(message: string, name: string) {
 type NoticeToastProps = {
   item: AppNotification
   onView?: () => void
+  /** The view button's text; "View" when not given. */
+  viewLabel?: string
+  /** A line under the message, e.g. the patient's package balance. */
+  extra?: ReactNode
   onClose: () => void
 }
 
-export function NoticeToast({ item, onView, onClose }: NoticeToastProps) {
+export function NoticeToast({ item, onView, viewLabel, extra, onClose }: NoticeToastProps) {
   const { t } = useTranslation()
   const tone = tones[item.type]
   const Icon = tone.icon
@@ -47,7 +52,10 @@ export function NoticeToast({ item, onView, onClose }: NoticeToastProps) {
       <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', tone.tile)}>
         <Icon className="h-5 w-5" />
       </span>
-      <p className="min-w-0 flex-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{named(message, item.patientName)}</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">{named(message, item.patientName)}</p>
+        {extra}
+      </div>
       <div className="flex shrink-0 items-center gap-1">
         {onView ? (
           <button
@@ -55,7 +63,7 @@ export function NoticeToast({ item, onView, onClose }: NoticeToastProps) {
             onClick={onView}
             className="rounded-full bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 ring-1 ring-teal-200 transition hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-100 dark:ring-teal-800 dark:hover:bg-teal-900"
           >
-            {t('common.view')}
+            {viewLabel ?? t('common.view')}
           </button>
         ) : null}
         <button

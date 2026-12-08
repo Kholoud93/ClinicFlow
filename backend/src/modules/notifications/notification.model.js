@@ -9,6 +9,8 @@ const notificationSchema = new mongoose.Schema(
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     type: { type: String, enum: NOTIFICATION_TYPES, required: true },
     appointmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Appointment', default: null },
+    // So a notice can open the patient's file (e.g. a finished session, for the front desk).
+    patientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', default: null },
     patientName: { type: String, default: '' },
     doctorName: { type: String, default: '' },
     readAt: { type: Date, default: null },
@@ -25,6 +27,7 @@ notificationSchema.methods.toSafeObject = function toSafeObject() {
     id: this._id.toString(),
     type: this.type,
     appointmentId: this.appointmentId ? this.appointmentId.toString() : null,
+    patientId: this.patientId ? this.patientId.toString() : null,
     patientName: this.patientName,
     doctorName: this.doctorName,
     read: Boolean(this.readAt),

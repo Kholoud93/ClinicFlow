@@ -2250,6 +2250,11 @@ export const ar = {
     'patient-arrived': 'وصل المريض {{patient}} وهو منتظر دخول الجلسة.',
     'session-started': 'دخل {{patient}} الجلسة مع {{doctor}}.',
     'session-finished': 'خلصت جلسة {{patient}} مع {{doctor}}. تقدر تدخل المريض اللي بعده.',
+    openFile: 'افتح الملف',
+    packageEnded: 'باقته خلصت، اعرض عليه باقة جديدة',
+    pulsesLeft: '{{name}}: فاضل {{value}} نبضة',
+    sessionsLeft_one: '{{name}}: فاضلة جلسة واحدة',
+    sessionsLeft_other: '{{name}}: فاضل {{value}} جلسات',
   },
   legal: {
     label: 'معلومات قانونية',

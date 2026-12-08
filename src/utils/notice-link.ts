@@ -1,0 +1,7 @@
+import type { AppNotification } from '../types/common.types.ts'
+
+/** Where a notice leads: a finished session opens the patient's file, the rest the visit. */
+export function noticeLink(item: AppNotification): string {
+  if (item.type === 'session-finished' && item.patientId) return `/app/patients/${item.patientId}`
+  return item.appointmentId ? `/app/appointments/${item.appointmentId}` : '/app'
+}

@@ -53,6 +53,7 @@ export async function notifyVisitStep(clinicId, appointment, status, actorId) {
         userId,
         type,
         appointmentId: appointment._id,
+        patientId: appointment.patientId,
         patientName: name(patient),
         doctorName: name(doctor),
       })),
