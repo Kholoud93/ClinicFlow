@@ -1758,6 +1758,8 @@ export const en = {
     used: 'Used this session',
     fromPackage: 'From the package',
     extra: 'Extra (billed)',
+    extraNone: 'Extra',
+    allCovered: 'None, the package covered every pulse',
     count: 'Pulses used',
     record: 'Record pulses',
     update: 'Update',
