@@ -105,7 +105,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           <RecordActions onEdit={canEdit ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(`/patients/${patient.id}`) : undefined} />
         </div>
       </div>
-      {sessionVisit ? <SessionPanel visit={sessionVisit} records={history} enrollments={enrollments} packages={packages} /> : null}
+      {sessionVisit ? <SessionPanel key={sessionVisit.id} visit={sessionVisit} records={history} packages={packages} /> : null}
       {isIncomplete(patient) ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           {t('patients.incompleteNotice')}

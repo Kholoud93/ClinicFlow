@@ -8,7 +8,8 @@ import { packageBalance } from '../utils/packages.ts'
  */
 export function PackageHint({ patientId }: { patientId: string }) {
   const { t, i18n } = useTranslation()
-  const enrollments = usePatientPackages(patientId)
+  // Always fetched afresh: the session's pulses were drawn moments ago.
+  const enrollments = usePatientPackages(patientId, { refetchOnMount: 'always' })
   const packages = usePackages()
   const mine = (enrollments.data ?? []).filter((item) => item.patientId === patientId && item.status !== 'cancelled')
   if (!mine.length) return null
