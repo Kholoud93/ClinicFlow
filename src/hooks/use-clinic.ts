@@ -298,6 +298,12 @@ export function useCanPrescribe() {
   return department === 'psychiatry' && clinic.myRole === 'psychiatrist'
 }
 
+/** Clinicians see only their own appointments and patients (the API's OWN_PATIENTS_ROLES). */
+export function useSeesOwnOnly() {
+  const role = useMyClinicRole()
+  return role === 'doctor' || role === 'psychiatrist' || role === 'therapist'
+}
+
 export function useIsClinicalRole() {
   const role = useMyClinicRole()
   return role ? clinicalRoles.includes(role) : false

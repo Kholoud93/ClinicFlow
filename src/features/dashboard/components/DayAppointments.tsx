@@ -19,6 +19,7 @@ import {
   useIsClinicalRole,
   useMyClinicRole,
   useMyClinicianProfile,
+  useSeesOwnOnly,
 } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { AppointmentStatus, DayAppointment } from '../../../types/appointment.types.ts'
@@ -291,6 +292,8 @@ export function DayAppointments() {
   const doctors = useDoctors()
   const canEdit = useCan('appointments.edit')
   const canFinish = useIsClinicalRole()
+  // A clinician only ever sees their own visits, so they get no clinician filter.
+  const ownOnly = useSeesOwnOnly()
   // null means "not chosen yet": a clinician starts on their own list, everyone else on all.
   const [chosenDoctor, setChosenDoctor] = useState<string | null>(null)
   const doctorId = chosenDoctor ?? (role && CLINICIAN_ROLES.includes(role) ? (me.data?.id ?? '') : '')
@@ -352,7 +355,7 @@ export function DayAppointments() {
             <Button variant="ghost" onClick={() => setDate(todayIso())}>{t('dayBoard.today')}</Button>
           ) : null}
         </div>
-        <Select
+        {ownOnly ? null : <Select
           label={t('dayBoard.doctor')}
           hideLabel
           className="sm:max-w-xs sm:justify-self-end"
@@ -362,7 +365,7 @@ export function DayAppointments() {
             { value: '', label: t('dayBoard.allDoctors') },
             ...(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) })),
           ]}
-        />
+        />}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
