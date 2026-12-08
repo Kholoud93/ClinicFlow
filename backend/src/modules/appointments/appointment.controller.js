@@ -3,7 +3,7 @@ import { clinicToday } from '../../utils/clinic-time.js'
 import mongoose from 'mongoose'
 import { ApiError } from '../../utils/api-error.js'
 import { sendSuccess } from '../../utils/response.js'
-import { clinicalScope } from '../clinical-access/clinical-access.js'
+import { canReadPatient, clinicalScope } from '../clinical-access/clinical-access.js'
 import { sendReminder } from '../reminders/reminder.service.js'
 import { Appointment } from './appointment.model.js'
 import * as appointmentService from './appointment.service.js'
@@ -31,7 +31,24 @@ async function assertOwnAppointment(req) {
   if (appointment && String(appointment.doctorId) !== doctorId) throw new ApiError(404, 'Appointment not found')
 }
 
+/**
+ * A clinician books and moves visits only under their own name and only for
+ * patients already on their care team: a booking would otherwise add any
+ * patient to the team and open their whole file.
+ */
+async function assertClinicianBooking(req, { patientId, doctorId }) {
+  const scope = await clinicalScope(req)
+  if (!scope.ownPatients) return
+  if (doctorId && doctorId !== String(scope.doctor?._id)) {
+    throw new ApiError(403, 'You can only book visits under your own clinician profile')
+  }
+  if (patientId && !canReadPatient(scope, patientId)) {
+    throw new ApiError(404, 'Patient not found')
+  }
+}
+
 export async function create(req, res) {
+  await assertClinicianBooking(req, req.body)
   const data = await appointmentService.createAppointment(req.clinicId, req.body, {
     createdBy: req.user._id,
     source: req.body.source || BOOKING_SOURCE.RECEPTION,
@@ -40,6 +57,7 @@ export async function create(req, res) {
 }
 
 export async function createSeries(req, res) {
+  await assertClinicianBooking(req, req.body)
   const data = await appointmentService.createSeries(req.clinicId, req.body, {
     createdBy: req.user._id,
     source: req.body.source || BOOKING_SOURCE.RECEPTION,
@@ -71,6 +89,7 @@ export async function getById(req, res) {
 
 export async function update(req, res) {
   await assertOwnAppointment(req)
+  await assertClinicianBooking(req, req.body)
   const data = await appointmentService.updateAppointment(req.clinicId, req.params.appointmentId, req.body, req.user._id, req.membership?.role)
   return sendSuccess(res, { message: 'Appointment updated successfully', data })
 }

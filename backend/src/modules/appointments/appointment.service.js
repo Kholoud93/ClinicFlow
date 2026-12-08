@@ -16,6 +16,7 @@ import { notifyCancellation } from '../reminders/reminder.service.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { queuePositions } from '../queue/queue.service.js'
+import { withDoctorLock } from '../doctors/doctor-lock.js'
 import { Appointment } from './appointment.model.js'
 
 // Once the patient is in with the clinician, only clinical staff change the visit.
@@ -158,35 +159,38 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
     createdBy,
   }
 
-  const session = await mongoose.startSession()
-  try {
-    session.startTransaction()
-    await assertNoOverlap({
-      clinicId,
-      doctorId: doctor._id,
-      startAt,
-      endAt,
-      session,
-    })
-    const [appointment] = await Appointment.create([payload], { session })
-    await session.commitTransaction()
-    return appointment.toSafeObject()
-  } catch (error) {
-    await session.abortTransaction()
-    if (error.message?.includes('Transaction numbers are only allowed') || error.codeName === 'IllegalOperation') {
+  // Under the clinician's booking lock, so two bookings can't both find the slot free.
+  return withDoctorLock(clinicId, doctor._id, async () => {
+    const session = await mongoose.startSession()
+    try {
+      session.startTransaction()
       await assertNoOverlap({
         clinicId,
         doctorId: doctor._id,
         startAt,
         endAt,
+        session,
       })
-      const appointment = await Appointment.create(payload)
+      const [appointment] = await Appointment.create([payload], { session })
+      await session.commitTransaction()
       return appointment.toSafeObject()
+    } catch (error) {
+      await session.abortTransaction()
+      if (error.message?.includes('Transaction numbers are only allowed') || error.codeName === 'IllegalOperation') {
+        await assertNoOverlap({
+          clinicId,
+          doctorId: doctor._id,
+          startAt,
+          endAt,
+        })
+        const appointment = await Appointment.create(payload)
+        return appointment.toSafeObject()
+      }
+      throw error
+    } finally {
+      session.endSession()
     }
-    throw error
-  } finally {
-    session.endSession()
-  }
+  })
 }
 
 /**
@@ -434,43 +438,46 @@ export async function updateAppointment(clinicId, appointmentId, input, actorId 
 
   const startAt = combineDateTime(next.date, next.startTime)
   const endAt = combineDateTime(next.date, endTime)
-  await assertNoOverlap({
-    clinicId,
-    doctorId: doctor._id,
-    startAt,
-    endAt,
-    ignoreId: appointment._id,
-  })
+  // Under the clinician's booking lock, so the slot can't be taken between the check and the save.
+  return withDoctorLock(clinicId, doctor._id, async () => {
+    await assertNoOverlap({
+      clinicId,
+      doctorId: doctor._id,
+      startAt,
+      endAt,
+      ignoreId: appointment._id,
+    })
 
-  appointment.patientId = next.patientId
-  appointment.doctorId = doctor._id
-  appointment.specialtyId = specialty._id
-  appointment.serviceId = service._id
-  appointment.department = specialty.department
-  appointment.date = next.date
-  appointment.startTime = next.startTime
-  appointment.endTime = endTime
-  if (appointment.startAt?.getTime() !== startAt.getTime()) {
-    // The time moved, so the patient should be reminded again.
-    appointment.reminderSentAt = null
-  }
-  appointment.startAt = startAt
-  appointment.endAt = endAt
-  appointment.notes = next.notes
-  appointment.mode = next.mode
-  appointment.meetingUrl = next.mode === APPOINTMENT_MODE.ONLINE ? next.meetingUrl : ''
-  Object.assign(appointment, billing)
-  const newlyCancelled = isNewlyCancelled(appointment.status, next.status)
-  rejectReceptionFinish(role, appointment.status, next.status)
-  if (isRestored(appointment.status, next.status)) appointment.reminderSentAt = null
-  const statusChanged = appointment.status !== next.status
-  await syncPackageForStatus(clinicId, appointment, next.status)
-  stampVisit(appointment, next.status)
-  appointment.status = next.status
-  await appointment.save()
-  if (newlyCancelled) notifyCancellation(clinicId, [appointment])
-  if (statusChanged) await notifyVisitStep(clinicId, appointment, next.status, actorId)
-  return appointment.toSafeObject()
+    appointment.patientId = next.patientId
+    appointment.doctorId = doctor._id
+    appointment.specialtyId = specialty._id
+    appointment.serviceId = service._id
+    appointment.department = specialty.department
+    appointment.date = next.date
+    appointment.startTime = next.startTime
+    appointment.endTime = endTime
+    if (appointment.startAt?.getTime() !== startAt.getTime()) {
+      // The time moved, so the patient should be reminded again.
+      appointment.reminderSentAt = null
+    }
+    appointment.startAt = startAt
+    appointment.endAt = endAt
+    appointment.notes = next.notes
+    appointment.mode = next.mode
+    appointment.meetingUrl = next.mode === APPOINTMENT_MODE.ONLINE ? next.meetingUrl : ''
+    Object.assign(appointment, billing)
+    const newlyCancelled = isNewlyCancelled(appointment.status, next.status)
+    rejectReceptionFinish(role, appointment.status, next.status)
+    if (isRestored(appointment.status, next.status)) appointment.reminderSentAt = null
+    const statusChanged = appointment.status !== next.status
+    await syncPackageForStatus(clinicId, appointment, next.status)
+    stampVisit(appointment, next.status)
+    appointment.status = next.status
+    await appointment.save()
+    if (newlyCancelled) notifyCancellation(clinicId, [appointment])
+    if (statusChanged) await notifyVisitStep(clinicId, appointment, next.status, actorId)
+    return appointment.toSafeObject()
+  })
 }
 
 async function drawPackageSession(clinicId, appointment) {
@@ -554,27 +561,31 @@ export async function changeAppointmentStatus(clinicId, appointmentId, status, a
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
   }
-  rejectReceptionFinish(role, appointment.status, status)
-  const newlyCancelled = isNewlyCancelled(appointment.status, status)
-  if (isRestored(appointment.status, status)) {
-    // The slot may have been booked by someone else since the cancellation.
-    await assertNoOverlap({
-      clinicId,
-      doctorId: appointment.doctorId,
-      startAt: appointment.startAt,
-      endAt: appointment.endAt,
-      ignoreId: appointment._id,
-    })
-    appointment.reminderSentAt = null
+  const apply = async () => {
+    rejectReceptionFinish(role, appointment.status, status)
+    const newlyCancelled = isNewlyCancelled(appointment.status, status)
+    if (isRestored(appointment.status, status)) {
+      // The slot may have been booked by someone else since the cancellation.
+      await assertNoOverlap({
+        clinicId,
+        doctorId: appointment.doctorId,
+        startAt: appointment.startAt,
+        endAt: appointment.endAt,
+        ignoreId: appointment._id,
+      })
+      appointment.reminderSentAt = null
+    }
+    const statusChanged = appointment.status !== status
+    await syncPackageForStatus(clinicId, appointment, status)
+    stampVisit(appointment, status)
+    appointment.status = status
+    await appointment.save()
+    if (newlyCancelled) notifyCancellation(clinicId, [appointment])
+    if (statusChanged) await notifyVisitStep(clinicId, appointment, status, actorId)
+    return appointment.toSafeObject()
   }
-  const statusChanged = appointment.status !== status
-  await syncPackageForStatus(clinicId, appointment, status)
-  stampVisit(appointment, status)
-  appointment.status = status
-  await appointment.save()
-  if (newlyCancelled) notifyCancellation(clinicId, [appointment])
-  if (statusChanged) await notifyVisitStep(clinicId, appointment, status, actorId)
-  return appointment.toSafeObject()
+  // Restoring a cancelled visit retakes its slot: under the clinician's booking lock.
+  return isRestored(appointment.status, status) ? withDoctorLock(clinicId, appointment.doctorId, apply) : apply()
 }
 
 export async function deleteAppointment(clinicId, appointmentId) {

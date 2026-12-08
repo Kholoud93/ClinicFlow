@@ -35,12 +35,12 @@ test.after(async () => {
   await mongoose.disconnect()
 })
 
-async function setUp() {
-  const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Review Owner', email: 'owner@review-fixes.test', phone: '+201000000700', password: 'password123' } })).json.data.token }
+async function setUp(tag = 'review-fixes', n = '07') {
+  const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Review Owner', email: `owner@${tag}.test`, phone: `+20100000${n}00`, password: 'password123' } })).json.data.token }
   owner.clinicId = (await request('/clinics', {
     method: 'POST',
     ...owner,
-    body: { name: 'Review Clinic', slug: 'review-fixes', type: 'general', phone: '+201000000701', email: 'centre@review-fixes.test', address: 'Street 70', city: 'Cairo', country: 'Egypt' },
+    body: { name: 'Review Clinic', slug: tag, type: 'general', phone: `+20100000${n}01`, email: `centre@${tag}.test`, address: 'Street 70', city: 'Cairo', country: 'Egypt' },
   })).json.data.clinic.id
   const addStaff = async (role, email, phone) => {
     const created = await request('/staff', { method: 'POST', ...owner, body: { fullName: `Review ${role}`, email, phone, role, status: 'active', password: 'password123' } })
@@ -48,9 +48,9 @@ async function setUp() {
     const login = await request('/auth/login', { method: 'POST', body: { email, password: 'password123' } })
     return { token: login.json.data.token, clinicId: owner.clinicId }
   }
-  const desk = await addStaff('receptionist', 'desk@review-fixes.test', '+201000000702')
-  const doctor = await addStaff('doctor', 'doctor@review-fixes.test', '+201000000703')
-  const accountant = await addStaff('accountant', 'money@review-fixes.test', '+201000000704')
+  const desk = await addStaff('receptionist', `desk@${tag}.test`, `+20100000${n}02`)
+  const doctor = await addStaff('doctor', `doctor@${tag}.test`, `+20100000${n}03`)
+  const accountant = await addStaff('accountant', `money@${tag}.test`, `+20100000${n}04`)
   const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Internal medicine', department: 'general' } })).json.data.id
   const serviceId = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, name: 'Check-up', durationMinutes: 30, price: 400 } })).json.data.id
   const doctorId = (await request('/doctors', {
@@ -60,8 +60,8 @@ async function setUp() {
       firstName: 'Hala',
       lastName: 'Fouad',
       specialtyId,
-      email: 'doctor@review-fixes.test',
-      phone: '+201000000705',
+      email: `doctor@${tag}.test`,
+      phone: `+20100000${n}05`,
       serviceIds: [serviceId],
       workingHours: Array.from({ length: 7 }, (_, day) => ({ day, enabled: true, start: '00:00', end: '23:59' })),
     },
@@ -123,4 +123,57 @@ test('access, booking and search fixes from the second review', async () => {
 
   // Search text is matched literally.
   assert.equal((await request('/doctors?search=(', owner)).status, 200)
+})
+
+test('third review: clinician bookings, races on slots and invoices, refunds and drafts', async () => {
+  const { owner, doctor, specialtyId, serviceId, doctorId, addPatient } = await setUp('review-three', '08')
+  const today = clinicToday('Africa/Cairo')
+  const day = addDays(today, 2)
+  const visit = (patientId, startTime, extra = {}) => ({ patientId, doctorId, specialtyId, serviceId, date: day, startTime, status: 'confirmed', ...extra })
+
+  // A clinician can't book a patient outside their care team, or book under someone else.
+  const stranger = await addPatient('Rana', '+201000000820')
+  assert.equal((await request('/appointments', { method: 'POST', ...doctor, body: visit(stranger, '09:00') })).status, 404)
+  const otherDoctorId = (await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Other', lastName: 'Doc', specialtyId, email: 'other@review-three.test', phone: '+201000000821', serviceIds: [serviceId] } })).json.data.id
+  const mine = await addPatient('Hoda', '+201000000822')
+  assert.equal((await request(`/patients/${mine}`, { method: 'PATCH', ...owner, body: { primaryDoctorId: doctorId } })).status, 200)
+  assert.equal((await request('/appointments', { method: 'POST', ...doctor, body: { ...visit(mine, '09:00'), doctorId: otherDoctorId } })).status, 403)
+  assert.equal((await request('/appointments', { method: 'POST', ...doctor, body: visit(mine, '09:00') })).status, 201)
+
+  // Two bookings for one slot at the same moment: only one gets it.
+  const online = (firstName, phone) => request('/public/clinics/review-three/bookings', {
+    method: 'POST',
+    body: { specialtyId, doctorId, serviceId, date: day, startTime: '11:00', firstName, lastName: 'Race', phone, dateOfBirth: '1990-05-05', gender: 'male' },
+  })
+  const raced = await Promise.all([online('Ali', '+201000000823'), online('Badr', '+201000000824')])
+  assert.deepEqual(raced.map((item) => item.status).sort(), [201, 409])
+
+  // The public page of one clinician works.
+  const profile = await request(`/public/clinics/review-three/doctors/${doctorId}`)
+  assert.equal(profile.status, 200)
+  assert.equal(profile.json.data.id, doctorId)
+
+  // A double click bills the session once.
+  const done = await request('/appointments', { method: 'POST', ...owner, body: visit(mine, '13:00') })
+  assert.equal((await request(`/appointments/${done.json.data.id}/status`, { method: 'PATCH', ...owner, body: { status: 'completed' } })).status, 200)
+  const bills = await Promise.all([1, 2].map(() => request('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: done.json.data.id } })))
+  assert.deepEqual(bills.map((item) => item.status).sort(), [201, 409])
+  const invoice = bills.find((item) => item.status === 201).json.data
+
+  // Deleting a refund can't leave the invoice paid more than its total.
+  const pay = () => request('/payments', { method: 'POST', ...owner, body: { invoiceId: invoice.id, amount: 400, method: 'cash', paidOn: today } })
+  const first = await pay()
+  assert.equal(first.status, 201)
+  const refund = await request(`/payments/${first.json.data.id}/refund`, { method: 'POST', ...owner, body: { amount: 400, paidOn: today, reason: 'Paid twice by mistake' } })
+  assert.equal(refund.status, 201)
+  assert.equal((await pay()).status, 201)
+  assert.equal((await request(`/payments/${refund.json.data.id}`, { method: 'DELETE', ...owner })).status, 409)
+
+  // A draft stays a draft when edited, and takes no payment until issued.
+  const draft = await request('/invoices', { method: 'POST', ...owner, body: { patientId: mine, issuedOn: today, dueOn: today, status: 'draft', items: [{ description: 'Kit', quantity: 1, unitPrice: 200 }] } })
+  assert.equal(draft.json.data.status, 'draft')
+  const edited = await request(`/invoices/${draft.json.data.id}`, { method: 'PATCH', ...owner, body: { items: [{ description: 'Kit', quantity: 1, unitPrice: 250 }] } })
+  assert.equal(edited.status, 200)
+  assert.equal(edited.json.data.status, 'draft')
+  assert.equal((await request('/payments', { method: 'POST', ...owner, body: { invoiceId: draft.json.data.id, amount: 50, method: 'cash', paidOn: today } })).status, 409)
 })

@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 import { APPOINTMENT_STATUS, INVOICE_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicToday } from '../../utils/clinic-time.js'
+import { withRecordLock } from '../../utils/record-lock.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { contractTermsForVisit } from '../contracts/contract.service.js'
@@ -23,6 +24,17 @@ async function nextInvoiceNumber(clinicId, date) {
   ])
   const next = last ? Number(last.sequence) + 1 : 1
   return `${prefix}${String(next).padStart(4, '0')}`
+}
+
+/** Runs `work` while holding the visit's billing lock, so two clicks can't both bill it. */
+function withBillingLock(clinicId, appointmentId, work) {
+  return withRecordLock(
+    Appointment,
+    { _id: appointmentId, clinicId },
+    'billingLockUntil',
+    { busy: 'This session is being invoiced; try again', missing: 'Appointment not found' },
+    work,
+  )
 }
 
 async function activeInvoiceFor(clinicId, appointmentId) {
@@ -85,21 +97,24 @@ export async function createInvoice(clinicId, input) {
     terms = await contractTermsForVisit(clinicId, appointment, subtotal - Math.min(input.discount ?? 0, subtotal))
   }
 
-  const invoice = await insertInvoice(
-    clinicId,
-    {
-      patientId: input.patientId,
-      appointmentId: input.appointmentId || null,
-      number: input.number,
-      dueOn: input.dueOn,
-      // Paid or partly paid comes from recorded payments, never from the request.
-      status: input.status === INVOICE_STATUS.DRAFT ? INVOICE_STATUS.DRAFT : INVOICE_STATUS.OPEN,
-      items: input.items,
-      discount: input.discount ?? 0,
-      ...terms,
-    },
-    input.issuedOn,
-  )
+  const payload = {
+    patientId: input.patientId,
+    appointmentId: input.appointmentId || null,
+    number: input.number,
+    dueOn: input.dueOn,
+    // Paid or partly paid comes from recorded payments, never from the request.
+    status: input.status === INVOICE_STATUS.DRAFT ? INVOICE_STATUS.DRAFT : INVOICE_STATUS.OPEN,
+    items: input.items,
+    discount: input.discount ?? 0,
+    ...terms,
+  }
+  const invoice = input.appointmentId
+    ? await withBillingLock(clinicId, input.appointmentId, async () => {
+      // Checked again under the lock: another invoice may have been saved meanwhile.
+      await assertBillable(clinicId, await Appointment.findOne({ _id: input.appointmentId, clinicId }))
+      return insertInvoice(clinicId, payload, input.issuedOn)
+    })
+    : await insertInvoice(clinicId, payload, input.issuedOn)
   return invoice.toSafeObject()
 }
 
@@ -117,18 +132,19 @@ export async function createInvoiceForAppointment(clinic, appointmentId) {
 
   const today = clinicToday(clinic.timezone)
   const terms = await contractTermsForVisit(clinic._id, appointment, service.price)
-  const invoice = await insertInvoice(
-    clinic._id,
-    {
-      patientId: appointment.patientId,
-      appointmentId: appointment._id,
-      dueOn: today,
-      status: INVOICE_STATUS.OPEN,
-      items: [{ description: `${service.name} · ${appointment.date}`, quantity: 1, unitPrice: service.price }],
-      ...terms,
-    },
-    today,
-  )
+  const payload = {
+    patientId: appointment.patientId,
+    appointmentId: appointment._id,
+    dueOn: today,
+    status: INVOICE_STATUS.OPEN,
+    items: [{ description: `${service.name} · ${appointment.date}`, quantity: 1, unitPrice: service.price }],
+    ...terms,
+  }
+  const invoice = await withBillingLock(clinic._id, appointment._id, async () => {
+    // Checked again under the lock, so a double click bills the session only once.
+    await assertBillable(clinic._id, await Appointment.findOne({ _id: appointment._id, clinicId: clinic._id }))
+    return insertInvoice(clinic._id, payload, today)
+  })
   return invoice.toSafeObject()
 }
 
