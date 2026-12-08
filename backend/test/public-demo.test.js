@@ -83,3 +83,45 @@ test('the public demo: built by the platform, one-click sign-ins, read-only wher
   assert.equal((await request('/auth/login', { method: 'POST', body: { email: accounts[0].email, password } })).status, 401)
   assert.equal(await Clinic.countDocuments({}), 0)
 })
+
+test('the demo name and emails are reserved, and only the marked demo clinic is ever removed', async () => {
+  const admin = { token: (await request('/auth/login', { method: 'POST', body: { email: 'admin@public-demo.test', password: 'password123' } })).json.data.token }
+  const [ownerAccount, doctorAccount] = (await import('../src/modules/demo/public-demo.js')).PUBLIC_DEMO.accounts
+
+  // Nobody else can sign up with a demo email or open a clinic under the demo's name.
+  assert.equal((await request('/auth/register', { method: 'POST', body: { fullName: 'Squatter', email: ownerAccount.email, phone: '+201000000993', password: 'password1234' } })).status, 409)
+  const registered = await request('/auth/register', { method: 'POST', body: { fullName: 'Real owner', email: 'real@public-demo.test', phone: '+201000000994', password: 'password1234' } })
+  const real = { token: registered.json.data.token }
+  const clinicBody = { name: 'Real clinic', type: 'general', phone: '+201000000995', email: 'clinic@public-demo.test', address: 'Street', city: 'Cairo', country: 'Egypt' }
+  assert.equal((await request('/clinics', { method: 'POST', ...real, body: { ...clinicBody, slug: 'eyadix-try' } })).status, 409)
+  const created = await request('/clinics', { method: 'POST', ...real, body: { ...clinicBody, slug: 'real-clinic' } })
+  assert.equal(created.status, 201)
+  const realClinic = { ...real, clinicId: created.json.data.clinic.id }
+  assert.equal((await request('/staff', { method: 'POST', ...realClinic, body: { fullName: 'Borrowed', email: doctorAccount.email, phone: '+201000000996', role: 'doctor', status: 'active', password: 'password1234' } })).status, 409)
+  assert.equal((await request(`/platform/clinics/${realClinic.clinicId}`, { method: 'PATCH', ...admin, body: { slug: 'eyadix-try' } })).status, 409)
+
+  // A real clinic that holds the demo's old name, from before it was reserved, is left alone.
+  await Clinic.updateOne({ _id: realClinic.clinicId }, { slug: 'eyadix-try' })
+  assert.deepEqual((await request('/demo/accounts')).json.data, { accounts: [], password: null })
+  assert.equal((await request('/platform/demo', { method: 'DELETE', ...admin })).status, 200)
+  assert.equal(await Clinic.countDocuments({ _id: realClinic.clinicId }), 1)
+  await Clinic.updateOne({ _id: realClinic.clinicId }, { slug: 'real-clinic' })
+
+  // Built while another change runs, the second is refused rather than handed the first one's result.
+  const building = request('/platform/demo', { method: 'POST', ...admin })
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  assert.equal((await request('/platform/demo', { method: 'DELETE', ...admin })).status, 409)
+  assert.equal((await building).status, 200)
+  assert.equal(await Clinic.countDocuments({ isPublicDemo: true }), 1)
+
+  // The shared sign-ins can't answer another clinic's invitation or turn off the waiting-room screen.
+  const { password } = (await request('/demo/accounts')).json.data
+  const login = (await request('/auth/login', { method: 'POST', body: { email: ownerAccount.email, password } })).json.data
+  const demoOwner = { token: login.token, clinicId: login.memberships[0].clinic.id }
+  assert.deepEqual(login.invitations ?? [], [])
+  assert.equal((await request('/auth/invitations/000000000000000000000000/decline', { method: 'POST', ...demoOwner })).status, 403)
+  assert.equal((await request('/clinics/current/queue-display', { method: 'DELETE', ...demoOwner })).status, 403)
+
+  assert.equal((await request('/platform/demo', { method: 'DELETE', ...admin })).status, 200)
+  assert.equal(await Clinic.countDocuments({}), 1)
+})

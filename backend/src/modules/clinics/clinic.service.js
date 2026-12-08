@@ -3,8 +3,8 @@ import { ApiError } from '../../utils/api-error.js'
 import { createClinicWithOwner } from '../auth/auth.service.js'
 import { Clinic } from './clinic.model.js'
 
-export async function createClinic(user, input) {
-  return createClinicWithOwner(user, input)
+export async function createClinic(user, input, options) {
+  return createClinicWithOwner(user, input, options)
 }
 
 export async function getClinic(clinic) {

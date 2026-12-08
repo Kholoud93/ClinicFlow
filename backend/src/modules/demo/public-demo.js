@@ -24,8 +24,25 @@ export const PUBLIC_DEMO = {
 
 const DEMO_EMAILS = PUBLIC_DEMO.accounts.map((item) => item.email)
 
-export const isPublicDemoEmail = (email) => DEMO_EMAILS.includes(String(email ?? '').toLowerCase())
-export const isPublicDemoClinic = (clinic) => clinic?.slug === PUBLIC_DEMO.slug
+export const isPublicDemoEmail = (email) => DEMO_EMAILS.includes(String(email ?? '').trim().toLowerCase())
+export const isPublicDemoClinic = (clinic) => clinic?.isPublicDemo === true
+const isDemoSlug = (slug) => String(slug ?? '').trim().toLowerCase() === PUBLIC_DEMO.slug
+
+/** The demo builder creating the demo clinic itself (the only way a clinic gets the demo mark). */
+export const isPublicDemoBuild = (req) => Boolean(req.app.locals.demoBuilder) && isDemoSlug(req.body?.slug)
+
+/**
+ * The demo's name and emails belong to the demo alone: no one else may sign up,
+ * open a clinic, or add staff with them, or rebuilding the demo would touch them.
+ */
+export function reserveDemoNames(req, _res, next) {
+  if (req.app.locals.demoBuilder) return next()
+  const body = req.body ?? {}
+  if (isDemoSlug(body.slug) || isPublicDemoEmail(body.email) || isPublicDemoEmail(body.owner?.email)) {
+    return next(new ApiError(409, 'This name is reserved for the demo'))
+  }
+  return next()
+}
 
 /** Refuses account changes for the shared demo sign-ins. */
 export function keepDemoAccount(req, _res, next) {
@@ -43,29 +60,37 @@ export function keepDemoClinic(req, _res, next) {
   return next()
 }
 
-let running = null
-/** One change at a time: a second click waits for the first instead of building twice. */
-function exclusive(task) {
-  if (!running) running = task().finally(() => { running = null })
-  return running
+let running = false
+/** One change at a time: a second request is refused while one is running, never handed its result. */
+async function exclusive(task) {
+  if (running) throw new ApiError(409, 'The demo is being changed. Try again in a minute')
+  running = true
+  try {
+    return await task()
+  } finally {
+    running = false
+  }
 }
 
 /** The sign-ins the login page offers, or none while the demo isn't built. */
 export async function publicDemoAccounts() {
-  if (!(await Clinic.exists({ slug: PUBLIC_DEMO.slug }))) return { accounts: [], password: null }
+  if (!(await Clinic.exists({ isPublicDemo: true }))) return { accounts: [], password: null }
   return { accounts: PUBLIC_DEMO.accounts, password: PUBLIC_DEMO.password }
 }
 
 /** Deletes the demo clinic, everything in it, and its own accounts. */
 async function removeDemo() {
-  const clinic = await Clinic.findOne({ slug: PUBLIC_DEMO.slug }).select('_id')
-  if (clinic) {
+  // Found by its mark, never by name, so a real clinic can never be swept.
+  for (const clinic of await Clinic.find({ isPublicDemo: true }).select('_id')) {
+    // Sign everyone out of it first, so no visitor writes into a collection already swept.
+    await Membership.deleteMany({ clinicId: clinic._id })
     // Every clinic record carries clinicId, so one sweep over the collections clears it all.
     const collections = await mongoose.connection.db.listCollections({}, { nameOnly: true }).toArray()
     for (const { name } of collections) {
       if (name.startsWith('system.')) continue
       await mongoose.connection.db.collection(name).deleteMany({ clinicId: clinic._id })
     }
+    // Last, so a sweep cut short is finished by the next one.
     await Clinic.deleteOne({ _id: clinic._id })
   }
   // Demo accounts belong to the demo only; never remove one that works at a real clinic.
@@ -78,6 +103,12 @@ async function removeDemo() {
 /** Builds the demo clinic afresh, dated from today, through the API like a real sign-up. */
 export function rebuildPublicDemo() {
   return exclusive(async () => {
+    // Checked before anything is removed, so a refused rebuild leaves the demo as it was.
+    const demoClinicIds = (await Clinic.find({ isPublicDemo: true }).select('_id')).map((clinic) => clinic._id)
+    const users = await User.find({ email: { $in: DEMO_EMAILS } }).select('_id')
+    if (await Membership.exists({ userId: { $in: users.map((user) => user._id) }, clinicId: { $nin: demoClinicIds } })) {
+      throw new ApiError(409, 'A demo email is used by an account at another clinic')
+    }
     await removeDemo()
     if (await User.exists({ email: { $in: DEMO_EMAILS } })) {
       throw new ApiError(409, 'A demo email is used by an account at another clinic')
@@ -85,8 +116,11 @@ export function rebuildPublicDemo() {
     // A private copy of the API on a local port, so the build never counts against visitors' limits.
     const [{ createApp }, { createDemo }] = await Promise.all([import('../../app.js'), import('../../scripts/create-demo.js')])
     const server = createApp({ demoBuilder: true }).listen(0, '127.0.0.1')
-    await new Promise((resolve) => server.once('listening', resolve))
     try {
+      await new Promise((resolve, reject) => {
+        server.once('listening', resolve)
+        server.once('error', reject)
+      })
       const [owner, doctor, reception] = PUBLIC_DEMO.accounts
       await createDemo({
         variant: 'public',
@@ -98,11 +132,11 @@ export function rebuildPublicDemo() {
         slug: PUBLIC_DEMO.slug,
       })
     } catch (error) {
-      // Never leave half a demo behind.
-      await removeDemo()
+      // Never leave half a demo behind, and report why the build failed, not the cleanup.
+      await removeDemo().catch((cleanupError) => console.error('Public demo cleanup failed', cleanupError))
       throw error
     } finally {
-      await new Promise((resolve) => server.close(resolve))
+      if (server.listening) await new Promise((resolve) => server.close(resolve))
     }
     return publicDemoAccounts()
   })

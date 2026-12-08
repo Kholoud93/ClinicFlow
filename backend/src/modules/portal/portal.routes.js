@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { keepDemoClinic } from '../demo/public-demo.js'
 import rateLimit from 'express-rate-limit'
 import { authenticate } from '../../middleware/authenticate.js'
 import { requireClinicContext, requirePermission } from '../../middleware/clinic-context.js'
@@ -26,6 +27,6 @@ portalRouter.patch('/visits/:token/details', changes, validate(detailsSchema), a
 
 // Turning the waiting-room screen on or off is a clinic setting.
 export const queueDisplayRouter = Router()
-queueDisplayRouter.use(authenticate, requireClinicContext, requirePermission('settings.edit'))
+queueDisplayRouter.use(authenticate, requireClinicContext, requirePermission('settings.edit'), keepDemoClinic)
 queueDisplayRouter.post('/', asyncHandler(portalController.createQueueDisplay))
 queueDisplayRouter.delete('/', asyncHandler(portalController.removeQueueDisplay))

@@ -100,6 +100,8 @@ async function sessionFor(user) {
 
 /** Clinics that added this existing account as staff, waiting for the account's owner to accept. */
 export async function listInvitations(user) {
+  // The demo sign-ins are shared with everyone; they never show another clinic's name.
+  if (isPublicDemoEmail(user.email)) return []
   const pending = await Membership.find({ userId: user._id, status: MEMBERSHIP_STATUS.INVITED, needsAcceptance: true })
   const clinics = await Clinic.find({ _id: { $in: pending.map((item) => item.clinicId) } }).select('name')
   const names = new Map(clinics.map((clinic) => [clinic._id.toString(), clinic.name]))
@@ -248,7 +250,7 @@ export async function selectActiveClinic(user, clinicId) {
   }
 }
 
-export async function createClinicWithOwner(user, input) {
+export async function createClinicWithOwner(user, input, { publicDemo = false } = {}) {
   const slug = input.slug.toLowerCase().trim()
   const existing = await Clinic.findOne({ slug })
   if (existing) {
@@ -267,6 +269,7 @@ export async function createClinicWithOwner(user, input) {
     country: 'Egypt',
     timezone: input.timezone || 'Africa/Cairo',
     workingHours: input.workingHours,
+    isPublicDemo: publicDemo,
   })
 
   const membership = await Membership.create({
