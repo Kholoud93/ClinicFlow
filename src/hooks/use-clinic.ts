@@ -556,6 +556,10 @@ export function useAdminOverview() {
         active: data.activeClinics ?? 0,
         trial: data.trialClinics ?? 0,
         arr: data.arr ?? 0,
+        newThisMonth: data.newThisMonth ?? 0,
+        renewals: data.renewals ?? [],
+        dormant: data.dormant ?? [],
+        income: data.income ?? [],
       }
     },
   })
@@ -566,15 +570,18 @@ export function useAdminClinics(filters: {
   search: string
   status: string
   subscriptionStatus: string
+  due?: string
+  limit?: number
 }) {
   return useQuery({
     queryKey: ['admin', 'clinics', filters],
     queryFn: () => platformApi.listClinics({
       page: filters.page,
-      limit: 10,
+      limit: filters.limit ?? 10,
       search: filters.search,
       status: filters.status,
       subscriptionStatus: filters.subscriptionStatus,
+      due: filters.due,
     }),
   })
 }
@@ -616,6 +623,36 @@ export function useUpdatePlatformClinic() {
       await queryClient.invalidateQueries({ queryKey: ['admin'] })
       await queryClient.invalidateQueries({ queryKey: ['admin', 'clinics', variables.id] })
     },
+  })
+}
+
+/** Platform actions on one clinic; each refreshes the admin data after it. */
+function useAdminAction<T>(run: (input: T) => Promise<unknown>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: run,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin'] })
+    },
+  })
+}
+
+export function useRenewClinic() {
+  return useAdminAction(({ id, ...body }: { id: string; amount?: number; paidAt?: string; note?: string }) => platformApi.renew(id, body))
+}
+
+export function useSaveClinicNotes() {
+  return useAdminAction(({ id, notes }: { id: string; notes: string }) => platformApi.saveNotes(id, notes))
+}
+
+export function useResetOwnerPassword() {
+  return useAdminAction(({ id, password }: { id: string; password: string }) => platformApi.resetOwnerPassword(id, password))
+}
+
+export function usePlatformLogs(page: number, clinicId?: string) {
+  return useQuery({
+    queryKey: ['admin', 'logs', page, clinicId ?? ''],
+    queryFn: () => platformApi.logs({ page, clinicId }),
   })
 }
 

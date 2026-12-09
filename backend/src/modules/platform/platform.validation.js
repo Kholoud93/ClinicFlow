@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { CLINIC_TYPES, clinicProfile } from '../../constants/clinic-types.js'
 import { PLANS } from '../../constants/plans.js'
 import { CLINIC_STATUS, DEPARTMENTS } from '../../constants/roles.js'
-import { SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
+import { CLINIC_STRUCTURES, SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
 
 const optionalUrl = z.preprocess((value) => {
   if (value == null) {
@@ -70,6 +70,7 @@ const ownerInput = z.object({
 
 const clinicBody = z.object({
   name: z.string().trim().min(2).max(160),
+  structure: z.enum(CLINIC_STRUCTURES).optional(),
   slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   description: z.string().trim().max(2000).optional(),
   phone: z.string().trim().min(8).max(30),
@@ -130,5 +131,42 @@ export const listPlatformClinicsSchema = z.object({
     search: z.string().optional(),
     status: z.enum(Object.values(CLINIC_STATUS)).optional(),
     subscriptionStatus: z.enum(Object.values(SUBSCRIPTION_STATUS)).optional(),
+    due: z.enum(['expiring', 'dormant']).optional(),
+  }).passthrough(),
+})
+
+const clinicParams = z.object({ clinicId: z.string().regex(/^[a-f\d]{24}$/i) })
+
+export const renewClinicSchema = z.object({
+  params: clinicParams,
+  body: z.object({
+    amount: z.number().min(0).max(10_000_000).optional(),
+    paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    note: z.string().trim().max(300).optional(),
+  }),
+})
+
+export const clinicNotesSchema = z.object({
+  params: clinicParams,
+  body: z.object({ notes: z.string().trim().max(4000) }),
+})
+
+export const ownerPasswordSchema = z.object({
+  params: clinicParams,
+  body: z.object({ password: z.string().min(8).max(128) }),
+})
+
+export const clinicLogoSchema = z.object({
+  params: clinicParams,
+  body: z.object({ dataUrl: z.string().max(450_000) }),
+})
+
+export const clinicLogoParamsSchema = z.object({ params: clinicParams })
+
+export const platformLogsSchema = z.object({
+  query: z.object({
+    page: z.string().optional(),
+    limit: z.string().optional(),
+    clinicId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
   }).passthrough(),
 })
