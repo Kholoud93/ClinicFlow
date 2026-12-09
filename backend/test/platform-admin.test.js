@@ -231,6 +231,12 @@ test('platform admin: discounts, partial payments, collections and fixing a wron
   assert.equal(data.clinic.subscriptionEndsAt, before ? before.toISOString() : null)
   assert.equal((await request(`/platform/clinics/${firstYear}/payments/${renewal.id}`, { method: 'DELETE', token })).status, 404)
 
+  // With no renewal left the clinic still owes its current year, less what it paid.
+  assert.deepEqual(data.balance, { due: 4500, paid: 1000, outstanding: 3500, credit: 0 })
+  // Deleting the collection too puts the whole year back.
+  assert.equal((await request(`/platform/clinics/${firstYear}/payments/${data.payments[0].id}`, { method: 'DELETE', token })).json.data.outstanding, 4500)
+  assert.deepEqual((await details(firstYear)).balance, { due: 4500, paid: 0, outstanding: 4500, credit: 0 })
+
   // The clinic never sees its discount.
   const ownerToken = (await request('/auth/login', { method: 'POST', body: { email: 'owner@first-price.test', password: 'password123' } })).json.data.token
   const own = await request('/clinics/current', { token: ownerToken, clinicId: firstYear })

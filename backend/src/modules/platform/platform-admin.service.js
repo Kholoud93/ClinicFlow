@@ -166,11 +166,26 @@ export function cyclePrice(clinic, renewalsSoFar) {
   return fee
 }
 
-/** Charged, received and still owed over a clinic's whole ledger. */
-export function ledgerTotals(entries = []) {
-  const due = entries.reduce((total, entry) => total + dueOf(entry), 0)
+/** Charged, received and still owed over a clinic's whole ledger, plus any charge not written in it. */
+export function ledgerTotals(entries = [], opening = 0) {
+  const due = opening + entries.reduce((total, entry) => total + dueOf(entry), 0)
   const paid = entries.reduce((total, entry) => total + entry.amount, 0)
   return { due: money(due), paid: money(paid), outstanding: money(Math.max(due - paid, 0)), credit: money(Math.max(paid - due, 0)) }
+}
+
+/**
+ * A paying clinic with no renewal on its ledger still owes its current period: the
+ * first cycle's price. The first renewal recorded is that payment and replaces it.
+ */
+function openingCharge(clinic, entries) {
+  if (!clinic || clinic.isPublicDemo || renewalsOf(entries).length > 0) return 0
+  if (![SUBSCRIPTION_STATUS.ACTIVE, SUBSCRIPTION_STATUS.PAST_DUE].includes(clinic.subscriptionStatus)) return 0
+  return cyclePrice(clinic, 0)
+}
+
+/** The ledger totals for one clinic, counting the current period it was never billed for. */
+export function clinicBalance(clinic, entries = clinic?.subscriptionPayments ?? []) {
+  return ledgerTotals(entries, openingCharge(clinic, entries))
 }
 
 function discountOf(clinic) {
@@ -192,7 +207,7 @@ export async function clinicExtras(clinicId) {
   return {
     adminNotes: clinic?.adminNotes ?? '',
     discount: discountOf(clinic),
-    balance: ledgerTotals(entries),
+    balance: clinicBalance(clinic, entries),
     nextPrice: clinic ? cyclePrice(clinic, renewalsOf(entries).length) : 0,
     payments: [...entries]
       .sort((a, b) => b.paidAt - a.paidAt || b.createdAt - a.createdAt)
@@ -264,7 +279,7 @@ export async function renewClinic(actor, clinicId, input) {
 
 /** Records money received from a clinic towards what it owes. */
 export async function collectPayment(actor, clinicId, input) {
-  const clinic = await findClinic(clinicId, '+subscriptionPayments')
+  const clinic = await findClinic(clinicId, '+subscriptionPayments +subscriptionDiscount')
   clinic.subscriptionPayments.push({
     kind: 'collection',
     amountDue: 0,
@@ -276,7 +291,7 @@ export async function collectPayment(actor, clinicId, input) {
   })
   await clinic.save()
   await logPlatform(actor, 'clinic.collect', clinic, String(input.amount))
-  return ledgerTotals(clinic.subscriptionPayments)
+  return clinicBalance(clinic)
 }
 
 function findEntry(clinic, paymentId) {
@@ -289,7 +304,7 @@ function findEntry(clinic, paymentId) {
 
 /** Corrects a ledger entry. Changing the latest renewal's end date moves the subscription's end too. */
 export async function updatePayment(actor, clinicId, paymentId, input) {
-  const clinic = await findClinic(clinicId, '+subscriptionPayments')
+  const clinic = await findClinic(clinicId, '+subscriptionPayments +subscriptionDiscount')
   const { entry, isLatestRenewal } = findEntry(clinic, paymentId)
   if (input.amount !== undefined) entry.amount = input.amount
   if (input.paidAt !== undefined) entry.paidAt = toDay(input.paidAt)
@@ -305,12 +320,12 @@ export async function updatePayment(actor, clinicId, paymentId, input) {
   }
   await clinic.save()
   await logPlatform(actor, 'clinic.payment', clinic, `edit ${entry.amount}/${dueOf(entry)}`)
-  return ledgerTotals(clinic.subscriptionPayments)
+  return clinicBalance(clinic)
 }
 
 /** Removes a ledger entry recorded by mistake. Removing the latest renewal puts the old end date back. */
 export async function removePayment(actor, clinicId, paymentId) {
-  const clinic = await findClinic(clinicId, '+subscriptionPayments')
+  const clinic = await findClinic(clinicId, '+subscriptionPayments +subscriptionDiscount')
   const { entry, renewals, isLatestRenewal } = findEntry(clinic, paymentId)
   if (isLatestRenewal) {
     const earlier = renewals.filter((item) => !item._id.equals(entry._id)).sort((a, b) => b.createdAt - a.createdAt)[0]
@@ -322,7 +337,7 @@ export async function removePayment(actor, clinicId, paymentId) {
   entry.deleteOne()
   await clinic.save()
   await logPlatform(actor, 'clinic.payment', clinic, detail)
-  return ledgerTotals(clinic.subscriptionPayments)
+  return clinicBalance(clinic)
 }
 
 /** Every clinic's account: what it was charged, what came in and what is still owed. */
@@ -348,7 +363,7 @@ export async function collectionsOverview() {
       discount: discountOf(clinic),
       nextPrice: cyclePrice(clinic, renewalsOf(entries).length),
       lastPaidAt: last,
-      ...ledgerTotals(entries),
+      ...clinicBalance(clinic, entries),
     }
   }).sort((a, b) => b.outstanding - a.outstanding || a.name.localeCompare(b.name))
   return {
