@@ -14,6 +14,7 @@
  */
 
 import { pathToFileURL } from 'node:url'
+import { SPECIALTY_TOOLS } from '../modules/specialty-tools/specialty-tools.constants.js'
 
 const TIMEZONE = 'Africa/Cairo'
 
@@ -216,11 +217,11 @@ export async function createDemo({ variant = 'default', api, email = 'demo@eyadi
   })
   owner.clinicId = created.clinic.id
   // Demo patients have no email, and the demo should never message anyone.
-  // It also shows the specialty tools for its dental, dermatology and paediatrics clinics.
+  // Every specialty tool is switched on, so visitors can try them all.
   await call('/clinics/current', {
     method: 'PATCH',
     ...owner,
-    body: { reminders: { enabled: false, hoursBefore: 24, cancellationEmail: false }, specialtyTools: ['dental', 'photos', 'growth'] },
+    body: { reminders: { enabled: false, hoursBefore: 24, cancellationEmail: false }, specialtyTools: SPECIALTY_TOOLS },
   })
 
   await call('/staff', {
@@ -455,6 +456,45 @@ export async function createDemo({ variant = 'default', api, email = 'demo@eyadi
     if (recorded.pulses > recorded.pulsesFromPackages) {
       await call('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: visit.appointment.id } })
     }
+  }
+
+  // A filled-in example for each of the other specialty tools.
+  const entry = (patient, tool, kind, takenOn, data, parentId) => call('/specialty-tools/entries', {
+    method: 'POST',
+    ...owner,
+    body: { tool, kind, patientId: patient.id, takenOn: iso(takenOn), data, ...(parentId ? { parentId } : {}) },
+  })
+  // Blood pressure and sugar coming down over three months.
+  for (const [offset, systolic, diastolic, sugarFasting, hba1c, weightKg] of [[-84, 150, 95, 168, 8.4, 92], [-56, 142, 90, 145, null, 90.5], [-28, 134, 86, 128, null, 89], [-3, 126, 82, 112, 6.9, 87.5]]) {
+    await entry(patients[4], 'vitals', 'reading', day(offset), { systolic, diastolic, pulse: 78, sugarFasting, hba1c, weightKg, heightCm: 176 })
+  }
+  // A pregnancy at about 24 weeks with three antenatal visits.
+  const pregnancy = await entry(patients[1], 'pregnancy', 'pregnancy', day(-150), {
+    lmp: iso(day(-24 * 7)), gravida: 2, para: 1, abortions: 0, cesareans: 1, bloodGroup: 'O+', doneMilestones: ['dating', 'firstLabs', 'nt', 'anomaly'], notes: 'ولادة قيصرية سابقة من 3 سنين.',
+  })
+  for (const [weeksAgo, weightKg, fetalHeartRate, fundalHeightCm, efwGrams] of [[12, 66, 152, 12, 90], [6, 68.5, 148, 18, 300], [1, 70, 145, 23, 600]]) {
+    await entry(patients[1], 'pregnancy', 'visit', day(-weeksAgo * 7), { weightKg, systolic: 110, diastolic: 70, fetalHeartRate, fundalHeightCm, efwGrams, presentation: weeksAgo === 1 ? 'cephalic' : '', ultrasound: 'نمو مناسب لعمر الحمل.' }, pregnancy.id)
+  }
+  // An operation booked for next week, half the checklist done.
+  await entry(patients[6], 'surgery', 'operation', day(6), {
+    name: 'استئصال المرارة بالمنظار', hospital: 'مستشفى السلام الدولي', time: '09:00', cost: 35000, deposit: 10000,
+    checklist: { labs: true, fasting: false, consent: true, anesthesia: false, admission: false }, notes: 'صيام 8 ساعات قبل العملية.',
+  })
+  // A wrist fracture in a cast that comes off in three days.
+  await entry(patients[12], 'body', 'mark', day(-25), { view: 'front', x: 22, y: 48, label: 'كسر الرسغ الأيمن', note: 'كسر بسيط بدون إزاحة.' })
+  await entry(patients[12], 'body', 'cast', day(-25), { area: 'الرسغ الأيمن', type: 'cast', removeOn: iso(day(3)), notes: 'أشعة متابعة قبل الفك.' })
+  // An eye exam with a glasses prescription.
+  await entry(patients[17], 'eye', 'exam', day(-10), {
+    vaRight: '6/9', vaLeft: '6/12', iopRight: 16, iopLeft: 17, pd: 63,
+    right: { sph: -1.25, cyl: -0.5, axis: 180, add: 2 }, left: { sph: -1.75, cyl: -0.75, axis: 170, add: 2 }, notes: 'نظارة للقراءة والبعيد (ملتيفوكال).',
+  })
+  // The laser package patient's sessions, with the device settings.
+  for (const [offset, fluence, pulses] of [[-21, 14, 1400], [-7, 16, 1900]]) {
+    await entry(laserPatient, 'laser', 'session', day(offset), { device: 'Candela GentleMax Pro', area: 'الرجلين كاملة', fluence, spotMm: 18, pulseMs: 3, pulses, skinType: 'III', reaction: 'احمرار خفيف اختفى في نفس اليوم' })
+  }
+  // Knee physiotherapy: the pain eases and the knee bends further.
+  for (const [offset, painScore, rangeDeg] of [[-20, 7, 85], [-13, 5, 100], [-6, 3, 115]]) {
+    await entry(patients[8], 'physio', 'session', day(offset), { painScore, joint: 'الركبة اليمنى', movement: 'ثني', rangeDeg, exercises: 'تمارين تقوية العضلة الأمامية 3 مرات يومياً، وكمادات تلج بعد التمرين.' })
   }
 
   return { clinicId: owner.clinicId, requests: calls, patients: patients.length, finishedVisits: done.length, ownerEmail: EMAIL, receptionEmail: RECEPTION_EMAIL, doctorEmail }
