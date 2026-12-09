@@ -4,6 +4,7 @@ import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { getApiErrorMessage } from '../../../lib/api.ts'
 import { z } from 'zod'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { SearchInput } from '../../../components/common/SearchInput.tsx'
@@ -94,7 +95,7 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
   }
 
   return (
-    <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: invoice?.id }, { onSuccess: () => { toast.success(t('billing.savedInvoice')); onDone() }, onError: () => toast.error(t('common.errorMessage')) }))} noValidate>
+    <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: invoice?.id }, { onSuccess: () => { toast.success(t('billing.savedInvoice')); onDone() }, onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))) }))} noValidate>
       <Select label={t('common.patient')} disabled={Boolean(invoice)} options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} {...form.register('patientId')} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label={t('billing.issued')} type="date" disabled={Boolean(invoice)} {...form.register('issuedOn')} />
@@ -172,7 +173,7 @@ function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreate
       className="space-y-4"
       onSubmit={form.handleSubmit((values) => save.mutate(values, {
         onSuccess: () => { toast.success(t('billing.savedPayment')); onDone() },
-        onError: () => toast.error(values.method === 'balance' ? t('balance.notEnough') : t('billing.overpaid')),
+        onError: (error) => toast.error(getApiErrorMessage(error, values.method === 'balance' ? t('balance.notEnough') : t('billing.overpaid'))),
       }))}
       noValidate
     >

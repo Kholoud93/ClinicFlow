@@ -20,7 +20,7 @@ import { useCurrentClinic, useSaveStaff, useStaff } from '../../../hooks/use-cli
 import { staffRolesFor } from '../../../types/clinic-type.ts'
 import type { StaffFormValues, StaffMember } from '../../../types/staff.types.ts'
 import { fieldError } from '../../../utils/forms.ts'
-import { getApiErrorMessage } from '../../../lib/api.ts'
+import { apiErrorText, getApiErrorMessage } from '../../../lib/api.ts'
 import { fullName } from '../../../utils/people.ts'
 import { RolePermissionsEditor } from '../components/RolePermissionsEditor.tsx'
 
@@ -66,12 +66,11 @@ function StaffForm({ member, onDone }: { member?: StaffMember; onDone: () => voi
           onDone()
         },
         onError: (error) => {
-          const message = getApiErrorMessage(error, t('common.errorMessage'))
-          if (/temporary password/i.test(message)) {
+          if (/temporary password/i.test(apiErrorText(error))) {
             form.setError('password', { message: 'staffPassword' })
             return
           }
-          toast.error(message)
+          toast.error(getApiErrorMessage(error, t('common.errorMessage')))
         },
       },
     )

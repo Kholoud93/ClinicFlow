@@ -141,7 +141,7 @@ export const en = {
     loading: 'Loading',
     retry: 'Try again',
     errorTitle: 'Something went wrong',
-    errorMessage: 'Could not load data from the server. Check that the API is running, then sign in again.',
+    errorMessage: 'Something went wrong. Please try again in a moment.',
     demoBlocked: 'This is a shared demo clinic, so this setting is locked here. Try it in your own clinic.',
     all: 'All',
     name: 'Name',

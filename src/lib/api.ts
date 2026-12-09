@@ -1,9 +1,11 @@
 import type { AxiosResponse } from 'axios'
+import { serverErrorsAr } from '../locales/server-errors.ar.ts'
 import { i18n } from './i18n.ts'
 
-/** Server messages that have a translated wording of their own. */
-const knownMessages: Record<string, string> = {
-  'This is not available in the demo clinic': 'common.demoBlocked',
+/** The server's message in the interface language, when it has an Arabic wording. */
+function localized(message: string | undefined) {
+  if (!message) return undefined
+  return i18n.language.startsWith('ar') ? serverErrorsAr[message] : message
 }
 
 export type ApiEnvelope<T> = {
@@ -37,19 +39,26 @@ export function deleteErrorMessage(error: unknown, blocked: string, fallback: st
   return getApiErrorMessage(error, fallback)
 }
 
+/** The server's own message, untranslated, for code that reacts to a specific refusal. */
+export function apiErrorText(error: unknown) {
+  if (typeof error === 'object' && error && 'response' in error) {
+    const data = (error as { response?: { data?: { message?: string; errors?: Array<{ message: string }> } } }).response?.data
+    return data?.errors?.[0]?.message || data?.message || ''
+  }
+  return ''
+}
+
 export function getApiErrorMessage(error: unknown, fallback: string) {
   if (typeof error === 'object' && error && 'response' in error) {
     const response = (error as {
       response?: { data?: { message?: string; errors?: Array<{ message: string }> } }
     }).response
     const first = response?.data?.errors?.[0]?.message
-    const message = first || response?.data?.message
-    if (message && knownMessages[message]) return i18n.t(knownMessages[message])
-    return message || fallback
+    const message = response?.data?.message
+    // A field's own message first, then the overall one; in Arabic, only wordings we have.
+    return localized(first) || localized(message) || (i18n.language.startsWith('ar') ? fallback : first || message || fallback)
   }
-  if (error instanceof Error && error.message) {
-    return error.message
-  }
+  // Errors raised in the browser carry internal codes (such as 'slot'), not wording for people.
   return fallback
 }
 
