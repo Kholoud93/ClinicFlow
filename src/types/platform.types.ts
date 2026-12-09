@@ -201,4 +201,14 @@ export type PlatformStats = {
   renewals: Array<Pick<PlatformClinic, 'id' | 'name' | 'plan' | 'annualFee' | 'subscriptionStatus' | 'subscriptionEndsAt'>>
   dormant: Array<{ id: string; name: string; city: string; lastActivityAt: string | null }>
   income: Array<{ month: string; total: number }>
+  /** Sign-ins to the public demo; counts only. */
+  demoVisits?: DemoVisits
+}
+
+export type DemoVisits = {
+  today: number
+  week: number
+  month: number
+  roles: Partial<Record<'owner' | 'doctor' | 'receptionist', number>>
+  lastAt: string | null
 }

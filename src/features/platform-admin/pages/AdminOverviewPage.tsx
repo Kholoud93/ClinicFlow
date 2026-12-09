@@ -126,7 +126,7 @@ export function AdminOverviewPage() {
           </div>
 
           <IncomeChart income={query.data.income} />
-          <DemoAdminCard />
+          <DemoAdminCard visits={query.data.demoVisits} />
           <section className={cn(cardClass, 'p-5')}>
             <h2 className="mb-3 text-base font-semibold">{t('admin.latestClinics')}</h2>
             <ul className="space-y-2">

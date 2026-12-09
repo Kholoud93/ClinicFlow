@@ -15,7 +15,7 @@ import {
   verifyTotp,
 } from '../../utils/totp.js'
 import { Clinic } from '../clinics/clinic.model.js'
-import { isPublicDemoEmail } from '../demo/public-demo.js'
+import { countDemoVisit, isPublicDemoEmail } from '../demo/public-demo.js'
 import { Membership } from '../memberships/membership.model.js'
 import { User } from '../users/user.model.js'
 
@@ -86,6 +86,7 @@ export async function loginUser(input) {
     // The password was right; the app code comes next, at /auth/login/two-factor.
     return { twoFactorRequired: true, challengeToken: signTwoFactorChallenge(user._id.toString()) }
   }
+  if (isPublicDemoEmail(user.email)) await countDemoVisit(user.email)
   return sessionFor(user)
 }
 
