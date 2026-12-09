@@ -201,6 +201,7 @@ export async function clinicExtras(clinicId) {
         kind: item.kind || 'renewal',
         amountDue: dueOf(item),
         amount: item.amount,
+        method: item.method || '',
         paidAt: item.paidAt,
         periodEndsAt: item.periodEndsAt,
         note: item.note,
@@ -244,6 +245,7 @@ export async function renewClinic(actor, clinicId, input) {
     kind: 'renewal',
     amountDue,
     amount,
+    method: input.method ?? '',
     paidAt: input.paidAt ? toDay(input.paidAt) : now,
     periodEndsAt,
     previousEndsAt: clinic.subscriptionEndsAt ?? null,
@@ -267,6 +269,7 @@ export async function collectPayment(actor, clinicId, input) {
     kind: 'collection',
     amountDue: 0,
     amount: input.amount,
+    method: input.method ?? '',
     paidAt: input.paidAt ? toDay(input.paidAt) : new Date(),
     note: input.note ?? '',
     recordedBy: actorName(actor),
@@ -291,6 +294,7 @@ export async function updatePayment(actor, clinicId, paymentId, input) {
   if (input.amount !== undefined) entry.amount = input.amount
   if (input.paidAt !== undefined) entry.paidAt = toDay(input.paidAt)
   if (input.note !== undefined) entry.note = input.note
+  if (input.method !== undefined) entry.method = input.method
   if (entry.kind !== 'collection') {
     if (input.amountDue !== undefined) entry.amountDue = input.amountDue
     if (entry.amountDue == null) entry.amountDue = entry.amount

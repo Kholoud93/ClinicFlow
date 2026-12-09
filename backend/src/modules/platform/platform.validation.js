@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { CLINIC_TYPES, clinicProfile } from '../../constants/clinic-types.js'
 import { PLANS } from '../../constants/plans.js'
 import { CLINIC_STATUS, DEPARTMENTS } from '../../constants/roles.js'
-import { CLINIC_STRUCTURES, DISCOUNT_MODES, SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
+import { CLINIC_STRUCTURES, DISCOUNT_MODES, SUBSCRIPTION_PAYMENT_METHODS, SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
 
 const optionalUrl = z.preprocess((value) => {
   if (value == null) {
@@ -144,12 +144,14 @@ const clinicParams = z.object({ clinicId: z.string().regex(/^[a-f\d]{24}$/i) })
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const amount = z.number().min(0).max(10_000_000)
+const method = z.enum(SUBSCRIPTION_PAYMENT_METHODS)
 
 export const renewClinicSchema = z.object({
   params: clinicParams,
   body: z.object({
     amountDue: amount.optional(),
     amount: amount.optional(),
+    method: method.optional(),
     paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     note: z.string().trim().max(300).optional(),
   }),
@@ -184,6 +186,7 @@ export const collectPaymentSchema = z.object({
   params: clinicParams,
   body: z.object({
     amount: amount.positive(),
+    method: method.optional(),
     paidAt: day.optional(),
     note: z.string().trim().max(300).optional(),
   }),
@@ -196,6 +199,7 @@ export const updatePaymentSchema = z.object({
   body: z.object({
     amount: amount.optional(),
     amountDue: amount.optional(),
+    method: method.optional(),
     paidAt: day.optional(),
     periodEndsAt: day.optional(),
     note: z.string().trim().max(300).optional(),

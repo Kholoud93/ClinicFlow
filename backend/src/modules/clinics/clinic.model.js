@@ -10,6 +10,9 @@ export const CLINIC_STRUCTURES = ['clinic', 'complex']
 /** How a clinic's price differs from its list fee. */
 export const DISCOUNT_MODES = ['none', 'first-percent', 'every-percent', 'first-price']
 
+/** How a clinic paid the platform. Empty on older entries. */
+export const SUBSCRIPTION_PAYMENT_METHODS = ['cash', 'instapay', 'vodafone-cash', 'bank-transfer']
+
 export const SUBSCRIPTION_STATUS = {
   ACTIVE: 'active',
   TRIAL: 'trial',
@@ -106,6 +109,7 @@ const clinicSchema = new mongoose.Schema(
         // Older renewals have no amountDue: they were paid in full, so it equals amount.
         amountDue: { type: Number, min: 0, default: null },
         amount: { type: Number, required: true, min: 0 },
+        method: { type: String, enum: ['', ...SUBSCRIPTION_PAYMENT_METHODS], default: '' },
         paidAt: { type: Date, required: true },
         periodEndsAt: { type: Date, default: null },
         // The end date before this renewal, so deleting it can put the subscription back.
