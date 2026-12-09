@@ -83,3 +83,41 @@ const growthSchema = new mongoose.Schema(
 growthSchema.index({ clinicId: 1, patientId: 1, takenOn: 1 })
 
 export const GrowthMeasurement = mongoose.model('GrowthMeasurement', growthSchema)
+
+// One record of the newer tools (vitals, pregnancy, surgery, body map, eye, laser, physio).
+// `data` holds the tool's own fields, checked against tool-entry.schemas.js on every write.
+const toolEntrySchema = new mongoose.Schema(
+  {
+    clinicId: { type: id, ref: 'Clinic', required: true },
+    patientId: { type: id, ref: 'Patient', required: true },
+    tool: { type: String, required: true },
+    kind: { type: String, required: true },
+    takenOn: { type: String, required: true },
+    parentId: { type: id, default: null },
+    data: { type: mongoose.Schema.Types.Mixed, default: {} },
+    recordedByName: { type: String, default: '' },
+    updatedByName: { type: String, default: '' },
+  },
+  { timestamps: true, minimize: false },
+)
+
+toolEntrySchema.index({ clinicId: 1, patientId: 1, tool: 1, takenOn: 1 })
+toolEntrySchema.index({ clinicId: 1, tool: 1, kind: 1 })
+
+toolEntrySchema.methods.toSafeObject = function toSafeObject() {
+  return {
+    id: this._id.toString(),
+    patientId: this.patientId.toString(),
+    tool: this.tool,
+    kind: this.kind,
+    takenOn: this.takenOn,
+    parentId: this.parentId ? this.parentId.toString() : null,
+    data: this.data ?? {},
+    recordedByName: this.recordedByName,
+    updatedByName: this.updatedByName,
+    createdAt: this.createdAt,
+    updatedAt: this.updatedAt,
+  }
+}
+
+export const ToolEntry = mongoose.model('ToolEntry', toolEntrySchema)

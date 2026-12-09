@@ -45,6 +45,10 @@ export const AUDIT_ACTIONS = [
   'growth.list',
   'growth.create',
   'growth.delete',
+  'tool.list',
+  'tool.create',
+  'tool.update',
+  'tool.delete',
 ]
 
 const auditLogSchema = new mongoose.Schema(

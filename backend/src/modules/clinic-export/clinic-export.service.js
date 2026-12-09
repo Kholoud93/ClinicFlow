@@ -17,7 +17,7 @@ import { Payment } from '../payments/payment.model.js'
 import { Prescription } from '../prescriptions/prescription.model.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
-import { ClinicalPhoto, DentalTooth, GrowthMeasurement } from '../specialty-tools/specialty-tools.model.js'
+import { ClinicalPhoto, DentalTooth, GrowthMeasurement, ToolEntry } from '../specialty-tools/specialty-tools.model.js'
 import { TreatmentPlan } from '../treatment-plans/treatment-plan.model.js'
 
 /*
@@ -65,6 +65,30 @@ function safeName(value) {
 
 const personName = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
 
+const TOOL_NAMES = {
+  vitals: 'متابعة المؤشرات',
+  pregnancy: 'متابعة الحمل',
+  surgery: 'العمليات',
+  body: 'خريطة الجسم والجبس',
+  eye: 'فحص النظر',
+  laser: 'إعدادات جلسات الليزر',
+  physio: 'العلاج الطبيعي',
+}
+
+/** A tool record's own fields as "key: value" pairs, skipping the empty ones. */
+function entryDetails(data = {}) {
+  const parts = []
+  const walk = (value, prefix) => {
+    for (const [key, item] of Object.entries(value ?? {})) {
+      const name = prefix ? `${prefix}.${key}` : key
+      if (item && typeof item === 'object' && !Array.isArray(item)) walk(item, name)
+      else if (item !== null && item !== '' && item !== false && !(Array.isArray(item) && !item.length)) parts.push(`${name}: ${Array.isArray(item) ? item.join(', ') : item}`)
+    }
+  }
+  walk(data, '')
+  return parts.join(' | ')
+}
+
 export async function exportClinic(clinic, out) {
   const clinicId = clinic._id
   const own = { clinicId }
@@ -87,7 +111,7 @@ export async function exportClinic(clinic, out) {
   const fileNumber = (id) => patientById.get(id?.toString())?.fileNumber ?? ''
   const doctorName = (id) => personName(doctorById.get(id?.toString()))
 
-  const [appointments, records, prescriptions, plans, invoices, payments, credits, expenses, closings, teeth, growth, measures, packages, enrollments, auditLogs, measureRequests, contracts] = await Promise.all([
+  const [appointments, records, prescriptions, plans, invoices, payments, credits, expenses, closings, teeth, growth, measures, packages, enrollments, auditLogs, measureRequests, contracts, toolEntries] = await Promise.all([
     Appointment.find(own).sort({ startAt: 1 }).lean(),
     MedicalRecord.find(own).sort({ date: 1, createdAt: 1 }).lean(),
     Prescription.find(own).sort({ date: 1, createdAt: 1 }).lean(),
@@ -105,6 +129,7 @@ export async function exportClinic(clinic, out) {
     AuditLog.find(own).sort({ createdAt: 1 }).lean(),
     MeasureRequest.find(own).select('-tokenHash').lean(),
     Contract.find(own).sort({ name: 1 }).lean(),
+    ToolEntry.find(own).sort({ patientId: 1, tool: 1, takenOn: 1 }).lean(),
   ])
   const invoiceById = new Map(invoices.map((i) => [i._id.toString(), i]))
   const packageById = new Map(packages.map((p) => [p._id.toString(), p]))
@@ -149,6 +174,8 @@ export async function exportClinic(clinic, out) {
       teeth.map((t) => [fileNumber(t.patientId), patientName(t.patientId), t.tooth, t.status, t.note, t.updatedByName, at(t.updatedAt)])],
     ['قياسات-النمو', ['التاريخ', 'رقم الملف', 'المريض', 'الوزن (كجم)', 'الطول (سم)', 'محيط الراس (سم)', 'ملاحظات', 'سجّلها'],
       growth.map((g) => [g.takenOn, fileNumber(g.patientId), patientName(g.patientId), g.weightKg, g.heightCm, g.headCm, g.notes, g.recordedByName])],
+    ['أدوات-التخصص', ['التاريخ', 'رقم الملف', 'المريض', 'الأداة', 'النوع', 'التفاصيل', 'سجّلها'],
+      toolEntries.map((e) => [e.takenOn, fileNumber(e.patientId), patientName(e.patientId), TOOL_NAMES[e.tool] ?? e.tool, e.kind, entryDetails(e.data), e.recordedByName])],
     ['المقاييس-النفسية', ['التاريخ', 'رقم الملف', 'المريض', 'المقياس', 'الدرجة', 'المستوى', 'ملاحظات', 'سجّلها'],
       measures.map((m) => [m.takenOn, fileNumber(m.patientId), patientName(m.patientId), m.measure, m.score, m.severity, m.notes, m.recordedByName])],
     ['باقات-الجلسات', ['تاريخ الشراء', 'ينتهي', 'رقم الملف', 'المريض', 'الباقة', 'النوع', 'العدد', 'المستخدم', 'الفاضل', 'الحالة'],
@@ -208,7 +235,7 @@ export async function exportClinic(clinic, out) {
     creditEntries: credits, expenses, cashClosings: closings, dentalChart: teeth, growthMeasurements: growth, measureResponses: measures,
     measureRequests, sessionPackages: packages, patientPackages: enrollments, doctors, services, specialties,
     staff: memberships.map((m) => ({ ...m, userId: m.userId ? { id: m.userId._id, fullName: m.userId.fullName, email: m.userId.email, phone: m.userId.phone } : null })),
-    auditLogs, patientFiles: fileList, contracts,
+    auditLogs, patientFiles: fileList, contracts, toolEntries,
   }
   for (const [name, value] of Object.entries(raw)) {
     await zip.add(`data/${name}.json`, JSON.stringify(value, null, 2))

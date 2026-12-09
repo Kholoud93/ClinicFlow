@@ -1165,19 +1165,23 @@ textarea:focus-visible {
 /* Printing a prescription or a receipt prints only that sheet. */
 @media print {
   body:has(#printable-prescription) *,
-  body:has(#printable-invoice) * {
+  body:has(#printable-invoice) *,
+  body:has(#printable-glasses) * {
     visibility: hidden;
   }
 
   body:has(#printable-prescription) #printable-prescription,
   body:has(#printable-prescription) #printable-prescription *,
   body:has(#printable-invoice) #printable-invoice,
-  body:has(#printable-invoice) #printable-invoice * {
+  body:has(#printable-invoice) #printable-invoice *,
+  body:has(#printable-glasses) #printable-glasses,
+  body:has(#printable-glasses) #printable-glasses * {
     visibility: visible;
   }
 
   #printable-prescription,
-  #printable-invoice {
+  #printable-invoice,
+  #printable-glasses {
     position: absolute;
     inset: 0;
     background: #fff;

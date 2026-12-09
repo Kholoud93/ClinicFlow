@@ -1,0 +1,153 @@
+import { z } from 'zod'
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const text = (max = 500) => z.string().trim().max(max).optional().default('')
+const num = (min, max) => z.number().min(min).max(max).nullable().optional().default(null)
+const int = (min, max) => z.number().int().min(min).max(max).nullable().optional().default(null)
+
+/** At least one of the listed fields carries a value. */
+function anyOf(keys, message) {
+  return (value, ctx) => {
+    if (!keys.some((key) => value[key] != null && value[key] !== '')) {
+      ctx.addIssue({ code: 'custom', message, path: [] })
+    }
+  }
+}
+
+const VITAL_KEYS = ['systolic', 'diastolic', 'pulse', 'sugarFasting', 'sugarRandom', 'hba1c', 'cholesterol', 'ldl', 'hdl', 'triglycerides', 'weightKg', 'heightCm', 'waistCm']
+
+const vitalsReading = z.object({
+  systolic: int(50, 260),
+  diastolic: int(30, 160),
+  pulse: int(20, 250),
+  sugarFasting: num(20, 700),
+  sugarRandom: num(20, 900),
+  hba1c: num(3, 20),
+  cholesterol: num(50, 600),
+  ldl: num(10, 400),
+  hdl: num(5, 150),
+  triglycerides: num(20, 3000),
+  weightKg: num(1, 350),
+  heightCm: num(30, 250),
+  waistCm: num(30, 250),
+  notes: text(),
+}).superRefine(anyOf(VITAL_KEYS, 'Enter at least one reading'))
+
+const pregnancy = z.object({
+  lmp: day,
+  gravida: int(1, 30),
+  para: int(0, 30),
+  abortions: int(0, 30),
+  cesareans: int(0, 15),
+  bloodGroup: z.enum(['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']).optional().default(''),
+  status: z.enum(['ongoing', 'delivered', 'ended']).optional().default('ongoing'),
+  outcomeOn: day.or(z.literal('')).optional().default(''),
+  outcomeNote: text(),
+  doneMilestones: z.array(z.string().max(40)).max(30).optional().default([]),
+  notes: text(1000),
+})
+
+const pregnancyVisit = z.object({
+  weightKg: num(30, 250),
+  systolic: int(50, 260),
+  diastolic: int(30, 160),
+  fetalHeartRate: int(60, 220),
+  fundalHeightCm: num(5, 50),
+  efwGrams: int(50, 6000),
+  presentation: z.enum(['', 'cephalic', 'breech', 'transverse']).optional().default(''),
+  ultrasound: text(1000),
+  notes: text(),
+})
+
+const surgery = z.object({
+  name: z.string().trim().min(2).max(160),
+  hospital: text(160),
+  time: z.string().regex(/^\d{2}:\d{2}$/).or(z.literal('')).optional().default(''),
+  cost: num(0, 10_000_000),
+  deposit: num(0, 10_000_000),
+  checklist: z.object({
+    labs: z.boolean().default(false),
+    fasting: z.boolean().default(false),
+    consent: z.boolean().default(false),
+    anesthesia: z.boolean().default(false),
+    admission: z.boolean().default(false),
+  }).prefault({}),
+  status: z.enum(['planned', 'done', 'cancelled']).optional().default('planned'),
+  stitchesOn: day.or(z.literal('')).optional().default(''),
+  stitchesRemoved: z.boolean().optional().default(false),
+  postOpNotes: text(1000),
+  notes: text(1000),
+}).refine((value) => value.deposit == null || value.cost == null || value.deposit <= value.cost, { message: 'The deposit is more than the cost', path: ['deposit'] })
+
+const bodyMark = z.object({
+  view: z.enum(['front', 'back']),
+  x: z.number().min(0).max(100),
+  y: z.number().min(0).max(100),
+  label: z.string().trim().min(1).max(80),
+  note: text(),
+})
+
+const cast = z.object({
+  area: z.string().trim().min(2).max(80),
+  type: z.enum(['cast', 'splint']).optional().default('cast'),
+  removeOn: day,
+  removedOn: day.or(z.literal('')).optional().default(''),
+  notes: text(),
+})
+
+const lens = z.object({
+  sph: num(-30, 30),
+  cyl: num(-15, 15),
+  axis: int(0, 180),
+  add: num(0, 4),
+}).prefault({})
+
+const eyeExam = z.object({
+  vaRight: text(12),
+  vaLeft: text(12),
+  iopRight: num(3, 80),
+  iopLeft: num(3, 80),
+  right: lens,
+  left: lens,
+  pd: num(40, 80),
+  notes: text(),
+}).superRefine((value, ctx) => {
+  const filled = value.vaRight || value.vaLeft || value.iopRight != null || value.iopLeft != null || value.pd != null
+    || [value.right, value.left].some((side) => Object.values(side).some((item) => item != null))
+  if (!filled) ctx.addIssue({ code: 'custom', message: 'Enter at least one finding', path: [] })
+})
+
+const laserSession = z.object({
+  device: text(80),
+  area: z.string().trim().min(2).max(80),
+  fluence: num(0, 200),
+  spotMm: num(0, 50),
+  pulseMs: num(0, 1000),
+  pulses: int(0, 100_000),
+  skinType: z.enum(['', 'I', 'II', 'III', 'IV', 'V', 'VI']).optional().default(''),
+  reaction: text(),
+  notes: text(),
+})
+
+const physioSession = z.object({
+  painScore: int(0, 10),
+  joint: text(80),
+  movement: text(80),
+  rangeDeg: int(0, 360),
+  exercises: text(1000),
+  notes: text(),
+}).superRefine(anyOf(['painScore', 'rangeDeg', 'exercises', 'notes'], 'Enter the pain score, the range or a note'))
+
+/** The shape of each tool's records, by tool and kind. */
+export const TOOL_KINDS = {
+  vitals: { reading: vitalsReading },
+  pregnancy: { pregnancy, visit: pregnancyVisit },
+  surgery: { operation: surgery },
+  body: { mark: bodyMark, cast },
+  eye: { exam: eyeExam },
+  laser: { session: laserSession },
+  physio: { session: physioSession },
+}
+
+/** Kinds that belong to another entry of the same tool (a pregnancy's visits). */
+export const CHILD_KINDS = { pregnancy: { visit: 'pregnancy' } }

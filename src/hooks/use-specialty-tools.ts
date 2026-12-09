@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { specialtyToolsApi } from '../services/specialty-tools-api.ts'
-import type { GrowthFormValues, PhotoUpload, SpecialtyTool, ToothStatus } from '../types/specialty-tools.types.ts'
+import type { EntryTool, GrowthFormValues, NewToolEntry, PhotoUpload, SpecialtyTool, ToolEntry, ToothStatus } from '../types/specialty-tools.types.ts'
 import { useCurrentClinic } from './use-clinic.ts'
 
 /** Whether the clinic switched this tool on in settings. */
@@ -63,4 +63,39 @@ export function useRemoveGrowth(patientId: string) {
     mutationFn: (id: string) => specialtyToolsApi.removeGrowth(id),
     onSuccess: () => client.invalidateQueries({ queryKey: ['growth', patientId] }),
   })
+}
+
+export function useToolEntries<T>(tool: EntryTool, patientId: string) {
+  return useQuery({
+    queryKey: ['tool-entries', tool, patientId],
+    queryFn: async () => (await specialtyToolsApi.entries(tool, patientId)) as ToolEntry<T>[],
+  })
+}
+
+/** Saves a new record, or changes one when `id` is given. */
+export function useSaveToolEntry() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...entry }: NewToolEntry & { id?: string }) =>
+      id ? specialtyToolsApi.updateEntry(id, { takenOn: entry.takenOn, data: entry.data }) : specialtyToolsApi.addEntry(entry),
+    onSuccess: async (entry) => {
+      await client.invalidateQueries({ queryKey: ['tool-entries', entry.tool, entry.patientId] })
+      await client.invalidateQueries({ queryKey: ['tools-due'] })
+    },
+  })
+}
+
+export function useRemoveToolEntry() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => specialtyToolsApi.removeEntry(id),
+    onSuccess: async (entry) => {
+      await client.invalidateQueries({ queryKey: ['tool-entries', entry.tool, entry.patientId] })
+      await client.invalidateQueries({ queryKey: ['tools-due'] })
+    },
+  })
+}
+
+export function useToolsDue(enabled: boolean) {
+  return useQuery({ queryKey: ['tools-due'], queryFn: () => specialtyToolsApi.due(), enabled })
 }

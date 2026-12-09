@@ -1,6 +1,6 @@
 import { api } from '../lib/axios.ts'
 import { unwrapData, type ApiEnvelope } from '../lib/api.ts'
-import type { ClinicalPhoto, GrowthEntry, GrowthFormValues, GrowthRecord, PhotoUpload, ToothEntry, ToothStatus } from '../types/specialty-tools.types.ts'
+import type { EntryTool, NewToolEntry, ToolDueItem, ToolEntry, ClinicalPhoto, GrowthEntry, GrowthFormValues, GrowthRecord, PhotoUpload, ToothEntry, ToothStatus } from '../types/specialty-tools.types.ts'
 
 export const specialtyToolsApi = {
   async dentalChart(patientId: string) {
@@ -50,5 +50,25 @@ export const specialtyToolsApi = {
 
   async removeGrowth(id: string) {
     return unwrapData(await api.delete<ApiEnvelope<{ id: string }>>(`/specialty-tools/growth/${id}`))
+  },
+
+  async entries(tool: EntryTool, patientId: string) {
+    return unwrapData(await api.get<ApiEnvelope<ToolEntry[]>>('/specialty-tools/entries', { params: { tool, patientId } }))
+  },
+
+  async addEntry(entry: NewToolEntry) {
+    return unwrapData(await api.post<ApiEnvelope<ToolEntry>>('/specialty-tools/entries', entry))
+  },
+
+  async updateEntry(id: string, values: { takenOn?: string; data: Record<string, unknown> }) {
+    return unwrapData(await api.patch<ApiEnvelope<ToolEntry>>(`/specialty-tools/entries/${id}`, values))
+  },
+
+  async removeEntry(id: string) {
+    return unwrapData(await api.delete<ApiEnvelope<{ id: string; patientId: string; tool: EntryTool }>>(`/specialty-tools/entries/${id}`))
+  },
+
+  async due() {
+    return unwrapData(await api.get<ApiEnvelope<ToolDueItem[]>>('/specialty-tools/due'))
   },
 }

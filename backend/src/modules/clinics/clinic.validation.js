@@ -46,7 +46,7 @@ export const updateClinicSchema = z.object({
         cancellationEmail: z.boolean().optional(),
       })
       .optional(),
-    specialtyTools: z.array(z.enum(SPECIALTY_TOOLS)).max(10).transform((tools) => [...new Set(tools)]).optional(),
+    specialtyTools: z.array(z.enum(SPECIALTY_TOOLS)).max(20).transform((tools) => [...new Set(tools)]).optional(),
   }),
 })
 
