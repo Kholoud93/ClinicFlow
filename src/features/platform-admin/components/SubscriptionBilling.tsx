@@ -7,14 +7,28 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
+import { Select } from '../../../components/ui/Select.tsx'
 import { useCollectPayment, useRemovePayment, useRenewClinic, useUpdatePayment } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
-import type { PlatformClinicDetails, PlatformPayment, SubscriptionDiscount } from '../../../types/platform.types.ts'
+import { paymentMethods, type PaymentMethod, type PlatformClinicDetails, type PlatformPayment, type SubscriptionDiscount } from '../../../types/platform.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatMoney, todayIso } from '../../../utils/formatDate.ts'
 import { SubscriptionEnd } from './SubscriptionEnd.tsx'
 
 const toNumber = (value: string) => (value.trim() === '' ? undefined : Number(value))
+
+/** Cash, InstaPay, Vodafone Cash or bank transfer. */
+function MethodSelect({ value, onChange }: { value: PaymentMethod; onChange: (value: PaymentMethod) => void }) {
+  const { t } = useTranslation()
+  return (
+    <Select
+      label={t('admin.method.label')}
+      options={paymentMethods.map((method) => ({ value: method, label: t(`admin.method.${method}`) }))}
+      value={value}
+      onChange={(event) => onChange(event.target.value as PaymentMethod)}
+    />
+  )
+}
 
 /** "10% off the first year", "4,500 for the first year" … or nothing when there is no discount. */
 export function DiscountLabel({ discount, plan }: { discount: SubscriptionDiscount; plan: string }) {
@@ -33,13 +47,14 @@ export function CollectDialog({ clinicId, clinicName, outstanding, open, onClose
   const { t, i18n } = useTranslation()
   const collect = useCollectPayment()
   const [amount, setAmount] = useState(outstanding > 0 ? String(outstanding) : '')
+  const [method, setMethod] = useState<PaymentMethod>('cash')
   const [paidAt, setPaidAt] = useState(todayIso())
   const [note, setNote] = useState('')
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     collect.mutate(
-      { id: clinicId, amount: Number(amount), paidAt, note: note.trim() || undefined },
+      { id: clinicId, amount: Number(amount), method, paidAt, note: note.trim() || undefined },
       {
         onSuccess: () => {
           toast.success(t('admin.collect.saved'))
@@ -59,6 +74,7 @@ export function CollectDialog({ clinicId, clinicName, outstanding, open, onClose
         <div className="grid gap-3 sm:grid-cols-2">
           <Input label={t('admin.collect.amount')} type="number" min={0.01} step="any" required value={amount} onChange={(event) => setAmount(event.target.value)} />
           <Input label={t('admin.paidOn')} type="date" required value={paidAt} onChange={(event) => setPaidAt(event.target.value)} />
+          <MethodSelect value={method} onChange={setMethod} />
         </div>
         <Input label={t('admin.paymentNote')} placeholder={t('admin.collect.notePlaceholder')} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />
         <div className="flex justify-end gap-2">
@@ -80,6 +96,7 @@ function EditPaymentDialog({ clinicId, payment, onClose }: { clinicId: string; p
   const [paidAt, setPaidAt] = useState(payment.paidAt.slice(0, 10))
   const [periodEndsAt, setPeriodEndsAt] = useState(payment.periodEndsAt?.slice(0, 10) ?? '')
   const [note, setNote] = useState(payment.note)
+  const [method, setMethod] = useState<PaymentMethod>(payment.method || 'cash')
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -88,6 +105,7 @@ function EditPaymentDialog({ clinicId, payment, onClose }: { clinicId: string; p
         id: clinicId,
         paymentId: payment.id,
         amount: Number(amount),
+        method,
         paidAt,
         note: note.trim(),
         ...(renewal ? { amountDue: Number(amountDue), ...(periodEndsAt ? { periodEndsAt } : {}) } : {}),
@@ -110,6 +128,7 @@ function EditPaymentDialog({ clinicId, payment, onClose }: { clinicId: string; p
           <Input label={t('admin.paidAmount')} type="number" min={0} step="any" required value={amount} onChange={(event) => setAmount(event.target.value)} />
           <Input label={t('admin.paidOn')} type="date" required value={paidAt} onChange={(event) => setPaidAt(event.target.value)} />
           {renewal ? <Input label={t('admin.payment.coversUntil')} type="date" value={periodEndsAt} onChange={(event) => setPeriodEndsAt(event.target.value)} /> : null}
+          <MethodSelect value={method} onChange={setMethod} />
         </div>
         <Input label={t('admin.paymentNote')} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />
         {renewal ? <p className="text-xs text-slate-500">{t('admin.payment.endHint')}</p> : null}
@@ -128,6 +147,7 @@ function RenewForm({ details, onDone }: { details: PlatformClinicDetails; onDone
   const clinic = details.clinic
   const [amountDue, setAmountDue] = useState(String(details.nextPrice))
   const [amount, setAmount] = useState('')
+  const [method, setMethod] = useState<PaymentMethod>('cash')
   const [paidAt, setPaidAt] = useState(todayIso())
   const [note, setNote] = useState('')
   const due = toNumber(amountDue) ?? details.nextPrice
@@ -137,7 +157,7 @@ function RenewForm({ details, onDone }: { details: PlatformClinicDetails; onDone
   const submit = (event: FormEvent) => {
     event.preventDefault()
     renew.mutate(
-      { id: clinic.id, amountDue: due, amount: paid, paidAt: paidAt || undefined, note: note.trim() || undefined },
+      { id: clinic.id, amountDue: due, amount: paid, method, paidAt: paidAt || undefined, note: note.trim() || undefined },
       {
         onSuccess: () => {
           toast.success(t('admin.renewed'))
@@ -150,9 +170,10 @@ function RenewForm({ details, onDone }: { details: PlatformClinicDetails; onDone
 
   return (
     <form className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700" onSubmit={submit}>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Input label={t('admin.renewForm.amountDue')} type="number" min={0} step="any" value={amountDue} onChange={(event) => setAmountDue(event.target.value)} />
         <Input label={t('admin.renewForm.paidNow')} type="number" min={0} step="any" placeholder={String(due)} value={amount} onChange={(event) => setAmount(event.target.value)} />
+        <MethodSelect value={method} onChange={setMethod} />
         <Input label={t('admin.paidOn')} type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)} />
         <Input label={t('admin.paymentNote')} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />
       </div>
@@ -249,6 +270,7 @@ export function SubscriptionPanel({ details }: { details: PlatformClinicDetails 
                     <span className="mt-0.5 block text-xs text-slate-500">
                       {[
                         renewal && payment.periodEndsAt ? t('admin.coversUntil', { date: formatDate(payment.periodEndsAt, lang) }) : '',
+                        payment.method ? t(`admin.method.${payment.method}`) : '',
                         payment.note,
                         payment.recordedBy,
                       ].filter(Boolean).join(' · ')}

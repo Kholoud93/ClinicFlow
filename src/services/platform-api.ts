@@ -5,6 +5,7 @@ import type {
   CollectionsOverview,
   LedgerTotals,
   PaymentChange,
+  PaymentMethod,
   PlatformClinicDetails,
   PlatformClinicFormValues,
   PlatformClinicsResponse,
@@ -178,12 +179,12 @@ export const platformApi = {
     return data.data
   },
 
-  async renew(id: string, body: { amountDue?: number; amount?: number; paidAt?: string; note?: string }) {
+  async renew(id: string, body: { amountDue?: number; amount?: number; method?: PaymentMethod; paidAt?: string; note?: string }) {
     const { data } = await api.post<ApiEnvelope<{ subscriptionEndsAt: string }>>(`/platform/clinics/${id}/renew`, body)
     return data.data
   },
 
-  async collect(id: string, body: { amount: number; paidAt?: string; note?: string }) {
+  async collect(id: string, body: { amount: number; method?: PaymentMethod; paidAt?: string; note?: string }) {
     const { data } = await api.post<ApiEnvelope<LedgerTotals>>(`/platform/clinics/${id}/collections`, body)
     return data.data
   },

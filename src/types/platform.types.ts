@@ -76,11 +76,15 @@ export type PlatformPayment = {
   kind: 'renewal' | 'collection'
   amountDue: number
   amount: number
+  method: PaymentMethod | ''
   paidAt: string
   periodEndsAt: string | null
   note: string
   recordedBy: string
 }
+
+export const paymentMethods = ['cash', 'instapay', 'vodafone-cash', 'bank-transfer'] as const
+export type PaymentMethod = (typeof paymentMethods)[number]
 
 export const discountModes = ['none', 'first-percent', 'every-percent', 'first-price'] as const
 export type DiscountMode = (typeof discountModes)[number]
@@ -89,7 +93,7 @@ export type SubscriptionDiscount = { mode: DiscountMode; percent: number; firstP
 
 export type LedgerTotals = { due: number; paid: number; outstanding: number; credit: number }
 
-export type PaymentChange = { amount?: number; amountDue?: number; paidAt?: string; periodEndsAt?: string; note?: string }
+export type PaymentChange = { method?: PaymentMethod; amount?: number; amountDue?: number; paidAt?: string; periodEndsAt?: string; note?: string }
 
 export type CollectionsOverview = {
   totals: { receivedThisMonth: number; receivedThisYear: number; received: number; outstanding: number; owing: number }
