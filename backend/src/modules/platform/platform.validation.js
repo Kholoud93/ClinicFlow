@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { CLINIC_TYPES, clinicProfile } from '../../constants/clinic-types.js'
 import { PLANS } from '../../constants/plans.js'
 import { CLINIC_STATUS, DEPARTMENTS } from '../../constants/roles.js'
-import { CLINIC_STRUCTURES, SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
+import { CLINIC_STRUCTURES, DISCOUNT_MODES, SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
 
 const optionalUrl = z.preprocess((value) => {
   if (value == null) {
@@ -92,6 +92,11 @@ const clinicBody = z.object({
   workingHours: z.array(workingHour).length(7).optional(),
   plan: z.enum(PLANS).optional(),
   annualFee: z.number().min(0).optional(),
+  subscriptionDiscount: z.object({
+    mode: z.enum(DISCOUNT_MODES),
+    percent: z.number().min(0).max(100).optional().default(0),
+    firstPrice: z.number().min(0).max(10_000_000).optional().default(0),
+  }).optional(),
   subscriptionStatus: z.enum(Object.values(SUBSCRIPTION_STATUS)).optional(),
   subscriptionStartsAt: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
   subscriptionEndsAt: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).or(z.literal('')).nullable().optional(),
@@ -137,10 +142,14 @@ export const listPlatformClinicsSchema = z.object({
 
 const clinicParams = z.object({ clinicId: z.string().regex(/^[a-f\d]{24}$/i) })
 
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const amount = z.number().min(0).max(10_000_000)
+
 export const renewClinicSchema = z.object({
   params: clinicParams,
   body: z.object({
-    amount: z.number().min(0).max(10_000_000).optional(),
+    amountDue: amount.optional(),
+    amount: amount.optional(),
     paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     note: z.string().trim().max(300).optional(),
   }),
@@ -170,3 +179,27 @@ export const platformLogsSchema = z.object({
     clinicId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
   }).passthrough(),
 })
+
+export const collectPaymentSchema = z.object({
+  params: clinicParams,
+  body: z.object({
+    amount: amount.positive(),
+    paidAt: day.optional(),
+    note: z.string().trim().max(300).optional(),
+  }),
+})
+
+const paymentParams = clinicParams.extend({ paymentId: z.string().regex(/^[a-f\d]{24}$/i) })
+
+export const updatePaymentSchema = z.object({
+  params: paymentParams,
+  body: z.object({
+    amount: amount.optional(),
+    amountDue: amount.optional(),
+    paidAt: day.optional(),
+    periodEndsAt: day.optional(),
+    note: z.string().trim().max(300).optional(),
+  }).refine((value) => Object.keys(value).length > 0, { message: 'Nothing to change' }),
+})
+
+export const paymentIdSchema = z.object({ params: paymentParams })

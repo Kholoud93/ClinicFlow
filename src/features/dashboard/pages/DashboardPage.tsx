@@ -11,6 +11,7 @@ import { DayAppointments } from '../components/DayAppointments.tsx'
 import { WhatsappReminders } from '../components/WhatsappReminders.tsx'
 import { DaySummaryCard } from '../components/DaySummaryCard.tsx'
 import { FollowUps } from '../components/FollowUps.tsx'
+import { ToolsDue } from '../components/ToolsDue.tsx'
 
 export function DashboardPage() {
   const { t, i18n } = useTranslation()
@@ -39,6 +40,7 @@ export function DashboardPage() {
                   {seesFinance ? <DaySummaryCard /> : null}
                   {remindsPatients ? <WhatsappReminders /> : null}
                   {remindsPatients ? <FollowUps /> : null}
+                  <ToolsDue />
                   {seesBilling ? <DashboardInvoices /> : null}
                 </div>
               ) : null}

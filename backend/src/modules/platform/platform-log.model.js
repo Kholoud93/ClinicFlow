@@ -6,6 +6,8 @@ export const PLATFORM_ACTIONS = [
   'clinic.status',
   'clinic.delete',
   'clinic.renew',
+  'clinic.collect',
+  'clinic.payment',
   'clinic.logo',
   'clinic.notes',
   'owner.password',

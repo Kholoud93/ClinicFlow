@@ -14,6 +14,9 @@ import {
   ownerPasswordSchema,
   platformLogsSchema,
   renewClinicSchema,
+  collectPaymentSchema,
+  updatePaymentSchema,
+  paymentIdSchema,
   createPlatformClinicSchema,
   listPlatformClinicsSchema,
   updatePlatformClinicSchema,
@@ -66,6 +69,10 @@ platformRouter.put('/clinics/:clinicId/notes', validate(clinicNotesSchema), asyn
 platformRouter.post('/clinics/:clinicId/owner-password', validate(ownerPasswordSchema), asyncHandler(platformController.ownerPassword))
 platformRouter.put('/clinics/:clinicId/logo', validate(clinicLogoSchema), asyncHandler(platformController.saveLogo))
 platformRouter.delete('/clinics/:clinicId/logo', validate(clinicLogoParamsSchema), asyncHandler(platformController.removeLogo))
+platformRouter.post('/clinics/:clinicId/collections', validate(collectPaymentSchema), asyncHandler(platformController.collect))
+platformRouter.patch('/clinics/:clinicId/payments/:paymentId', validate(updatePaymentSchema), asyncHandler(platformController.updatePayment))
+platformRouter.delete('/clinics/:clinicId/payments/:paymentId', validate(paymentIdSchema), asyncHandler(platformController.removePayment))
+platformRouter.get('/collections', asyncHandler(platformController.collections))
 platformRouter.get('/logs', validate(platformLogsSchema), asyncHandler(platformController.logs))
 
 // The public demo clinic on the login page: build or rebuild it (dated from today), or remove it.

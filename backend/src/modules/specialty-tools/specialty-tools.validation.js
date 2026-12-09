@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PHOTO_STAGES, TOOTH_STATUSES } from './specialty-tools.constants.js'
+import { ENTRY_TOOLS, PHOTO_STAGES, TOOTH_STATUSES } from './specialty-tools.constants.js'
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const objectId = z.string().regex(/^[a-f\d]{24}$/i)
@@ -45,5 +45,32 @@ export const addGrowthSchema = z.object({
 })
 
 export const growthIdSchema = z.object({
+  params: z.object({ entryId: objectId }),
+})
+
+export const listEntriesSchema = z.object({
+  query: z.object({ tool: z.enum(ENTRY_TOOLS), patientId: objectId }),
+})
+
+export const addEntrySchema = z.object({
+  body: z.object({
+    tool: z.enum(ENTRY_TOOLS),
+    kind: z.string().min(1).max(40),
+    patientId: objectId,
+    takenOn: day,
+    parentId: objectId.optional(),
+    data: z.record(z.string(), z.unknown()).default({}),
+  }),
+})
+
+export const updateEntrySchema = z.object({
+  params: z.object({ entryId: objectId }),
+  body: z.object({
+    takenOn: day.optional(),
+    data: z.record(z.string(), z.unknown()),
+  }),
+})
+
+export const entryIdSchema = z.object({
   params: z.object({ entryId: objectId }),
 })

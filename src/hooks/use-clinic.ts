@@ -11,7 +11,7 @@ import type { DoctorFormValues } from '../types/doctor.types.ts'
 import type { WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
 import type { PatientFormValues, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
-import type { PlatformClinicFormValues } from '../types/platform.types.ts'
+import type { PaymentChange, PlatformClinicFormValues } from '../types/platform.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
@@ -638,7 +638,23 @@ function useAdminAction<T>(run: (input: T) => Promise<unknown>) {
 }
 
 export function useRenewClinic() {
-  return useAdminAction(({ id, ...body }: { id: string; amount?: number; paidAt?: string; note?: string }) => platformApi.renew(id, body))
+  return useAdminAction(({ id, ...body }: { id: string; amountDue?: number; amount?: number; paidAt?: string; note?: string }) => platformApi.renew(id, body))
+}
+
+export function useCollectPayment() {
+  return useAdminAction(({ id, ...body }: { id: string; amount: number; paidAt?: string; note?: string }) => platformApi.collect(id, body))
+}
+
+export function useUpdatePayment() {
+  return useAdminAction(({ id, paymentId, ...body }: PaymentChange & { id: string; paymentId: string }) => platformApi.updatePayment(id, paymentId, body))
+}
+
+export function useRemovePayment() {
+  return useAdminAction(({ id, paymentId }: { id: string; paymentId: string }) => platformApi.removePayment(id, paymentId))
+}
+
+export function useCollections() {
+  return useQuery({ queryKey: ['admin', 'collections'], queryFn: () => platformApi.collections() })
 }
 
 export function useSaveClinicNotes() {

@@ -55,6 +55,7 @@ export type PlatformClinic = {
   status: ClinicStatus
   plan: ClinicPlan
   annualFee: number
+  discount: SubscriptionDiscount
   subscriptionStatus: SubscriptionStatus
   subscriptionStartsAt: string | null
   subscriptionEndsAt: string | null
@@ -69,13 +70,40 @@ export type PlatformClinic = {
   lastActivityAt?: string | null
 }
 
+/** A renewal adds a billing cycle (what it costs and what was paid then); a collection is money received later. */
 export type PlatformPayment = {
   id: string
+  kind: 'renewal' | 'collection'
+  amountDue: number
   amount: number
   paidAt: string
-  periodEndsAt: string
+  periodEndsAt: string | null
   note: string
   recordedBy: string
+}
+
+export const discountModes = ['none', 'first-percent', 'every-percent', 'first-price'] as const
+export type DiscountMode = (typeof discountModes)[number]
+/** How the price agreed with a clinic differs from its list fee. */
+export type SubscriptionDiscount = { mode: DiscountMode; percent: number; firstPrice: number }
+
+export type LedgerTotals = { due: number; paid: number; outstanding: number; credit: number }
+
+export type PaymentChange = { amount?: number; amountDue?: number; paidAt?: string; periodEndsAt?: string; note?: string }
+
+export type CollectionsOverview = {
+  totals: { receivedThisMonth: number; receivedThisYear: number; received: number; outstanding: number; owing: number }
+  clinics: Array<LedgerTotals & {
+    id: string
+    name: string
+    plan: ClinicPlan
+    status: ClinicStatus
+    subscriptionStatus: SubscriptionStatus
+    subscriptionEndsAt: string | null
+    discount: SubscriptionDiscount
+    nextPrice: number
+    lastPaidAt: string | null
+  }>
 }
 
 export type PlatformLogEntry = {
@@ -94,6 +122,10 @@ export type PlatformClinicDetails = {
   specialties: PlatformSpecialty[]
   patients: number
   adminNotes: string
+  discount: SubscriptionDiscount
+  balance: LedgerTotals
+  /** What the next renewal costs after the discount. */
+  nextPrice: number
   payments: PlatformPayment[]
   usage: {
     staff: number
@@ -139,6 +171,7 @@ export type PlatformClinicFormValues = {
   workingHours: WorkingHours[]
   plan: ClinicPlan
   annualFee: number
+  discount: SubscriptionDiscount
   subscriptionStatus: SubscriptionStatus
   subscriptionStartsAt: string
   subscriptionEndsAt: string
