@@ -1,4 +1,10 @@
 import type { AxiosResponse } from 'axios'
+import { i18n } from './i18n.ts'
+
+/** Server messages that have a translated wording of their own. */
+const knownMessages: Record<string, string> = {
+  'This is not available in the demo clinic': 'common.demoBlocked',
+}
 
 export type ApiEnvelope<T> = {
   success: boolean
@@ -37,7 +43,9 @@ export function getApiErrorMessage(error: unknown, fallback: string) {
       response?: { data?: { message?: string; errors?: Array<{ message: string }> } }
     }).response
     const first = response?.data?.errors?.[0]?.message
-    return first || response?.data?.message || fallback
+    const message = first || response?.data?.message
+    if (message && knownMessages[message]) return i18n.t(knownMessages[message])
+    return message || fallback
   }
   if (error instanceof Error && error.message) {
     return error.message

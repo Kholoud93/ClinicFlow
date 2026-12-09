@@ -6,6 +6,7 @@ import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { useSaveReminderSettings } from '../../../hooks/use-clinic.ts'
 import type { ClinicReminders } from '../../../types/clinic.types.ts'
+import { getApiErrorMessage } from '../../../lib/api.ts'
 import { cn } from '../../../utils/cn.ts'
 
 const hourOptions = [2, 6, 12, 24, 48]
@@ -27,7 +28,7 @@ export function ReminderSettings({ initial }: { initial: ClinicReminders }) {
           event.preventDefault()
           save.mutate(value, {
             onSuccess: () => toast.success(t('settings.reminders.saved')),
-            onError: () => toast.error(t('common.errorMessage')),
+            onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
           })
         }}
       >

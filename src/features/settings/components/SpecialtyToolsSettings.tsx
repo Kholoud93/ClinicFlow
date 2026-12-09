@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { useSaveSpecialtyTools } from '../../../hooks/use-clinic.ts'
 import { specialtyTools, type SpecialtyTool } from '../../../types/specialty-tools.types.ts'
+import { getApiErrorMessage } from '../../../lib/api.ts'
 import { cn } from '../../../utils/cn.ts'
 
 /** Which specialty tools (dental chart, photos, growth) show on patient files. */
@@ -23,7 +24,7 @@ export function SpecialtyToolsSettings({ initial }: { initial: SpecialtyTool[] }
           event.preventDefault()
           save.mutate(value, {
             onSuccess: () => toast.success(t('tools.settings.saved')),
-            onError: () => toast.error(t('common.errorMessage')),
+            onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
           })
         }}
       >
