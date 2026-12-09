@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { getApiErrorMessage } from '../../../lib/api.ts'
 import { z } from 'zod'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
@@ -138,7 +139,7 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
           toast.success(t('patients.saved'))
           onSaved()
         },
-        onError: () => toast.error(t('common.errorMessage')),
+        onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
       },
     )
   }

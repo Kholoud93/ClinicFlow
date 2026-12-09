@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { getApiErrorMessage } from '../../../lib/api.ts'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
@@ -99,7 +100,7 @@ export function AppointmentDetailsPage() {
           if (result.kept > 0) toast.warning(t('appointments.seriesKept', { count: result.kept }))
           if (result.cancelled > 0) setJustCancelled(true)
         },
-        onError: () => toast.error(t('common.errorMessage')),
+        onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
       },
     )
   }
