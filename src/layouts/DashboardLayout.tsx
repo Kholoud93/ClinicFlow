@@ -26,6 +26,8 @@ export function DashboardLayout() {
   const forbidden = Boolean(
     myRole && ((section?.roles && !section.roles.includes(myRole)) || (section?.permission && !granted.includes(section.permission))),
   )
+  // Until the member's permissions arrive, a gated page would fire requests the server then refuses.
+  const waiting = !clinic.data && Boolean(section?.roles || section?.permission)
   const profile = clinicTypeProfile(clinic.data?.type)
   const items = clinicNav.filter(
     (item) =>
@@ -49,7 +51,7 @@ export function DashboardLayout() {
           <CurrentSessionBar />
           <main id="main" className="px-4 py-6 sm:px-6 lg:px-8">
             <div key={location.pathname} className="page-enter mx-auto max-w-7xl">
-              {forbidden ? <EmptyState title={t('common.noAccessTitle')} description={t('common.noAccess')} /> : <Outlet />}
+              {forbidden ? <EmptyState title={t('common.noAccessTitle')} description={t('common.noAccess')} /> : waiting ? null : <Outlet />}
             </div>
           </main>
         </div>
