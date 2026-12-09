@@ -11,18 +11,17 @@ import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { buttonClassName, cardClass } from '../../../components/ui/styles.ts'
-import { useAdminClinic, useClinicStatus, useRenewClinic, useResetOwnerPassword, useSaveClinicNotes } from '../../../hooks/use-clinic.ts'
-import { Input } from '../../../components/ui/Input.tsx'
+import { useAdminClinic, useClinicStatus, useResetOwnerPassword, useSaveClinicNotes } from '../../../hooks/use-clinic.ts'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { generatePassword } from '../admin-data.ts'
-import { LastActivity, SubscriptionEnd } from '../components/SubscriptionEnd.tsx'
+import { LastActivity } from '../components/SubscriptionEnd.tsx'
 import { WelcomeMessage } from '../components/WelcomeMessage.tsx'
 import { ClinicLog } from '../components/ClinicLog.tsx'
-import { todayIso } from '../../../utils/formatDate.ts'
+import { SubscriptionPanel } from '../components/SubscriptionBilling.tsx'
 import type { ClinicStatus } from '../../../types/clinic.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, formatMoney, formatNumber } from '../../../utils/formatDate.ts'
+import { formatDate, formatNumber } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
 
 export function ClinicDetailsPage() {
@@ -33,13 +32,8 @@ export function ClinicDetailsPage() {
   const query = useAdminClinic(clinicId)
   const update = useClinicStatus()
   const [confirmSuspend, setConfirmSuspend] = useState(false)
-  const renew = useRenewClinic()
   const saveNotes = useSaveClinicNotes()
   const resetPassword = useResetOwnerPassword()
-  const [renewOpen, setRenewOpen] = useState(false)
-  const [renewAmount, setRenewAmount] = useState('')
-  const [renewDate, setRenewDate] = useState(todayIso())
-  const [renewNote, setRenewNote] = useState('')
   const [notes, setNotes] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const [newPassword, setNewPassword] = useState('')
@@ -51,23 +45,6 @@ export function ClinicDetailsPage() {
     update.mutate(
       { id: current.id, status },
       { onSuccess: () => toast.success(t('admin.statusSaved')) },
-    )
-  }
-
-  function submitRenew() {
-    if (!current) return
-    const amount = renewAmount.trim() === '' ? undefined : Number(renewAmount)
-    renew.mutate(
-      { id: current.id, amount, paidAt: renewDate || undefined, note: renewNote.trim() || undefined },
-      {
-        onSuccess: () => {
-          toast.success(t('admin.renewed'))
-          setRenewOpen(false)
-          setRenewAmount('')
-          setRenewNote('')
-        },
-        onError: (error) => toast.error(getApiErrorMessage(error, t('admin.actionFailed'))),
-      },
     )
   }
 
@@ -144,50 +121,8 @@ export function ClinicDetailsPage() {
             </div>
           </section>
 
-          <section className={cn(cardClass, 'space-y-4 p-5')}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-base font-semibold">{t('admin.subscriptionTitle')}</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  {t(`plans.${current.plan}`)} · {t(`admin.feePer.${current.plan}`, { fee: formatMoney(current.annualFee, i18n.language) })}
-                </p>
-                <p className="mt-1 text-sm">{t('admin.subscriptionEnd')}: <SubscriptionEnd date={current.subscriptionEndsAt} /></p>
-              </div>
-              <Button onClick={() => setRenewOpen((open) => !open)} aria-expanded={renewOpen}>{t('admin.renew')}</Button>
-            </div>
-            {renewOpen ? (
-              <div className="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-3 dark:border-slate-700">
-                <Input label={t('admin.paidAmount')} type="number" min={0} placeholder={String(current.annualFee)} value={renewAmount} onChange={(event) => setRenewAmount(event.target.value)} />
-                <Input label={t('admin.paidOn')} type="date" value={renewDate} onChange={(event) => setRenewDate(event.target.value)} />
-                <Input label={t('admin.paymentNote')} value={renewNote} onChange={(event) => setRenewNote(event.target.value)} />
-                <p className="text-xs text-slate-500 sm:col-span-2">{t(`admin.renewHint.${current.plan === 'monthly' ? 'monthly' : 'yearly'}`)}</p>
-                <div className="flex justify-end gap-2">
-                  <Button variant="secondary" onClick={() => setRenewOpen(false)}>{t('common.cancel')}</Button>
-                  <Button onClick={submitRenew} disabled={renew.isPending}>{t('admin.confirmRenew')}</Button>
-                </div>
-              </div>
-            ) : null}
-            <div>
-              <h3 className="mb-2 text-sm font-semibold">{t('admin.paymentsTitle')}</h3>
-              {query.data.payments.length === 0 ? (
-                <p className="text-sm text-slate-500">{t('admin.paymentsEmpty')}</p>
-              ) : (
-                <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
-                  {query.data.payments.map((payment) => (
-                    <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                      <span>
-                        <span className="font-num font-semibold">{formatMoney(payment.amount, i18n.language)}</span>
-                        <span className="ms-2 text-slate-500">{formatDate(payment.paidAt, i18n.language)}</span>
-                        {payment.note ? <span className="ms-2 text-slate-500">· {payment.note}</span> : null}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        {t('admin.coversUntil', { date: formatDate(payment.periodEndsAt, i18n.language) })}{payment.recordedBy ? ` · ${payment.recordedBy}` : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          <section className={cn(cardClass, 'p-5')}>
+            <SubscriptionPanel details={query.data} />
           </section>
 
           <section className={cn(cardClass, 'space-y-3 p-5')}>

@@ -15,16 +15,16 @@ import {
   defaultClinicWorkingHours,
   suggestClinicSlug,
 } from '../../../services/platform-api.ts'
-import { GOVERNORATES, cycleEnd, generatePassword, logoDataUrl } from '../admin-data.ts'
+import { GOVERNORATES, cycleEnd, discountedPrices, generatePassword, logoDataUrl } from '../admin-data.ts'
 import { SpecialtyPicker } from './SpecialtyPicker.tsx'
 import { clinicTypeProfile, clinicTypes } from '../../../types/clinic-type.ts'
 import { departments } from '../../../types/department.types.ts'
-import type { ClinicStructure, PlatformClinicDetails, PlatformClinicFormValues } from '../../../types/platform.types.ts'
+import { discountModes, type ClinicStructure, type PlatformClinicDetails, type PlatformClinicFormValues } from '../../../types/platform.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { clinicPlans, planPrices } from '../../../utils/plans.ts'
 import type { ClinicPlan } from '../../../types/clinic.types.ts'
-import { todayIso } from '../../../utils/formatDate.ts'
+import { formatMoney, todayIso } from '../../../utils/formatDate.ts'
 
 const schema = z.object({
   name: z.string().trim().min(2, 'min'),
@@ -58,6 +58,11 @@ const schema = z.object({
   })).length(7),
   plan: z.enum(['monthly', 'yearly']),
   annualFee: z.coerce.number().min(0),
+  discount: z.object({
+    mode: z.enum(discountModes),
+    percent: z.coerce.number().min(0).max(100),
+    firstPrice: z.coerce.number().min(0),
+  }),
   subscriptionStatus: z.enum(['active', 'trial', 'past_due', 'cancelled']),
   subscriptionStartsAt: z.string().optional().or(z.literal('')),
   subscriptionEndsAt: z.string().optional().or(z.literal('')),
@@ -98,6 +103,7 @@ function detailsToValues(details?: PlatformClinicDetails | null): PlatformClinic
     workingHours: clinic?.workingHours?.length === 7 ? clinic.workingHours : defaultClinicWorkingHours(),
     plan: clinic?.plan ?? 'yearly',
     annualFee: clinic?.annualFee ?? planPrices.yearly,
+    discount: details?.discount ?? { mode: 'none', percent: 0, firstPrice: 0 },
     subscriptionStatus: clinic?.subscriptionStatus ?? 'trial',
     subscriptionStartsAt: clinic?.subscriptionStartsAt ? String(clinic.subscriptionStartsAt).slice(0, 10) : todayIso(),
     subscriptionEndsAt: clinic?.subscriptionEndsAt ? String(clinic.subscriptionEndsAt).slice(0, 10) : cycleEnd(todayIso(), clinic?.plan ?? 'yearly'),
@@ -132,6 +138,9 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
   const city = useWatch({ control: form.control, name: 'city' })
   const customSpecialty = useWatch({ control: form.control, name: 'customSpecialty' })
   const customDepartment = useWatch({ control: form.control, name: 'customSpecialtyDepartment' })
+  const discount = useWatch({ control: form.control, name: 'discount' })
+  const feeValue = useWatch({ control: form.control, name: 'annualFee' })
+  const planValue = useWatch({ control: form.control, name: 'plan' })
   const [endTouched, setEndTouched] = useState(mode === 'edit')
   const [logoPreview, setLogoPreview] = useState(initial?.clinic.logo ?? '')
   const [logoUpload, setLogoUpload] = useState<string | null | undefined>(undefined)
@@ -428,6 +437,32 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
             {...form.register('subscriptionStatus')}
           />
           <Input label={t('admin.fee')} type="number" min={0} {...form.register('annualFee')} />
+          <div className="space-y-3 rounded-xl border border-slate-200 p-4 md:col-span-2 dark:border-slate-700">
+            <div className="grid gap-3 md:grid-cols-2">
+              <Select
+                label={t('admin.discount.label')}
+                options={discountModes.map((mode) => ({ value: mode, label: t(`admin.discount.mode.${mode}`) }))}
+                {...form.register('discount.mode')}
+              />
+              {discount?.mode === 'first-percent' || discount?.mode === 'every-percent' ? (
+                <Input label={t('admin.discount.percent')} type="number" min={0} max={100} step="any" {...form.register('discount.percent')} />
+              ) : null}
+              {discount?.mode === 'first-price' ? (
+                <Input label={t(`admin.discount.firstPrice.${planValue === 'monthly' ? 'monthly' : 'yearly'}`)} type="number" min={0} {...form.register('discount.firstPrice')} />
+              ) : null}
+            </div>
+            {discount && discount.mode !== 'none' ? (() => {
+              const prices = discountedPrices(Number(feeValue) || 0, discount)
+              return (
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  {t(`admin.discount.preview.${planValue === 'monthly' ? 'monthly' : 'yearly'}`, {
+                    first: formatMoney(prices.first, i18n.language),
+                    later: formatMoney(prices.later, i18n.language),
+                  })}
+                </p>
+              )
+            })() : null}
+          </div>
           <Select
             label={t('admin.clinicStatus')}
             options={[

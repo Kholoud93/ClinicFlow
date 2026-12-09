@@ -149,3 +149,88 @@ test('platform admin: complex clinics, renewals, notes, owner password, logo and
   }
   assert.equal(log.json.data[0].actorName, 'Platform Admin')
 })
+
+test('platform admin: discounts, partial payments, collections and fixing a wrong entry', async () => {
+  const token = (await request('/auth/login', { method: 'POST', body: { email: 'admin@platform.test', password: 'password123' } })).json.data.token
+  const create = (slug, discount) => request('/platform/clinics', {
+    method: 'POST',
+    token,
+    body: {
+      name: `Clinic ${slug}`,
+      slug,
+      type: 'general',
+      phone: '0225550000',
+      email: `info@${slug}.test`,
+      country: 'Egypt',
+      city: 'Cairo',
+      address: 'Tahrir Street',
+      specialties: [{ name: 'Pediatrics', department: 'general' }],
+      owner: { fullName: 'Owner', email: `owner@${slug}.test`, phone: '01011112222', password: 'password123' },
+      plan: 'yearly',
+      annualFee: 6000,
+      subscriptionDiscount: discount,
+      workingHours: hours,
+    },
+  })
+  const firstYear = (await create('first-price', { mode: 'first-price', firstPrice: 4500 })).json.data.clinic.id
+  const everyYear = (await create('every-ten', { mode: 'every-percent', percent: 10 })).json.data.clinic.id
+  const firstPercent = (await create('first-half', { mode: 'first-percent', percent: 50 })).json.data.clinic.id
+  const details = async (id) => (await request(`/platform/clinics/${id}`, { token })).json.data
+
+  // The first year costs the agreed price, the second the list fee.
+  let data = await details(firstYear)
+  assert.deepEqual(data.discount, { mode: 'first-price', percent: 0, firstPrice: 4500 })
+  assert.equal(data.nextPrice, 4500)
+  // Paid 3000 of 4500 now.
+  assert.equal((await request(`/platform/clinics/${firstYear}/renew`, { method: 'POST', token, body: { amount: 3000 } })).status, 200)
+  data = await details(firstYear)
+  assert.deepEqual(data.balance, { due: 4500, paid: 3000, outstanding: 1500, credit: 0 })
+  assert.equal(data.nextPrice, 6000)
+  assert.equal(data.payments[0].amountDue, 4500)
+
+  // Every year 10% off; first year only 50% off.
+  assert.equal((await details(everyYear)).nextPrice, 5400)
+  await request(`/platform/clinics/${everyYear}/renew`, { method: 'POST', token, body: {} })
+  assert.equal((await details(everyYear)).nextPrice, 5400)
+  assert.equal((await details(firstPercent)).nextPrice, 3000)
+  await request(`/platform/clinics/${firstPercent}/renew`, { method: 'POST', token, body: {} })
+  assert.equal((await details(firstPercent)).nextPrice, 6000)
+
+  // Collecting the rest later.
+  assert.equal((await request(`/platform/clinics/${firstYear}/collections`, { method: 'POST', token, body: { amount: 0 } })).status, 400)
+  const collected = await request(`/platform/clinics/${firstYear}/collections`, { method: 'POST', token, body: { amount: 1000, note: 'cash' } })
+  assert.equal(collected.status, 201)
+  assert.equal(collected.json.data.outstanding, 500)
+
+  // The collections page: who owes what, and what came in.
+  const overview = (await request('/platform/collections', { token })).json.data
+  assert.equal(overview.clinics[0].id, firstYear)
+  assert.equal(overview.clinics[0].outstanding, 500)
+  // The first clinic paid 4500 of its 5000 second year above.
+  assert.equal(overview.totals.outstanding, 1000)
+  assert.equal(overview.totals.owing, 2)
+  assert.equal(overview.totals.receivedThisMonth, 3000 + 1000 + 5400 + 3000 + 9500)
+
+  // Fixing a wrong renewal: the amounts and the end date (which moves the subscription's end too).
+  data = await details(firstYear)
+  const renewal = data.payments.find((item) => item.kind === 'renewal')
+  const fixed = await request(`/platform/clinics/${firstYear}/payments/${renewal.id}`, { method: 'PATCH', token, body: { amountDue: 4000, periodEndsAt: '2030-01-01' } })
+  assert.equal(fixed.status, 200)
+  assert.equal(fixed.json.data.outstanding, 0)
+  data = await details(firstYear)
+  assert.equal(data.clinic.subscriptionEndsAt.slice(0, 10), '2030-01-01')
+
+  // Deleting the renewal puts the end date back to before it.
+  const before = (await Clinic.findById(firstYear).select('+subscriptionPayments')).subscriptionPayments[0].previousEndsAt
+  assert.equal((await request(`/platform/clinics/${firstYear}/payments/${renewal.id}`, { method: 'DELETE', token })).status, 200)
+  data = await details(firstYear)
+  assert.equal(data.payments.length, 1)
+  assert.equal(data.payments[0].kind, 'collection')
+  assert.equal(data.clinic.subscriptionEndsAt, before ? before.toISOString() : null)
+  assert.equal((await request(`/platform/clinics/${firstYear}/payments/${renewal.id}`, { method: 'DELETE', token })).status, 404)
+
+  // The clinic never sees its discount.
+  const ownerToken = (await request('/auth/login', { method: 'POST', body: { email: 'owner@first-price.test', password: 'password123' } })).json.data.token
+  const own = await request('/clinics/current', { token: ownerToken, clinicId: firstYear })
+  assert.equal(JSON.stringify(own.json).includes('4500'), false)
+})

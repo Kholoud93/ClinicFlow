@@ -2,6 +2,9 @@ import { api } from '../lib/axios.ts'
 import type { ApiEnvelope } from '../lib/api.ts'
 import type { ClinicStatus } from '../types/clinic.types.ts'
 import type {
+  CollectionsOverview,
+  LedgerTotals,
+  PaymentChange,
   PlatformClinicDetails,
   PlatformClinicFormValues,
   PlatformClinicsResponse,
@@ -50,6 +53,11 @@ function mapFormToPayload(values: PlatformClinicFormValues, includeOwner: boolea
     })),
     plan: values.plan,
     annualFee: Number(values.annualFee) || 0,
+    subscriptionDiscount: {
+      mode: values.discount.mode,
+      percent: values.discount.mode.endsWith('percent') ? Number(values.discount.percent) || 0 : 0,
+      firstPrice: values.discount.mode === 'first-price' ? Number(values.discount.firstPrice) || 0 : 0,
+    },
     subscriptionStatus: values.subscriptionStatus,
     subscriptionStartsAt: values.subscriptionStartsAt || undefined,
     subscriptionEndsAt: values.subscriptionEndsAt || null,
@@ -170,8 +178,28 @@ export const platformApi = {
     return data.data
   },
 
-  async renew(id: string, body: { amount?: number; paidAt?: string; note?: string }) {
+  async renew(id: string, body: { amountDue?: number; amount?: number; paidAt?: string; note?: string }) {
     const { data } = await api.post<ApiEnvelope<{ subscriptionEndsAt: string }>>(`/platform/clinics/${id}/renew`, body)
+    return data.data
+  },
+
+  async collect(id: string, body: { amount: number; paidAt?: string; note?: string }) {
+    const { data } = await api.post<ApiEnvelope<LedgerTotals>>(`/platform/clinics/${id}/collections`, body)
+    return data.data
+  },
+
+  async updatePayment(id: string, paymentId: string, body: PaymentChange) {
+    const { data } = await api.patch<ApiEnvelope<LedgerTotals>>(`/platform/clinics/${id}/payments/${paymentId}`, body)
+    return data.data
+  },
+
+  async removePayment(id: string, paymentId: string) {
+    const { data } = await api.delete<ApiEnvelope<LedgerTotals>>(`/platform/clinics/${id}/payments/${paymentId}`)
+    return data.data
+  },
+
+  async collections() {
+    const { data } = await api.get<ApiEnvelope<CollectionsOverview>>('/platform/collections')
     return data.data
   },
 

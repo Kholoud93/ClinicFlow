@@ -1,4 +1,5 @@
 import type { Department } from '../../types/department.types.ts'
+import type { SubscriptionDiscount } from '../../types/platform.types.ts'
 
 /** Ready-made specialties the platform picks from when it adds a clinic, grouped for the checklist. */
 export type SpecialtyGroup = { key: string; department: Department; items: string[] }
@@ -106,4 +107,15 @@ export function cycleEnd(start: string, plan: string) {
   if (plan === 'monthly') end.setUTCMonth(end.getUTCMonth() + 1)
   else end.setUTCFullYear(end.getUTCFullYear() + 1)
   return end.toISOString().slice(0, 10)
+}
+
+/** What the first billing cycle and the ones after it cost under a discount (mirrors the API's cyclePrice). */
+export function discountedPrices(fee: number, discount: SubscriptionDiscount) {
+  const off = (value: number) => Math.round(value * (1 - (Number(discount.percent) || 0) / 100) * 100) / 100
+  switch (discount.mode) {
+    case 'first-percent': return { first: off(fee), later: fee }
+    case 'every-percent': return { first: off(fee), later: off(fee) }
+    case 'first-price': return { first: Number(discount.firstPrice) || 0, later: fee }
+    default: return { first: fee, later: fee }
+  }
 }

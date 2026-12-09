@@ -7,6 +7,9 @@ import { defaultWorkingHours } from '../../utils/hours.js'
 
 export const CLINIC_STRUCTURES = ['clinic', 'complex']
 
+/** How a clinic's price differs from its list fee. */
+export const DISCOUNT_MODES = ['none', 'first-percent', 'every-percent', 'first-price']
+
 export const SUBSCRIPTION_STATUS = {
   ACTIVE: 'active',
   TRIAL: 'trial',
@@ -85,12 +88,28 @@ const clinicSchema = new mongoose.Schema(
     specialtyTools: { type: [{ type: String, enum: SPECIALTY_TOOLS }], default: [] },
     // Notes only the platform team sees (discounts agreed, contact person...).
     adminNotes: { type: String, default: '', maxlength: 4000, select: false },
-    // Subscription payments the platform recorded when renewing the clinic.
+    // The price agreed with this clinic when it differs from the list fee (platform only).
+    subscriptionDiscount: {
+      type: new mongoose.Schema({
+        mode: { type: String, enum: DISCOUNT_MODES, default: 'none' },
+        percent: { type: Number, min: 0, max: 100, default: 0 },
+        firstPrice: { type: Number, min: 0, default: 0 },
+      }, { _id: false }),
+      default: () => ({}),
+      select: false,
+    },
+    // The subscription ledger the platform keeps. A renewal adds a billing cycle with what it
+    // costs (amountDue) and what was paid then (amount); a collection is money received later.
     subscriptionPayments: {
       type: [new mongoose.Schema({
+        kind: { type: String, enum: ['renewal', 'collection'], default: 'renewal' },
+        // Older renewals have no amountDue: they were paid in full, so it equals amount.
+        amountDue: { type: Number, min: 0, default: null },
         amount: { type: Number, required: true, min: 0 },
         paidAt: { type: Date, required: true },
-        periodEndsAt: { type: Date, required: true },
+        periodEndsAt: { type: Date, default: null },
+        // The end date before this renewal, so deleting it can put the subscription back.
+        previousEndsAt: { type: Date },
         note: { type: String, default: '', trim: true },
         recordedBy: { type: String, default: '' },
       }, { timestamps: { createdAt: true, updatedAt: false } })],

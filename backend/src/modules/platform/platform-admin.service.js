@@ -149,22 +149,57 @@ export async function overviewExtras() {
   }
 }
 
-/** Usage numbers, notes and payments for one clinic's page. */
+const money = (value) => Math.round(value * 100) / 100
+const renewalsOf = (entries) => entries.filter((entry) => entry.kind !== 'collection')
+/** What a ledger entry charged: nothing for a collection; older renewals were paid in full. */
+const dueOf = (entry) => (entry.kind === 'collection' ? 0 : entry.amountDue ?? entry.amount)
+
+/** What the next billing cycle costs this clinic after the discount agreed with it. */
+export function cyclePrice(clinic, renewalsSoFar) {
+  const fee = clinic.annualFee ?? 0
+  const discount = clinic.subscriptionDiscount ?? {}
+  const first = renewalsSoFar === 0
+  if (discount.mode === 'every-percent' || (discount.mode === 'first-percent' && first)) {
+    return money(fee * (1 - (discount.percent ?? 0) / 100))
+  }
+  if (discount.mode === 'first-price' && first) return money(discount.firstPrice ?? 0)
+  return fee
+}
+
+/** Charged, received and still owed over a clinic's whole ledger. */
+export function ledgerTotals(entries = []) {
+  const due = entries.reduce((total, entry) => total + dueOf(entry), 0)
+  const paid = entries.reduce((total, entry) => total + entry.amount, 0)
+  return { due: money(due), paid: money(paid), outstanding: money(Math.max(due - paid, 0)), credit: money(Math.max(paid - due, 0)) }
+}
+
+function discountOf(clinic) {
+  const discount = clinic?.subscriptionDiscount ?? {}
+  return { mode: discount.mode || 'none', percent: discount.percent ?? 0, firstPrice: discount.firstPrice ?? 0 }
+}
+
+/** Usage numbers, notes, pricing and the payment ledger for one clinic's page. */
 export async function clinicExtras(clinicId) {
   const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1))
   const [clinic, staff, appointmentsThisMonth, invoicesThisMonth, activity] = await Promise.all([
-    Clinic.findById(clinicId).select('+adminNotes +subscriptionPayments'),
+    Clinic.findById(clinicId).select('+adminNotes +subscriptionPayments +subscriptionDiscount'),
     Membership.countDocuments({ clinicId, status: MEMBERSHIP_STATUS.ACTIVE }),
     Appointment.countDocuments({ clinicId, createdAt: { $gte: monthStart } }),
     Invoice.countDocuments({ clinicId, createdAt: { $gte: monthStart } }),
     activityByClinic([new mongoose.Types.ObjectId(String(clinicId))]),
   ])
+  const entries = clinic?.subscriptionPayments ?? []
   return {
     adminNotes: clinic?.adminNotes ?? '',
-    payments: [...(clinic?.subscriptionPayments ?? [])]
-      .sort((a, b) => b.paidAt - a.paidAt)
+    discount: discountOf(clinic),
+    balance: ledgerTotals(entries),
+    nextPrice: clinic ? cyclePrice(clinic, renewalsOf(entries).length) : 0,
+    payments: [...entries]
+      .sort((a, b) => b.paidAt - a.paidAt || b.createdAt - a.createdAt)
       .map((item) => ({
         id: item._id.toString(),
+        kind: item.kind || 'renewal',
+        amountDue: dueOf(item),
         amount: item.amount,
         paidAt: item.paidAt,
         periodEndsAt: item.periodEndsAt,
@@ -190,19 +225,30 @@ function addCycle(from, plan) {
   return next
 }
 
-/** Records a paid cycle: the end date moves one month or year on from today or from the current end, whichever is later. */
+const toDay = (value) => new Date(`${value}T12:00:00.000Z`)
+const actorName = (actor) => actor.fullName || actor.email || ''
+
+/**
+ * Adds a billing cycle: the end date moves one month or year on from today or from
+ * the current end, whichever is later. The cycle costs the clinic's discounted price
+ * unless another is given; what was paid now may be less (the rest is collected later).
+ */
 export async function renewClinic(actor, clinicId, input) {
-  const clinic = await findClinic(clinicId, '+subscriptionPayments')
+  const clinic = await findClinic(clinicId, '+subscriptionPayments +subscriptionDiscount')
   const now = new Date()
   const current = clinic.subscriptionEndsAt && clinic.subscriptionEndsAt > now ? clinic.subscriptionEndsAt : now
   const periodEndsAt = addCycle(current, clinic.plan)
-  const amount = input.amount ?? clinic.annualFee
+  const amountDue = input.amountDue ?? cyclePrice(clinic, renewalsOf(clinic.subscriptionPayments).length)
+  const amount = input.amount ?? amountDue
   clinic.subscriptionPayments.push({
+    kind: 'renewal',
+    amountDue,
     amount,
-    paidAt: input.paidAt ? new Date(`${input.paidAt}T12:00:00.000Z`) : now,
+    paidAt: input.paidAt ? toDay(input.paidAt) : now,
     periodEndsAt,
+    previousEndsAt: clinic.subscriptionEndsAt ?? null,
     note: input.note ?? '',
-    recordedBy: actor.fullName || actor.email || '',
+    recordedBy: actorName(actor),
   })
   clinic.subscriptionEndsAt = periodEndsAt
   clinic.subscriptionStatus = SUBSCRIPTION_STATUS.ACTIVE
@@ -210,8 +256,107 @@ export async function renewClinic(actor, clinicId, input) {
     clinic.status = CLINIC_STATUS.ACTIVE
   }
   await clinic.save()
-  await logPlatform(actor, 'clinic.renew', clinic, `${amount} → ${periodEndsAt.toISOString().slice(0, 10)}`)
+  await logPlatform(actor, 'clinic.renew', clinic, `${amount}/${amountDue} → ${periodEndsAt.toISOString().slice(0, 10)}`)
   return { subscriptionEndsAt: periodEndsAt }
+}
+
+/** Records money received from a clinic towards what it owes. */
+export async function collectPayment(actor, clinicId, input) {
+  const clinic = await findClinic(clinicId, '+subscriptionPayments')
+  clinic.subscriptionPayments.push({
+    kind: 'collection',
+    amountDue: 0,
+    amount: input.amount,
+    paidAt: input.paidAt ? toDay(input.paidAt) : new Date(),
+    note: input.note ?? '',
+    recordedBy: actorName(actor),
+  })
+  await clinic.save()
+  await logPlatform(actor, 'clinic.collect', clinic, String(input.amount))
+  return ledgerTotals(clinic.subscriptionPayments)
+}
+
+function findEntry(clinic, paymentId) {
+  const entry = clinic.subscriptionPayments.id(paymentId)
+  if (!entry) throw new ApiError(404, 'Payment not found')
+  const renewals = renewalsOf(clinic.subscriptionPayments)
+  const latest = renewals.reduce((last, item) => (!last || item.createdAt >= last.createdAt ? item : last), null)
+  return { entry, renewals, isLatestRenewal: entry.kind !== 'collection' && latest?._id.equals(entry._id) }
+}
+
+/** Corrects a ledger entry. Changing the latest renewal's end date moves the subscription's end too. */
+export async function updatePayment(actor, clinicId, paymentId, input) {
+  const clinic = await findClinic(clinicId, '+subscriptionPayments')
+  const { entry, isLatestRenewal } = findEntry(clinic, paymentId)
+  if (input.amount !== undefined) entry.amount = input.amount
+  if (input.paidAt !== undefined) entry.paidAt = toDay(input.paidAt)
+  if (input.note !== undefined) entry.note = input.note
+  if (entry.kind !== 'collection') {
+    if (input.amountDue !== undefined) entry.amountDue = input.amountDue
+    if (entry.amountDue == null) entry.amountDue = entry.amount
+    if (input.periodEndsAt !== undefined) {
+      entry.periodEndsAt = toDay(input.periodEndsAt)
+      if (isLatestRenewal) clinic.subscriptionEndsAt = entry.periodEndsAt
+    }
+  }
+  await clinic.save()
+  await logPlatform(actor, 'clinic.payment', clinic, `edit ${entry.amount}/${dueOf(entry)}`)
+  return ledgerTotals(clinic.subscriptionPayments)
+}
+
+/** Removes a ledger entry recorded by mistake. Removing the latest renewal puts the old end date back. */
+export async function removePayment(actor, clinicId, paymentId) {
+  const clinic = await findClinic(clinicId, '+subscriptionPayments')
+  const { entry, renewals, isLatestRenewal } = findEntry(clinic, paymentId)
+  if (isLatestRenewal) {
+    const earlier = renewals.filter((item) => !item._id.equals(entry._id)).sort((a, b) => b.createdAt - a.createdAt)[0]
+    // Older renewals did not keep the end date before them; fall back to the previous renewal's.
+    if (entry.previousEndsAt !== undefined) clinic.subscriptionEndsAt = entry.previousEndsAt
+    else if (earlier?.periodEndsAt) clinic.subscriptionEndsAt = earlier.periodEndsAt
+  }
+  const detail = `delete ${entry.kind || 'renewal'} ${entry.amount}`
+  entry.deleteOne()
+  await clinic.save()
+  await logPlatform(actor, 'clinic.payment', clinic, detail)
+  return ledgerTotals(clinic.subscriptionPayments)
+}
+
+/** Every clinic's account: what it was charged, what came in and what is still owed. */
+export async function collectionsOverview() {
+  const now = new Date()
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+  const yearStart = new Date(Date.UTC(now.getUTCFullYear(), 0, 1))
+  const clinics = await Clinic.find({ isPublicDemo: { $ne: true } })
+    .select('name plan annualFee subscriptionStatus subscriptionEndsAt status +subscriptionPayments +subscriptionDiscount')
+  const received = (from) => clinics.reduce((total, clinic) => total + clinic.subscriptionPayments
+    .filter((entry) => entry.paidAt >= from)
+    .reduce((sum, entry) => sum + entry.amount, 0), 0)
+  const rows = clinics.map((clinic) => {
+    const entries = clinic.subscriptionPayments
+    const last = entries.reduce((latest, entry) => (entry.amount > 0 && (!latest || entry.paidAt > latest) ? entry.paidAt : latest), null)
+    return {
+      id: clinic._id.toString(),
+      name: clinic.name,
+      plan: clinic.plan,
+      status: clinic.status,
+      subscriptionStatus: clinic.subscriptionStatus,
+      subscriptionEndsAt: clinic.subscriptionEndsAt,
+      discount: discountOf(clinic),
+      nextPrice: cyclePrice(clinic, renewalsOf(entries).length),
+      lastPaidAt: last,
+      ...ledgerTotals(entries),
+    }
+  }).sort((a, b) => b.outstanding - a.outstanding || a.name.localeCompare(b.name))
+  return {
+    totals: {
+      receivedThisMonth: money(received(monthStart)),
+      receivedThisYear: money(received(yearStart)),
+      received: money(rows.reduce((total, row) => total + row.paid, 0)),
+      outstanding: money(rows.reduce((total, row) => total + row.outstanding, 0)),
+      owing: rows.filter((row) => row.outstanding > 0).length,
+    },
+    clinics: rows,
+  }
 }
 
 export async function saveAdminNotes(actor, clinicId, notes) {

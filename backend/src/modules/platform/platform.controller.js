@@ -58,6 +58,26 @@ export async function renew(req, res) {
   return sendSuccess(res, { message: 'Subscription renewed', data })
 }
 
+export async function collect(req, res) {
+  const data = await adminService.collectPayment(req.user, req.params.clinicId, req.body)
+  return sendSuccess(res, { status: 201, message: 'Payment recorded', data })
+}
+
+export async function updatePayment(req, res) {
+  const data = await adminService.updatePayment(req.user, req.params.clinicId, req.params.paymentId, req.body)
+  return sendSuccess(res, { message: 'Payment updated', data })
+}
+
+export async function removePayment(req, res) {
+  const data = await adminService.removePayment(req.user, req.params.clinicId, req.params.paymentId)
+  return sendSuccess(res, { message: 'Payment deleted', data })
+}
+
+export async function collections(_req, res) {
+  const data = await adminService.collectionsOverview()
+  return sendSuccess(res, { message: 'Collections', data })
+}
+
 export async function saveNotes(req, res) {
   const data = await adminService.saveAdminNotes(req.user, req.params.clinicId, req.body.notes)
   return sendSuccess(res, { message: 'Notes saved', data })
