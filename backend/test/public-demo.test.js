@@ -58,6 +58,12 @@ test('the public demo: built by the platform, one-click sign-ins, read-only wher
   const owner = await signIn('owner')
   const doctor = await signIn('doctor')
   const desk = await signIn('receptionist')
+  // The platform overview counts demo sign-ins per day and account, and nothing about who signed in.
+  const visits = (await request('/platform/stats', admin)).json.data.demoVisits
+  assert.equal(visits.today, 3)
+  assert.equal(visits.month, 3)
+  assert.deepEqual(visits.roles, { owner: 1, doctor: 1, receptionist: 1 })
+  assert.ok(visits.lastAt)
   assert.equal((await request('/appointments', doctor)).status, 200)
   // Its own name, never the sales-meeting demo's.
   const clinic = (await request('/clinics/current', owner)).json.data

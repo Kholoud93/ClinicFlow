@@ -3,6 +3,7 @@ import { ApiError } from '../../utils/api-error.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { Membership } from '../memberships/membership.model.js'
 import { User } from '../users/user.model.js'
+import { DemoVisit } from './demo-visit.model.js'
 
 /**
  * The public demo: a made-up clinic anyone can sign in to from the login page,
@@ -163,4 +164,37 @@ export function deletePublicDemo() {
     await removeDemo()
     return publicDemoAccounts()
   })
+}
+
+/** The day a moment falls on in Cairo, e.g. 2026-12-09. */
+const cairoDay = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(date)
+
+/** Counts a sign-in to a public demo account. A failure here never blocks the sign-in. */
+export async function countDemoVisit(email) {
+  const account = PUBLIC_DEMO.accounts.find((item) => item.email === String(email ?? '').trim().toLowerCase())
+  if (!account) return
+  const now = new Date()
+  try {
+    await DemoVisit.updateOne(
+      { day: cairoDay(now) },
+      { $inc: { count: 1, [`roles.${account.role}`]: 1 }, $set: { lastAt: now } },
+      { upsert: true },
+    )
+  } catch {
+    // Counting is a nice-to-have.
+  }
+}
+
+/** Demo sign-ins today and over the last 7 and 30 days, for the platform overview. */
+export async function demoVisitStats() {
+  const now = Date.now()
+  const since = (days) => cairoDay(new Date(now - (days - 1) * 86400000))
+  const rows = await DemoVisit.find({ day: { $gte: since(30) } }).lean()
+  const total = (days) => rows.filter((row) => row.day >= since(days)).reduce((sum, row) => sum + row.count, 0)
+  const roles = {}
+  for (const row of rows) {
+    for (const [role, count] of Object.entries(row.roles ?? {})) roles[role] = (roles[role] ?? 0) + count
+  }
+  const last = await DemoVisit.findOne({ lastAt: { $ne: null } }).sort({ lastAt: -1 }).lean()
+  return { today: total(1), week: total(7), month: total(30), roles, lastAt: last?.lastAt ?? null }
 }

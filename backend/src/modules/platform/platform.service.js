@@ -20,6 +20,7 @@ import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { User } from '../users/user.model.js'
 import { ClinicLogo } from './clinic-logo.model.js'
+import { demoVisitStats } from '../demo/public-demo.js'
 import {
   activityByClinic,
   clinicExtras,
@@ -293,6 +294,7 @@ export async function platformStats() {
     arr: arr[0]?.total || 0,
     clinics: clinics.map((item) => item.toSafeObject()),
     ...(await overviewExtras()),
+    demoVisits: await demoVisitStats(),
   }
 }
 

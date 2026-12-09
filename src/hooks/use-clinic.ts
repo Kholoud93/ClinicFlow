@@ -560,6 +560,7 @@ export function useAdminOverview() {
         renewals: data.renewals ?? [],
         dormant: data.dormant ?? [],
         income: data.income ?? [],
+        demoVisits: data.demoVisits ?? null,
       }
     },
   })
