@@ -51,6 +51,12 @@ test('the demo clinic builds end to end and stays within the API rate limit', as
   const followUps = await get('/appointments/follow-ups', desk.token, summary.clinicId)
   assert.ok(followUps.length >= 2, `only ${followUps.length} follow-ups due`)
 
+  // Every specialty tool is on, and the new ones come with examples (a cast due off soon).
+  const clinic = await get('/clinics/current', desk.token, summary.clinicId)
+  assert.equal(clinic.specialtyTools.length, 10)
+  const due = await get('/specialty-tools/due', desk.token, summary.clinicId)
+  assert.ok(due.some((item) => item.type === 'cast'), JSON.stringify(due))
+
   // Running it again must not touch the existing demo.
   await assert.rejects(createDemo({ api: baseUrl, password: 'demo-password-1' }), /409/)
 })
