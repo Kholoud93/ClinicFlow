@@ -8,8 +8,8 @@ type BrandMarkProps = {
 
 /** The Eyadix mark: a lowercase e whose bar is a heartbeat line. */
 export function BrandMark({ className, tone = 'teal' }: BrandMarkProps) {
-  const ground = tone === 'teal' ? '#0b5d57' : '#ffffff'
-  const letter = tone === 'teal' ? '#ffffff' : '#0b5d57'
+  const ground = tone === 'teal' ? '#0f766e' : '#ffffff'
+  const letter = tone === 'teal' ? '#ffffff' : '#0f766e'
   return (
     <svg viewBox="0 0 64 64" className={cn('h-10 w-10 shrink-0', className)} aria-hidden="true">
       <rect width="64" height="64" rx="16" fill={ground} />
