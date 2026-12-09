@@ -5,6 +5,8 @@ import { CLINIC_TYPE, CLINIC_TYPES } from '../../constants/clinic-types.js'
 import { CLINIC_STATUS } from '../../constants/roles.js'
 import { defaultWorkingHours } from '../../utils/hours.js'
 
+export const CLINIC_STRUCTURES = ['clinic', 'complex']
+
 export const SUBSCRIPTION_STATUS = {
   ACTIVE: 'active',
   TRIAL: 'trial',
@@ -27,6 +29,8 @@ const clinicSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     type: { type: String, enum: CLINIC_TYPES, default: CLINIC_TYPE.GENERAL, required: true },
+    // A single clinic, or a medical complex with several specialties under one roof.
+    structure: { type: String, enum: CLINIC_STRUCTURES, default: 'clinic' },
     description: { type: String, default: '', trim: true },
     logo: { type: String, default: '' },
     phone: { type: String, required: true, trim: true },
@@ -79,6 +83,20 @@ const clinicSchema = new mongoose.Schema(
     drawerLockUntil: { type: Date, default: null, select: false },
     // Extra tools switched on for the clinic's specialty (dental chart, photos, growth).
     specialtyTools: { type: [{ type: String, enum: SPECIALTY_TOOLS }], default: [] },
+    // Notes only the platform team sees (discounts agreed, contact person...).
+    adminNotes: { type: String, default: '', maxlength: 4000, select: false },
+    // Subscription payments the platform recorded when renewing the clinic.
+    subscriptionPayments: {
+      type: [new mongoose.Schema({
+        amount: { type: Number, required: true, min: 0 },
+        paidAt: { type: Date, required: true },
+        periodEndsAt: { type: Date, required: true },
+        note: { type: String, default: '', trim: true },
+        recordedBy: { type: String, default: '' },
+      }, { timestamps: { createdAt: true, updatedAt: false } })],
+      default: [],
+      select: false,
+    },
     // The last patient file number handed out. Unset until the first one is needed.
     patientCounter: { type: Number },
   },
@@ -94,6 +112,7 @@ clinicSchema.methods.toSafeObject = function toSafeObject() {
     name: this.name,
     slug: this.slug,
     type: this.type,
+    structure: this.structure || 'clinic',
     description: this.description,
     logo: this.logo,
     phone: this.phone,

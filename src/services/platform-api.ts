@@ -5,7 +5,7 @@ import type {
   PlatformClinicDetails,
   PlatformClinicFormValues,
   PlatformClinicsResponse,
-  PlatformSpecialtyInput,
+  PlatformLogEntry,
   PlatformStats,
 } from '../types/platform.types.ts'
 
@@ -32,7 +32,6 @@ function mapFormToPayload(values: PlatformClinicFormValues, includeOwner: boolea
     name: values.name.trim(),
     slug: values.slug.trim().toLowerCase(),
     description: values.description.trim(),
-    logo: values.logo.trim(),
     phone: values.phone.trim(),
     email: values.email.trim().toLowerCase(),
     website: normalizeOptionalUrl(values.website),
@@ -56,6 +55,7 @@ function mapFormToPayload(values: PlatformClinicFormValues, includeOwner: boolea
     subscriptionEndsAt: values.subscriptionEndsAt || null,
     status: values.status,
     type: values.type,
+    structure: values.structure,
   }
 
   if (includeOwner) {
@@ -121,6 +121,7 @@ export const platformApi = {
     search?: string
     status?: string
     subscriptionStatus?: string
+    due?: string
   }) {
     const { data } = await api.get<ApiEnvelope<PlatformClinicsResponse['items']>>('/platform/clinics', {
       params: {
@@ -132,6 +133,7 @@ export const platformApi = {
           params.subscriptionStatus && params.subscriptionStatus !== 'all'
             ? params.subscriptionStatus
             : undefined,
+        due: params.due && params.due !== 'all' ? params.due : undefined,
       },
     })
     return {
@@ -150,6 +152,10 @@ export const platformApi = {
 
   async createClinic(values: PlatformClinicFormValues) {
     const { data } = await api.post<ApiEnvelope<PlatformClinicDetails>>('/platform/clinics', mapFormToPayload(values, true))
+    if (values.logoUpload) {
+      // The clinic exists by now; a failed logo upload can be retried from the edit page.
+      await platformApi.saveLogo(data.data.clinic.id, values.logoUpload).catch(() => undefined)
+    }
     return data.data
   },
 
@@ -158,7 +164,39 @@ export const platformApi = {
       `/platform/clinics/${id}`,
       mapFormToPayload(values, false),
     )
+    if (values.logoUpload !== undefined) {
+      await platformApi.saveLogo(id, values.logoUpload)
+    }
     return data.data
+  },
+
+  async renew(id: string, body: { amount?: number; paidAt?: string; note?: string }) {
+    const { data } = await api.post<ApiEnvelope<{ subscriptionEndsAt: string }>>(`/platform/clinics/${id}/renew`, body)
+    return data.data
+  },
+
+  async saveNotes(id: string, notes: string) {
+    await api.put(`/platform/clinics/${id}/notes`, { notes })
+  },
+
+  async resetOwnerPassword(id: string, password: string) {
+    const { data } = await api.post<ApiEnvelope<{ email: string }>>(`/platform/clinics/${id}/owner-password`, { password })
+    return data.data
+  },
+
+  async saveLogo(id: string, dataUrl: string | null) {
+    if (dataUrl) {
+      await api.put(`/platform/clinics/${id}/logo`, { dataUrl })
+    } else {
+      await api.delete(`/platform/clinics/${id}/logo`)
+    }
+  },
+
+  async logs(params: { page?: number; clinicId?: string }) {
+    const { data } = await api.get<ApiEnvelope<PlatformLogEntry[]>>('/platform/logs', {
+      params: { page: params.page ?? 1, limit: 20, clinicId: params.clinicId || undefined },
+    })
+    return { items: data.data, totalPages: data.meta?.totalPages ?? 1 }
   },
 
   async setStatus(id: string, status: ClinicStatus) {
@@ -191,17 +229,6 @@ export function suggestClinicSlug(name: string) {
   return `clinic-${Date.now().toString().slice(-6)}`
 }
 
-export const SPECIALTY_PRESETS: PlatformSpecialtyInput[] = [
-  { name: 'Adult Psychiatry', department: 'psychiatry' },
-  { name: 'Child & Adolescent Psychiatry', department: 'psychiatry' },
-  { name: 'Addiction Psychiatry', department: 'psychiatry' },
-  { name: 'Geriatric Psychiatry', department: 'psychiatry' },
-  { name: 'Individual Therapy', department: 'therapy' },
-  { name: 'Family & Couples Therapy', department: 'therapy' },
-  { name: 'Child Therapy', department: 'therapy' },
-  { name: 'Group Therapy', department: 'therapy' },
-  { name: 'Psychological Assessment', department: 'therapy' },
-]
 
 export function defaultClinicWorkingHours() {
   return Array.from({ length: 7 }, (_, day) => ({

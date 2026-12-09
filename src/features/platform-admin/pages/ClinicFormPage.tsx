@@ -13,19 +13,31 @@ import {
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { PlatformClinicFormValues } from '../../../types/platform.types.ts'
 import { ClinicForm } from '../components/ClinicForm.tsx'
+import { WelcomeMessage } from '../components/WelcomeMessage.tsx'
 
 export function ClinicCreatePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const create = useCreatePlatformClinic()
   const [errorMessage, setErrorMessage] = useState('')
+  const [welcome, setWelcome] = useState<null | {
+    id: string; clinicName: string; ownerName: string; email: string; phone: string; password?: string; slug: string
+  }>(null)
 
   function onSubmit(values: PlatformClinicFormValues) {
     setErrorMessage('')
     create.mutate(values, {
       onSuccess: (data) => {
         toast.success(t('admin.clinicCreated'))
-        navigate(`/admin/clinics/${data.clinic.id}`)
+        setWelcome({
+          id: data.clinic.id,
+          clinicName: data.clinic.name,
+          ownerName: data.owner?.fullName ?? values.ownerFullName,
+          email: data.owner?.email ?? values.ownerEmail,
+          phone: data.owner?.phone ?? values.ownerPhone,
+          password: values.reuseExistingOwner ? undefined : values.ownerPassword,
+          slug: data.clinic.slug,
+        })
       },
       onError: (error) => {
         setErrorMessage(getApiErrorMessage(error, t('admin.createFailed')))
@@ -47,6 +59,14 @@ export function ClinicCreatePage() {
         onSubmit={onSubmit}
         onCancel={() => navigate('/admin/clinics')}
       />
+      {welcome ? (
+        <WelcomeMessage
+          open
+          title={t('admin.welcome.title')}
+          {...welcome}
+          onClose={() => navigate(`/admin/clinics/${welcome.id}`)}
+        />
+      ) : null}
     </div>
   )
 }

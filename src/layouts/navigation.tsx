@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Package,
   CreditCard,
+  History,
   LayoutDashboard,
   Pill,
   Receipt,
@@ -74,4 +75,5 @@ export const adminNav: NavItem[] = [
   { to: '/admin', labelKey: 'nav.overview', icon: LayoutDashboard, end: true },
   { to: '/admin/clinics', labelKey: 'nav.clinics', icon: Building2 },
   { to: '/admin/subscriptions', labelKey: 'nav.subscriptions', icon: CreditCard },
+  { to: '/admin/activity', labelKey: 'nav.activity', icon: History },
 ]

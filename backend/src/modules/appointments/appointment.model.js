@@ -78,6 +78,8 @@ appointmentSchema.index({ clinicId: 1, doctorId: 1, startAt: 1, endAt: 1 })
 appointmentSchema.index({ clinicId: 1, date: 1, status: 1 })
 appointmentSchema.index({ clinicId: 1, department: 1, date: 1 })
 appointmentSchema.index({ clinicId: 1, patientId: 1, createdAt: -1 })
+// The platform's activity view: when each clinic last booked anything.
+appointmentSchema.index({ clinicId: 1, createdAt: -1 })
 appointmentSchema.index({ clinicId: 1, status: 1, reminderSentAt: 1, startAt: 1 })
 appointmentSchema.index({ clinicId: 1, followUpOn: 1 }, { partialFilterExpression: { followUpOn: { $gt: '' } } })
 

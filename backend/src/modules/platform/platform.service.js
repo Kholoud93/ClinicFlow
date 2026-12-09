@@ -19,6 +19,15 @@ import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { User } from '../users/user.model.js'
+import { ClinicLogo } from './clinic-logo.model.js'
+import {
+  activityByClinic,
+  clinicExtras,
+  dueFilter,
+  logPlatform,
+  overviewExtras,
+  patientCountsByClinic,
+} from './platform-admin.service.js'
 
 function normalizeSpecialties(specialties) {
   const seen = new Set()
@@ -190,6 +199,7 @@ function clinicPayloadFromInput(input) {
     country: 'Egypt',
     timezone: input.timezone || 'Africa/Cairo',
     type: input.type || 'general',
+    structure: input.structure || 'clinic',
     status: input.status || CLINIC_STATUS.ACTIVE,
     plan: input.plan || 'yearly',
     annualFee: input.annualFee ?? PLAN_PRICES[input.plan || 'yearly'],
@@ -220,6 +230,7 @@ async function enrichClinic(clinic) {
   }
 
   return {
+    ...(await clinicExtras(clinic._id)),
     clinic: clinic.toSafeObject(),
     owner,
     specialties: specialties.map((item) => item.toSafeObject()),
@@ -280,11 +291,12 @@ export async function platformStats() {
     suspendedClinics,
     arr: arr[0]?.total || 0,
     clinics: clinics.map((item) => item.toSafeObject()),
+    ...(await overviewExtras()),
   }
 }
 
-export async function listPlatformClinics({ page, limit, skip, search, status, subscriptionStatus }) {
-  const filter = {}
+export async function listPlatformClinics({ page, limit, skip, search, status, subscriptionStatus, due }) {
+  const filter = { ...(await dueFilter(due)) }
   if (status) {
     filter.status = status
   }
@@ -312,12 +324,17 @@ export async function listPlatformClinics({ page, limit, skip, search, status, s
     { $group: { _id: '$clinicId', names: { $push: '$name' } } },
   ])
   const specialtyMap = new Map(specialtyGroups.map((item) => [item._id.toString(), item.names]))
+  const ids = items.map((item) => item._id)
+  const [activity, patientCounts] = await Promise.all([activityByClinic(ids), patientCountsByClinic(ids)])
 
   return {
     items: items.map((clinic) => ({
       ...clinic.toSafeObject(),
       owner: owners.get(clinic._id.toString()) || null,
       specialties: specialtyMap.get(clinic._id.toString()) || [],
+      patients: patientCounts.get(clinic._id.toString()) || 0,
+      recentAppointments: activity.get(clinic._id.toString())?.recentAppointments || 0,
+      lastActivityAt: activity.get(clinic._id.toString())?.lastActivityAt ?? null,
     })),
     total,
     page,
@@ -333,7 +350,7 @@ export async function getPlatformClinic(clinicId) {
   return enrichClinic(clinic)
 }
 
-export async function createPlatformClinic(input) {
+export async function createPlatformClinic(input, actor) {
   const slug = input.slug.toLowerCase().trim()
   const existingSlug = await Clinic.findOne({ slug })
   if (existingSlug) {
@@ -344,9 +361,10 @@ export async function createPlatformClinic(input) {
   let createdClinicId = null
   let createdMembershipId = null
   let createdSpecialtyIds = []
+  let createdClinic = null
 
   try {
-    return await runInTransaction(async (session) => {
+    const result = await runInTransaction(async (session) => {
       const { user, created } = await resolveOwner(input.owner, session)
       if (created) {
         createdUserId = user._id.toString()
@@ -379,6 +397,7 @@ export async function createPlatformClinic(input) {
       const specialties = await createSpecialties(clinic._id, input.specialties, session)
       createdSpecialtyIds = specialties.map((item) => item.id)
 
+      createdClinic = clinic
       return {
         clinic: clinic.toSafeObject(),
         owner: {
@@ -388,6 +407,8 @@ export async function createPlatformClinic(input) {
         specialties,
       }
     })
+    if (actor) await logPlatform(actor, 'clinic.create', createdClinic, input.owner?.email ?? '')
+    return result
   } catch (error) {
     await cleanupPartialCreate({
       createdUserId,
@@ -419,7 +440,7 @@ async function cleanupPartialCreate({
   }
 }
 
-export async function updatePlatformClinic(clinicId, input) {
+export async function updatePlatformClinic(clinicId, input, actor) {
   const clinic = await Clinic.findById(clinicId)
   if (!clinic) {
     throw new ApiError(404, 'Clinic not found')
@@ -453,6 +474,7 @@ export async function updatePlatformClinic(clinicId, input) {
     'annualFee',
     'subscriptionStatus',
     'workingHours',
+    'structure',
   ]
 
   for (const key of assignable) {
@@ -479,6 +501,7 @@ export async function updatePlatformClinic(clinicId, input) {
     specialties = specialties.map((item) => item.toSafeObject())
   }
 
+  if (actor) await logPlatform(actor, 'clinic.update', clinic, Object.keys(input).join(', '))
   const details = await enrichClinic(clinic)
   return {
     ...details,
@@ -486,17 +509,18 @@ export async function updatePlatformClinic(clinicId, input) {
   }
 }
 
-export async function updatePlatformClinicStatus(clinicId, status) {
+export async function updatePlatformClinicStatus(clinicId, status, actor) {
   const clinic = await Clinic.findById(clinicId)
   if (!clinic) {
     throw new ApiError(404, 'Clinic not found')
   }
   clinic.status = status
   await clinic.save()
+  if (actor) await logPlatform(actor, 'clinic.status', clinic, status)
   return enrichClinic(clinic)
 }
 
-export async function deletePlatformClinic(clinicId) {
+export async function deletePlatformClinic(clinicId, actor) {
   const clinic = await Clinic.findById(clinicId)
   if (!clinic) {
     throw new ApiError(404, 'Clinic not found')
@@ -515,5 +539,7 @@ export async function deletePlatformClinic(clinicId) {
     Specialty.deleteMany({ clinicId }),
   ])
   await clinic.deleteOne()
+  await ClinicLogo.deleteOne({ clinicId })
+  if (actor) await logPlatform(actor, 'clinic.delete', clinic)
   return { id: clinicId }
 }

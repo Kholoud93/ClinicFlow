@@ -8,15 +8,18 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
-import { cardClass } from '../../../components/ui/styles.ts'
+import { buttonClassName, cardClass } from '../../../components/ui/styles.ts'
+import { ImagePlus, KeyRound, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 import {
-  SPECIALTY_PRESETS,
   defaultClinicWorkingHours,
   suggestClinicSlug,
 } from '../../../services/platform-api.ts'
+import { GOVERNORATES, cycleEnd, generatePassword, logoDataUrl } from '../admin-data.ts'
+import { SpecialtyPicker } from './SpecialtyPicker.tsx'
 import { clinicTypeProfile, clinicTypes } from '../../../types/clinic-type.ts'
 import { departments } from '../../../types/department.types.ts'
-import type { PlatformClinicDetails, PlatformClinicFormValues, PlatformSpecialtyInput } from '../../../types/platform.types.ts'
+import type { ClinicStructure, PlatformClinicDetails, PlatformClinicFormValues } from '../../../types/platform.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { clinicPlans, planPrices } from '../../../utils/plans.ts'
@@ -27,6 +30,7 @@ const schema = z.object({
   name: z.string().trim().min(2, 'min'),
   slug: z.string().trim().min(2, 'slug').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug'),
   type: z.enum(clinicTypes),
+  structure: z.enum(['clinic', 'complex']),
   description: z.string().trim().max(2000).optional().or(z.literal('')),
   logo: z.string().trim().optional().or(z.literal('')),
   phone: z.string().trim().min(8, 'phone'),
@@ -71,6 +75,7 @@ function detailsToValues(details?: PlatformClinicDetails | null): PlatformClinic
     name: clinic?.name ?? '',
     slug: clinic?.slug ?? '',
     type: clinic?.type ?? 'general',
+    structure: clinic?.structure ?? 'clinic',
     description: clinic?.description ?? '',
     logo: clinic?.logo ?? '',
     phone: clinic?.phone ?? '',
@@ -95,7 +100,7 @@ function detailsToValues(details?: PlatformClinicDetails | null): PlatformClinic
     annualFee: clinic?.annualFee ?? planPrices.yearly,
     subscriptionStatus: clinic?.subscriptionStatus ?? 'trial',
     subscriptionStartsAt: clinic?.subscriptionStartsAt ? String(clinic.subscriptionStartsAt).slice(0, 10) : todayIso(),
-    subscriptionEndsAt: clinic?.subscriptionEndsAt ? String(clinic.subscriptionEndsAt).slice(0, 10) : '',
+    subscriptionEndsAt: clinic?.subscriptionEndsAt ? String(clinic.subscriptionEndsAt).slice(0, 10) : cycleEnd(todayIso(), clinic?.plan ?? 'yearly'),
     status: clinic?.status ?? 'active',
   }
 }
@@ -110,7 +115,7 @@ type ClinicFormProps = {
 }
 
 export function ClinicForm({ mode, initial, pending = false, errorMessage, onSubmit, onCancel }: ClinicFormProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [slugTouched, setSlugTouched] = useState(mode === 'edit')
   const form = useForm<PlatformClinicFormValues>({
     resolver: zodResolver(schema) as never,
@@ -122,6 +127,39 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
   const reuseExistingOwner = useWatch({ control: form.control, name: 'reuseExistingOwner' })
   const nameValue = useWatch({ control: form.control, name: 'name' })
   const hours = useWatch({ control: form.control, name: 'workingHours' })
+  const slugValue = useWatch({ control: form.control, name: 'slug' })
+  const structure = useWatch({ control: form.control, name: 'structure' })
+  const city = useWatch({ control: form.control, name: 'city' })
+  const customSpecialty = useWatch({ control: form.control, name: 'customSpecialty' })
+  const customDepartment = useWatch({ control: form.control, name: 'customSpecialtyDepartment' })
+  const [endTouched, setEndTouched] = useState(mode === 'edit')
+  const [logoPreview, setLogoPreview] = useState(initial?.clinic.logo ?? '')
+  const [logoUpload, setLogoUpload] = useState<string | null | undefined>(undefined)
+  const [generated, setGenerated] = useState('')
+  const cityOptions = GOVERNORATES.map((item) => ({ value: item.ar, label: i18n.language === 'ar' ? item.ar : item.en }))
+  if (city && !GOVERNORATES.some((item) => item.ar === city)) cityOptions.unshift({ value: city, label: city })
+
+  /** Keeps the end date one cycle after the start until it is set by hand. */
+  function syncEnd() {
+    if (endTouched) return
+    const end = cycleEnd(form.getValues('subscriptionStartsAt') || todayIso(), form.getValues('plan'))
+    if (end) form.setValue('subscriptionEndsAt', end)
+  }
+
+  async function pickLogo(file: File | undefined) {
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      toast.error(t('admin.logoNotImage'))
+      return
+    }
+    try {
+      const dataUrl = await logoDataUrl(file)
+      setLogoPreview(dataUrl)
+      setLogoUpload(dataUrl)
+    } catch {
+      toast.error(t('admin.logoNotImage'))
+    }
+  }
 
   useEffect(() => {
     const allowed = new Set(clinicTypeProfile(clinicType).departments)
@@ -160,15 +198,6 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
     }
   }, [form, mode, nameValue, slugTouched])
 
-  function toggleSpecialty(preset: PlatformSpecialtyInput) {
-    const current = form.getValues('specialties')
-    if (current.some((item) => item.name === preset.name)) {
-      form.setValue('specialties', current.filter((item) => item.name !== preset.name), { shouldValidate: true })
-      return
-    }
-    form.setValue('specialties', [...current, preset], { shouldValidate: true })
-  }
-
   function handleSubmit(values: PlatformClinicFormValues) {
     if (mode === 'create') {
       if (values.reuseExistingOwner) {
@@ -184,7 +213,7 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
         return
       }
     }
-    onSubmit(values)
+    onSubmit({ ...values, logoUpload })
   }
 
   return (
@@ -195,6 +224,26 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
       </div>
       <section className={cn(cardClass, 'space-y-4 p-5')}>
         <h2 className="text-base font-semibold">{t('admin.sectionClinic')}</h2>
+        <div role="radiogroup" aria-label={t('admin.structure')} className="grid gap-2 sm:grid-cols-2">
+          {(['clinic', 'complex'] as ClinicStructure[]).map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={structure === value}
+              onClick={() => form.setValue('structure', value)}
+              className={cn(
+                'rounded-xl border p-3 text-start transition',
+                structure === value
+                  ? 'border-teal-600 bg-teal-50 ring-2 ring-teal-100 dark:border-teal-400 dark:bg-teal-950 dark:ring-teal-900'
+                  : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800',
+              )}
+            >
+              <span className="block text-sm font-semibold">{t(`admin.structures.${value}`)}</span>
+              <span className="mt-0.5 block text-xs text-slate-500">{t(`admin.structureHints.${value}`)}</span>
+            </button>
+          ))}
+        </div>
         <div className="grid gap-4 md:grid-cols-2">
           <div>
             <Select
@@ -214,11 +263,45 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
               {...form.register('slug', { onChange: () => setSlugTouched(true) })}
             />
             <p className="mt-1 text-xs text-slate-500">{t('admin.slugHint')}</p>
+            {slugValue ? (
+              <p className="mt-1 text-xs text-teal-700 dark:text-teal-300" dir="ltr">{`${window.location.host}/book/${slugValue}`}</p>
+            ) : null}
           </div>
           <Input label={t('common.phone')} autoComplete="off" error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
           <Input label={t('common.email')} type="email" autoComplete="off" error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
           <Input label={t('admin.website')} autoComplete="off" {...form.register('website')} />
-          <Input label={t('admin.logoUrl')} autoComplete="off" {...form.register('logo')} />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
+            {logoPreview ? <img src={logoPreview} alt="" className="h-full w-full object-contain" /> : <ImagePlus className="h-6 w-6 text-slate-400" aria-hidden />}
+          </div>
+          <label className={cn(buttonClassName('secondary'), 'cursor-pointer')}>
+            <ImagePlus className="h-4 w-4" aria-hidden />
+            {logoPreview ? t('admin.changeLogo') : t('admin.uploadLogo')}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={(event) => {
+                void pickLogo(event.target.files?.[0])
+                event.target.value = ''
+              }}
+            />
+          </label>
+          {logoPreview ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setLogoPreview('')
+                setLogoUpload(initial?.clinic.logo ? null : undefined)
+              }}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
+              {t('admin.removeLogo')}
+            </Button>
+          ) : null}
+          <p className="w-full text-xs text-slate-500">{t('admin.logoHint')}</p>
         </div>
         <Textarea label={t('common.description')} {...form.register('description')} />
       </section>
@@ -231,7 +314,12 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
             options={[{ value: 'Egypt', label: t('countries.egypt') }]}
             {...form.register('country')}
           />
-          <Input label={t('common.city')} error={fieldError(t, form.formState.errors.city?.message)} {...form.register('city')} />
+          <Select
+            label={t('admin.governorate')}
+            options={[{ value: '', label: t('admin.pickGovernorate') }, ...cityOptions]}
+            error={fieldError(t, form.formState.errors.city?.message)}
+            {...form.register('city')}
+          />
           <Input label={t('admin.area')} {...form.register('area')} />
           <Input label={t('admin.buildingNumber')} {...form.register('buildingNumber')} />
           <div className="md:col-span-2">
@@ -245,45 +333,17 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
 
       <section className={cn(cardClass, 'space-y-4 p-5')}>
         <h2 className="text-base font-semibold">{t('admin.sectionSpecialties')}</h2>
-        {typeDepartments.map((department) => {
-          const presets = SPECIALTY_PRESETS.filter((item) => item.department === department)
-          const custom = specialties.filter((item) => item.department === department && !presets.some((preset) => preset.name === item.name))
-          return (
-            <div key={department} className="space-y-2">
-              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{t(`departments.${department}`)}</p>
-              <div className="flex flex-wrap gap-2">
-                {[...presets, ...custom].map((preset) => {
-                  const selected = specialties.some((item) => item.name === preset.name)
-                  return (
-                    <button
-                      key={preset.name}
-                      type="button"
-                      aria-pressed={selected}
-                      className={cn(
-                        'rounded-xl border px-3 py-1.5 text-sm',
-                        selected
-                          ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950 dark:text-teal-100'
-                          : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200',
-                      )}
-                      onClick={() => toggleSpecialty(preset)}
-                    >
-                      {preset.name}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )
-        })}
-        <div className="grid gap-4 md:grid-cols-2">
-          <Input label={t('admin.customSpecialty')} {...form.register('customSpecialty')} />
-          {typeDepartments.length > 1 ? (
-            <Select label={t('departments.label')} options={typeDepartments.map((value) => ({ value, label: t(`departments.${value}`) }))} {...form.register('customSpecialtyDepartment')} />
-          ) : null}
-        </div>
-        {form.formState.errors.specialties ? (
-          <p className="text-sm text-rose-600">{fieldError(t, form.formState.errors.specialties.message)}</p>
-        ) : null}
+        <p className="text-sm text-slate-500">{t(`admin.specialtiesHint.${structure}`)}</p>
+        <SpecialtyPicker
+          departments={typeDepartments}
+          value={specialties}
+          onChange={(next) => form.setValue('specialties', next, { shouldValidate: true })}
+          custom={customSpecialty ?? ''}
+          onCustomChange={(next) => form.setValue('customSpecialty', next)}
+          customDepartment={customDepartment}
+          onCustomDepartmentChange={(next) => form.setValue('customSpecialtyDepartment', next)}
+          error={form.formState.errors.specialties ? fieldError(t, form.formState.errors.specialties.message) : undefined}
+        />
       </section>
 
       {mode === 'create' ? (
@@ -312,6 +372,25 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
                     event.currentTarget.readOnly = false
                   }}
                 />
+                <div className="flex flex-wrap items-center gap-3 md:col-start-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      const password = generatePassword()
+                      form.setValue('ownerPassword', password, { shouldValidate: true })
+                      setGenerated(password)
+                    }}
+                  >
+                    <KeyRound className="h-4 w-4" aria-hidden />
+                    {t('admin.generatePassword')}
+                  </Button>
+                  {generated ? (
+                    <span className="text-sm text-slate-600 dark:text-slate-300">
+                      {t('admin.generatedPassword')} <code dir="ltr" className="rounded bg-slate-100 px-1.5 py-0.5 font-num dark:bg-slate-800">{generated}</code>
+                    </span>
+                  ) : null}
+                </div>
               </>
             ) : null}
           </div>
@@ -334,6 +413,7 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
               onChange: (event: { target: { value: ClinicPlan } }) => {
                 const fee = Number(form.getValues('annualFee'))
                 if (!fee || Object.values(planPrices).includes(fee)) form.setValue('annualFee', planPrices[event.target.value])
+                syncEnd()
               },
             })}
           />
@@ -357,8 +437,11 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
             ]}
             {...form.register('status')}
           />
-          <Input label={t('admin.subscriptionStart')} type="date" {...form.register('subscriptionStartsAt')} />
-          <Input label={t('admin.subscriptionEnd')} type="date" {...form.register('subscriptionEndsAt')} />
+          <Input label={t('admin.subscriptionStart')} type="date" {...form.register('subscriptionStartsAt', { onChange: syncEnd })} />
+          <div>
+            <Input label={t('admin.subscriptionEnd')} type="date" {...form.register('subscriptionEndsAt', { onChange: () => setEndTouched(true) })} />
+            {!endTouched ? <p className="mt-1 text-xs text-slate-500">{t('admin.endAuto')}</p> : null}
+          </div>
         </div>
       </section>
 

@@ -8,12 +8,22 @@ import { deletePublicDemo, publicDemoAccounts, rebuildPublicDemo, reserveDemoNam
 import { sendSuccess } from '../../utils/response.js'
 import * as platformController from './platform.controller.js'
 import {
+  clinicLogoParamsSchema,
+  clinicLogoSchema,
+  clinicNotesSchema,
+  ownerPasswordSchema,
+  platformLogsSchema,
+  renewClinicSchema,
   createPlatformClinicSchema,
   listPlatformClinicsSchema,
   updatePlatformClinicSchema,
 } from './platform.validation.js'
 
 export const platformRouter = Router()
+
+// Clinic logos are public: the booking page, the waiting-room screen and the visit page show them.
+export const publicLogoRouter = Router()
+publicLogoRouter.get('/:clinicId', validate(clinicLogoParamsSchema), asyncHandler(platformController.publicLogo))
 
 platformRouter.use(authenticate, requirePlatformAdmin)
 
@@ -50,6 +60,13 @@ platformRouter.delete(
   validate(clinicIdParamSchema),
   asyncHandler(platformController.removeClinic),
 )
+
+platformRouter.post('/clinics/:clinicId/renew', validate(renewClinicSchema), asyncHandler(platformController.renew))
+platformRouter.put('/clinics/:clinicId/notes', validate(clinicNotesSchema), asyncHandler(platformController.saveNotes))
+platformRouter.post('/clinics/:clinicId/owner-password', validate(ownerPasswordSchema), asyncHandler(platformController.ownerPassword))
+platformRouter.put('/clinics/:clinicId/logo', validate(clinicLogoSchema), asyncHandler(platformController.saveLogo))
+platformRouter.delete('/clinics/:clinicId/logo', validate(clinicLogoParamsSchema), asyncHandler(platformController.removeLogo))
+platformRouter.get('/logs', validate(platformLogsSchema), asyncHandler(platformController.logs))
 
 // The public demo clinic on the login page: build or rebuild it (dated from today), or remove it.
 platformRouter.get('/demo', asyncHandler(async (_req, res) => {

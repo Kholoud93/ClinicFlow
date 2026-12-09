@@ -3,6 +3,8 @@ import type { Department } from './department.types.ts'
 import type { ClinicPlan, ClinicStatus } from './clinic.types.ts'
 import type { WorkingHours } from './doctor.types.ts'
 
+export type ClinicStructure = 'clinic' | 'complex'
+
 export type SubscriptionStatus = 'active' | 'trial' | 'past_due' | 'cancelled'
 
 export type PlatformOwner = {
@@ -37,6 +39,7 @@ export type PlatformClinic = {
   name: string
   slug: string
   type: ClinicType
+  structure?: ClinicStructure
   description: string
   logo: string
   phone: string
@@ -60,6 +63,29 @@ export type PlatformClinic = {
   updatedAt: string
   owner?: PlatformOwner | null
   specialties?: string[] | PlatformSpecialty[]
+  /** List rows only. */
+  patients?: number
+  recentAppointments?: number
+  lastActivityAt?: string | null
+}
+
+export type PlatformPayment = {
+  id: string
+  amount: number
+  paidAt: string
+  periodEndsAt: string
+  note: string
+  recordedBy: string
+}
+
+export type PlatformLogEntry = {
+  id: string
+  actorName: string
+  action: string
+  clinicId: string | null
+  clinicName: string
+  detail: string
+  createdAt: string
 }
 
 export type PlatformClinicDetails = {
@@ -67,6 +93,14 @@ export type PlatformClinicDetails = {
   owner: PlatformOwner | null
   specialties: PlatformSpecialty[]
   patients: number
+  adminNotes: string
+  payments: PlatformPayment[]
+  usage: {
+    staff: number
+    appointmentsThisMonth: number
+    invoicesThisMonth: number
+    lastActivityAt: string | null
+  }
   doctors: Array<{
     id: string
     firstName: string
@@ -80,8 +114,11 @@ export type PlatformClinicFormValues = {
   name: string
   slug: string
   type: ClinicType
+  structure: ClinicStructure
   description: string
   logo: string
+  /** A new logo to upload (data URL), null to remove it, undefined to keep it. */
+  logoUpload?: string | null
   phone: string
   email: string
   website: string
@@ -123,4 +160,8 @@ export type PlatformStats = {
   suspendedClinics: number
   arr: number
   clinics: PlatformClinic[]
+  newThisMonth: number
+  renewals: Array<Pick<PlatformClinic, 'id' | 'name' | 'plan' | 'annualFee' | 'subscriptionStatus' | 'subscriptionEndsAt'>>
+  dormant: Array<{ id: string; name: string; city: string; lastActivityAt: string | null }>
+  income: Array<{ month: string; total: number }>
 }

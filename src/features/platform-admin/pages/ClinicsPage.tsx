@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { SearchInput } from '../../../components/common/SearchInput.tsx'
 import { Pagination } from '../../../components/shared/Pagination.tsx'
@@ -13,7 +13,8 @@ import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useAdminClinics } from '../../../hooks/use-clinic.ts'
-import { formatDate } from '../../../utils/formatDate.ts'
+import { formatNumber } from '../../../utils/formatDate.ts'
+import { LastActivity, SubscriptionEnd } from '../components/SubscriptionEnd.tsx'
 
 export function ClinicsPage() {
   const { t, i18n } = useTranslation()
@@ -24,11 +25,14 @@ export function ClinicsPage() {
   const [status, setStatus] = useState('all')
   const [subscriptionStatus, setSubscriptionStatus] = useState('all')
   const [page, setPage] = useState(1)
+  const [params, setParams] = useSearchParams()
+  const due = params.get('due') ?? 'all'
   const query = useAdminClinics({
     page,
     search: debouncedSearch,
     status,
     subscriptionStatus,
+    due,
   })
 
   useEffect(() => {
@@ -57,37 +61,60 @@ export function ClinicsPage() {
         <div className="min-w-[220px] flex-1">
           <SearchInput label={t('admin.search')} value={search} onChange={setSearch} />
         </div>
-        <Select
-          label={t('admin.clinicStatus')}
-          hideLabel
-          value={status}
-          options={[
-            { value: 'all', label: t('common.all') },
-            { value: 'active', label: t('status.active') },
-            { value: 'trial', label: t('status.trial') },
-            { value: 'suspended', label: t('status.suspended') },
-          ]}
-          onChange={(event) => {
-            setStatus(event.target.value)
-            setPage(1)
-          }}
-        />
-        <Select
-          label={t('admin.subscriptionStatus')}
-          hideLabel
-          value={subscriptionStatus}
-          options={[
-            { value: 'all', label: t('common.all') },
-            { value: 'active', label: t('status.active') },
-            { value: 'trial', label: t('status.trial') },
-            { value: 'past_due', label: t('status.past_due') },
-            { value: 'cancelled', label: t('status.cancelled') },
-          ]}
-          onChange={(event) => {
-            setSubscriptionStatus(event.target.value)
-            setPage(1)
-          }}
-        />
+        <div className="w-full sm:w-52">
+          <Select
+            label={t('admin.clinicStatus')}
+            hideLabel
+            value={status}
+            options={[
+              { value: 'all', label: t('common.all') },
+              { value: 'active', label: t('status.active') },
+              { value: 'trial', label: t('status.trial') },
+              { value: 'suspended', label: t('status.suspended') },
+            ]}
+            onChange={(event) => {
+              setStatus(event.target.value)
+              setPage(1)
+            }}
+          />
+        </div>
+        <div className="w-full sm:w-52">
+          <Select
+            label={t('admin.subscriptionStatus')}
+            hideLabel
+            value={subscriptionStatus}
+            options={[
+              { value: 'all', label: t('common.all') },
+              { value: 'active', label: t('status.active') },
+              { value: 'trial', label: t('status.trial') },
+              { value: 'past_due', label: t('status.past_due') },
+              { value: 'cancelled', label: t('status.cancelled') },
+            ]}
+            onChange={(event) => {
+              setSubscriptionStatus(event.target.value)
+              setPage(1)
+            }}
+          />
+        </div>
+        <div className="w-full sm:w-52">
+          <Select
+            label={t('admin.dueFilter')}
+            hideLabel
+            value={due}
+            options={[
+              { value: 'all', label: t('admin.dueAll') },
+              { value: 'expiring', label: t('admin.dueExpiring') },
+              { value: 'dormant', label: t('admin.dueDormant') },
+            ]}
+            onChange={(event) => {
+              const next = new URLSearchParams(params)
+              if (event.target.value === 'all') next.delete('due')
+              else next.set('due', event.target.value)
+              setParams(next, { replace: true })
+              setPage(1)
+            }}
+          />
+        </div>
       </div>
 
       {items.length === 0 ? (
@@ -98,29 +125,40 @@ export function ClinicsPage() {
             <THead>
               <tr>
                 <Th>{t('common.name')}</Th>
-                <Th>{t('admin.clinicSlug')}</Th>
                 <Th>{t('admin.owner')}</Th>
-                <Th>{t('common.email')}</Th>
-                <Th>{t('common.phone')}</Th>
                 <Th>{t('nav.specialties')}</Th>
-                <Th>{t('admin.subscriptionStatus')}</Th>
+                <Th>{t('admin.patients')}</Th>
+                <Th>{t('admin.recentAppointments')}</Th>
+                <Th>{t('admin.lastActivity')}</Th>
+                <Th>{t('admin.subscriptionTitle')}</Th>
                 <Th>{t('admin.clinicStatus')}</Th>
-                <Th>{t('admin.created')}</Th>
                 <Th>{t('common.actions')}</Th>
               </tr>
             </THead>
             <tbody>
               {items.map((clinic) => (
                 <tr key={clinic.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-                  <Td className="font-medium">{clinic.name}<span className="block text-xs font-normal text-slate-500">{t(`clinicTypes.${clinic.type ?? 'mental-health'}`)}</span></Td>
-                  <Td>{clinic.slug}</Td>
-                  <Td>{clinic.owner?.fullName ?? '—'}</Td>
-                  <Td>{clinic.email}</Td>
-                  <Td>{clinic.phone}</Td>
-                  <Td>{Array.isArray(clinic.specialties) ? clinic.specialties.join(', ') || '—' : '—'}</Td>
-                  <Td><StatusBadge status={clinic.subscriptionStatus} /></Td>
+                  <Td className="min-w-40 font-medium">
+                    {clinic.name}
+                    <span className="block text-xs font-normal text-slate-500">
+                      {t(`admin.structures.${clinic.structure ?? 'clinic'}`)} · /{clinic.slug}
+                    </span>
+                  </Td>
+                  <Td>
+                    {clinic.owner?.fullName ?? '—'}
+                    {clinic.owner?.phone ? <span className="block text-xs text-slate-500" dir="ltr">{clinic.owner.phone}</span> : null}
+                  </Td>
+                  <Td className="max-w-56">
+                    <span className="line-clamp-2">{Array.isArray(clinic.specialties) ? clinic.specialties.join('، ') || '—' : '—'}</span>
+                  </Td>
+                  <Td className="font-num">{formatNumber(clinic.patients ?? 0, i18n.language)}</Td>
+                  <Td className="font-num">{formatNumber(clinic.recentAppointments ?? 0, i18n.language)}</Td>
+                  <Td><LastActivity date={clinic.lastActivityAt} /></Td>
+                  <Td>
+                    <StatusBadge status={clinic.subscriptionStatus} />
+                    <span className="mt-1 block text-xs"><SubscriptionEnd date={clinic.subscriptionEndsAt} /></span>
+                  </Td>
                   <Td><StatusBadge status={clinic.status} /></Td>
-                  <Td>{formatDate(clinic.createdAt, i18n.language)}</Td>
                   <Td>
                     <div className="flex items-center gap-2">
                       <Link className="text-sm font-medium text-teal-700" to={`/admin/clinics/${clinic.id}`}>
@@ -140,8 +178,9 @@ export function ClinicsPage() {
                 title={clinic.name}
                 meta={(
                   <div className="space-y-1 text-sm text-slate-500">
-                    <p>{clinic.slug}</p>
                     <p>{clinic.owner?.fullName ?? '—'}</p>
+                    <p>{t('admin.patients')}: <span className="font-num">{formatNumber(clinic.patients ?? 0, i18n.language)}</span> · <LastActivity date={clinic.lastActivityAt} /></p>
+                    <p><SubscriptionEnd date={clinic.subscriptionEndsAt} /></p>
                     <StatusBadge status={clinic.status} />
                   </div>
                 )}

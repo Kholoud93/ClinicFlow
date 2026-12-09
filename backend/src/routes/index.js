@@ -21,7 +21,7 @@ import { portalRouter, queueDisplayRouter } from '../modules/portal/portal.route
 import { reportRouter } from '../modules/reports/report.routes.js'
 import { prescriptionRouter } from '../modules/prescriptions/prescription.routes.js'
 import { treatmentPlanRouter } from '../modules/treatment-plans/treatment-plan.routes.js'
-import { platformRouter } from '../modules/platform/platform.routes.js'
+import { platformRouter, publicLogoRouter } from '../modules/platform/platform.routes.js'
 import { publicBookingRouter } from '../modules/public-booking/public-booking.routes.js'
 import { serviceRouter } from '../modules/services/service.routes.js'
 import { specialtyRouter } from '../modules/specialties/specialty.routes.js'
@@ -57,6 +57,7 @@ apiRouter.use('/reports', reportRouter)
 apiRouter.use('/audit-logs', auditLogRouter)
 apiRouter.use('/notifications', notificationRouter)
 apiRouter.use('/platform', platformRouter)
+apiRouter.use('/public/logos', publicLogoRouter)
 apiRouter.use('/public/measures', publicMeasureRouter)
 apiRouter.use('/public', portalRouter)
 apiRouter.use('/public', publicBookingRouter)
