@@ -4,6 +4,7 @@ import { clinicApi, portalApi, publicMeasureApi } from '../services/clinic-api.t
 import { platformApi } from '../services/platform-api.ts'
 import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
 import type { BalanceEntryValues, ClinicianShare, ExpenseFormValues, InvoiceFormValues, PaymentFormValues, RefundFormValues } from '../types/billing.types.ts'
+import type { PaymentMethod as BillingPaymentMethod } from '../types/billing.types.ts'
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
 import { clinicTypeProfile, type ClinicFeature } from '../types/clinic-type.ts'
 import type { ClinicProfileValues, ClinicReminders, ClinicStatus } from '../types/clinic.types.ts'
@@ -106,6 +107,13 @@ export function useAppointments() {
 
 export function useAppointment(id: string, options: { refetchInterval?: number } = {}) {
   return useQuery({ queryKey: ['appointments', id], queryFn: () => clinicApi.appointment(id), ...options })
+}
+
+export function useSaveDeposit() {
+  return useMutation({
+    mutationFn: ({ appointmentId, amount, method }: { appointmentId: string; amount: number; method: BillingPaymentMethod }) =>
+      saved(() => clinicApi.saveDeposit(appointmentId, amount, method)),
+  })
 }
 
 export function useSaveAppointment() {

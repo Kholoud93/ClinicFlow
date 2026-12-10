@@ -95,6 +95,9 @@ export function InvoiceDetailsPage() {
   const allPayments = payments.data ?? []
   const related = allPayments.filter((payment) => payment.invoiceId === current?.id)
   const paid = current ? amountPaid(current.id, allPayments) : 0
+  // The booking deposit (less any of it given back), shown apart from what was paid after.
+  const depositIds = new Set(related.filter((payment) => payment.fromDeposit).map((payment) => payment.id))
+  const depositPaid = related.reduce((sum, payment) => sum + (depositIds.has(payment.id) ? payment.amount : payment.refundOf && depositIds.has(payment.refundOf) ? -payment.amount : 0), 0)
 
   function confirmCancel() {
     if (!current || reason.trim().length < 2) return
@@ -212,7 +215,13 @@ export function InvoiceDetailsPage() {
                     <div className="flex justify-between gap-4 font-semibold"><dt>{t('contracts.patientShare')}</dt><dd>{formatMoney(invoiceTotal(current) - (current.contractShare ?? 0), i18n.language)}</dd></div>
                   </>
                 ) : null}
-                <div className="flex justify-between gap-4"><dt>{t('billing.paid')}</dt><dd>{formatMoney(paid, i18n.language)}</dd></div>
+                {depositPaid > 0 ? (
+                  <>
+                    <div className="flex justify-between gap-4"><dt>{t('deposit.title')}</dt><dd>{formatMoney(depositPaid, i18n.language)}</dd></div>
+                    <div className="flex justify-between gap-4"><dt>{t('deposit.paidAfter')}</dt><dd>{formatMoney(paid - depositPaid, i18n.language)}</dd></div>
+                  </>
+                ) : null}
+                <div className={depositPaid > 0 ? 'flex justify-between gap-4 font-semibold' : 'flex justify-between gap-4'}><dt>{depositPaid > 0 ? t('deposit.paidTotal') : t('billing.paid')}</dt><dd>{formatMoney(paid, i18n.language)}</dd></div>
                 <div className="flex justify-between gap-4 font-semibold"><dt>{t('common.balance')}</dt><dd>{formatMoney(invoiceBalance(current, allPayments), i18n.language)}</dd></div>
               </dl>
             </section>
@@ -225,7 +234,7 @@ export function InvoiceDetailsPage() {
                     return (
                       <li key={payment.id} className="flex flex-wrap items-center justify-between gap-3">
                         <span>
-                          {formatDate(payment.paidOn, i18n.language)} · {t(`methods.${payment.method}`)}
+                          {formatDate(payment.paidOn, i18n.language)} · {payment.fromDeposit ? t('deposit.fromDeposit') : t(`methods.${payment.method}`)}
                           {payment.kind === 'refund' ? (
                             <span className="ms-2 text-rose-600">{t('billing.refund')}{payment.notes ? ` · ${payment.notes}` : ''}</span>
                           ) : null}

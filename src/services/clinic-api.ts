@@ -3,6 +3,7 @@ import { fetchAllPages, unwrapData, unwrapList, type ApiEnvelope } from '../lib/
 import type { AppointmentFormValues, AppointmentStatus, DayAppointment, SeriesResult } from '../types/appointment.types.ts'
 import type {
   ClinicianShare,
+  PaymentMethod,
   StaffCut,
   EarningsReport,
   BalanceEntryValues,
@@ -38,6 +39,7 @@ import type { RolePermissionTable, StaffFormValues } from '../types/staff.types.
 import type { SpecialtyTool } from '../types/specialty-tools.types.ts'
 import {
   appointmentPayload,
+  depositPayload,
   mapAppointment,
   mapDayAppointment,
   mapNotification,
@@ -208,7 +210,7 @@ export const clinicApi = {
     }
     const raw = id
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}`, payload))
-      : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/appointments', payload))
+      : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/appointments', { ...payload, ...depositPayload(values) }))
     return mapAppointment(raw)
   },
 
@@ -224,10 +226,15 @@ export const clinicApi = {
     const raw = unwrapData(
       await api.post<ApiEnvelope<{ created: Record<string, unknown>[]; skipped: SeriesResult['skipped'] }>>('/appointments/series', {
         ...appointmentPayload(values, specialtyId),
+        ...depositPayload(values),
         repeat: { every: values.repeatEvery, count: values.repeatCount },
       }),
     )
     return { created: raw.created.map((item) => mapAppointment(item)), skipped: raw.skipped }
+  },
+
+  async saveDeposit(appointmentId: string, amount: number, method: PaymentMethod) {
+    return mapAppointment(unwrapData(await api.put<ApiEnvelope<Record<string, unknown>>>(`/appointments/${appointmentId}/deposit`, { amount, method })))
   },
 
   async cancelAppointment(id: string, scope: 'one' | 'following') {

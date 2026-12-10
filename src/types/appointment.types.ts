@@ -1,3 +1,4 @@
+import type { PaymentMethod } from './billing.types.ts'
 import type { Department } from './department.types.ts'
 
 export type AppointmentStatus =
@@ -38,6 +39,8 @@ export type Appointment = {
   /** The contract paying for the visit (insurer, company, syndicate); null = the patient pays cash. */
   contractId: string | null
   approvalNumber: string
+  /** Paid ahead to hold the booking; the visit's invoice uses it. */
+  deposit: AppointmentDeposit | null
   mode: AppointmentMode
   meetingUrl: string
   seriesId: string | null
@@ -54,6 +57,11 @@ export type Appointment = {
   startedAt?: string | null
   finishedAt?: string | null
 }
+
+export type AppointmentDeposit = { amount: number; method: PaymentMethod; paidOn: string }
+
+/** How a deposit is usually paid. */
+export const depositMethods = ['cash', 'wallet', 'instapay'] as const
 
 export const appointmentStatuses: AppointmentStatus[] = ['pending', 'confirmed', 'arrived', 'in-session', 'completed', 'cancelled', 'no-show']
 
@@ -85,6 +93,9 @@ export type AppointmentFormValues = {
   /** '' = cash. */
   contractId: string
   approvalNumber: string
+  /** A deposit taken with a new booking (0 = none). */
+  depositAmount: number
+  depositMethod: PaymentMethod
 }
 
 export type SeriesResult = {

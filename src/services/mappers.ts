@@ -148,6 +148,13 @@ export function mapPatient(raw: Record<string, unknown>): Patient {
   }
 }
 
+function mapDeposit(raw: unknown): Appointment['deposit'] {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  const amount = Number(value.amount ?? 0)
+  return amount > 0 ? { amount, method: value.method as NonNullable<Appointment['deposit']>['method'], paidOn: String(value.paidOn ?? '') } : null
+}
+
 export function mapAppointment(raw: Record<string, unknown>): Appointment {
   return {
     id: String(raw.id),
@@ -167,6 +174,7 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     pulsesFromPackages: Number(raw.pulsesFromPackages ?? 0),
     contractId: raw.payer === 'contract' && raw.contractId ? String(raw.contractId) : null,
     approvalNumber: String(raw.approvalNumber ?? ''),
+    deposit: mapDeposit(raw.deposit),
     mode: raw.mode === 'online' ? 'online' : 'in-person',
     meetingUrl: String(raw.meetingUrl ?? ''),
     seriesId: raw.seriesId ? String(raw.seriesId) : null,
@@ -468,6 +476,7 @@ export function mapPayment(raw: Record<string, unknown>): Payment {
     paidOn: dateOnly(raw.paidOn),
     kind: raw.kind === 'refund' ? 'refund' : 'payment',
     refundOf: raw.refundOf ? String(raw.refundOf) : null,
+    fromDeposit: raw.fromDeposit === true,
     notes: String(raw.notes ?? ''),
   }
 }
@@ -495,6 +504,11 @@ export function mapStaff(raw: Record<string, unknown>): StaffMember {
     status: (String(raw.status) === 'invited' ? 'invited' : 'active') as StaffStatus,
     awaitingAcceptance: Boolean(raw.awaitingAcceptance),
   }
+}
+
+/** A deposit goes with a new booking only; later it is changed on the visit. */
+export function depositPayload(values: AppointmentFormValues) {
+  return values.depositAmount > 0 ? { deposit: { amount: values.depositAmount, method: values.depositMethod } } : {}
 }
 
 export function appointmentPayload(values: AppointmentFormValues, specialtyId: string) {
