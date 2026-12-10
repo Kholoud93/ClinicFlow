@@ -1998,6 +1998,10 @@ export const en = {
   },
   install: {
     action: 'Install the app',
+    short: 'Install',
+    bannerTitle: 'Get the Eyadix app on this device',
+    bannerText: 'Opens from an icon on your home screen, faster and without the browser.',
+    dismiss: 'Not now',
     appleTitle: 'Install Eyadix on iPhone',
     appleShare: 'Tap the Share button at the bottom of Safari.',
     appleAdd: 'Choose “Add to Home Screen”, then “Add”.',

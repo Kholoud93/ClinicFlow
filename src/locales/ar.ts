@@ -2004,6 +2004,10 @@ export const ar = {
   },
   install: {
     action: 'ثبّت التطبيق',
+    short: 'ثبّت',
+    bannerTitle: 'نزّل تطبيق Eyadix على جهازك',
+    bannerText: 'يفتح من أيقونة على الشاشة الرئيسية، أسرع ومن غير المتصفح.',
+    dismiss: 'مش دلوقتي',
     appleTitle: 'ثبّت Eyadix على الآيفون',
     appleShare: 'دوس على زرار المشاركة تحت في Safari.',
     appleAdd: 'اختار "إضافة إلى الشاشة الرئيسية" وبعدين "إضافة".',

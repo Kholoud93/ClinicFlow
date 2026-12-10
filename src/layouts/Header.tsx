@@ -3,7 +3,7 @@ import { BrandMark } from '../components/brand/BrandMark.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { AppleInstallSteps, InstallAppItem } from '../components/shared/InstallAppItem.tsx'
+import { AppleInstallSteps, InstallAppBanner, InstallAppItem } from '../components/shared/InstallAppItem.tsx'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
 import { ThemeToggle } from '../components/shared/ThemeToggle.tsx'
 import { Button } from '../components/ui/Button.tsx'
@@ -156,6 +156,7 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
           </Menu>
         </div>
       </div>
+      <InstallAppBanner onAppleSteps={() => setAppleSteps(true)} />
       <VisitPopups items={popups} onDismiss={dismiss} />
       <AppleInstallSteps open={appleSteps} onClose={() => setAppleSteps(false)} />
     </header>
