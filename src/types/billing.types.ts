@@ -111,9 +111,14 @@ export type ProfitSummary = {
   expenses: number
   expensesByCategory: Array<{ category: ExpenseCategory; value: number }>
   net: number
+  /** What the period's sessions owe clinicians and staff, and what is left after paying them. */
+  clinicianPay: number
+  staffPay: number
+  netAfterPay: number
 }
 
-export type ClinicianShare = { type: 'none' | 'percent' | 'fixed'; value: number }
+/** clinic-fixed: the clinic keeps `value` per session and the clinician takes the rest after staff cuts. */
+export type ClinicianShare = { type: 'none' | 'percent' | 'fixed' | 'clinic-fixed'; value: number }
 
 export type ClinicianEarnings = {
   doctorId: string
@@ -123,13 +128,26 @@ export type ClinicianEarnings = {
   unbilledSessions: number
   revenue: number
   earned: number
+  /** A doctor profile of the clinic owner: their sessions are the owner's own. */
+  isOwner: boolean
+  staffCuts: number
+  clinicNet: number
 }
+
+/** A staff member's fixed cut from every charged session. */
+export type StaffCut = { userId: string; name: string; role: string; amount: number }
+
+export type StaffEarnings = StaffCut & { sessions: number; earned: number }
 
 export type EarningsReport = {
   from: string
   to: string
   clinicians: ClinicianEarnings[]
+  staff: StaffEarnings[]
+  totalRevenue: number
   totalEarned: number
+  totalStaff: number
+  clinicNet: number
 }
 
 export type PaymentFormValues = {

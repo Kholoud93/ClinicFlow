@@ -12,6 +12,7 @@ export const serverErrorsAr: Record<string, string> = {
   'A patient with this phone already exists in this clinic': 'فيه مريض متسجّل بنفس رقم التليفون ده. دوّر عليه في قايمة المرضى بدل ما تضيفه تاني.',
   'A platform admin password cannot be reset from here': 'باسورد أدمن المنصة مينفعش يتغير من هنا.',
   'A refund cannot be refunded': 'المرتجع مينفعش يترجع تاني.',
+  'A staff cut can only go to an active member of this clinic': 'التقسيمة بتكون لموظف شغال في العيادة دي بس.',
   'A service does not belong to this clinic': 'فيه خدمة مش تبع العيادة دي.',
   'Account is disabled': 'الحساب ده متوقف.',
   'Active clinic is required': 'اختار العيادة الأول.',

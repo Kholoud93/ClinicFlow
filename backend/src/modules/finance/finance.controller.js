@@ -40,3 +40,13 @@ export async function yearly(req, res) {
   const data = await financeService.yearly(req.clinicId, Number(req.query.year))
   return sendSuccess(res, { message: 'Year summary', data })
 }
+
+export async function staffCuts(req, res) {
+  const data = await financeService.staffCuts(req.clinicId)
+  return sendSuccess(res, { message: 'Staff cuts', data })
+}
+
+export async function setStaffCuts(req, res) {
+  const data = await financeService.setStaffCuts(req.clinicId, req.body.cuts)
+  return sendSuccess(res, { message: 'Staff cuts saved', data })
+}

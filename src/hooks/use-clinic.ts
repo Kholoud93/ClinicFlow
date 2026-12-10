@@ -533,6 +533,16 @@ export function useSaveShare() {
   })
 }
 
+export function useStaffCuts(enabled = true) {
+  return useQuery({ queryKey: ['finance', 'staff-cuts'], queryFn: () => clinicApi.staffCuts(), enabled })
+}
+
+export function useSaveStaffCuts() {
+  return useMutation({
+    mutationFn: (cuts: Array<{ userId: string; amount: number }>) => saved(() => clinicApi.saveStaffCuts(cuts)),
+  })
+}
+
 export function useSavePayment() {
   return useMutation({ mutationFn: (values: PaymentFormValues) => saved(() => clinicApi.savePayment(values)) })
 }

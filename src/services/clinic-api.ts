@@ -3,6 +3,7 @@ import { fetchAllPages, unwrapData, unwrapList, type ApiEnvelope } from '../lib/
 import type { AppointmentFormValues, AppointmentStatus, DayAppointment, SeriesResult } from '../types/appointment.types.ts'
 import type {
   ClinicianShare,
+  StaffCut,
   EarningsReport,
   BalanceEntryValues,
   Expense,
@@ -705,6 +706,14 @@ export const clinicApi = {
 
   async saveShare(doctorId: string, share: ClinicianShare) {
     return unwrapData(await api.put<ApiEnvelope<unknown>>(`/finance/shares/${doctorId}`, share))
+  },
+
+  async staffCuts() {
+    return unwrapData(await api.get<ApiEnvelope<StaffCut[]>>('/finance/staff-cuts'))
+  },
+
+  async saveStaffCuts(cuts: Array<{ userId: string; amount: number }>) {
+    return unwrapData(await api.put<ApiEnvelope<StaffCut[]>>('/finance/staff-cuts', { cuts }))
   },
 
   async savePayment(values: PaymentFormValues) {

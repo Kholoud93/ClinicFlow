@@ -103,6 +103,16 @@ const clinicSchema = new mongoose.Schema(
     },
     // The subscription ledger the platform keeps. A renewal adds a billing cycle with what it
     // costs (amountDue) and what was paid then (amount); a collection is money received later.
+    // A fixed amount some members (usually the front desk) take from every charged session.
+    // Finance only, read through /finance/staff-cuts.
+    staffCuts: {
+      type: [new mongoose.Schema({
+        userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+        amount: { type: Number, required: true, min: 0 },
+      }, { _id: false })],
+      default: [],
+      select: false,
+    },
     subscriptionPayments: {
       type: [new mongoose.Schema({
         kind: { type: String, enum: ['renewal', 'collection'], default: 'renewal' },
