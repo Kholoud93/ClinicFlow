@@ -1886,6 +1886,8 @@ export const en = {
     sessions: 'Completed sessions',
     revenue: 'Sessions value',
     earned: 'Your share',
+    ownerHint: 'You own the clinic: your part is the full value of your sessions.',
+    ownerCutsHint: 'You own the clinic: your part is the value of your sessions after the front desk’s cut ({{amount}}).',
   },
   deposit: {
     title: 'Deposit',

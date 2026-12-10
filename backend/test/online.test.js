@@ -146,4 +146,13 @@ test('online sessions: pounds and dollars apart, their own pay and desk cut, and
   )
   const desk = { token: (await request('/auth/login', { method: 'POST', body: { email: 'desk1@online.test', password: 'password123' } })).json.data.token, clinicId: owner.clinicId }
   assert.equal((await request(`/finance/mine${july}`, desk)).status, 404)
+  // The owner's own card: what is left of their sessions is theirs (the dollar session, less the
+  // first desk's 5-pound cut on it), not zero for lack of a share.
+  const ownerMine = (await request(`/finance/mine${july}`, owner)).json.data
+  assert.deepEqual(
+    { sessions: ownerMine.sessions, earned: ownerMine.earned, usd: ownerMine.usd, owner: ownerMine.owner, staffCuts: ownerMine.staffCuts },
+    { sessions: 1, earned: -5, usd: { revenue: 100, earned: 100 }, owner: true, staffCuts: 5 },
+  )
+  // A clinician who isn't the owner keeps only their share.
+  assert.equal(mine.owner, false)
 })
