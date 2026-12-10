@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
+import { useClinicBrand } from '../../../hooks/use-clinic-brand.ts'
 import { useQueueScreen } from '../../../hooks/use-clinic.ts'
 import type { QueueScreenPatient } from '../../../types/front-desk.types.ts'
 
@@ -16,6 +17,7 @@ export function QueueScreenPage() {
   const { t, i18n } = useTranslation()
   const { token = '' } = useParams()
   const query = useQueueScreen(token)
+  useClinicBrand(query.data?.clinic)
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000)

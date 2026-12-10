@@ -1,4 +1,5 @@
 import { LegalLinks } from '../../legal/LegalPage.tsx'
+import { useClinicBrand } from '../../../hooks/use-clinic-brand.ts'
 import { useClinicLook } from '../../../hooks/use-clinic-look.ts'
 import { clinicLook } from '../../../utils/clinic-look.ts'
 import { addDays, getDay, parseISO } from 'date-fns'
@@ -37,6 +38,7 @@ export function BookingPage() {
   const { clinicSlug = '' } = useParams()
   const query = useBookingPortal(clinicSlug)
   useClinicLook(clinicLook(query.data?.clinic.name, query.data?.specialties))
+  useClinicBrand(query.data?.clinic)
   return (
     <BookingClinicTypeProvider value={query.data?.clinic.type ?? 'general'}>
       <BookingFlow clinicSlug={clinicSlug} query={query} />
@@ -184,7 +186,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
 
   return (
     <div className="app-canvas min-h-screen text-slate-900 dark:text-slate-100">
-      <ClinicHeader clinicName={data?.clinic.name} />
+      <ClinicHeader clinicName={data?.clinic.name} logo={data?.clinic.logo} />
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
         <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>
           {!data ? (

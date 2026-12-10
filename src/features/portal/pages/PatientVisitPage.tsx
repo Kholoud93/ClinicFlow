@@ -7,6 +7,7 @@ import { LanguageSwitcher } from '../../../components/shared/LanguageSwitcher.ts
 import { Button } from '../../../components/ui/Button.tsx'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
+import { useClinicBrand } from '../../../hooks/use-clinic-brand.ts'
 import { usePatientVisit, usePatientVisitAction } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { PatientVisit, VisitDetails } from '../../../types/front-desk.types.ts'
@@ -107,6 +108,7 @@ export function PatientVisitPage() {
   const { token = '' } = useParams()
   const query = usePatientVisit(token)
   const action = usePatientVisitAction(token)
+  useClinicBrand(query.data?.clinic)
   const [cancelling, setCancelling] = useState(false)
   const data = query.data
   const fail = (error: unknown) => toast.error(getApiErrorMessage(error, t('common.errorMessage')))
