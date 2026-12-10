@@ -15,8 +15,9 @@ export function Menu({ label, trigger, children }: MenuProps) {
         <DropdownMenu.Content
           align="end"
           sideOffset={8}
+          collisionPadding={8}
           aria-label={label}
-          className="z-50 min-w-72 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900"
+          className="z-50 w-80 max-w-[calc(100vw-1rem)] rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900"
         >
           {children}
         </DropdownMenu.Content>

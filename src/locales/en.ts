@@ -1998,10 +1998,10 @@ export const en = {
   },
   push: {
     state: {
-      off: 'Phone notifications off · tap to turn on',
-      on: 'Phone notifications on · tap to turn off',
-      blocked: 'Notifications are blocked in the browser settings',
-      'install-first': 'To get notifications on iPhone, install the app first',
+      off: 'Phone notifications',
+      on: 'Phone notifications',
+      blocked: 'Phone notifications are blocked in the browser settings',
+      'install-first': 'iPhone notifications: install the app first',
     },
     turnedOn: 'Done. Notices reach you even when the app is closed.',
     turnedOff: 'Notifications are off on this device.',
@@ -2747,8 +2747,8 @@ export const en = {
   },
   notifications: {
     empty: 'No notifications',
-    soundOn: 'Arrival sound is on · tap to turn off',
-    soundOff: 'Arrival sound is off · tap to turn on',
+    soundOn: 'Arrival sound',
+    soundOff: 'Arrival sound',
     'patient-arrived': '{{patient}} has arrived and is waiting to go in.',
     'session-started': '{{patient}} went in to see {{doctor}}.',
     'session-finished': "{{patient}}'s session with {{doctor}} has finished. You can send in the next patient.",

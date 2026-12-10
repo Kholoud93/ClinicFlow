@@ -94,6 +94,11 @@ self.addEventListener('push', (event) => {
       icon: '/icon-192.png',
       badge: '/icon-192.png',
       tag: notice.tag,
+      // Sound and vibration: the phone plays its own notification sound (browsers
+      // don't allow a custom one); a repeat for the same visit alerts again.
+      silent: false,
+      renotify: Boolean(notice.tag),
+      vibrate: [200, 100, 200, 100, 300],
       lang: 'ar',
       dir: 'auto',
       data: { url: notice.url || '/app' },

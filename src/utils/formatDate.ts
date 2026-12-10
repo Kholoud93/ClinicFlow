@@ -64,6 +64,10 @@ export function formatTimestamp(value: string, language = 'en'): string {
   if (Number.isNaN(date.getTime())) {
     return value
   }
+  if (language.startsWith('ar')) {
+    // date-fns' pattern mixes Latin punctuation into Arabic text, which the browser reorders.
+    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date)
+  }
   return format(date, 'd MMM yyyy, p', { locale: dateLocale(language) })
 }
 
