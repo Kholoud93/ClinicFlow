@@ -1,4 +1,5 @@
 import { sendSuccess } from '../../utils/response.js'
+import { publicApiBase } from '../../utils/image-upload.js'
 import * as authService from './auth.service.js'
 
 export async function register(req, res) {
@@ -43,6 +44,26 @@ export async function resetPassword(req, res) {
 export async function updateProfile(req, res) {
   const data = await authService.updateProfile(req.user, req.body)
   return sendSuccess(res, { message: 'Profile updated', data })
+}
+
+export async function saveProfilePhoto(req, res) {
+  const data = await authService.saveProfilePhoto(req.user, req.body.dataUrl, publicApiBase(req, '/auth'))
+  return sendSuccess(res, { message: 'Photo saved', data })
+}
+
+export async function removeProfilePhoto(req, res) {
+  const data = await authService.removeProfilePhoto(req.user)
+  return sendSuccess(res, { message: 'Photo removed', data })
+}
+
+export async function publicPhoto(req, res) {
+  const photo = await authService.readProfilePhoto(req.params.userId)
+  res.set('Content-Type', photo.contentType)
+  res.set('Cache-Control', 'public, max-age=86400')
+  // The web app is on another origin; let it show the image.
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin')
+  res.set('X-Content-Type-Options', 'nosniff')
+  res.send(photo.data)
 }
 
 export async function changePassword(req, res) {

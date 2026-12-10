@@ -4,6 +4,8 @@ import { ACCOUNT_STATUS } from '../../constants/roles.js'
 const userSchema = new mongoose.Schema(
   {
     fullName: { type: String, required: true, trim: true },
+    // Public address of the profile photo ('' = none); the image itself is a UserPhoto.
+    photo: { type: String, default: '' },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     phone: { type: String, required: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
@@ -40,6 +42,7 @@ userSchema.methods.toSafeObject = function toSafeObject() {
     phone: this.phone,
     accountStatus: this.accountStatus,
     isPlatformAdmin: this.isPlatformAdmin,
+    photo: this.photo || '',
     twoFactorEnabled: Boolean(this.twoFactor?.enabled),
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

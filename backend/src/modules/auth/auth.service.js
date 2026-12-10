@@ -1,3 +1,4 @@
+import mongoose from 'mongoose'
 import crypto from 'node:crypto'
 import { env } from '../../config/env.js'
 import { ACCOUNT_STATUS, CLINIC_ROLE, MEMBERSHIP_STATUS } from '../../constants/roles.js'
@@ -17,6 +18,9 @@ import {
 import { Clinic } from '../clinics/clinic.model.js'
 import { countDemoVisit, isPublicDemoEmail } from '../demo/public-demo.js'
 import { Membership } from '../memberships/membership.model.js'
+import { UserPhoto } from '../users/user-photo.model.js'
+import { Doctor } from '../doctors/doctor.model.js'
+import { parseImageDataUrl } from '../../utils/image-upload.js'
 import { User } from '../users/user.model.js'
 
 async function membershipsForUser(userId) {
@@ -343,6 +347,35 @@ export async function updateProfile(user, input) {
   user.fullName = input.fullName
   await user.save()
   return { user: user.toSafeObject() }
+}
+
+export const PHOTO_MAX_BYTES = 300 * 1024
+
+/** Saves the member's own profile photo and points their account at its public address. */
+export async function saveProfilePhoto(user, dataUrl, publicBase) {
+  const { contentType, data } = parseImageDataUrl(dataUrl, PHOTO_MAX_BYTES, 'The photo is too large')
+  await UserPhoto.findOneAndUpdate({ userId: user._id }, { contentType, data }, { upsert: true })
+  user.photo = `${publicBase}/public/photos/${user._id}?v=${Date.now()}`
+  await user.save()
+  // The member's clinician profiles show the same photo (on the booking page too).
+  await Doctor.updateMany({ userId: user._id }, { photo: user.photo })
+  return { user: user.toSafeObject() }
+}
+
+export async function removeProfilePhoto(user) {
+  await UserPhoto.deleteOne({ userId: user._id })
+  user.photo = ''
+  await user.save()
+  await Doctor.updateMany({ userId: user._id }, { photo: '' })
+  return { user: user.toSafeObject() }
+}
+
+export async function readProfilePhoto(userId) {
+  const photo = mongoose.isValidObjectId(userId) ? await UserPhoto.findOne({ userId }) : null
+  if (!photo) {
+    throw new ApiError(404, 'Photo not found')
+  }
+  return photo
 }
 
 export async function changePassword(user, { currentPassword, newPassword }) {

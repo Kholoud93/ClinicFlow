@@ -40,6 +40,10 @@ export const resetPasswordSchema = z.object({
   }),
 })
 
+export const profilePhotoSchema = z.object({
+  body: z.object({ dataUrl: z.string().max(450_000) }),
+})
+
 export const updateProfileSchema = z.object({
   body: z.object({
     fullName: z.string().trim().min(2).max(120),
