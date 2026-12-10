@@ -103,6 +103,16 @@ test('a deposit taken at booking sits in the balance, then pays part of the visi
   assert.equal(removed.json.data.deposit, null)
   assert.equal((await balance()).balance, 0)
 
+  // A series: every session is paid its own deposit.
+  const series = await request('/appointments/series', {
+    method: 'POST',
+    ...owner,
+    body: { patientId, doctorId, specialtyId, serviceId, date: '2027-06-14', startTime: '10:00', status: 'confirmed', deposit: { amount: 50, method: 'instapay' }, repeat: { every: 'week', count: 3 } },
+  })
+  assert.equal(series.status, 201)
+  assert.deepEqual(series.json.data.created.map((item) => item.deposit?.amount), [50, 50, 50])
+  assert.equal((await balance()).balance, 150)
+
   // A doctor can book but not take money.
   await request('/staff', { method: 'POST', ...owner, body: { fullName: 'Doc', email: 'salma@deposit.test', phone: '+201000000804', role: 'doctor', status: 'active', password: 'password123' } })
   const doc = { token: (await request('/auth/login', { method: 'POST', body: { email: 'salma@deposit.test', password: 'password123' } })).json.data.token, clinicId: owner.clinicId }

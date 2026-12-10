@@ -110,6 +110,8 @@ export function AppointmentForm({
   const time = useWatch({ control: form.control, name: 'time' })
   const mode = useWatch({ control: form.control, name: 'mode' })
   const repeatEvery = useWatch({ control: form.control, name: 'repeatEvery' })
+  const repeatCount = useWatch({ control: form.control, name: 'repeatCount' })
+  const depositAmount = useWatch({ control: form.control, name: 'depositAmount' })
   const doctor = doctors.find((item) => item.id === doctorId)
   const doctorServices = services.filter((service) => doctor?.serviceIds.includes(service.id))
   const slots = doctor && date ? buildSlots(doctor.workingHours, appointments, doctor.id, date, appointment?.id) : []
@@ -267,7 +269,7 @@ export function AppointmentForm({
             type="number"
             min={0}
             placeholder="0"
-            hint={t('deposit.hint')}
+            hint={repeatEvery && depositAmount > 0 ? t('deposit.seriesHint', { count: repeatCount, total: formatMoney(depositAmount * repeatCount, i18n.language) }) : t('deposit.hint')}
             error={fieldError(t, form.formState.errors.depositAmount?.message)}
             {...form.register('depositAmount', { setValueAs: (value) => (value === '' ? 0 : Number(value)) })}
           />

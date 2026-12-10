@@ -1844,6 +1844,7 @@ export const en = {
     amount: 'Deposit',
     method: 'Deposit paid by',
     hint: 'Money the patient paid ahead to hold the booking. It comes off the visit’s invoice.',
+    seriesHint: 'This deposit is recorded on each of the {{count}} sessions, {{total}} in all.',
     methods: {
       cash: 'Cash',
       wallet: 'Vodafone Cash',

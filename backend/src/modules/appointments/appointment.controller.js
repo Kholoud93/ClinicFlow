@@ -79,8 +79,12 @@ export async function createSeries(req, res) {
     source: req.body.source || BOOKING_SOURCE.RECEPTION,
     role: req.membership?.role,
   })
-  // A series takes one deposit, held on its first session.
-  if (req.body.deposit?.amount > 0) data.created[0] = await takeDeposit(req, data.created[0].id, req.body.deposit)
+  // Each session of a series is paid its own deposit.
+  if (req.body.deposit?.amount > 0) {
+    for (const [index, session] of data.created.entries()) {
+      data.created[index] = await takeDeposit(req, session.id, req.body.deposit)
+    }
+  }
   const message = data.skipped.length
     ? `Booked ${data.created.length} sessions; ${data.skipped.length} could not be booked`
     : `Booked ${data.created.length} sessions`
