@@ -1,6 +1,7 @@
 import { ApiError } from '../../utils/api-error.js'
 import { Appointment, pulsesFromPackages } from '../appointments/appointment.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
+import { assertDollarServicesAllowed } from '../doctors/owner-clinician.js'
 import { Invoice } from '../invoices/invoice.model.js'
 import { APPOINTMENT_STATUS, INVOICE_STATUS } from '../../constants/roles.js'
 import { Specialty } from '../specialties/specialty.model.js'
@@ -80,6 +81,12 @@ export async function updateService(clinicId, serviceId, input) {
       }
     }
     service.department = specialty.department
+  }
+
+  // A service turned into dollars can only stay with the owner's own profile.
+  if (input.currency === 'USD' && service.currency !== 'USD') {
+    const offering = await Doctor.find({ clinicId, serviceIds: service._id }).select('userId email')
+    for (const clinician of offering) await assertDollarServicesAllowed(clinicId, clinician, [{ currency: 'USD' }])
   }
 
   const stopsPulses = service.pricePerPulse > 0 && input.pricePerPulse === 0

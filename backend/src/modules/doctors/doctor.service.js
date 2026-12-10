@@ -5,6 +5,7 @@ import { Appointment } from '../appointments/appointment.model.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { Doctor, doctorSpecialtyFilter } from './doctor.model.js'
+import { assertDollarServicesAllowed } from './owner-clinician.js'
 
 // The specialties chosen in a request: the list, or the single older field.
 function requestedSpecialtyIds(input) {
@@ -15,7 +16,7 @@ function requestedSpecialtyIds(input) {
 // Checks that the specialties and services belong to this clinic, that the
 // specialties share one department, and that every service is in it.
 // Returns the clinician's department.
-async function resolveClinicianLinks(clinicId, { specialtyIds, serviceIds }) {
+async function resolveClinicianLinks(clinicId, { specialtyIds, serviceIds, clinician = null }) {
   const specialties = await Specialty.find({ _id: { $in: specialtyIds }, clinicId })
   if (!specialtyIds.length || specialties.length !== specialtyIds.length) {
     throw new ApiError(400, 'Specialty does not belong to this clinic')
@@ -35,6 +36,8 @@ async function resolveClinicianLinks(clinicId, { specialtyIds, serviceIds }) {
     if (services.some((service) => service.department !== specialty.department)) {
       throw new ApiError(400, 'Services must be in the same department as the clinician')
     }
+    // Checked when the services are chosen, so a clinician keeps any older ones until edited.
+    if (clinician) await assertDollarServicesAllowed(clinicId, clinician, services)
   }
 
   return specialty.department
@@ -42,7 +45,7 @@ async function resolveClinicianLinks(clinicId, { specialtyIds, serviceIds }) {
 
 export async function createDoctor(clinicId, input) {
   const specialtyIds = requestedSpecialtyIds(input)
-  const department = await resolveClinicianLinks(clinicId, { specialtyIds, serviceIds: input.serviceIds })
+  const department = await resolveClinicianLinks(clinicId, { specialtyIds, serviceIds: input.serviceIds, clinician: { email: input.email } })
   const doctor = await Doctor.create({
     clinicId,
     firstName: input.firstName,
@@ -112,6 +115,7 @@ export async function updateDoctor(clinicId, doctorId, input) {
   const department = await resolveClinicianLinks(clinicId, {
     specialtyIds,
     serviceIds: input.serviceIds || doctor.serviceIds.map((id) => id.toString()),
+    clinician: input.serviceIds || input.email ? { userId: doctor.userId, email: input.email || doctor.email } : null,
   })
 
   const { specialtyId: _specialtyId, specialtyIds: _specialtyIds, ...rest } = input

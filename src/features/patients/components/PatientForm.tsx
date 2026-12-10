@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { TFunction } from 'i18next'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -9,9 +10,9 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
-import { useDoctors, usePatients, useSavePatient } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useMyClinicRole, usePatients, useSavePatient } from '../../../hooks/use-clinic.ts'
 import { useContracts } from '../../../hooks/use-contracts.ts'
-import { maritalStatuses, patientTitles, referralSources, type Patient, type PatientFormValues } from '../../../types/patient.types.ts'
+import { maritalStatuses, patientTitles, referralSources, specialDiscountKinds, type Patient, type PatientFormValues, type SpecialDiscountKind } from '../../../types/patient.types.ts'
 import { fullName } from '../../../utils/people.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
@@ -121,18 +122,34 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
     defaultValues: defaults(patient, t),
   })
   const errors = form.formState.errors
+  // The owner can mark a new patient as a VIP or colleague right away; later it is set on the file.
+  const myRole = useMyClinicRole()
+  const canSetSpecial = !patient && myRole === 'owner'
+  const [specialKind, setSpecialKind] = useState<SpecialDiscountKind | ''>('')
+  const [specialType, setSpecialType] = useState<'percent' | 'fixed'>('percent')
+  const [specialValue, setSpecialValue] = useState('')
+  const [specialNote, setSpecialNote] = useState('')
+  const [specialError, setSpecialError] = useState<'note' | 'value' | ''>('')
   const referralSource = form.watch('referralSource')
   const friends = [...(patients.data ?? [])]
     .filter((item) => item.id !== patient?.id)
     .sort((a, b) => fullName(a).localeCompare(fullName(b)))
 
   function onSubmit({ tagsText, referralDetails, referredByPatientId, referralSource: source, ...rest }: FormValues) {
+    const amount = Number(specialValue) || 0
+    if (canSetSpecial && specialKind) {
+      // Same rules as the server: a VIP says why; a colleague or other needs an amount; a percentage is at most 100.
+      if (specialKind === 'vip' && !specialNote.trim()) return setSpecialError('note')
+      if ((specialKind !== 'vip' && amount <= 0) || (specialType === 'percent' && amount > 100) || amount < 0) return setSpecialError('value')
+    }
+    setSpecialError('')
     const values: PatientFormValues = {
       ...rest,
       referralSource: source,
       referralDetails: source === 'friend' ? '' : referralDetails,
       referredByPatientId: source === 'friend' ? referredByPatientId : '',
       tags: tagsText.split(/[,،]/).map((tag) => tag.trim()).filter(Boolean),
+      ...(canSetSpecial && specialKind ? { specialDiscount: { kind: specialKind, type: specialType, value: amount, note: specialNote.trim() } } : {}),
     }
     save.mutate(
       { values, id: patient?.id },
@@ -213,6 +230,57 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
           <Textarea label={t('patients.details')} placeholder={t('patients.detailsHint')} {...form.register('notes')} />
         </div>
       </fieldset>
+
+      {canSetSpecial ? (
+        <fieldset className={sectionClass}>
+          <legend className={legendClass}>{t('patients.specialDiscount.section')}</legend>
+          <Select
+            label={t('patients.specialDiscount.kind')}
+            value={specialKind}
+            options={[
+              { value: '', label: t('patients.specialDiscount.regular') },
+              ...specialDiscountKinds.map((item) => ({ value: item, label: t(`patients.specialDiscount.kinds.${item}`) })),
+            ]}
+            onChange={(event) => {
+              setSpecialKind(event.target.value as SpecialDiscountKind | '')
+              setSpecialError('')
+            }}
+          />
+          {specialKind ? (
+            <>
+              <Select
+                label={t('patients.specialDiscount.type')}
+                value={specialType}
+                options={[
+                  { value: 'percent', label: t('patients.specialDiscount.percent') },
+                  { value: 'fixed', label: t('patients.specialDiscount.fixed') },
+                ]}
+                onChange={(event) => setSpecialType(event.target.value as 'percent' | 'fixed')}
+              />
+              <Input
+                label={specialType === 'percent' ? t('patients.specialDiscount.percentValue') : t('patients.specialDiscount.fixedValue')}
+                type="number"
+                min={0}
+                max={specialType === 'percent' ? 100 : undefined}
+                value={specialValue}
+                error={specialError === 'value' ? fieldError(t, 'required') : undefined}
+                onChange={(event) => setSpecialValue(event.target.value)}
+              />
+              <div className="sm:col-span-2 lg:col-span-3">
+                <Textarea
+                  label={specialKind === 'vip' ? t('patients.specialDiscount.vipReason') : t('patients.specialDiscount.note')}
+                  required={specialKind === 'vip'}
+                  rows={2}
+                  value={specialNote}
+                  error={specialError === 'note' ? fieldError(t, 'required') : undefined}
+                  onChange={(event) => setSpecialNote(event.target.value)}
+                />
+              </div>
+            </>
+          ) : null}
+          <p className="text-xs text-slate-500 sm:col-span-2 lg:col-span-3">{t('patients.specialDiscount.sectionHint')}</p>
+        </fieldset>
+      ) : null}
 
       <fieldset className={sectionClass}>
         <legend className={legendClass}>{t('patients.sections.referral')}</legend>

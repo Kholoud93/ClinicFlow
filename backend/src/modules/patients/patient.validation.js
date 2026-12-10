@@ -2,6 +2,29 @@ import { z } from 'zod'
 import { IMPORT_FIELDS, MAX_IMPORT_ROWS } from './patient-import.js'
 import { CONSENT_TYPES, MARITAL_STATUSES, PATIENT_TITLES, REFERRAL_SOURCES, RISK_FLAG_LEVELS, SPECIAL_DISCOUNT_KINDS } from './patient.model.js'
 
+// A patient's standing discount: VIP, colleague or other. Only the owner sets it.
+const specialDiscountBody = z
+  .object({
+    kind: z.enum(SPECIAL_DISCOUNT_KINDS),
+    type: z.enum(['percent', 'fixed']).default('percent'),
+    value: z.number().min(0).default(0),
+    note: z.string().trim().max(300).optional(),
+  })
+  .refine((body) => body.type !== 'percent' || body.value <= 100, {
+    message: 'A percentage discount is at most 100',
+    path: ['value'],
+  })
+  // A VIP carries the reason why, for reception to see.
+  .refine((body) => body.kind !== 'vip' || Boolean(body.note?.trim()), {
+    message: 'Write why this patient is a VIP',
+    path: ['note'],
+  })
+  // A VIP may be marked with no discount; a colleague or other needs one.
+  .refine((body) => !body.kind || body.kind === 'vip' || body.value > 0, {
+    message: 'Enter the discount amount',
+    path: ['value'],
+  })
+
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
 export const createPatientSchema = z.object({
@@ -37,12 +60,14 @@ export const createPatientSchema = z.object({
       })
       .optional(),
     referralSource: z.enum(REFERRAL_SOURCES).optional(),
+    // Set with the new patient; the owner alone may (checked in the controller).
+    specialDiscount: specialDiscountBody.optional(),
   }),
 })
 
 export const updatePatientSchema = z.object({
   params: z.object({ patientId: z.string().min(1) }),
-  body: createPatientSchema.shape.body.partial(),
+  body: createPatientSchema.shape.body.omit({ specialDiscount: true }).partial(),
 })
 
 export const patientIdSchema = z.object({
@@ -70,28 +95,10 @@ export const riskFlagSchema = z.object({
 
 export const specialDiscountSchema = z.object({
   params: z.object({ patientId: z.string().min(1) }),
-  body: z
-    .object({
-      kind: z.enum(SPECIAL_DISCOUNT_KINDS),
-      type: z.enum(['percent', 'fixed']).default('percent'),
-      value: z.number().min(0).default(0),
-      note: z.string().trim().max(300).optional(),
-    })
-    .refine((body) => body.type !== 'percent' || body.value <= 100, {
-      message: 'A percentage discount is at most 100',
-      path: ['value'],
-    })
-    // A VIP carries the reason why, for reception to see.
-    .refine((body) => body.kind !== 'vip' || Boolean(body.note?.trim()), {
-      message: 'Write why this patient is a VIP',
-      path: ['note'],
-    })
-    // A VIP may be marked with no discount; a colleague or other needs one.
-    .refine((body) => !body.kind || body.kind === 'vip' || body.value > 0, {
-      message: 'Enter the discount amount',
-      path: ['value'],
-    }),
+  body: specialDiscountBody,
 })
+
+
 
 export const addConsentSchema = z.object({
   params: z.object({ patientId: z.string().min(1) }),

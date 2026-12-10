@@ -163,6 +163,7 @@ export const clinicApi = {
       contractId: values.contractId || null,
       referralDetails: values.referralDetails,
       referredByPatientId: values.referralSource === 'friend' ? values.referredByPatientId || null : null,
+      ...(!id && values.specialDiscount?.kind ? { specialDiscount: values.specialDiscount } : {}),
     }
     const raw = id
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/patients/${id}`, payload))

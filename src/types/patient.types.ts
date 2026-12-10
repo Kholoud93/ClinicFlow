@@ -114,6 +114,8 @@ export type PatientFormValues = PatientDetailsFields & {
   nationalId: string
   emergencyContact: EmergencyContact
   referralSource: ReferralSource | ''
+  /** Only when adding a patient, and only the owner: a VIP, colleague or other standing discount. */
+  specialDiscount?: Pick<SpecialDiscount, 'kind' | 'type' | 'value' | 'note'>
 }
 
 /** Birth date or gender missing, usually on a patient imported from another system. */

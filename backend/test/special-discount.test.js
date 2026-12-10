@@ -52,7 +52,7 @@ test('special discount: the owner sets it, reception sees it, and new invoices s
   const doctorId = (await request('/doctors', {
     method: 'POST',
     ...owner,
-    body: { firstName: 'Mona', lastName: 'Test', specialtyId, email: 'mona@special.test', phone: '+201000000953', serviceIds: [session.id, abroad.id], workingHours: allWeek },
+    body: { firstName: 'Dr', lastName: 'Owner', specialtyId, email: 'owner@special.test', phone: '+201000000953', serviceIds: [session.id, abroad.id], workingHours: allWeek },
   })).json.data.id
   const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Vip', lastName: 'Test', phone: '+201000000954', dateOfBirth: '1990-01-01', gender: 'male' } })).json.data.id
 
@@ -129,4 +129,19 @@ test('special discount: the owner sets it, reception sees it, and new invoices s
   assert.equal(cleared.json.data.specialDiscount.kind, '')
   const full = await request('/invoices/from-appointment', { method: 'POST', ...desk, body: { appointmentId: await completed(session) } })
   assert.equal(full.json.data.discount, 0)
+
+  // Set on a new patient: the owner can, the desk can't, and a VIP still needs the reason.
+  const newVip = { firstName: 'New', lastName: 'Vip', phone: '+201000000958', dateOfBirth: '1985-01-01', gender: 'female' }
+  assert.equal((await request('/patients', { method: 'POST', ...desk, body: { ...newVip, specialDiscount: { kind: 'colleague', type: 'percent', value: 50 } } })).status, 403)
+  assert.equal((await request('/patients', { method: 'POST', ...owner, body: { ...newVip, specialDiscount: { kind: 'vip', type: 'percent', value: 0 } } })).status, 400)
+  const createdVip = await request('/patients', { method: 'POST', ...owner, body: { ...newVip, specialDiscount: { kind: 'vip', type: 'percent', value: 10, note: 'Board member' } } })
+  assert.equal(createdVip.status, 201)
+  assert.equal(createdVip.json.data.specialDiscount.kind, 'vip')
+  assert.equal(createdVip.json.data.specialDiscount.value, 10)
+  assert.equal(createdVip.json.data.specialDiscount.note, 'Board member')
+  // Editing the patient can't change it; only the owner's own endpoint does.
+  const edited = await request(`/patients/${createdVip.json.data.id}`, { method: 'PATCH', ...desk, body: { specialDiscount: { kind: '' } } })
+  assert.equal((await request(`/patients/${createdVip.json.data.id}`, owner)).json.data.specialDiscount.kind, 'vip', `edit returned ${edited.status}`)
+  // The desk adding a patient with no special case still works.
+  assert.equal((await request('/patients', { method: 'POST', ...desk, body: { ...newVip, phone: '+201000000959', specialDiscount: { kind: '' } } })).status, 201)
 })

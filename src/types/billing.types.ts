@@ -159,6 +159,9 @@ export type MyEarnings = {
   revenue: number
   earned: number
   usd: { revenue: number; earned: number }
+  /** The clinic owner: their part is what is left after any share and the staff's cuts. */
+  owner?: boolean
+  staffCuts?: number
 }
 
 /** A staff member's fixed cut from every charged session. */
