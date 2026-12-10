@@ -27,7 +27,7 @@ export function AppointmentBillingCard({ appointment, price, byPulse = false }: 
       {invoice ? (
         <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <Link className="font-medium text-teal-700" to={`/app/billing/${invoice.id}`}>{invoice.number}</Link>
-          <span className="text-slate-500">{formatMoney(invoice.total ?? 0, i18n.language)}</span>
+          <span className="text-slate-500">{formatMoney(invoice.total ?? 0, i18n.language, invoice.currency)}</span>
           {invoice.status ? <StatusBadge status={invoice.status} /> : null}
         </p>
       ) : appointment.status === 'cancelled' ? (

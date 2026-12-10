@@ -31,6 +31,7 @@ const schema = z.object({
   durationMinutes: z.number().min(10, 'required'),
   price: z.number().min(0, 'required'),
   mode: z.enum(appointmentModes),
+  currency: z.enum(['EGP', 'USD']),
   surgery: z.boolean(),
   pricePerPulse: z.number().min(0, 'required'),
   active: z.boolean(),
@@ -51,6 +52,7 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
       durationMinutes: service?.durationMinutes ?? 30,
       price: service?.price ?? 150,
       mode: service?.mode ?? 'in-person',
+      currency: service?.currency ?? 'EGP',
       surgery: service?.surgery ?? false,
       pricePerPulse: service?.pricePerPulse ?? 0,
       active: service?.active ?? true,
@@ -76,6 +78,14 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
       </div>
       <Input label={t('common.duration')} type="number" min={10} error={fieldError(t, form.formState.errors.durationMinutes?.message)} {...form.register('durationMinutes', { valueAsNumber: true })} />
       <Input label={byPulse ? t('services.sessionFee') : t('common.price')} type="number" min={0} error={fieldError(t, form.formState.errors.price?.message)} {...form.register('price', { valueAsNumber: true })} />
+      <div className="sm:col-span-2">
+        <Select
+          label={t('services.currency')}
+          options={(['EGP', 'USD'] as const).map((item) => ({ value: item, label: t(`services.currencies.${item}`) }))}
+          {...form.register('currency')}
+        />
+        <p className="mt-1 text-xs text-slate-500">{t('services.currencyHint')}</p>
+      </div>
       <div className="sm:col-span-2">
         <Input label={t('services.pricePerPulse')} type="number" min={0} step="0.01" error={fieldError(t, form.formState.errors.pricePerPulse?.message)} {...form.register('pricePerPulse', { valueAsNumber: true })} />
         <p className="mt-1 text-xs text-slate-500">{t('services.pricePerPulseHint')}</p>
@@ -107,7 +117,7 @@ export function ServicesPage() {
   const remove = useRecordDelete()
   const servicePrice = (item: ClinicService) => item.pricePerPulse > 0
     ? t('services.perPulse', { price: formatMoney(item.pricePerPulse, i18n.language) })
-    : formatMoney(item.price, i18n.language)
+    : formatMoney(item.price, i18n.language, item.currency)
   const filtered = (services.data ?? []).filter((item) => department === 'all' || item.department === department).filter((item) => contentText(t, item.nameKey, item.name).toLowerCase().includes(search.trim().toLowerCase()))
 
   return (

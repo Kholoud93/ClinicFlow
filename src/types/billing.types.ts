@@ -1,3 +1,4 @@
+import type { Currency } from './catalog.types.ts'
 export const paymentMethods = ['cash', 'card', 'transfer', 'instapay', 'wallet'] as const
 export type PaymentMethod = (typeof paymentMethods)[number]
 /** An invoice can also be paid from the patient's prepaid balance. */
@@ -25,6 +26,7 @@ export type Invoice = {
   items: InvoiceItem[]
   /** A fixed amount off the items' sum. */
   discount: number
+  currency: Currency
   voided?: boolean
   voidReason?: string
   /** Billed to a contract (insurer, company, syndicate): it pays contractShare, the patient the rest. */
@@ -55,6 +57,7 @@ export type Payment = {
   refundOf: string | null
   /** Paid from the deposit taken when the visit was booked. */
   fromDeposit: boolean
+  currency: Currency
   notes: string
 }
 
@@ -117,6 +120,8 @@ export type ProfitSummary = {
   clinicianPay: number
   staffPay: number
   netAfterPay: number
+  /** Dollars (online sessions priced in USD), never added to pounds. */
+  usd: { income: number; clinicianPay: number; netAfterPay: number }
 }
 
 /** clinic-fixed: the clinic keeps `value` per session and the clinician takes the rest after staff cuts. */
@@ -132,12 +137,32 @@ export type ClinicianEarnings = {
   earned: number
   /** A doctor profile of the clinic owner: their sessions are the owner's own. */
   isOwner: boolean
+  /** Pay for online sessions; 'same' uses the clinic share. valueUsd is the amount on dollar sessions. */
+  onlineShare: OnlineShare
+  onlineSessions: number
   staffCuts: number
   clinicNet: number
+  usd: { sessions: number; revenue: number; earned: number; clinicNet: number }
+}
+
+export type OnlineShare = { type: 'same' | 'percent' | 'fixed' | 'clinic-fixed'; value: number; valueUsd: number }
+
+export type EarningsMode = 'all' | 'online' | 'in-person'
+
+/** A clinician's own sessions and pay for a period. */
+export type MyEarnings = {
+  from: string
+  to: string
+  mode: EarningsMode
+  sessions: number
+  unbilledSessions: number
+  revenue: number
+  earned: number
+  usd: { revenue: number; earned: number }
 }
 
 /** A staff member's fixed cut from every charged session. */
-export type StaffCut = { userId: string; name: string; role: string; amount: number }
+export type StaffCut = { userId: string; name: string; role: string; amount: number; onlineAmount: number }
 
 export type StaffEarnings = StaffCut & { sessions: number; earned: number }
 
@@ -150,6 +175,8 @@ export type EarningsReport = {
   totalEarned: number
   totalStaff: number
   clinicNet: number
+  mode: EarningsMode
+  usd: { totalRevenue: number; totalEarned: number; clinicNet: number }
 }
 
 export type PaymentFormValues = {

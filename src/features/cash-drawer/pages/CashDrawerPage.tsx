@@ -73,6 +73,7 @@ export function CashDrawerPage() {
   const countedValue = counted.trim() === '' ? null : Number(counted)
   const valid = countedValue !== null && Number.isFinite(countedValue) && countedValue >= 0
   const otherMethods = data ? Object.entries(data.byMethod).filter(([method, value]) => method !== 'cash' && value) : []
+  const dollarMethods = data?.byMethodUsd ? Object.entries(data.byMethodUsd).filter(([, value]) => value) : []
 
   function submit() {
     if (!valid) return
@@ -117,6 +118,15 @@ export function CashDrawerPage() {
                   ))}
                 </div>
               ) : null}
+              {dollarMethods.length ? (
+                <div className="flex flex-wrap gap-2">
+                  {dollarMethods.map(([method, value]) => (
+                    <span key={method} className="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                      {t('drawer.dollars')} · {t(`methods.${method}`)}: {formatMoney(value, i18n.language, 'USD')}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
               <p className="text-xs text-slate-500">{t('drawer.otherMethodsHint')}</p>
 
               {data.movements.length === 0 ? (
@@ -135,7 +145,7 @@ export function CashDrawerPage() {
                           </span>
                         </span>
                         <span className={cn('shrink-0 text-sm font-semibold', out ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300')} dir="ltr">
-                          {out ? '−' : '+'}{money(item.amount)}
+                          {out ? '−' : '+'}{formatMoney(item.amount, i18n.language, item.currency ?? 'EGP')}
                         </span>
                       </li>
                     )

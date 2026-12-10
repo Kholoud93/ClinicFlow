@@ -44,7 +44,7 @@ export function SessionTypeSelector({ services, value, onChange }: SessionTypeSe
                   {contentText(t, service.nameKey, service.name)} · {t('common.minutes', { count: service.durationMinutes })}
                 </span>
               </span>
-              <span className="text-sm font-semibold whitespace-nowrap">{formatMoney(service.price, i18n.language)}</span>
+              <span className="text-sm font-semibold whitespace-nowrap">{formatMoney(service.price, i18n.language, service.currency)}</span>
             </button>
           )
         })}

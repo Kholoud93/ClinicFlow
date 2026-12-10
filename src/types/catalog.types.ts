@@ -19,6 +19,8 @@ export type SpecialtyFormValues = {
   active: boolean
 }
 
+export type Currency = 'EGP' | 'USD'
+
 export type ClinicService = {
   id: string
   clinicId: string
@@ -30,6 +32,8 @@ export type ClinicService = {
   price: number
   /** Where the visit happens. */
   mode: AppointmentMode
+  /** Dollar prices (online sessions for patients abroad) are billed and reported apart from pounds. */
+  currency: Currency
   /** An operation (surgery or procedure); contracts cover these only for doctors they name. */
   surgery: boolean
   /** Charged by the pulse (laser): 0 means a flat-price service. */
@@ -43,6 +47,7 @@ export type ServiceFormValues = {
   durationMinutes: number
   price: number
   mode: AppointmentMode
+  currency: Currency
   surgery: boolean
   pricePerPulse: number
   active: boolean

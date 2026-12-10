@@ -329,7 +329,7 @@ export function MentalHealthLanding({
                     </span>
                   </span>
                   <span className="shrink-0 font-medium text-slate-900 dark:text-slate-50">
-                    {formatMoney(service.price, i18n.language)}
+                    {formatMoney(service.price, i18n.language, service.currency)}
                   </span>
                 </li>
               ))}

@@ -60,7 +60,7 @@ function RefundForm({ payment, max, onDone }: { payment: Payment; max: number; o
       }}
     >
       <p className="text-sm text-slate-600 dark:text-slate-300">
-        {t('billing.refundHint', { amount: formatMoney(max, i18n.language) })}
+        {t('billing.refundHint', { amount: formatMoney(max, i18n.language, payment.currency) })}
       </p>
       <Input label={t('common.amount')} type="number" min={1} max={max} value={amount} onChange={(event) => setAmount(Number(event.target.value))} />
       <Input label={t('common.date')} type="date" value={paidOn} onChange={(event) => setPaidOn(event.target.value)} />
@@ -155,7 +155,7 @@ export function InvoiceDetailsPage() {
               <span>{t('contracts.coverage', { percent: current.coveragePercent ?? 0 })}</span>
               {current.approvalNumber ? <span>{t('contracts.approvalNumber')}: <span dir="ltr">{current.approvalNumber}</span></span> : null}
               <span>{t('contracts.claimStatus')}: {t(`contracts.claimStatuses.${current.claim.status}`)}</span>
-              {current.claim.status === 'rejected' ? <span>{t('contracts.rejectedNote', { amount: formatMoney(current.claim.rejectedAmount, i18n.language) })} <bdi>{current.claim.note}</bdi></span> : null}
+              {current.claim.status === 'rejected' ? <span>{t('contracts.rejectedNote', { amount: formatMoney(current.claim.rejectedAmount, i18n.language, current.currency) })} <bdi>{current.claim.note}</bdi></span> : null}
               {canClaims ? <Link className="font-medium text-teal-700 dark:text-teal-300" to={`/app/contracts?tab=claims&contractId=${current.contractId}`}>{t('contracts.openClaims')}</Link> : null}
             </div>
           ) : null}
@@ -177,8 +177,8 @@ export function InvoiceDetailsPage() {
             <div className="grid gap-4 sm:grid-cols-4">
               <p><span className="block text-xs text-slate-500">{t('billing.issued')}</span>{formatDate(current.issuedOn, i18n.language)}</p>
               <p><span className="block text-xs text-slate-500">{t('common.due')}</span>{formatDate(current.dueOn, i18n.language)}</p>
-              <p><span className="block text-xs text-slate-500">{t('common.total')}</span>{formatMoney(invoiceTotal(current), i18n.language)}</p>
-              <p><span className="block text-xs text-slate-500">{t('common.balance')}</span>{formatMoney(invoiceBalance(current, allPayments), i18n.language)}</p>
+              <p><span className="block text-xs text-slate-500">{t('common.total')}</span>{formatMoney(invoiceTotal(current), i18n.language, current.currency)}</p>
+              <p><span className="block text-xs text-slate-500">{t('common.balance')}</span>{formatMoney(invoiceBalance(current, allPayments), i18n.language, current.currency)}</p>
             </div>
             <section>
               <h2 className="mb-3 text-base font-semibold">{t('billing.items')}</h2>
@@ -189,8 +189,8 @@ export function InvoiceDetailsPage() {
                     <tr key={`${item.description}-${index}`} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                       <Td>{contentText(t, item.descriptionKey, item.description)}</Td>
                       <Td>{item.quantity}</Td>
-                      <Td>{formatMoney(item.unitPrice, i18n.language)}</Td>
-                      <Td>{formatMoney(item.quantity * item.unitPrice, i18n.language)}</Td>
+                      <Td>{formatMoney(item.unitPrice, i18n.language, current.currency)}</Td>
+                      <Td>{formatMoney(item.quantity * item.unitPrice, i18n.language, current.currency)}</Td>
                     </tr>
                   ))}
                 </tbody>
@@ -199,30 +199,30 @@ export function InvoiceDetailsPage() {
                 {current.items.map((item, index) => (
                   <li key={`${item.description}-mobile-${index}`} className="flex items-center justify-between gap-3 text-sm">
                     <span>{contentText(t, item.descriptionKey, item.description)}</span>
-                    <span>{formatMoney(item.quantity * item.unitPrice, i18n.language)}</span>
+                    <span>{formatMoney(item.quantity * item.unitPrice, i18n.language, current.currency)}</span>
                   </li>
                 ))}
               </ul>
               <dl className="ms-auto mt-4 max-w-xs space-y-1 text-sm">
-                <div className="flex justify-between gap-4"><dt>{t('billing.subtotal')}</dt><dd>{formatMoney(invoiceSubtotal(current), i18n.language)}</dd></div>
+                <div className="flex justify-between gap-4"><dt>{t('billing.subtotal')}</dt><dd>{formatMoney(invoiceSubtotal(current), i18n.language, current.currency)}</dd></div>
                 {current.discount > 0 ? (
-                  <div className="flex justify-between gap-4 text-emerald-700"><dt>{t('billing.discount')}</dt><dd>-{formatMoney(current.discount, i18n.language)}</dd></div>
+                  <div className="flex justify-between gap-4 text-emerald-700"><dt>{t('billing.discount')}</dt><dd>-{formatMoney(current.discount, i18n.language, current.currency)}</dd></div>
                 ) : null}
-                <div className="flex justify-between gap-4 font-semibold"><dt>{t('common.total')}</dt><dd>{formatMoney(invoiceTotal(current), i18n.language)}</dd></div>
+                <div className="flex justify-between gap-4 font-semibold"><dt>{t('common.total')}</dt><dd>{formatMoney(invoiceTotal(current), i18n.language, current.currency)}</dd></div>
                 {current.contractId ? (
                   <>
-                    <div className="flex justify-between gap-4"><dt><bdi>{t('contracts.share', { name: contract?.name ?? t('contracts.title') })}</bdi></dt><dd>-{formatMoney(current.contractShare ?? 0, i18n.language)}</dd></div>
-                    <div className="flex justify-between gap-4 font-semibold"><dt>{t('contracts.patientShare')}</dt><dd>{formatMoney(invoiceTotal(current) - (current.contractShare ?? 0), i18n.language)}</dd></div>
+                    <div className="flex justify-between gap-4"><dt><bdi>{t('contracts.share', { name: contract?.name ?? t('contracts.title') })}</bdi></dt><dd>-{formatMoney(current.contractShare ?? 0, i18n.language, current.currency)}</dd></div>
+                    <div className="flex justify-between gap-4 font-semibold"><dt>{t('contracts.patientShare')}</dt><dd>{formatMoney(invoiceTotal(current) - (current.contractShare ?? 0), i18n.language, current.currency)}</dd></div>
                   </>
                 ) : null}
                 {depositPaid > 0 ? (
                   <>
-                    <div className="flex justify-between gap-4"><dt>{t('deposit.title')}</dt><dd>{formatMoney(depositPaid, i18n.language)}</dd></div>
-                    <div className="flex justify-between gap-4"><dt>{t('deposit.paidAfter')}</dt><dd>{formatMoney(paid - depositPaid, i18n.language)}</dd></div>
+                    <div className="flex justify-between gap-4"><dt>{t('deposit.title')}</dt><dd>{formatMoney(depositPaid, i18n.language, current.currency)}</dd></div>
+                    <div className="flex justify-between gap-4"><dt>{t('deposit.paidAfter')}</dt><dd>{formatMoney(paid - depositPaid, i18n.language, current.currency)}</dd></div>
                   </>
                 ) : null}
-                <div className={depositPaid > 0 ? 'flex justify-between gap-4 font-semibold' : 'flex justify-between gap-4'}><dt>{depositPaid > 0 ? t('deposit.paidTotal') : t('billing.paid')}</dt><dd>{formatMoney(paid, i18n.language)}</dd></div>
-                <div className="flex justify-between gap-4 font-semibold"><dt>{t('common.balance')}</dt><dd>{formatMoney(invoiceBalance(current, allPayments), i18n.language)}</dd></div>
+                <div className={depositPaid > 0 ? 'flex justify-between gap-4 font-semibold' : 'flex justify-between gap-4'}><dt>{depositPaid > 0 ? t('deposit.paidTotal') : t('billing.paid')}</dt><dd>{formatMoney(paid, i18n.language, current.currency)}</dd></div>
+                <div className="flex justify-between gap-4 font-semibold"><dt>{t('common.balance')}</dt><dd>{formatMoney(invoiceBalance(current, allPayments), i18n.language, current.currency)}</dd></div>
               </dl>
             </section>
             <section>
@@ -241,7 +241,7 @@ export function InvoiceDetailsPage() {
                         </span>
                         <span className="flex items-center gap-3">
                           <span className={payment.kind === 'refund' ? 'text-rose-600' : undefined}>
-                            {formatMoney(payment.kind === 'refund' ? -payment.amount : payment.amount, i18n.language)}
+                            {formatMoney(payment.kind === 'refund' ? -payment.amount : payment.amount, i18n.language, current.currency)}
                           </span>
                           {canManage && left > 0 && payment.method !== 'contract' ? (
                             <Button variant="ghost" className="print:hidden" onClick={() => setRefunding(payment)}>{t('billing.refundAction')}</Button>

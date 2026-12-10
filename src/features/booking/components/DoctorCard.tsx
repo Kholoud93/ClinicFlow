@@ -46,7 +46,7 @@ export function DoctorCard({ doctor, specialty, fee, selected, onSelect }: Docto
             </span>
             {fee ? (
               <span className="rounded-lg bg-teal-50 px-2 py-1 text-teal-900 dark:bg-teal-950 dark:text-teal-100">
-                {feeLabel}: {formatMoney(fee.price, i18n.language)}
+                {feeLabel}: {formatMoney(fee.price, i18n.language, fee.currency)}
               </span>
             ) : null}
             <span className="rounded-lg bg-emerald-50 px-2 py-1 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">

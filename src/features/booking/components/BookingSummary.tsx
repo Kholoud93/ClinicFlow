@@ -38,7 +38,7 @@ export function BookingSummary({
 
   if (service) {
     rows.push({ label: t('appointments.mode'), value: t(`appointments.modes.${service.mode}`) })
-    rows.push({ label: t('common.price'), value: formatMoney(service.price, i18n.language) })
+    rows.push({ label: t('common.price'), value: formatMoney(service.price, i18n.language, service.currency) })
   }
 
   if (patientName) {

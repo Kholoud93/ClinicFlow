@@ -71,10 +71,12 @@ export function formatTimestamp(value: string, language = 'en'): string {
   return format(date, 'd MMM yyyy, p', { locale: dateLocale(language) })
 }
 
-export function formatMoney(amount: number, language = 'en'): string {
+export function formatMoney(amount: number, language = 'en', currency: 'EGP' | 'USD' = 'EGP'): string {
   return new Intl.NumberFormat(language.startsWith('ar') ? 'ar-EG' : 'en-EG', {
     style: 'currency',
-    currency: 'EGP',
+    currency,
+    // '$' rather than 'US$' next to Arabic digits.
+    currencyDisplay: currency === 'USD' ? 'narrowSymbol' : 'symbol',
     // Whole pounds show no decimals; a price like 1.5 per pulse keeps its piastres.
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
