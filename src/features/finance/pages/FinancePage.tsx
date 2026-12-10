@@ -283,6 +283,8 @@ function ShareForm({ row, onDone }: { row: ClinicianEarnings; onDone: () => void
   )
 }
 
+const isClinician = (member: StaffCut) => ['doctor', 'psychiatrist', 'therapist'].includes(member.role)
+
 /** Each member's fixed cut from every charged session (reception and other staff). */
 function StaffCutsForm({ onDone }: { onDone: () => void }) {
   const { t, i18n } = useTranslation()
@@ -294,7 +296,7 @@ function StaffCutsForm({ onDone }: { onDone: () => void }) {
   const onlineOf = (member: StaffCut) => online[member.userId] ?? member.onlineAmount
   const [fromOwner, setFromOwner] = useState<Record<string, number>>({})
   // From the owner's own sessions; until set, the same as from any session.
-  const ownerOf = (member: StaffCut) => fromOwner[member.userId] ?? member.ownerAmount ?? amountOf(member)
+  const ownerOf = (member: StaffCut) => (isClinician(member) ? 0 : (fromOwner[member.userId] ?? member.ownerAmount ?? amountOf(member)))
   const list = members.data ?? []
   const total = list.reduce((sum, member) => sum + amountOf(member), 0)
   const onlineTotal = list.reduce((sum, member) => sum + onlineOf(member), 0)
@@ -354,7 +356,7 @@ function StaffCutsForm({ onDone }: { onDone: () => void }) {
           <p className="text-sm font-semibold">{t('finance.cutsOnlineTotal', { amount: formatMoney(onlineTotal, i18n.language) })}</p>
           <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
             <h3 className="text-sm font-semibold">{t('finance.fromOwnerSessions')}</h3>
-            {list.map((member) => (
+            {list.filter((member) => !isClinician(member)).map((member) => (
               <div key={member.userId} className="grid grid-cols-[1fr_6.5rem] items-end gap-2 sm:gap-3">
                 <p className="min-w-0 truncate pb-2 text-sm font-medium">{member.name}</p>
                 <Input
