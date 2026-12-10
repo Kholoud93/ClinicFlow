@@ -16,11 +16,12 @@ import {
 
 export const prescriptionRouter = Router()
 
-// Who may prescribe: in a mental-health clinic, psychiatrists only (not therapists);
-// in a general clinic, doctors, and an owner or admin who also sees patients there.
-// The service then checks the signed-in user's own clinician profile.
+// Who may prescribe: in a mental-health clinic, psychiatrists (not therapists), and an
+// owner or admin who is a psychiatrist there; in a general clinic, doctors, and an owner
+// or admin who also sees patients there. The service then checks the signed-in user's
+// own clinician profile, so an owner whose profile is in therapy still can't prescribe.
 const PRESCRIBING_ROLES = {
-  [CLINIC_TYPE.MENTAL_HEALTH]: [CLINIC_ROLE.PSYCHIATRIST],
+  [CLINIC_TYPE.MENTAL_HEALTH]: [CLINIC_ROLE.PSYCHIATRIST, CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN],
   [CLINIC_TYPE.GENERAL]: [CLINIC_ROLE.DOCTOR, CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN],
 }
 function requirePrescribingRole(req, _res, next) {

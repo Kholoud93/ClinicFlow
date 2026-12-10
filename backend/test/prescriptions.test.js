@@ -77,3 +77,28 @@ test('in a general clinic, doctors (and an owner who sees patients) write prescr
   const list = await request(`/prescriptions?patientId=${patientId}`, owner)
   assert.equal(list.json.data.length, 2)
 })
+
+test('in a mental-health clinic, an owner who is a psychiatrist there prescribes; one in therapy does not', async () => {
+  const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Owner Psychiatrist', email: 'owner@mh-rx.test', phone: '+201000000720', password: 'password123' } })).json.data.token }
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: { name: 'مركز نفسي', slug: 'mh-rx-clinic', type: 'mental-health', phone: '+201000000721', email: 'clinic@mh-rx.test', address: 'Street 72', city: 'Cairo', country: 'Egypt' },
+  })).json.data.clinic.id
+  const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'سارة', lastName: 'علي', phone: '+201000000722', dateOfBirth: '1990-01-01', gender: 'female' } })).json.data.id
+  const rx = { patientId, date: '2026-12-08', items: [{ drugName: 'Sertraline', strength: '50 mg', dose: 'قرص', frequency: 'مرة يوميًا', duration: 'شهر' }] }
+
+  // No clinician profile: no prescribing.
+  assert.equal((await request('/prescriptions', { method: 'POST', ...owner, body: rx })).status, 403)
+  // A profile in therapy: still none.
+  const therapy = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'العلاج النفسي', department: 'therapy' } })).json.data.id
+  const profile = await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Owner', lastName: 'Psychiatrist', specialtyId: therapy, email: 'owner@mh-rx.test', phone: '+201000000723', serviceIds: [] } })
+  assert.equal(profile.status, 201)
+  assert.equal((await request('/prescriptions', { method: 'POST', ...owner, body: rx })).status, 403)
+  // Moved to psychiatry: the owner prescribes.
+  const psychiatry = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'الطب النفسي', department: 'psychiatry' } })).json.data.id
+  assert.equal((await request(`/doctors/${profile.json.data.id}`, { method: 'PATCH', ...owner, body: { specialtyIds: [psychiatry] } })).status, 200)
+  const byOwner = await request('/prescriptions', { method: 'POST', ...owner, body: rx })
+  assert.equal(byOwner.status, 201)
+  assert.match(byOwner.json.data.reference, /^RX-/)
+})
