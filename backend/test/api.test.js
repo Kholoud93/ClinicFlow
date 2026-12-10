@@ -19,6 +19,8 @@ import { Service } from '../src/modules/services/service.model.js'
 import { Specialty } from '../src/modules/specialties/specialty.model.js'
 import { cancellationMessage, sendDueReminders } from '../src/modules/reminders/reminder.service.js'
 import { User } from '../src/modules/users/user.model.js'
+import { PushSubscription } from '../src/modules/push/push.model.js'
+import { pushReceiver } from './helpers/push-receiver.js'
 import { totpCode } from '../src/utils/totp.js'
 
 const app = createApp()
@@ -2197,6 +2199,14 @@ test('visit flow: check-in, session start and finish, day board, notifications a
   assert.ok(reminded.json.data.whatsappRemindedAt)
   assert.ok((await request('/appointments/day?date=2027-05-03', desk)).json.data[0].whatsappRemindedAt)
 
+  // Phones that agreed to notices get them even with the app closed, through the browser's push service.
+  const push = await pushReceiver()
+  assert.ok((await request('/push/key', therapist)).json.data.publicKey)
+  assert.equal((await request('/push/subscriptions', { method: 'POST', ...therapist, body: { ...push.device('therapist'), language: 'ar' } })).status, 200)
+  assert.equal((await request('/push/subscriptions', { method: 'POST', ...desk, body: push.device('desk') })).status, 200)
+  // Only a browser's push service, never another address.
+  assert.equal((await request('/push/subscriptions', { method: 'POST', ...desk, body: { ...push.device('x'), endpoint: 'https://example.com/hook' } })).status, 400)
+
   // Check-in: the clinician is told, the front desk (who did it) is not.
   const arrived = await setStatus(desk, 'arrived')
   assert.equal(arrived.status, 200)
@@ -2207,13 +2217,25 @@ test('visit flow: check-in, session start and finish, day board, notifications a
   assert.equal(therapistNotes[0].patientName, 'Karim Fawzy')
   assert.equal(therapistNotes[0].read, false)
   assert.equal((await request('/notifications', desk)).json.data.length, 0)
+  const [pushed] = await push.waitFor(1)
+  assert.equal(pushed.name, 'therapist')
+  assert.equal(pushed.headers['content-encoding'], 'aes128gcm')
+  assert.match(pushed.headers.authorization, /^vapid /)
+  assert.deepEqual(pushed.payload, { title: 'وصل مريض', body: 'Karim Fawzy وصل ومستني دخول الجلسة.', url: `/app/appointments/${appointment.id}`, tag: `patient-arrived:${appointment.id}` })
 
   // Finishing a session is the clinician's call, not the front desk's.
   assert.equal((await setStatus(desk, 'completed')).status, 403)
 
   // The clinician starts and finishes the session; the front desk is told each time.
+  // The front desk's phone was uninstalled: the push service says so and the device is forgotten.
+  push.uninstall('desk')
   const started = await setStatus(therapist, 'in-session')
   assert.equal(started.status, 200)
+  for (let i = 0; i < 50 && (await PushSubscription.countDocuments({ endpoint: /\/push\/desk$/ })); i += 1) await new Promise((resolve) => setTimeout(resolve, 40))
+  assert.equal(await PushSubscription.countDocuments({ endpoint: /\/push\/desk$/ }), 0)
+  assert.equal((await request('/push/subscriptions', { method: 'DELETE', ...therapist, body: { endpoint: push.device('therapist').endpoint } })).status, 200)
+  assert.equal(await PushSubscription.countDocuments({ endpoint: /\/push\/therapist$/ }), 0)
+  await push.close()
   assert.ok(started.json.data.startedAt)
 
   // Once the patient is in, the front desk cannot undo the check-in, cancel it or mark a no-show.

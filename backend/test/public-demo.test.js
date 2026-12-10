@@ -75,6 +75,8 @@ test('the public demo: built by the platform, one-click sign-ins, read-only wher
   assert.equal((await request('/auth/change-password', { method: 'POST', ...owner, body: { currentPassword: password, newPassword: 'something-else-1' } })).status, 403)
   assert.equal((await request('/auth/me', { method: 'PATCH', ...owner, body: { fullName: 'Taken over' } })).status, 403)
   assert.equal((await request('/auth/two-factor/setup', { method: 'POST', ...owner })).status, 403)
+  // One visitor's phone must not get the notices of everyone else using the demo.
+  assert.equal((await request('/push/subscriptions', { method: 'POST', ...owner, body: { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { p256dh: 'a', auth: 'b' } } })).status, 403)
   assert.equal((await request('/clinics/current', { method: 'PATCH', ...owner, body: { name: 'Mine now' } })).status, 403)
   assert.equal((await request('/staff', { method: 'POST', ...owner, body: { fullName: 'Intruder', email: 'intruder@public-demo.test', phone: '+201000000991', role: 'admin', status: 'active', password: 'password1234' } })).status, 403)
   assert.equal((await request('/clinics', { method: 'POST', ...owner, body: { name: 'Side clinic', slug: 'side-clinic', type: 'general', phone: '+201000000992', email: 'side@public-demo.test', address: 'Street', city: 'Cairo', country: 'Egypt' } })).status, 403)

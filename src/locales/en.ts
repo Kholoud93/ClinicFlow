@@ -1996,6 +1996,18 @@ export const en = {
     covered: 'The patient\'s package covered this session; nothing to bill.',
     notRecorded: 'Pulses not recorded',
   },
+  push: {
+    state: {
+      off: 'Phone notifications off · tap to turn on',
+      on: 'Phone notifications on · tap to turn off',
+      blocked: 'Notifications are blocked in the browser settings',
+      'install-first': 'To get notifications on iPhone, install the app first',
+    },
+    turnedOn: 'Done. Notices reach you even when the app is closed.',
+    turnedOff: 'Notifications are off on this device.',
+    blockedHelp: 'The browser blocks notifications for this site. Allow them in the site settings next to the address, then try again.',
+    failed: 'We could not turn on notifications. Please try again in a moment.',
+  },
   install: {
     action: 'Install the app',
     short: 'Install',

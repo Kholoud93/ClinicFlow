@@ -79,3 +79,40 @@ self.addEventListener('fetch', (event) => {
     )
   }
 })
+
+// A visit notice from the server, shown even when the app is closed.
+self.addEventListener('push', (event) => {
+  let notice = {}
+  try {
+    notice = event.data ? event.data.json() : {}
+  } catch {
+    notice = { body: event.data?.text() }
+  }
+  event.waitUntil(
+    self.registration.showNotification(notice.title || 'Eyadix', {
+      body: notice.body || '',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: notice.tag,
+      lang: 'ar',
+      dir: 'auto',
+      data: { url: notice.url || '/app' },
+    }),
+  )
+})
+
+// Tapping it opens that page: in a window of the app that is already open, or a new one.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const target = new URL(event.notification.data?.url || '/app', self.location.origin).href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
+      const open = windows.find((client) => new URL(client.url).origin === self.location.origin)
+      if (open) {
+        await open.focus()
+        return open.navigate(target)
+      }
+      return self.clients.openWindow(target)
+    }),
+  )
+})

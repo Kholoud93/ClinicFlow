@@ -14,6 +14,7 @@ import { specialtyToolsRouter, toolsDueRouter } from '../modules/specialty-tools
 import { patientFileRouter } from '../modules/patient-files/patient-file.routes.js'
 import { medicalRecordRouter } from '../modules/medical-records/medical-record.routes.js'
 import { patientRouter } from '../modules/patients/patient.routes.js'
+import { pushRouter } from '../modules/push/push.routes.js'
 import { notificationRouter } from '../modules/notifications/notification.routes.js'
 import { packageRouter } from '../modules/packages/package.routes.js'
 import { paymentRouter } from '../modules/payments/payment.routes.js'
@@ -57,6 +58,7 @@ apiRouter.use('/contracts', contractRouter)
 apiRouter.use('/reports', reportRouter)
 apiRouter.use('/audit-logs', auditLogRouter)
 apiRouter.use('/notifications', notificationRouter)
+apiRouter.use('/push', pushRouter)
 apiRouter.use('/platform', platformRouter)
 apiRouter.use('/public/logos', publicLogoRouter)
 apiRouter.use('/public/measures', publicMeasureRouter)
