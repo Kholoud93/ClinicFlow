@@ -1195,10 +1195,12 @@ export const en = {
       percentValue: 'Percentage %',
       fixedValue: 'Amount in EGP',
       note: 'Note for reception (optional)',
-      appliesHint: 'Applies to new invoices only. A fixed amount is not taken off dollar invoices; a percentage is.',
+      vipReason: 'Why is this patient a VIP?',
+      appliesHint: 'A VIP can be marked with no discount (leave the value at 0). Applies to new invoices only. A fixed amount is not taken off dollar invoices; a percentage is.',
       saved: 'Special discount saved.',
       invoiceNotice: 'This patient has {{label}}',
       apply: 'Apply discount',
+      ownerOnly: "Only the clinic owner sets discounts. The patient's special discount is applied automatically.",
     },
     risk: {
       title: 'Risk',

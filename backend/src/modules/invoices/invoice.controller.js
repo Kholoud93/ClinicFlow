@@ -1,8 +1,11 @@
 import { sendSuccess } from '../../utils/response.js'
 import * as invoiceService from './invoice.service.js'
 
+// Discounts are the owner's call alone.
+const discountRights = (req) => ({ canDiscount: req.membership?.role === 'owner' })
+
 export async function create(req, res) {
-  const data = await invoiceService.createInvoice(req.clinicId, req.body)
+  const data = await invoiceService.createInvoice(req.clinicId, req.body, discountRights(req))
   return sendSuccess(res, { status: 201, message: 'Invoice created successfully', data })
 }
 
@@ -22,7 +25,7 @@ export async function remove(req, res) {
 }
 
 export async function update(req, res) {
-  const data = await invoiceService.updateInvoice(req.clinicId, req.params.invoiceId, req.body)
+  const data = await invoiceService.updateInvoice(req.clinicId, req.params.invoiceId, req.body, discountRights(req))
   return sendSuccess(res, { message: 'Invoice updated successfully', data })
 }
 

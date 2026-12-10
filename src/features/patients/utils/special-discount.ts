@@ -13,6 +13,7 @@ export function specialDiscountAmount(discount: SpecialDiscount | undefined, sub
 export function useSpecialDiscountLabel() {
   const { t, i18n } = useTranslation()
   return (discount: SpecialDiscount) => {
+    if (!(discount.value > 0)) return t(`patients.specialDiscount.kinds.${discount.kind}`)
     const amount = discount.type === 'percent'
       ? `${new Intl.NumberFormat(i18n.language.startsWith('ar') ? 'ar-EG' : 'en').format(discount.value)}%`
       : formatMoney(discount.value, i18n.language)

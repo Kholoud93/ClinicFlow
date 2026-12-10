@@ -78,7 +78,17 @@ function assertDiscount(items, discount = 0) {
   }
 }
 
-export async function createInvoice(clinicId, input) {
+/**
+ * Only the clinic owner gives discounts. Anyone else gets the patient's
+ * standing discount (set by the owner) and nothing more.
+ */
+function assertOwnDiscount(requested, allowed) {
+  if (requested !== undefined && Math.abs(requested - allowed) > 0.005) {
+    throw new ApiError(403, 'Only the clinic owner can give a discount')
+  }
+}
+
+export async function createInvoice(clinicId, input, { canDiscount = true } = {}) {
   if (input.status === INVOICE_STATUS.VOID) {
     throw new ApiError(400, 'Cancel an invoice from its page instead')
   }
@@ -101,7 +111,9 @@ export async function createInvoice(clinicId, input) {
   }
   const subtotal = chargeTotal(input.items)
   // No discount given: the patient's standing discount (VIP, colleague) applies.
-  const discount = input.discount ?? specialDiscountAmount(patient, subtotal, currency)
+  const standing = specialDiscountAmount(patient, subtotal, currency)
+  if (!canDiscount) assertOwnDiscount(input.discount, standing)
+  const discount = canDiscount ? input.discount ?? standing : standing
   if (appointment) {
     terms = await contractTermsForVisit(clinicId, appointment, subtotal - Math.min(discount, subtotal))
   }
@@ -267,7 +279,7 @@ export async function getInvoice(clinicId, invoiceId) {
   return invoice.toSafeObject()
 }
 
-export async function updateInvoice(clinicId, invoiceId, input) {
+export async function updateInvoice(clinicId, invoiceId, input, { canDiscount = true } = {}) {
   const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
   if (!invoice) {
     throw new ApiError(404, 'Invoice not found')
@@ -280,8 +292,20 @@ export async function updateInvoice(clinicId, invoiceId, input) {
   }
   if (input.status !== undefined) invoice.status = input.status
   if (input.dueOn !== undefined) invoice.dueOn = input.dueOn
-  if (input.items !== undefined) invoice.items = input.items
-  if (input.discount !== undefined) invoice.discount = input.discount
+  if (canDiscount) {
+    if (input.items !== undefined) invoice.items = input.items
+    if (input.discount !== undefined) invoice.discount = input.discount
+  } else {
+    assertOwnDiscount(input.discount, invoice.discount)
+    if (input.items !== undefined) {
+      invoice.items = input.items
+      // A standing percentage follows the new total; an owner's one-off discount stays as it was.
+      const patient = await Patient.findOne({ _id: invoice.patientId, clinicId })
+      if (patient?.specialDiscount?.kind) {
+        invoice.discount = specialDiscountAmount(patient, chargeTotal(invoice.items), invoice.currency ?? 'EGP')
+      }
+    }
+  }
   if (input.approvalNumber !== undefined && invoice.contractId) invoice.approvalNumber = input.approvalNumber
   assertDiscount(invoice.items, invoice.discount)
   const paid = await netPaid(clinicId, invoice._id)

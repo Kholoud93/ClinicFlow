@@ -58,7 +58,7 @@ test('special discount: the owner sets it, reception sees it, and new invoices s
 
   // Only the owner sets it; the desk gets 403 but still sees it on the file.
   assert.equal((await request(`/patients/${patientId}/special-discount`, { method: 'PUT', ...desk, body: { kind: 'vip', type: 'percent', value: 25 } })).status, 403)
-  assert.equal((await request(`/patients/${patientId}/special-discount`, { method: 'PUT', ...owner, body: { kind: 'vip', type: 'percent', value: 120 } })).status, 400)
+  assert.equal((await request(`/patients/${patientId}/special-discount`, { method: 'PUT', ...owner, body: { kind: 'vip', type: 'percent', value: 120, note: 'Board member' } })).status, 400)
   const set = await request(`/patients/${patientId}/special-discount`, { method: 'PUT', ...owner, body: { kind: 'colleague', type: 'percent', value: 25, note: 'Dr colleague' } })
   assert.equal(set.status, 200)
   const seen = (await request(`/patients/${patientId}`, desk)).json.data.specialDiscount
@@ -90,16 +90,39 @@ test('special discount: the owner sets it, reception sees it, and new invoices s
   const items = [{ description: 'Report', quantity: 1, unitPrice: 400 }]
   const auto = await request('/invoices', { method: 'POST', ...desk, body: { patientId, issuedOn: '2027-08-02', dueOn: '2027-08-02', items } })
   assert.equal(auto.json.data.discount, 100)
-  const explicit = await request('/invoices', { method: 'POST', ...desk, body: { patientId, issuedOn: '2027-08-02', dueOn: '2027-08-02', items, discount: 0 } })
+  // Only the owner gives a discount: the desk can't change it, the owner can.
+  const deskOther = await request('/invoices', { method: 'POST', ...desk, body: { patientId, issuedOn: '2027-08-02', dueOn: '2027-08-02', items, discount: 0 } })
+  assert.equal(deskOther.status, 403)
+  const deskSame = await request('/invoices', { method: 'POST', ...desk, body: { patientId, issuedOn: '2027-08-02', dueOn: '2027-08-02', items, discount: 100 } })
+  assert.equal(deskSame.status, 201)
+  assert.equal((await request(`/invoices/${auto.json.data.id}`, { method: 'PATCH', ...desk, body: { discount: 300 } })).status, 403)
+  // The desk changing the lines: the standing 25% follows the new total.
+  const relined = await request(`/invoices/${auto.json.data.id}`, { method: 'PATCH', ...desk, body: { items: [{ description: 'Report', quantity: 2, unitPrice: 400 }] } })
+  assert.equal(relined.status, 200)
+  assert.equal(relined.json.data.discount, 200)
+  const explicit = await request('/invoices', { method: 'POST', ...owner, body: { patientId, issuedOn: '2027-08-02', dueOn: '2027-08-02', items, discount: 0 } })
   assert.equal(explicit.json.data.discount, 0)
+  assert.equal((await request(`/invoices/${explicit.json.data.id}`, { method: 'PATCH', ...owner, body: { discount: 50 } })).json.data.discount, 50)
 
   // A fixed amount is in pounds: it comes off a pound bill but not a dollar one.
-  assert.equal((await request(`/patients/${patientId}/special-discount`, { method: 'PUT', ...owner, body: { kind: 'vip', type: 'fixed', value: 150 } })).status, 200)
+  assert.equal((await request(`/patients/${patientId}/special-discount`, { method: 'PUT', ...owner, body: { kind: 'vip', type: 'fixed', value: 150, note: 'Board member' } })).status, 200)
   const fixed = await request('/invoices/from-appointment', { method: 'POST', ...desk, body: { appointmentId: await completed(session) } })
   assert.equal(fixed.json.data.discount, 150)
   const dollars = await request('/invoices/from-appointment', { method: 'POST', ...desk, body: { appointmentId: await completed(abroad) } })
   assert.equal(dollars.json.data.currency, 'USD')
   assert.equal(dollars.json.data.discount, 0)
+
+  // A VIP can be marked with no discount at all; a colleague needs an amount.
+  assert.equal((await request(`/patients/${patientId}/special-discount`, { method: 'PUT', ...owner, body: { kind: 'colleague', type: 'percent', value: 0 } })).status, 400)
+  // A VIP needs the reason written next to it.
+  assert.equal((await request(`/patients/${patientId}/special-discount`, { method: 'PUT', ...owner, body: { kind: 'vip', type: 'percent', value: 0 } })).status, 400)
+  const vipOnly = await request(`/patients/${patientId}/special-discount`, { method: 'PUT', ...owner, body: { kind: 'vip', type: 'percent', value: 0, note: 'Hospital director' } })
+  assert.equal(vipOnly.status, 200)
+  const vipSeen = (await request(`/patients/${patientId}`, desk)).json.data.specialDiscount
+  assert.equal(vipSeen.kind, 'vip')
+  assert.equal(vipSeen.note, 'Hospital director')
+  const vipBill = await request('/invoices/from-appointment', { method: 'POST', ...desk, body: { appointmentId: await completed(session) } })
+  assert.equal(vipBill.json.data.discount, 0)
 
   // Cleared: later invoices are full price.
   const cleared = await request(`/patients/${patientId}/special-discount`, { method: 'PUT', ...owner, body: { kind: '' } })

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -20,7 +20,7 @@ import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useCan, useCanDelete, useInvoices, usePatientBalance, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
+import { useCan, useCanDelete, useMyClinicRole, useInvoices, usePatientBalance, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
 import { paymentSources, type Invoice, type InvoiceFormValues, type PaymentFormValues } from '../../../types/billing.types.ts'
 import { contentText } from '../../../utils/content.ts'
@@ -77,6 +77,13 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
   const watchedPatient = useWatch({ control: form.control, name: 'patientId' })
   const special = (patients.data ?? []).find((item) => item.id === watchedPatient)?.specialDiscount
   const discountLabel = useSpecialDiscountLabel()
+  // Only the owner gives discounts; anyone else sees the patient's standing one, applied for them.
+  const canDiscount = useMyClinicRole() === 'owner'
+  const standing = specialDiscountAmount(special, subtotal)
+  const { setValue } = form
+  useEffect(() => {
+    if (!canDiscount && !invoice) setValue('discount', standing)
+  }, [canDiscount, invoice, standing, setValue])
 
   function addLine() {
     const service = services.data?.find((item) => item.id === serviceId)
@@ -99,7 +106,7 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
   }
 
   return (
-    <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: invoice?.id }, { onSuccess: () => { toast.success(t('billing.savedInvoice')); onDone() }, onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))) }))} noValidate>
+    <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: invoice?.id, canDiscount }, { onSuccess: () => { toast.success(t('billing.savedInvoice')); onDone() }, onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))) }))} noValidate>
       <Select label={t('common.patient')} disabled={Boolean(invoice)} options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} {...form.register('patientId')} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label={t('billing.issued')} type="date" disabled={Boolean(invoice)} {...form.register('issuedOn')} />
@@ -124,14 +131,19 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
       </ul>
       {special?.kind && !invoice ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-sm text-violet-900 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-200">
-          <span>{t('patients.specialDiscount.invoiceNotice', { label: discountLabel(special) })}</span>
-          <Button
-            variant="secondary"
-            disabled={subtotal <= 0}
-            onClick={() => form.setValue('discount', specialDiscountAmount(special, subtotal), { shouldValidate: true })}
-          >
-            {t('patients.specialDiscount.apply')}
-          </Button>
+          <span>
+            {t('patients.specialDiscount.invoiceNotice', { label: discountLabel(special) })}
+            {special.note ? <span className="block text-xs opacity-80">{special.note}</span> : null}
+          </span>
+          {canDiscount && special.value > 0 ? (
+            <Button
+              variant="secondary"
+              disabled={subtotal <= 0}
+              onClick={() => form.setValue('discount', standing, { shouldValidate: true })}
+            >
+              {t('patients.specialDiscount.apply')}
+            </Button>
+          ) : null}
         </div>
       ) : null}
       <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
@@ -139,7 +151,8 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
           label={t('billing.discount')}
           type="number"
           min={0}
-          hint={t('billing.discountHint')}
+          disabled={!canDiscount}
+          hint={canDiscount ? t('billing.discountHint') : t('patients.specialDiscount.ownerOnly')}
           error={fieldError(t, form.formState.errors.discount?.message)}
           {...form.register('discount', { valueAsNumber: true })}
         />

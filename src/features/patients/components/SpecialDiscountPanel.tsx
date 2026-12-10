@@ -14,13 +14,19 @@ import { formatDate } from '../../../utils/formatDate.ts'
 import { useSpecialDiscountLabel } from '../utils/special-discount.ts'
 
 /** A small badge for lists and the visit page; nothing when there is no discount. */
-export function SpecialDiscountBadge({ discount }: { discount: SpecialDiscount | undefined }) {
+export function SpecialDiscountBadge({ discount, withNote }: { discount: SpecialDiscount | undefined; withNote?: boolean }) {
   const label = useSpecialDiscountLabel()
   if (!discount?.kind) return null
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800 dark:bg-violet-950 dark:text-violet-200">
-      <BadgePercent className="h-3.5 w-3.5" aria-hidden />
-      {label(discount)}
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span
+        className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800 dark:bg-violet-950 dark:text-violet-200"
+        title={discount.note || undefined}
+      >
+        <BadgePercent className="h-3.5 w-3.5" aria-hidden />
+        {label(discount)}
+      </span>
+      {withNote && discount.note ? <span className="text-xs text-violet-800 dark:text-violet-200">{discount.note}</span> : null}
     </span>
   )
 }
@@ -43,7 +49,7 @@ export function SpecialDiscountPanel({ patient, canEdit }: { patient: Patient; c
     save.mutate(
       clear
         ? { patientId: patient.id, kind: '', type: 'percent', value: 0, note: '' }
-        : { patientId: patient.id, kind, type, value: Number(value), note: note.trim() },
+        : { patientId: patient.id, kind, type, value: Number(value) || 0, note: note.trim() },
       {
         onSuccess: () => {
           toast.success(t('patients.specialDiscount.saved'))
@@ -55,7 +61,8 @@ export function SpecialDiscountPanel({ patient, canEdit }: { patient: Patient; c
   }
 
   const valueNumber = Number(value)
-  const valid = valueNumber > 0 && (type === 'fixed' || valueNumber <= 100)
+  // A VIP may be marked with no discount; the other kinds need an amount.
+  const valid = (kind === 'vip' ? valueNumber >= 0 && note.trim().length > 0 : valueNumber > 0) && (type === 'fixed' || valueNumber <= 100)
 
   return (
     <section
@@ -119,7 +126,7 @@ export function SpecialDiscountPanel({ patient, canEdit }: { patient: Patient; c
               onChange={(event) => setValue(event.target.value)}
             />
           </div>
-          <Textarea label={t('patients.specialDiscount.note')} rows={2} value={note} onChange={(event) => setNote(event.target.value)} />
+          <Textarea label={kind === 'vip' ? t('patients.specialDiscount.vipReason') : t('patients.specialDiscount.note')} required={kind === 'vip'} rows={2} value={note} onChange={(event) => setNote(event.target.value)} />
           <p className="text-xs text-slate-500">{t('patients.specialDiscount.appliesHint')}</p>
           <div className="flex flex-wrap justify-between gap-2">
             {discount.kind ? (

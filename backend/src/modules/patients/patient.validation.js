@@ -80,7 +80,13 @@ export const specialDiscountSchema = z.object({
       message: 'A percentage discount is at most 100',
       path: ['value'],
     })
-    .refine((body) => !body.kind || body.value > 0, {
+    // A VIP carries the reason why, for reception to see.
+    .refine((body) => body.kind !== 'vip' || Boolean(body.note?.trim()), {
+      message: 'Write why this patient is a VIP',
+      path: ['note'],
+    })
+    // A VIP may be marked with no discount; a colleague or other needs one.
+    .refine((body) => !body.kind || body.kind === 'vip' || body.value > 0, {
       message: 'Enter the discount amount',
       path: ['value'],
     }),
