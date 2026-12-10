@@ -3,6 +3,7 @@ import { BrandMark } from '../components/brand/BrandMark.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { AppleInstallSteps, InstallAppItem } from '../components/shared/InstallAppItem.tsx'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
 import { ThemeToggle } from '../components/shared/ThemeToggle.tsx'
 import { Button } from '../components/ui/Button.tsx'
@@ -28,6 +29,7 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
   const unread = notifications.data?.filter((item) => !item.read).length ?? 0
   const text = (item: AppNotification) => t(`notifications.${item.type}`, { patient: item.patientName, doctor: item.doctorName })
 
+  const [appleSteps, setAppleSteps] = useState(false)
   const [popups, setPopups] = useState<AppNotification[]>([])
   const [soundOn, setSoundOn] = useState(notificationSoundOn)
   const soundRef = useRef(soundOn)
@@ -144,6 +146,7 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
                 {t('nav.settings')}
               </Link>
             </MenuItem>
+            <InstallAppItem onAppleSteps={() => setAppleSteps(true)} />
             <MenuItem onSelect={logout}>
               <span className="inline-flex items-center gap-2">
                 <LogOut className="h-4 w-4" />
@@ -154,6 +157,7 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
         </div>
       </div>
       <VisitPopups items={popups} onDismiss={dismiss} />
+      <AppleInstallSteps open={appleSteps} onClose={() => setAppleSteps(false)} />
     </header>
   )
 }

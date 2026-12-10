@@ -141,6 +141,7 @@ export const en = {
     loading: 'Loading',
     retry: 'Try again',
     errorTitle: 'Something went wrong',
+    offline: 'No internet connection. Nothing can load or save until it is back.',
     errorMessage: 'Something went wrong. Please try again in a moment.',
     demoBlocked: 'This is a shared demo clinic, so this setting is locked here. Try it in your own clinic.',
     all: 'All',
@@ -1994,6 +1995,13 @@ export const en = {
     recordFirst: 'Record the pulses used before billing this session.',
     covered: 'The patient\'s package covered this session; nothing to bill.',
     notRecorded: 'Pulses not recorded',
+  },
+  install: {
+    action: 'Install the app',
+    appleTitle: 'Install Eyadix on iPhone',
+    appleShare: 'Tap the Share button at the bottom of Safari.',
+    appleAdd: 'Choose “Add to Home Screen”, then “Add”.',
+    appleSafari: 'Open the site in Safari; other browsers can’t add it.',
   },
   demo: {
     title: 'Try Eyadix yourself',
