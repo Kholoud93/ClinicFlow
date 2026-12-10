@@ -93,7 +93,6 @@ export const en = {
     footerTerms: 'Terms',
   },
   nav: {
-    usdAccounts: 'Dollar accounts',
     contracts: 'Insurance & contracts',
     auditLog: 'Audit log',
     dashboard: 'Dashboard',

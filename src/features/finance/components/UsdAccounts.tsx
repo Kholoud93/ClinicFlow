@@ -1,28 +1,17 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { StatCard } from '../../../components/common/StatCard.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
-import { Input } from '../../../components/ui/Input.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useUsdLedger } from '../../../hooks/use-clinic.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, formatMoney, todayIso } from '../../../utils/formatDate.ts'
-
-function monthRange(month: string) {
-  const [year, index] = month.split('-').map(Number)
-  const last = new Date(Date.UTC(year, index, 0)).getUTCDate()
-  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` }
-}
+import { formatDate, formatMoney } from '../../../utils/formatDate.ts'
 
 /** The clinic's dollar invoices and payments for a month, apart from pounds. */
-export function UsdAccountsPage() {
+export function UsdAccounts({ from, to }: { from: string; to: string }) {
   const { t, i18n } = useTranslation()
-  const [month, setMonth] = useState(todayIso().slice(0, 7))
-  const { from, to } = monthRange(month)
   const ledger = useUsdLedger(from, to)
   const dollars = (value: number) => formatMoney(value, i18n.language, 'USD')
   const date = (value: string) => (value ? formatDate(value, i18n.language) : '—')
@@ -30,10 +19,6 @@ export function UsdAccountsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('usdAccounts.title')}
-        actions={<Input label={t('finance.month')} type="month" value={month} onChange={(event) => event.target.value && setMonth(event.target.value)} />}
-      />
       <QueryState isLoading={ledger.isLoading} isError={ledger.isError} onRetry={() => void ledger.refetch()}>
         {data ? (
           <>

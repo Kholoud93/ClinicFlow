@@ -99,7 +99,6 @@ export const ar = {
     footerTerms: 'الشروط',
   },
   nav: {
-    usdAccounts: 'الحسابات الدولارية',
     contracts: 'التأمين والتعاقدات',
     auditLog: 'سجل المراجعة',
     dashboard: 'لوحة التحكم',
