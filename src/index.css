@@ -119,10 +119,10 @@ body {
   --color-teal-100: #fbf6e4;
   --color-teal-200: #f8f0c8;
   --color-teal-300: #f8e090;
-  --color-teal-400: #edc145;
-  --color-teal-500: #ebb92d;
-  --color-teal-600: #e8b010;
-  --color-teal-700: #e4b00c;
+  --color-teal-400: #fbf3c8;
+  --color-teal-500: #f8e090;
+  --color-teal-600: #f8e090;
+  --color-teal-700: #f0cc4e;
   --color-teal-800: #f8e090;
   --color-teal-900: #7a5c10;
   --color-teal-950: #3e2e08;
@@ -130,21 +130,21 @@ body {
   --color-cyan-100: #fbf3d4;
   --color-cyan-200: #f8e8b0;
   --color-cyan-300: #f3d56a;
-  --color-cyan-400: #efc64a;
-  --color-cyan-500: #e8b018;
-  --color-cyan-600: #e0b010;
-  --color-cyan-700: #dfbe62;
-  --color-cyan-800: #d8b040;
+  --color-cyan-400: #f8e090;
+  --color-cyan-500: #f3d56a;
+  --color-cyan-600: #e8b010;
+  --color-cyan-700: #e8b010;
+  --color-cyan-800: #e8b010;
   --color-cyan-900: #8a6914;
   --color-cyan-950: #3e2e08;
   --color-emerald-50: #fffdf6;
   --color-emerald-100: #fbf6dc;
   --color-emerald-200: #f8ecc0;
   --color-emerald-300: #f6e09a;
-  --color-emerald-400: #f3d56a;
-  --color-emerald-500: #f0cc4e;
-  --color-emerald-600: #edc145;
-  --color-emerald-700: #e8b010;
+  --color-emerald-400: #fbf0c0;
+  --color-emerald-500: #f8e090;
+  --color-emerald-600: #f3d56a;
+  --color-emerald-700: #ebb92d;
   --color-emerald-800: #e8b010;
   --color-emerald-900: #8a6914;
   --color-emerald-950: #3e2e08;
@@ -152,11 +152,11 @@ body {
   --color-sky-100: #fbf6e4;
   --color-sky-200: #f8f0c8;
   --color-sky-300: #f8e090;
-  --color-sky-400: #f0cc4e;
-  --color-sky-500: #edc145;
-  --color-sky-600: #e8b010;
-  --color-sky-700: #e0b020;
-  --color-sky-800: #dfbe62;
+  --color-sky-400: #fbf3c8;
+  --color-sky-500: #f6de8a;
+  --color-sky-600: #f0cc4e;
+  --color-sky-700: #edc145;
+  --color-sky-800: #ebb92d;
   --color-sky-900: #8a6914;
   --color-sky-950: #3e2e08;
 }
@@ -164,9 +164,9 @@ body {
 :root[data-brand="gold"] .app-canvas {
   background-color: #fffaf0;
   background-image:
-    radial-gradient(circle at 0% 0%, rgba(232, 176, 16, 0.28), transparent 36%),
-    radial-gradient(circle at 100% 0%, rgba(248, 224, 144, 0.45), transparent 34%),
-    radial-gradient(circle at 85% 100%, rgba(224, 176, 16, 0.22), transparent 30%);
+    radial-gradient(circle at 0% 0%, rgba(248, 224, 144, 0.55), transparent 38%),
+    radial-gradient(circle at 100% 0%, rgba(243, 213, 106, 0.35), transparent 34%),
+    radial-gradient(circle at 85% 100%, rgba(232, 176, 16, 0.16), transparent 32%);
 }
 
 :root[data-brand="gold"] .app-canvas :is(.text-white, .text-teal-50, .text-teal-100, .text-teal-200, .text-teal-50\/90, .text-emerald-200) {

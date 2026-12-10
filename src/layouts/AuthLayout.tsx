@@ -5,10 +5,12 @@ import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
 import { ThemeToggle } from '../components/shared/ThemeToggle.tsx'
 import { LegalLinks } from '../features/legal/LegalPage.tsx'
+import { useClinicBrand } from '../hooks/use-clinic-brand.ts'
 
 export function AuthLayout() {
   const { t } = useTranslation()
   const location = useLocation()
+  useClinicBrand(null)
 
   return (
     <div className="app-canvas min-h-screen lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">

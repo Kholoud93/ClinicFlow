@@ -25,6 +25,15 @@
         if (localStorage.getItem('clinicflow-theme') === 'dark') {
           document.documentElement.classList.add('dark')
         }
+        var path = location.pathname
+        var booking = /^\/book\/([^/]+)/.exec(path)
+        var gold = booking && /hamza|حمزة|حمزه/i.test(decodeURIComponent(booking[1]))
+        if (!gold && /^\/(app|queue|v)(\/|$)/.test(path) && localStorage.getItem('clinicflow-brand') === 'gold') gold = true
+        if (gold) {
+          document.documentElement.dataset.brand = 'gold'
+          var themeColor = document.querySelector('meta[name="theme-color"]')
+          if (themeColor) themeColor.setAttribute('content', '#e8b010')
+        }
       } catch (error) {
         void error
       }
