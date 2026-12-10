@@ -142,7 +142,7 @@ export type ClinicianEarnings = {
   onlineSessions: number
   staffCuts: number
   clinicNet: number
-  usd: { sessions: number; revenue: number; earned: number; clinicNet: number }
+  usd: { sessions: number; onlineSessions: number; revenue: number; earned: number; clinicNet: number }
 }
 
 export type OnlineShare = { type: 'same' | 'percent' | 'fixed' | 'clinic-fixed'; value: number; valueUsd: number }

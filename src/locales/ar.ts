@@ -2019,11 +2019,6 @@ export const ar = {
     onlineCount: '{{count}} أونلاين',
     modeFilter: 'نوع الجلسات',
     modes: { all: 'الكل', online: 'أونلاين', 'in-person': 'في العيادة' },
-    usdRevenue: 'قيمة الجلسات بالدولار',
-    usdEarned: 'المستحق للمعالجين بالدولار',
-    usdClinicNet: 'صافي العيادة بالدولار',
-    usdLine: 'بالدولار: {{revenue}} · المستحق {{earned}} · صافي العيادة {{net}}',
-    usdTitle: 'حساب الدولار',
     usdHint: 'جلسات الأجانب المدفوعة بالدولار. الدولار بيتحسب لوحده ومش بيتجمع على الجنيه.',
   },
   reports: {

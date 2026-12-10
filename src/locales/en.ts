@@ -2013,11 +2013,6 @@ export const en = {
     onlineCount: '{{count}} online',
     modeFilter: 'Sessions',
     modes: { all: 'All', online: 'Online', 'in-person': 'In clinic' },
-    usdRevenue: 'Sessions in dollars',
-    usdEarned: 'Clinicians’ pay in dollars',
-    usdClinicNet: 'Clinic net in dollars',
-    usdLine: 'In dollars: {{revenue}} · pay {{earned}} · clinic net {{net}}',
-    usdTitle: 'Dollar account',
     usdHint: 'Sessions for patients abroad paid in dollars, kept apart from pounds.',
   },
   reports: {

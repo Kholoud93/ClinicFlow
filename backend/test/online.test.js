@@ -117,10 +117,10 @@ test('online sessions: pounds and dollars apart, their own pay and desk cut, and
     { sessions: row.sessions, online: row.onlineSessions, revenue: row.revenue, earned: row.earned, staffCuts: row.staffCuts, clinicNet: row.clinicNet },
     { sessions: 2, online: 1, revenue: 1350, earned: 845, staffCuts: 25, clinicNet: 480 },
   )
-  assert.deepEqual(row.usd, { sessions: 0, revenue: 0, earned: 0, clinicNet: 0 })
+  assert.deepEqual(row.usd, { sessions: 0, onlineSessions: 0, revenue: 0, earned: 0, clinicNet: 0 })
   // The dollar session is the owner's, with no share: it all stays with the clinic.
   const ownerRow = all.clinicians.find((item) => item.doctorId === ownerDoctor)
-  assert.deepEqual(ownerRow.usd, { sessions: 1, revenue: 100, earned: 0, clinicNet: 100 })
+  assert.deepEqual(ownerRow.usd, { sessions: 1, onlineSessions: 1, revenue: 100, earned: 0, clinicNet: 100 })
   assert.deepEqual(all.staff.map((item) => [item.name, item.sessions, item.earned]), [['desk1', 2, 15], ['desk2', 1, 5], ['desk3', 1, 5]])
   assert.deepEqual(all.usd, { totalRevenue: 100, totalEarned: 0, clinicNet: 100 })
 

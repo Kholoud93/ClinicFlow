@@ -214,7 +214,7 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
         staffCuts: 0,
         clinicNet: 0,
         // Sessions priced in dollars, kept apart from pounds.
-        usd: { sessions: 0, revenue: 0, earned: 0, clinicNet: 0 },
+        usd: { sessions: 0, onlineSessions: 0, revenue: 0, earned: 0, clinicNet: 0 },
       },
     ]),
   )
@@ -248,6 +248,7 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
     row.staffCuts += cut
     if (currency === 'USD') {
       row.usd.sessions += 1
+      if (online) row.usd.onlineSessions += 1
       row.usd.revenue += value
       if (share.type === 'percent') row.usd.earned += (value * share.value) / 100
       if (share.type === 'fixed') row.usd.earned += share.valueUsd ?? 0

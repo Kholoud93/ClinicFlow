@@ -398,7 +398,6 @@ export function FinancePage() {
   const [editingShare, setEditingShare] = useState<ClinicianEarnings | null>(null)
   const [editingCuts, setEditingCuts] = useState(false)
   const money = (value: number) => formatMoney(value, i18n.language)
-  const dollars = (value: number) => formatMoney(value, i18n.language, 'USD')
   const shareLabel = (share: ClinicianShare) =>
     share.type === 'percent' ? `${formatNumber(share.value, i18n.language)}%` : share.type === 'fixed'
         ? t('finance.perSession', { amount: money(share.value) })
@@ -410,8 +409,8 @@ export function FinancePage() {
     share.type === 'percent'
       ? `${formatNumber(share.value, i18n.language)}%`
       : share.type === 'clinic-fixed'
-        ? t('finance.clinicKeeps', { amount: share.valueUsd > 0 ? `${money(share.value)} / ${dollars(share.valueUsd)}` : money(share.value) })
-        : t('finance.perSession', { amount: share.valueUsd > 0 ? `${money(share.value)} / ${dollars(share.valueUsd)}` : money(share.value) })
+        ? t('finance.clinicKeeps', { amount: money(share.value) })
+        : t('finance.perSession', { amount: money(share.value) })
 
   return (
     <div className="space-y-6">
@@ -474,19 +473,6 @@ export function FinancePage() {
                     </div>
                   </dl>
                 </section>
-                {profit.data.usd.income !== 0 || profit.data.usd.clinicianPay > 0 ? (
-                  <section className={cn(cardClass, 'p-5')}>
-                    <h2 className="mb-3 text-base font-semibold">{t('finance.usdTitle')}</h2>
-                    <dl className="max-w-md space-y-2 text-sm">
-                      <div className="flex justify-between gap-4 font-semibold"><dt>{t('finance.income')}</dt><dd>{dollars(profit.data.usd.income)}</dd></div>
-                      <div className="flex justify-between gap-4 text-slate-600 dark:text-slate-300"><dt>{t('finance.clinicianPay')}</dt><dd>-{dollars(profit.data.usd.clinicianPay)}</dd></div>
-                      <div className="flex justify-between gap-4 border-t border-slate-200 pt-2 text-base font-semibold dark:border-slate-700">
-                        <dt>{t('finance.netAfterPay')}</dt>
-                        <dd className={profit.data.usd.netAfterPay < 0 ? 'text-rose-600' : 'text-emerald-700'}>{dollars(profit.data.usd.netAfterPay)}</dd>
-                      </div>
-                    </dl>
-                  </section>
-                ) : null}
               </div>
             ) : null}
           </QueryState>
@@ -556,12 +542,6 @@ export function FinancePage() {
                   <StatCard tone="amber" label={t('finance.totalStaff')} value={money(earnings.data.totalStaff)} />
                   <StatCard tone="violet" label={t('finance.clinicNetTotal')} value={money(earnings.data.clinicNet)} />
                 </div>
-                {earnings.data.usd.totalRevenue > 0 ? (
-                  <div className="stagger grid gap-4 sm:grid-cols-2">
-                    <StatCard tone="emerald" label={t('finance.usdRevenue')} value={dollars(earnings.data.usd.totalRevenue)} />
-                    <StatCard tone="violet" label={t('finance.usdClinicNet')} value={dollars(earnings.data.usd.clinicNet)} />
-                  </div>
-                ) : null}
                 {earnings.data.clinicians.length === 0 ? (
                   <EmptyState title={t('common.emptyTitle')} description={t('finance.noEarnings')} />
                 ) : (
@@ -585,16 +565,15 @@ export function FinancePage() {
                               {!row.isOwner && row.onlineShare.type !== 'same' ? <span className="block text-xs text-slate-500">{t('finance.onlinePrefix')}: {onlineLabel(row.onlineShare)}</span> : null}
                             </Td>
                             <Td>
-                              {formatNumber(row.sessions, i18n.language)}
-                              {mode === 'all' && row.onlineSessions > 0 ? <span className="block text-xs text-slate-500">{t('finance.onlineCount', { count: row.onlineSessions })}</span> : null}
+                              {formatNumber(row.sessions - row.usd.sessions, i18n.language)}
+                              {mode === 'all' && row.onlineSessions - row.usd.onlineSessions > 0 ? <span className="block text-xs text-slate-500">{t('finance.onlineCount', { count: row.onlineSessions - row.usd.onlineSessions })}</span> : null}
                               {row.unbilledSessions > 0 ? <span className="block text-xs text-amber-700">{t('finance.unbilled', { count: row.unbilledSessions })}</span> : null}
                             </Td>
-                            <Td>{money(row.revenue)}{row.usd.sessions > 0 ? <span className="block text-xs text-slate-500">{dollars(row.usd.revenue)}</span> : null}</Td>
-                            <Td>{money(row.earned)}{row.usd.sessions > 0 ? <span className="block text-xs text-slate-500">{dollars(row.usd.earned)}</span> : null}</Td>
+                            <Td>{money(row.revenue)}</Td>
+                            <Td>{money(row.earned)}</Td>
                             <Td>{money(row.staffCuts)}</Td>
                             <Td className={cn('font-semibold', row.clinicNet < 0 ? 'text-rose-600' : 'text-emerald-700')}>
                               {money(row.clinicNet)}
-                              {row.usd.sessions > 0 ? <span className="block text-xs">{dollars(row.usd.clinicNet)}</span> : null}
                             </Td>
                             <Td>{canEdit && !row.isOwner ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}</Td>
                           </tr>
@@ -608,10 +587,9 @@ export function FinancePage() {
                           title={row.isOwner ? `${row.name} · ${t('finance.you')}` : row.name}
                           meta={
                             <>
-                              <p>{row.isOwner ? '' : `${shareLabel(row.share)} · `}{t('finance.sessionsCount', { count: row.sessions })} · {money(row.revenue)}</p>
+                              <p>{row.isOwner ? '' : `${shareLabel(row.share)} · `}{t('finance.sessionsCount', { count: row.sessions - row.usd.sessions })} · {money(row.revenue)}</p>
                               <p>{t('finance.earned')}: {money(row.earned)} · {t('finance.staffCutsCol')}: {money(row.staffCuts)}</p>
                               <p className="font-semibold text-emerald-700">{t('finance.clinicNet')}: {money(row.clinicNet)}</p>
-                              {row.usd.sessions > 0 ? <p>{t('finance.usdLine', { revenue: dollars(row.usd.revenue), earned: dollars(row.usd.earned), net: dollars(row.usd.clinicNet) })}</p> : null}
                             </>
                           }
                           action={canEdit && !row.isOwner ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : undefined}
