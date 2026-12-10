@@ -1203,6 +1203,9 @@ export const en = {
       saved: 'Special discount saved.',
       invoiceNotice: 'This patient: {{label}}',
       apply: 'Apply discount',
+      section: 'Special case (VIP or colleague)',
+      regular: 'Regular patient',
+      sectionHint: 'Reception sees it at every visit, and the discount is applied to new invoices automatically. Only the clinic owner can set it.',
     },
     risk: {
       title: 'Risk',

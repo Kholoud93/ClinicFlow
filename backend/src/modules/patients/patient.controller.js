@@ -1,4 +1,4 @@
-import { MEDICAL_RECORD_ROLES } from '../../constants/roles.js'
+import { CLINIC_ROLE, MEDICAL_RECORD_ROLES } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { sendSuccess } from '../../utils/response.js'
 import { audit } from '../audit-logs/audit-log.service.js'
@@ -20,8 +20,17 @@ function view(req) {
 }
 
 export async function create(req, res) {
-  const data = await patientService.createPatient(req.clinicId, req.body, view(req), req.user._id)
+  const { specialDiscount, ...input } = req.body
+  // Only the owner decides who gets a standing discount, here as on the patient's file.
+  if (specialDiscount?.kind && req.membership?.role !== CLINIC_ROLE.OWNER) {
+    throw new ApiError(403, 'Only the clinic owner can set a special discount')
+  }
+  let data = await patientService.createPatient(req.clinicId, input, view(req), req.user._id)
   await audit(req, 'patient.create', { entityId: data.id, patientId: data.id })
+  if (specialDiscount?.kind) {
+    data = await patientService.setSpecialDiscount(req.clinicId, data.id, req.user, specialDiscount, view(req))
+    await audit(req, 'patient.special-discount', { entityId: data.id, patientId: data.id })
+  }
   return sendSuccess(res, { status: 201, message: 'Patient created successfully', data })
 }
 
