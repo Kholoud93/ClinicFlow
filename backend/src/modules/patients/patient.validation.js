@@ -22,6 +22,7 @@ export const createPatientSchema = z.object({
     maritalStatus: z.enum(MARITAL_STATUSES).optional(),
     occupation: z.string().trim().max(120).optional(),
     primaryDoctorId: z.string().min(1).nullable().optional(),
+    primaryTherapistId: z.string().min(1).nullable().optional(),
     tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
     insuranceCompany: z.string().trim().max(120).optional(),
     insuranceNumber: z.string().trim().max(60).optional(),

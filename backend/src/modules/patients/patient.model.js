@@ -85,6 +85,8 @@ const patientSchema = new mongoose.Schema(
     occupation: { type: String, default: '', trim: true },
     // The clinician who usually follows this patient.
     primaryDoctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', default: null },
+    // The specialist (therapist) following the case alongside the doctor, so each sees the other.
+    primaryTherapistId: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', default: null },
     tags: { type: [String], default: [] },
     insuranceCompany: { type: String, default: '', trim: true },
     insuranceNumber: { type: String, default: '', trim: true },
@@ -134,6 +136,7 @@ patientSchema.methods.toSafeObject = function toSafeObject(options = {}) {
     maritalStatus: this.maritalStatus || '',
     occupation: this.occupation || '',
     primaryDoctorId: this.primaryDoctorId ? this.primaryDoctorId.toString() : null,
+    primaryTherapistId: this.primaryTherapistId ? this.primaryTherapistId.toString() : null,
     tags: this.tags || [],
     insuranceCompany: this.insuranceCompany || '',
     insuranceNumber: this.insuranceNumber || '',
