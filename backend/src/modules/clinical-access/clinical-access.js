@@ -53,7 +53,7 @@ export async function clinicalScope(req) {
         MedicalRecord.distinct('patientId', byDoctor),
         TreatmentPlan.distinct('patientId', byDoctor),
         Prescription.distinct('patientId', byDoctor),
-        Patient.distinct('_id', { clinicId: req.clinicId, $or: [{ createdBy: req.user._id }, { primaryDoctorId: doctor._id }] }),
+        Patient.distinct('_id', { clinicId: req.clinicId, $or: [{ createdBy: req.user._id }, { primaryDoctorId: doctor._id }, { primaryTherapistId: doctor._id }] }),
       ])
       patientIds = new Set(lists.flat().map((id) => id.toString()))
     }

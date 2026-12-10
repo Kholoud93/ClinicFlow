@@ -156,6 +156,7 @@ export const clinicApi = {
       maritalStatus: values.maritalStatus,
       occupation: values.occupation,
       primaryDoctorId: values.primaryDoctorId || null,
+      primaryTherapistId: values.primaryTherapistId || null,
       tags: values.tags,
       insuranceCompany: values.insuranceCompany,
       insuranceNumber: values.insuranceNumber,

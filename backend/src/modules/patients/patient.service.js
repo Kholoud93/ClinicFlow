@@ -93,6 +93,7 @@ export async function createPatient(clinicId, input, view = {}, createdBy = null
     throw new ApiError(409, 'A patient with this phone already exists in this clinic')
   }
   await assertDoctor(clinicId, input.primaryDoctorId)
+  await assertDoctor(clinicId, input.primaryTherapistId)
   const contract = await patientContract(clinicId, input.contractId)
 
   const patient = await Patient.create({
@@ -105,6 +106,7 @@ export async function createPatient(clinicId, input, view = {}, createdBy = null
     maritalStatus: input.maritalStatus || '',
     occupation: input.occupation || '',
     primaryDoctorId: input.primaryDoctorId || null,
+    primaryTherapistId: input.primaryTherapistId || null,
     tags: cleanTags(input.tags),
     insuranceCompany: contract?.name ?? (input.insuranceCompany || ''),
     contractId: contract?._id ?? null,
@@ -321,6 +323,10 @@ export async function updatePatient(clinicId, patientId, input, view = {}) {
   if (input.primaryDoctorId !== undefined) {
     await assertDoctor(clinicId, input.primaryDoctorId)
     patient.primaryDoctorId = input.primaryDoctorId || null
+  }
+  if (input.primaryTherapistId !== undefined) {
+    await assertDoctor(clinicId, input.primaryTherapistId)
+    patient.primaryTherapistId = input.primaryTherapistId || null
   }
   if (input.tags !== undefined) patient.tags = cleanTags(input.tags)
   if (input.contractId !== undefined) {

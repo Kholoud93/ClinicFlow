@@ -108,6 +108,23 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           <RecordActions onEdit={canEdit ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(`/patients/${patient.id}`) : undefined} />
         </div>
       </div>
+      <section className={cn(cardClass, 'p-4')}>
+        <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-50">{t('patients.careTeam')}</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {([
+            ['primaryDoctor', patient.primaryDoctorId],
+            ['primaryTherapist', patient.primaryTherapistId],
+          ] as const).map(([key, id]) => (
+            <div key={key} className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 dark:border-teal-900 dark:bg-teal-950/40">
+              <p className="text-xs font-medium text-teal-800 dark:text-teal-200">{t(`patients.${key}`)}</p>
+              <p className="mt-0.5 font-semibold text-slate-900 dark:text-slate-50">
+                {id ? findName(doctors, id) : '—'}
+                {id && id === me.data?.id ? <span className="ms-2 rounded-full bg-teal-600 px-2 py-0.5 text-xs font-medium text-white">{t('patients.you')}</span> : null}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
       {sessionVisit ? <SessionPanel key={sessionVisit.id} visit={sessionVisit} records={history} packages={packages} /> : null}
       {isIncomplete(patient) ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -125,7 +142,6 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           { label: t('patients.nationalId'), value: patient.nationalId || '—' },
           { label: t('patients.referralSource'), value: referralText },
           { label: t('patients.address'), value: patient.address || '—' },
-          { label: t('patients.primaryDoctor'), value: patient.primaryDoctorId ? findName(doctors, patient.primaryDoctorId) : '—' },
           { label: t('patients.maritalStatus'), value: patient.maritalStatus ? t(`patients.marital.${patient.maritalStatus}`) : '—' },
           { label: t('patients.occupation'), value: patient.occupation || '—' },
           { label: t('patients.nationality'), value: patient.nationality || '—' },
