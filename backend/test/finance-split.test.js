@@ -115,12 +115,18 @@ test('the split: the clinic keeps a fixed part, the front desk a cut of every se
   )
 
   // From the owner's own sessions desk1 takes 30 instead of 10; desk2 takes nothing.
-  assert.equal((await request('/finance/staff-cuts', { method: 'PUT', ...owner, body: { cuts: [{ userId: byName.desk1, amount: 10, ownerAmount: 30 }, { userId: byName.desk2, amount: 5, ownerAmount: 0 }, { userId: byName.desk3, amount: 5 }] } })).status, 200)
+  // A therapist with a cut of 7 takes it from other sessions only, never from the owner's.
+  const therapist = (await request('/staff', { method: 'POST', ...owner, body: { fullName: 'thera', email: 'thera@split.test', phone: '+201000000709', role: 'therapist', status: 'active', password: 'password123' } }))
+  assert.equal(therapist.status, 201)
+  const therapistId = (await request('/finance/staff-cuts', owner)).json.data.find((item) => item.name === 'thera').userId
+  assert.equal((await request('/finance/staff-cuts', { method: 'PUT', ...owner, body: { cuts: [{ userId: byName.desk1, amount: 10, ownerAmount: 30 }, { userId: byName.desk2, amount: 5, ownerAmount: 0 }, { userId: byName.desk3, amount: 5 }, { userId: therapistId, amount: 7, ownerAmount: 7 }] } })).status, 200)
   const withOwner = (await request(`/finance/earnings${may}`, owner)).json.data
   const rowOf = (id) => withOwner.clinicians.find((item) => item.doctorId === id)
-  assert.deepEqual([rowOf(specialist).staffCuts, rowOf(specialist).earned, rowOf(ownDoctor).staffCuts, rowOf(ownDoctor).clinicNet], [20, 150, 35, 465])
-  assert.deepEqual(withOwner.staff.map((item) => [item.name, item.earned]), [['desk1', 40], ['desk2', 5], ['desk3', 10]])
-  assert.deepEqual((await request('/finance/staff-cuts', owner)).json.data.map((item) => item.ownerAmount), [30, 0, null])
+  assert.deepEqual([rowOf(specialist).staffCuts, rowOf(specialist).earned, rowOf(ownDoctor).staffCuts, rowOf(ownDoctor).clinicNet], [27, 143, 35, 465])
+  const earnedBy = Object.fromEntries(withOwner.staff.map((item) => [item.name, item.earned]))
+  assert.deepEqual(earnedBy, { desk1: 40, desk2: 5, desk3: 10, thera: 7 })
+  const ownerAmounts = Object.fromEntries((await request('/finance/staff-cuts', owner)).json.data.map((item) => [item.name, item.ownerAmount]))
+  assert.deepEqual(ownerAmounts, { desk1: 30, desk2: 0, desk3: null, thera: 7 })
 
   // The front desk sees none of this.
   const desk = { token: (await request('/auth/login', { method: 'POST', body: { email: 'desk1@split.test', password: 'password123' } })).json.data.token, clinicId: owner.clinicId }

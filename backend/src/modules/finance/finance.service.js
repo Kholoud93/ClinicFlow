@@ -81,6 +81,8 @@ export async function profit(clinicId, { from, to }) {
 }
 
 /** The active members a staff cut can go to, with their cut (0 when none). */
+const CLINICIAN_ROLES = new Set([CLINIC_ROLE.DOCTOR, CLINIC_ROLE.PSYCHIATRIST, CLINIC_ROLE.THERAPIST])
+
 export async function staffCuts(clinicId) {
   const [clinic, members] = await Promise.all([
     Clinic.findById(clinicId).select('+staffCuts'),
@@ -161,7 +163,9 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
   ])
   const paidCuts = cuts.filter((cut) => cut.amount > 0 || cut.onlineAmount > 0 || cut.ownerAmount > 0)
   // What one member takes from a session: from the owner's own sessions, their owner amount when set.
-  const cutOf = (cut, online, ownerSession) => (ownerSession && cut.ownerAmount != null ? cut.ownerAmount : online ? cut.onlineAmount : cut.amount)
+  // Clinicians take nothing from the owner's own sessions.
+  const cutOf = (cut, online, ownerSession) =>
+    ownerSession && CLINICIAN_ROLES.has(cut.role) ? 0 : ownerSession && cut.ownerAmount != null ? cut.ownerAmount : online ? cut.onlineAmount : cut.amount
   const cutFor = (online, ownerSession) => paidCuts.reduce((sum, cut) => sum + cutOf(cut, online, ownerSession), 0)
   // Charged sessions by kind: [in clinic, online] for other clinicians, then for the owner.
   const charged = { other: [0, 0], owner: [0, 0] }
