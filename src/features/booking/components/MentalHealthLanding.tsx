@@ -91,7 +91,12 @@ export function MentalHealthLanding({
               <HeartHandshake className="h-3.5 w-3.5" aria-hidden />
               {mh('heroEyebrow')}
             </span>
-            <h1 className="mt-5 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">{clinic.name}</h1>
+            <div className="mt-5 flex items-center gap-4">
+              {clinic.logo ? (
+                <img src={clinic.logo} alt="" className="h-16 w-16 shrink-0 rounded-2xl bg-white object-contain p-1.5 shadow-lg shadow-teal-950/20" />
+              ) : null}
+              <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">{clinic.name}</h1>
+            </div>
             <p className="mt-3 text-xl font-medium text-teal-50 sm:text-2xl">{mh('heroTitle')}</p>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-teal-50/90">
               {clinic.description || mh('heroDescription')}
