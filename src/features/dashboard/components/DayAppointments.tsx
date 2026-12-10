@@ -44,11 +44,11 @@ const BOARD_STATUSES: BoardStatus[] = ['pending', 'confirmed', 'arrived', 'in-se
 
 /** Card and chip colours. Solid fills with white text read the same in light and dark themes. */
 const COLORS: Record<BoardStatus, string> = {
-  pending: 'bg-sky-600',
+  pending: 'bg-[#0284c7]',
   confirmed: 'bg-blue-800',
-  arrived: 'bg-teal-600',
+  arrived: 'bg-[#0d9488]',
   'in-session': 'bg-violet-700',
-  completed: 'bg-emerald-700',
+  completed: 'bg-[#047857]',
   late: 'bg-orange-600',
   missed: 'bg-amber-800',
   cancelled: 'bg-rose-700',
@@ -147,7 +147,7 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
   const showQueue = Boolean(queue && (item.status === 'arrived' || (queue.booked && (item.status === 'pending' || item.status === 'confirmed'))))
 
   return (
-    <li className={cn('rounded-xl p-3 text-white shadow-sm', COLORS[status], item.visitType ? VISIT_TYPE_EDGE[item.visitType] : '')}>
+    <li className={cn('status-label rounded-xl p-3 text-white shadow-sm', COLORS[status], item.visitType ? VISIT_TYPE_EDGE[item.visitType] : '')}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <Link to={`/app/patients/${item.patientId}`} className="block truncate text-base font-semibold hover:underline">
@@ -375,7 +375,7 @@ export function DayAppointments() {
               aria-pressed={active}
               onClick={() => toggle(status)}
               className={cn(
-                'rounded-md px-2 py-1 text-xs font-semibold text-white transition',
+                'status-label rounded-md px-2 py-1 text-xs font-semibold text-white transition',
                 COLORS[status],
                 statuses.length > 0 && !active && 'opacity-40',
                 active && 'ring-2 ring-slate-900 ring-offset-1 dark:ring-white dark:ring-offset-slate-900',

@@ -173,6 +173,11 @@ body {
   color: #4a3408;
 }
 
+:root[data-brand="gold"] .app-canvas .status-label,
+:root[data-brand="gold"] .app-canvas .status-label .text-white {
+  color: #fff;
+}
+
 :root[data-brand="gold"] .app-canvas :is(.text-teal-600, .text-teal-700, .text-teal-800, .text-teal-900, .text-cyan-700, .text-cyan-800, .text-emerald-600, .text-emerald-700, .text-emerald-800) {
   color: #6b4e0a;
 }
