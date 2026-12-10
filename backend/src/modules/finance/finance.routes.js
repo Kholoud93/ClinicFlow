@@ -4,7 +4,7 @@ import { requireClinicContext, requirePermission } from '../../middleware/clinic
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as financeController from './finance.controller.js'
-import { createExpenseSchema, expenseIdSchema, periodSchema, shareSchema, updateExpenseSchema, yearSchema } from './finance.validation.js'
+import { createExpenseSchema, expenseIdSchema, periodSchema, shareSchema, staffCutsSchema, updateExpenseSchema, yearSchema } from './finance.validation.js'
 
 export const financeRouter = Router()
 
@@ -20,3 +20,5 @@ financeRouter.get('/profit', validate(periodSchema), asyncHandler(financeControl
 financeRouter.get('/yearly', validate(yearSchema), asyncHandler(financeController.yearly))
 financeRouter.get('/earnings', validate(periodSchema), asyncHandler(financeController.earnings))
 financeRouter.put('/shares/:doctorId', requirePermission('finance.edit'), validate(shareSchema), asyncHandler(financeController.setShare))
+financeRouter.get('/staff-cuts', asyncHandler(financeController.staffCuts))
+financeRouter.put('/staff-cuts', requirePermission('finance.edit'), validate(staffCutsSchema), asyncHandler(financeController.setStaffCuts))

@@ -36,8 +36,10 @@ const doctorSchema = new mongoose.Schema(
     },
     // The clinician's pay per completed session. Kept out of toSafeObject:
     // only finance roles read it, through /finance/earnings.
+    // 'clinic-fixed': the clinic keeps `value` from each session and the clinician
+    // takes what is left after the staff's cuts.
     share: {
-      type: { type: String, enum: ['none', 'percent', 'fixed'], default: 'none' },
+      type: { type: String, enum: ['none', 'percent', 'fixed', 'clinic-fixed'], default: 'none' },
       value: { type: Number, default: 0, min: 0 },
     },
     // Held for a moment while a booking checks and takes a slot (see doctor-lock.js).

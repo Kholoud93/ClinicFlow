@@ -1,7 +1,10 @@
-import { APPOINTMENT_STATUS, INVOICE_STATUS } from '../../constants/roles.js'
+import { APPOINTMENT_STATUS, CLINIC_ROLE, INVOICE_STATUS, MEMBERSHIP_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { Appointment } from '../appointments/appointment.model.js'
+import { Clinic } from '../clinics/clinic.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
+import { Membership } from '../memberships/membership.model.js'
+import { User } from '../users/user.model.js'
 import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
 import { PatientPackage, SessionPackage } from '../packages/package.model.js'
 import { Payment } from '../payments/payment.model.js'
@@ -48,6 +51,9 @@ export async function profit(clinicId, { from, to }) {
   const refunded = payments.filter((item) => item.kind === 'refund').reduce((sum, item) => sum + item.amount, 0)
   const byCategory = new Map(expenses.map((row) => [row._id, row.value]))
   const spent = expenses.reduce((sum, row) => sum + row.value, 0)
+  // What the clinic owes its clinicians and staff for the period's sessions.
+  const split = await earnings(clinicId, { from, to })
+  const net = received - refunded - spent
   return {
     from,
     to,
@@ -58,8 +64,48 @@ export async function profit(clinicId, { from, to }) {
     expensesByCategory: EXPENSE_CATEGORIES.map((category) => ({ category, value: round(byCategory.get(category) ?? 0) })).filter(
       (row) => row.value > 0,
     ),
-    net: round(received - refunded - spent),
+    net: round(net),
+    clinicianPay: split.totalEarned,
+    staffPay: split.totalStaff,
+    netAfterPay: round(net - split.totalEarned - split.totalStaff),
   }
+}
+
+/** The active members a staff cut can go to, with their cut (0 when none). */
+export async function staffCuts(clinicId) {
+  const [clinic, members] = await Promise.all([
+    Clinic.findById(clinicId).select('+staffCuts'),
+    Membership.find({ clinicId, status: MEMBERSHIP_STATUS.ACTIVE, role: { $ne: CLINIC_ROLE.OWNER } }).select('userId role'),
+  ])
+  const users = await User.find({ _id: { $in: members.map((item) => item.userId) } }).select('fullName')
+  const names = new Map(users.map((user) => [user._id.toString(), user.fullName]))
+  const amounts = new Map((clinic?.staffCuts ?? []).map((cut) => [cut.userId.toString(), cut.amount]))
+  return members
+    .map((member) => ({ userId: member.userId.toString(), name: names.get(member.userId.toString()) ?? '', role: member.role, amount: amounts.get(member.userId.toString()) ?? 0 }))
+    .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name))
+}
+
+/** Saves each member's cut per session; members not listed keep none. */
+export async function setStaffCuts(clinicId, cuts) {
+  const members = await Membership.find({ clinicId, status: MEMBERSHIP_STATUS.ACTIVE, userId: { $in: cuts.map((cut) => cut.userId) } }).select('userId')
+  const allowed = new Set(members.map((item) => item.userId.toString()))
+  if (cuts.some((cut) => !allowed.has(cut.userId))) {
+    throw new ApiError(400, 'A staff cut can only go to an active member of this clinic')
+  }
+  await Clinic.updateOne({ _id: clinicId }, { $set: { staffCuts: cuts.filter((cut) => cut.amount > 0) } })
+  return staffCuts(clinicId)
+}
+
+/** The doctor profiles that are the owner's own (linked to an owner account, or sharing its email). */
+async function ownerDoctorIds(clinicId, doctors) {
+  const owners = await Membership.find({ clinicId, role: CLINIC_ROLE.OWNER, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
+  const ownerIds = new Set(owners.map((item) => item.userId.toString()))
+  const emails = new Set((await User.find({ _id: { $in: [...ownerIds] } }).select('email')).map((user) => user.email.toLowerCase()))
+  return new Set(
+    doctors
+      .filter((doctor) => (doctor.userId && ownerIds.has(doctor.userId.toString())) || (doctor.email && emails.has(doctor.email.toLowerCase())))
+      .map((doctor) => doctor._id.toString()),
+  )
 }
 
 export async function setShare(clinicId, doctorId, share) {
@@ -80,12 +126,16 @@ export async function setShare(clinicId, doctorId, share) {
  * until they are, so the report never pays on money not charged.
  */
 export async function earnings(clinicId, { from, to }) {
-  const [doctors, sessions] = await Promise.all([
-    Doctor.find({ clinicId }).select('firstName lastName share status'),
+  const [doctors, sessions, cuts] = await Promise.all([
+    Doctor.find({ clinicId }).select('firstName lastName share status userId email'),
     Appointment.find({ clinicId, status: APPOINTMENT_STATUS.COMPLETED, date: { $gte: from, $lte: to } }).select(
       'doctorId patientPackageId pulseDraws',
     ),
+    staffCuts(clinicId),
   ])
+  const paidCuts = cuts.filter((cut) => cut.amount > 0)
+  const cutPerSession = paidCuts.reduce((sum, cut) => sum + cut.amount, 0)
+  const owners = await ownerDoctorIds(clinicId, doctors)
 
   const [invoices, enrollments] = await Promise.all([
     Invoice.find({ clinicId, appointmentId: { $in: sessions.map((item) => item._id) }, status: { $ne: INVOICE_STATUS.VOID } }),
@@ -117,10 +167,13 @@ export async function earnings(clinicId, { from, to }) {
         doctorId: doctor._id.toString(),
         name: `${doctor.firstName} ${doctor.lastName}`.trim(),
         share: { type: doctor.share?.type ?? 'none', value: doctor.share?.value ?? 0 },
+        isOwner: owners.has(doctor._id.toString()),
         sessions: 0,
         unbilledSessions: 0,
         revenue: 0,
         earned: 0,
+        staffCuts: 0,
+        clinicNet: 0,
       },
     ]),
   )
@@ -142,19 +195,32 @@ export async function earnings(clinicId, { from, to }) {
     }
     row.revenue += value
     if (row.share.type === 'percent') row.earned += (value * row.share.value) / 100
+    // The clinic keeps its fixed part; the clinician takes the rest after the staff's cuts.
+    if (row.share.type === 'clinic-fixed') row.earned += Math.max(0, value - row.share.value - cutPerSession)
   }
   for (const row of rows.values()) {
     // Like a percent share, a fixed one is paid only on sessions that were charged.
     if (row.share.type === 'fixed') row.earned = row.share.value * (row.sessions - row.unbilledSessions)
+    // Staff cuts, like clinicians' pay, are only on sessions that were charged.
+    row.staffCuts = cutPerSession * (row.sessions - row.unbilledSessions)
     row.revenue = round(row.revenue)
     row.earned = round(row.earned)
+    row.staffCuts = round(row.staffCuts)
+    row.clinicNet = round(row.revenue - row.earned - row.staffCuts)
   }
-  const list = [...rows.values()].filter((row) => row.sessions > 0 || row.share.type !== 'none')
+  const list = [...rows.values()].filter((row) => row.sessions > 0 || row.share.type !== 'none' || row.isOwner)
+  const chargedSessions = list.reduce((sum, row) => sum + row.sessions - row.unbilledSessions, 0)
+  const staff = paidCuts.map((cut) => ({ ...cut, sessions: chargedSessions, earned: round(cut.amount * chargedSessions) }))
+  const total = (field) => round(list.reduce((sum, row) => sum + row[field], 0))
   return {
     from,
     to,
-    clinicians: list.sort((a, b) => b.earned - a.earned || a.name.localeCompare(b.name)),
-    totalEarned: round(list.reduce((sum, row) => sum + row.earned, 0)),
+    clinicians: list.sort((a, b) => Number(b.isOwner) - Number(a.isOwner) || b.clinicNet - a.clinicNet || a.name.localeCompare(b.name)),
+    staff,
+    totalRevenue: total('revenue'),
+    totalEarned: total('earned'),
+    totalStaff: round(staff.reduce((sum, row) => sum + row.earned, 0)),
+    clinicNet: total('clinicNet'),
   }
 }
 

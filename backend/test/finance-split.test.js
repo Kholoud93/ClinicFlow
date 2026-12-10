@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+// Its own database and server, so it never races the main API suite.
+process.env.MONGODB_URI = (process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/clinicflow-test').replace(/\/([^/?]+)(\?|$)/, '/$1-split$2')
+
+const { default: mongoose } = await import('mongoose')
+const { createApp } = await import('../src/app.js')
+const { connectDatabase } = await import('../src/config/database.js')
+const { env } = await import('../src/config/env.js')
+
+let server
+let baseUrl
+
+async function request(path, { method = 'GET', token, clinicId, body } = {}) {
+  const headers = { 'Content-Type': 'application/json' }
+  if (token) headers.Authorization = `Bearer ${token}`
+  if (clinicId) headers['X-Clinic-Id'] = clinicId
+  const response = await fetch(`${baseUrl}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
+  return { status: response.status, json: await response.json() }
+}
+
+test.before(async () => {
+  await connectDatabase(env.mongodbUri)
+  await mongoose.connection.dropDatabase()
+  server = createApp().listen(0)
+  await new Promise((resolve) => server.once('listening', resolve))
+  baseUrl = `http://127.0.0.1:${server.address().port}/api/v1`
+})
+
+test.after(async () => {
+  await mongoose.connection.dropDatabase()
+  await new Promise((resolve) => server.close(resolve))
+  await mongoose.disconnect()
+})
+
+test('the split: the clinic keeps a fixed part, the front desk a cut of every session, the owner sees what is left', async () => {
+  const register = await request('/auth/register', { method: 'POST', body: { fullName: 'Dr Owner', email: 'owner@split.test', phone: '+201000000700', password: 'password123' } })
+  const owner = { token: register.json.data.token }
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: { name: 'Split Clinic', slug: 'split-clinic', type: 'general', phone: '+201000000701', email: 'clinic@split.test', address: 'Street 1', city: 'Cairo', country: 'Egypt' },
+  })).json.data.clinic.id
+  for (const [name, phone] of [['desk1', '+201000000702'], ['desk2', '+201000000703'], ['desk3', '+201000000704']]) {
+    const created = await request('/staff', { method: 'POST', ...owner, body: { fullName: name, email: `${name}@split.test`, phone, role: 'receptionist', status: 'active', password: 'password123' } })
+    assert.equal(created.status, 201)
+  }
+  const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Sessions', department: 'general' } })).json.data.id
+  const serviceId = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, name: 'Session', durationMinutes: 45, price: 350 } })).json.data.id
+  const allWeek = Array.from({ length: 7 }, (_, day) => ({ day, enabled: true, start: '00:00', end: '23:59' }))
+  const addDoctor = async (firstName, email, phone) => (await request('/doctors', {
+    method: 'POST',
+    ...owner,
+    body: { firstName, lastName: 'Test', specialtyId, email, phone, serviceIds: [serviceId], workingHours: allWeek },
+  })).json.data.id
+  const specialist = await addDoctor('Salma', 'salma@split.test', '+201000000705')
+  // The owner sees patients too: their own doctor profile shares their email.
+  const ownDoctor = await addDoctor('Owner', 'owner@split.test', '+201000000706')
+
+  // The front desk's cuts per session: 10, 5 and 5.
+  const members = (await request('/finance/staff-cuts', owner)).json.data
+  assert.deepEqual(members.map((item) => item.amount), [0, 0, 0])
+  const byName = Object.fromEntries(members.map((item) => [item.name, item.userId]))
+  const saved = await request('/finance/staff-cuts', { method: 'PUT', ...owner, body: { cuts: [{ userId: byName.desk1, amount: 10 }, { userId: byName.desk2, amount: 5 }, { userId: byName.desk3, amount: 5 }] } })
+  assert.equal(saved.status, 200)
+  assert.deepEqual(saved.json.data.map((item) => [item.name, item.amount]), [['desk1', 10], ['desk2', 5], ['desk3', 5]])
+  assert.equal((await request('/finance/staff-cuts', { method: 'PUT', ...owner, body: { cuts: [{ userId: '0'.repeat(24), amount: 5 }] } })).status, 400)
+
+  // The clinic keeps 180 of each of the specialist's sessions; the specialist takes the rest.
+  assert.equal((await request(`/finance/shares/${specialist}`, { method: 'PUT', ...owner, body: { type: 'clinic-fixed', value: 180 } })).status, 200)
+
+  const visit = async (doctorId, price, firstName, phone, startTime) => {
+    const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName, lastName: 'Test', phone, dateOfBirth: '1990-01-01', gender: 'female' } })).json.data.id
+    const appointment = (await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId, date: '2027-05-03', startTime, status: 'confirmed' } })).json.data
+    for (const status of ['arrived', 'in-session', 'completed']) {
+      assert.equal((await request(`/appointments/${appointment.id}/status`, { method: 'PATCH', ...owner, body: { status } })).status, 200)
+    }
+    const invoice = (await request('/invoices', {
+      method: 'POST',
+      ...owner,
+      body: { patientId, appointmentId: appointment.id, issuedOn: '2027-05-03', dueOn: '2027-05-03', items: [{ description: 'Session', quantity: 1, unitPrice: price }] },
+    })).json.data
+    assert.equal((await request('/payments', { method: 'POST', ...owner, body: { invoiceId: invoice.id, amount: price, method: 'cash', paidOn: '2027-05-03' } })).status, 201)
+  }
+  await visit(specialist, 350, 'Nour', '+201000000707', '10:00')
+  await visit(ownDoctor, 500, 'Hana', '+201000000708', '11:00')
+
+  const may = '?from=2027-05-01&to=2027-05-31'
+  const split = (await request(`/finance/earnings${may}`, owner)).json.data
+  const row = (id) => split.clinicians.find((item) => item.doctorId === id)
+  // 350 - 180 for the clinic - 20 for the front desk = 150 for the specialist.
+  assert.deepEqual(
+    { earned: row(specialist).earned, staffCuts: row(specialist).staffCuts, clinicNet: row(specialist).clinicNet, isOwner: row(specialist).isOwner },
+    { earned: 150, staffCuts: 20, clinicNet: 180, isOwner: false },
+  )
+  // The owner's own session: 500 - 20 for the front desk = 480.
+  assert.deepEqual(
+    { earned: row(ownDoctor).earned, staffCuts: row(ownDoctor).staffCuts, clinicNet: row(ownDoctor).clinicNet, isOwner: row(ownDoctor).isOwner },
+    { earned: 0, staffCuts: 20, clinicNet: 480, isOwner: true },
+  )
+  assert.equal(split.clinicians[0].doctorId, ownDoctor, 'the owner\'s own sessions come first')
+  assert.deepEqual(split.staff.map((item) => [item.name, item.sessions, item.earned]), [['desk1', 2, 20], ['desk2', 2, 10], ['desk3', 2, 10]])
+  assert.deepEqual(
+    { revenue: split.totalRevenue, earned: split.totalEarned, staff: split.totalStaff, net: split.clinicNet },
+    { revenue: 850, earned: 150, staff: 40, net: 660 },
+  )
+
+  // The month's profit after paying everyone, less a rent expense.
+  await request('/finance/expenses', { method: 'POST', ...owner, body: { category: 'rent', description: 'May rent', amount: 100, paidOn: '2027-05-04' } })
+  const profit = (await request(`/finance/profit${may}`, owner)).json.data
+  assert.deepEqual(
+    { income: profit.income, expenses: profit.expenses, clinicianPay: profit.clinicianPay, staffPay: profit.staffPay, netAfterPay: profit.netAfterPay },
+    { income: 850, expenses: 100, clinicianPay: 150, staffPay: 40, netAfterPay: 560 },
+  )
+
+  // The front desk sees none of this.
+  const desk = { token: (await request('/auth/login', { method: 'POST', body: { email: 'desk1@split.test', password: 'password123' } })).json.data.token, clinicId: owner.clinicId }
+  assert.equal((await request('/finance/staff-cuts', desk)).status, 403)
+  assert.equal((await request('/finance/staff-cuts', { method: 'PUT', ...desk, body: { cuts: [] } })).status, 403)
+})

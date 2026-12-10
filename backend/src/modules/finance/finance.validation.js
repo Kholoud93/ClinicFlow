@@ -34,9 +34,16 @@ export const shareSchema = z.object({
     z.object({ type: z.literal('none') }),
     z.object({ type: z.literal('percent'), value: z.number().min(0).max(100) }),
     z.object({ type: z.literal('fixed'), value: z.number().min(0) }),
+    z.object({ type: z.literal('clinic-fixed'), value: z.number().min(0) }),
   ]),
 })
 
 export const yearSchema = z.object({
   query: z.object({ year: z.string().regex(/^\d{4}$/) }),
+})
+
+export const staffCutsSchema = z.object({
+  body: z.object({
+    cuts: z.array(z.object({ userId: z.string().min(1), amount: z.number().min(0).max(100000) })).max(50),
+  }),
 })
