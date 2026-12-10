@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { MEDICAL_RECORD_ROLES } from '../../constants/roles.js'
+import { CLINIC_ROLE, MEDICAL_RECORD_ROLES } from '../../constants/roles.js'
 import { authenticate } from '../../middleware/authenticate.js'
 import { requireClinicContext, requireClinicRoles, requirePermission } from '../../middleware/clinic-context.js'
 import { validate } from '../../middleware/validate.js'
@@ -13,6 +13,7 @@ import {
   listPatientsSchema,
   patientIdSchema,
   riskFlagSchema,
+  specialDiscountSchema,
   updatePatientSchema,
   withdrawConsentSchema,
 } from './patient.validation.js'
@@ -54,4 +55,11 @@ patientRouter.put(
   requireClinicRoles(...MEDICAL_RECORD_ROLES),
   validate(riskFlagSchema),
   asyncHandler(patientController.setRiskFlag),
+)
+// Only the owner decides who gets a standing discount.
+patientRouter.put(
+  '/:patientId/special-discount',
+  requireClinicRoles(CLINIC_ROLE.OWNER),
+  validate(specialDiscountSchema),
+  asyncHandler(patientController.setSpecialDiscount),
 )

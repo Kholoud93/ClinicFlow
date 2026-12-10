@@ -230,4 +230,8 @@ export const serverErrorsAr: Record<string, string> = {
   'You can only book visits under your own clinician profile': 'تقدر تحجز مواعيد باسمك بس.',
   'You can only write notes under your own clinician profile': 'تقدر تكتب كشوفات باسمك بس.',
   'Your clinician profile is not active': 'ملفك كدكتور متوقف.',
+  'Only the clinic owner can give a discount': 'الخصم بيحدده صاحب العيادة بس.',
+  'Write why this patient is a VIP': 'اكتب المريض ده VIP ليه.',
+  'Enter the discount amount': 'اكتب قيمة الخصم.',
+  'A percentage discount is at most 100': 'النسبة لازم تكون 100% أو أقل.',
 }

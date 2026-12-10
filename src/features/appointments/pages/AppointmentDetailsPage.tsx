@@ -22,6 +22,7 @@ import { cn } from '../../../utils/cn.ts'
 import { formatDateTime, formatMoney } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
+import { SpecialDiscountBadge } from '../../patients/components/SpecialDiscountPanel.tsx'
 import { RecordForm } from '../../medical-records/components/RecordForm.tsx'
 import { AppointmentBillingCard } from '../components/AppointmentBillingCard.tsx'
 import { AppointmentCancellationCard } from '../components/AppointmentCancellationCard.tsx'
@@ -139,6 +140,7 @@ export function AppointmentDetailsPage() {
               <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold">
                 {findName(patients.data, current.patientId)}
                 <RiskFlagBadge level={patients.data?.find((item) => item.id === current.patientId)?.riskFlag.level ?? 'none'} />
+                <SpecialDiscountBadge discount={patients.data?.find((item) => item.id === current.patientId)?.specialDiscount} withNote />
               </h1>
               <p className="mt-1 text-sm text-slate-500">{formatDateTime(current.date, current.time, i18n.language)}</p>
             </div>

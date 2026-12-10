@@ -7,7 +7,7 @@ import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Appointment, pulsesFromPackages } from '../appointments/appointment.model.js'
 import { contractTermsForVisit } from '../contracts/contract.service.js'
 import { PatientPackage } from '../packages/package.model.js'
-import { Patient } from '../patients/patient.model.js'
+import { Patient, specialDiscountAmount } from '../patients/patient.model.js'
 import { applyDeposit } from '../payments/deposit.service.js'
 import { Payment } from '../payments/payment.model.js'
 import { netPaid, paidBySource, refreshInvoiceStatus } from '../payments/payment.service.js'
@@ -78,7 +78,17 @@ function assertDiscount(items, discount = 0) {
   }
 }
 
-export async function createInvoice(clinicId, input) {
+/**
+ * Only the clinic owner gives discounts. Anyone else gets the patient's
+ * standing discount (set by the owner) and nothing more.
+ */
+function assertOwnDiscount(requested, allowed) {
+  if (requested !== undefined && Math.abs(requested - allowed) > 0.005) {
+    throw new ApiError(403, 'Only the clinic owner can give a discount')
+  }
+}
+
+export async function createInvoice(clinicId, input, { canDiscount = true } = {}) {
   if (input.status === INVOICE_STATUS.VOID) {
     throw new ApiError(400, 'Cancel an invoice from its page instead')
   }
@@ -89,16 +99,23 @@ export async function createInvoice(clinicId, input) {
   }
   let terms = {}
   let currency = input.currency ?? 'EGP'
+  let appointment = null
   if (input.appointmentId) {
-    const appointment = await Appointment.findOne({ _id: input.appointmentId, clinicId })
+    appointment = await Appointment.findOne({ _id: input.appointmentId, clinicId })
     if (!appointment || appointment.patientId.toString() !== patient._id.toString()) {
       throw new ApiError(400, 'Appointment does not belong to this patient')
     }
     await assertBillable(clinicId, appointment)
     // A visit is billed in its service's currency.
     currency = (await Service.findOne({ _id: appointment.serviceId, clinicId }).select('currency'))?.currency ?? 'EGP'
-    const subtotal = input.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
-    terms = await contractTermsForVisit(clinicId, appointment, subtotal - Math.min(input.discount ?? 0, subtotal))
+  }
+  const subtotal = chargeTotal(input.items)
+  // No discount given: the patient's standing discount (VIP, colleague) applies.
+  const standing = specialDiscountAmount(patient, subtotal, currency)
+  if (!canDiscount) assertOwnDiscount(input.discount, standing)
+  const discount = canDiscount ? input.discount ?? standing : standing
+  if (appointment) {
+    terms = await contractTermsForVisit(clinicId, appointment, subtotal - Math.min(discount, subtotal))
   }
 
   const payload = {
@@ -109,7 +126,7 @@ export async function createInvoice(clinicId, input) {
     // Paid or partly paid comes from recorded payments, never from the request.
     status: input.status === INVOICE_STATUS.DRAFT ? INVOICE_STATUS.DRAFT : INVOICE_STATUS.OPEN,
     items: input.items,
-    discount: input.discount ?? 0,
+    discount,
     currency,
     ...terms,
   }
@@ -168,14 +185,18 @@ export async function createInvoiceForAppointment(clinic, appointmentId) {
     if (items.length === 0) {
       throw new ApiError(409, 'This session is covered by a package')
     }
-    const terms = await contractTermsForVisit(clinic._id, appointment, chargeTotal(items))
+    const patient = await Patient.findOne({ _id: appointment.patientId, clinicId: clinic._id })
+    const currency = service.currency ?? 'EGP'
+    const discount = specialDiscountAmount(patient, chargeTotal(items), currency)
+    const terms = await contractTermsForVisit(clinic._id, appointment, chargeTotal(items) - discount)
     return insertInvoice(clinic._id, {
       patientId: appointment.patientId,
       appointmentId: appointment._id,
       dueOn: today,
       status: INVOICE_STATUS.OPEN,
       items,
-      currency: service.currency ?? 'EGP',
+      discount,
+      currency,
       ...terms,
     }, today)
   })
@@ -258,7 +279,7 @@ export async function getInvoice(clinicId, invoiceId) {
   return invoice.toSafeObject()
 }
 
-export async function updateInvoice(clinicId, invoiceId, input) {
+export async function updateInvoice(clinicId, invoiceId, input, { canDiscount = true } = {}) {
   const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
   if (!invoice) {
     throw new ApiError(404, 'Invoice not found')
@@ -271,8 +292,20 @@ export async function updateInvoice(clinicId, invoiceId, input) {
   }
   if (input.status !== undefined) invoice.status = input.status
   if (input.dueOn !== undefined) invoice.dueOn = input.dueOn
-  if (input.items !== undefined) invoice.items = input.items
-  if (input.discount !== undefined) invoice.discount = input.discount
+  if (canDiscount) {
+    if (input.items !== undefined) invoice.items = input.items
+    if (input.discount !== undefined) invoice.discount = input.discount
+  } else {
+    assertOwnDiscount(input.discount, invoice.discount)
+    if (input.items !== undefined) {
+      invoice.items = input.items
+      // A standing percentage follows the new total; an owner's one-off discount stays as it was.
+      const patient = await Patient.findOne({ _id: invoice.patientId, clinicId })
+      if (patient?.specialDiscount?.kind) {
+        invoice.discount = specialDiscountAmount(patient, chargeTotal(invoice.items), invoice.currency ?? 'EGP')
+      }
+    }
+  }
   if (input.approvalNumber !== undefined && invoice.contractId) invoice.approvalNumber = input.approvalNumber
   assertDiscount(invoice.items, invoice.discount)
   const paid = await netPaid(clinicId, invoice._id)

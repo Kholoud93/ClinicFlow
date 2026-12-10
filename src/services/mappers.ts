@@ -14,6 +14,7 @@ import {
   patientTitles,
   referralSources,
   riskFlagLevels,
+  specialDiscountKinds,
   type ConsentType,
   type MaritalStatus,
   type Patient,
@@ -86,6 +87,18 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
   }
 }
 
+function mapSpecialDiscount(value: unknown): Patient['specialDiscount'] {
+  const raw = (value ?? {}) as Record<string, unknown>
+  return {
+    kind: (specialDiscountKinds as readonly string[]).includes(String(raw.kind)) ? (raw.kind as Patient['specialDiscount']['kind']) : '',
+    type: raw.type === 'fixed' ? 'fixed' : 'percent',
+    value: Number(raw.value ?? 0),
+    note: String(raw.note ?? ''),
+    updatedAt: raw.updatedAt ? String(raw.updatedAt) : null,
+    updatedByName: String(raw.updatedByName ?? ''),
+  }
+}
+
 export function mapPatient(raw: Record<string, unknown>): Patient {
   const contact = (raw.emergencyContact ?? {}) as Record<string, unknown>
   const flag = (raw.riskFlag ?? {}) as Record<string, unknown>
@@ -144,6 +157,7 @@ export function mapPatient(raw: Record<string, unknown>): Patient {
       ...(typeof flag.updatedByName === 'string' ? { updatedByName: flag.updatedByName } : {}),
       ...(flag.sourceRecordId ? { sourceRecordId: String(flag.sourceRecordId) } : {}),
     },
+    specialDiscount: mapSpecialDiscount(raw.specialDiscount),
     createdAt: dateOnly(raw.createdAt),
   }
 }

@@ -101,6 +101,12 @@ export async function setRiskFlag(req, res) {
   return sendSuccess(res, { message: 'Risk flag updated', data })
 }
 
+export async function setSpecialDiscount(req, res) {
+  const data = await patientService.setSpecialDiscount(req.clinicId, req.params.patientId, req.user, req.body, view(req))
+  await audit(req, 'patient.special-discount', { entityId: data.id, patientId: data.id })
+  return sendSuccess(res, { message: 'Special discount updated', data })
+}
+
 export async function exportLog(req, res) {
   await audit(req, 'patient.export')
   return sendSuccess(res, { message: 'Export recorded', data: { patients: req.body.patients, records: req.body.records ?? 0 } })

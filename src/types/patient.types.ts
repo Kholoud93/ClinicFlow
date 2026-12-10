@@ -4,6 +4,19 @@ export type PatientGender = 'female' | 'male'
 export const riskFlagLevels = ['none', 'low', 'moderate', 'high'] as const
 export type RiskFlagLevel = (typeof riskFlagLevels)[number]
 
+export const specialDiscountKinds = ['vip', 'colleague', 'other'] as const
+export type SpecialDiscountKind = (typeof specialDiscountKinds)[number]
+
+/** A standing discount the owner gives a patient; kind '' = none. */
+export type SpecialDiscount = {
+  kind: SpecialDiscountKind | ''
+  type: 'percent' | 'fixed'
+  value: number
+  note: string
+  updatedAt: string | null
+  updatedByName: string
+}
+
 export const consentTypes = ['treatment', 'privacy', 'telehealth'] as const
 export type ConsentType = (typeof consentTypes)[number]
 
@@ -81,6 +94,7 @@ export type Patient = PatientDetailsFields & {
   referralSource: ReferralSource | ''
   consents: PatientConsent[]
   riskFlag: RiskFlag
+  specialDiscount: SpecialDiscount
   createdAt: string
 }
 

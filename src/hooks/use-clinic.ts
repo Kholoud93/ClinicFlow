@@ -348,6 +348,13 @@ export function useSetRiskFlag() {
   })
 }
 
+export function useSetSpecialDiscount() {
+  return useMutation({
+    mutationFn: ({ patientId, ...discount }: { patientId: string; kind: string; type: 'percent' | 'fixed'; value: number; note: string }) =>
+      saved(() => clinicApi.setSpecialDiscount(patientId, discount)),
+  })
+}
+
 export function useSignRecord() {
   return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.signRecord(id)) })
 }
@@ -481,7 +488,9 @@ export function useSaveReminderSettings() {
 
 export function useSaveInvoice() {
   return useMutation({
-    mutationFn: ({ values, id }: { values: InvoiceFormValues; id?: string }) => saved(() => clinicApi.saveInvoice(values, id)),
+    // canDiscount false (anyone but the owner): the server applies the patient's standing discount.
+    mutationFn: ({ values, id, canDiscount = true }: { values: InvoiceFormValues; id?: string; canDiscount?: boolean }) =>
+      saved(() => clinicApi.saveInvoice(values, id, canDiscount)),
   })
 }
 

@@ -185,6 +185,10 @@ export const clinicApi = {
     return mapPatient(unwrapData(await api.put<ApiEnvelope<Record<string, unknown>>>(`/patients/${patientId}/risk-flag`, { level, note })))
   },
 
+  async setSpecialDiscount(patientId: string, discount: { kind: string; type: 'percent' | 'fixed'; value: number; note: string }) {
+    return mapPatient(unwrapData(await api.put<ApiEnvelope<Record<string, unknown>>>(`/patients/${patientId}/special-discount`, discount)))
+  },
+
   async appointments() {
     return listResource('/appointments', mapAppointment)
   },
@@ -651,7 +655,8 @@ export const clinicApi = {
     return mapInvoice(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/invoices/from-appointment', { appointmentId })))
   },
 
-  async saveInvoice(values: InvoiceFormValues, id?: string) {
+  async saveInvoice(values: InvoiceFormValues, id?: string, canDiscount = true) {
+    const discount = canDiscount ? { discount: values.discount || 0 } : {}
     const items = values.items.map((item) => ({
       description: item.description,
       quantity: item.quantity,
@@ -661,7 +666,7 @@ export const clinicApi = {
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/invoices/${id}`, {
         dueOn: values.dueOn,
         items,
-        discount: values.discount || 0,
+        ...discount,
       }))
       : unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/invoices', {
         patientId: values.patientId,
@@ -669,7 +674,7 @@ export const clinicApi = {
         dueOn: values.dueOn,
         status: 'open',
         items,
-        discount: values.discount || 0,
+        ...discount,
       }))
     return mapInvoice(raw)
   },
