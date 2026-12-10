@@ -115,8 +115,8 @@ test('the split: the clinic keeps a fixed part, the front desk a cut of every se
   )
 
   // From the owner's own sessions desk1 takes 30 instead of 10; desk2 takes nothing.
-  // A therapist with a cut of 7 takes it from other sessions only, never from the owner's.
-  const therapist = (await request('/staff', { method: 'POST', ...owner, body: { fullName: 'thera', email: 'thera@split.test', phone: '+201000000709', role: 'therapist', status: 'active', password: 'password123' } }))
+  // A clinician (doctor role) with a cut of 7 takes it from other sessions only, never from the owner's.
+  const therapist = (await request('/staff', { method: 'POST', ...owner, body: { fullName: 'thera', email: 'thera@split.test', phone: '+201000000709', role: 'doctor', status: 'active', password: 'password123' } }))
   assert.equal(therapist.status, 201)
   const therapistId = (await request('/finance/staff-cuts', owner)).json.data.find((item) => item.name === 'thera').userId
   assert.equal((await request('/finance/staff-cuts', { method: 'PUT', ...owner, body: { cuts: [{ userId: byName.desk1, amount: 10, ownerAmount: 30 }, { userId: byName.desk2, amount: 5, ownerAmount: 0 }, { userId: byName.desk3, amount: 5 }, { userId: therapistId, amount: 7, ownerAmount: 7 }] } })).status, 200)
