@@ -239,12 +239,12 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       row.unbilledSessions += 1
       continue
     }
-    charged[row.isOwner ? 'owner' : 'other'][online ? 1 : 0] += 1
     // An online session can have its own pay and its own staff cuts. The owner's own sessions
     // take no share: what is left after the staff's cuts is the owner's.
     const share = row.isOwner ? { type: 'none' } : online && row.onlineShare.type !== 'same' ? row.onlineShare : row.share
-    const cut = cutFor(online, row.isOwner)
-    // The staff's cuts are in pounds, whatever the session was priced in.
+    // The staff's cuts come from sessions in pounds only; dollar sessions are settled by hand.
+    const cut = currency === 'USD' ? 0 : cutFor(online, row.isOwner)
+    if (currency !== 'USD') charged[row.isOwner ? 'owner' : 'other'][online ? 1 : 0] += 1
     row.staffCuts += cut
     if (currency === 'USD') {
       row.usd.sessions += 1
