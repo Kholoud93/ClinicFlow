@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { INVOICE_STATUS } from '../../constants/roles.js'
+import { CURRENCIES, INVOICE_STATUS } from '../../constants/roles.js'
 
 const item = z.object({
   description: z.string().trim().min(1).max(200),
@@ -18,6 +18,8 @@ export const createInvoiceSchema = z.object({
     status: z.enum(Object.values(INVOICE_STATUS)).optional(),
     items: z.array(item).min(1),
     discount: z.number().min(0).optional(),
+    // A visit's invoice takes its service's currency; this is for invoices not tied to one.
+    currency: z.enum(CURRENCIES).optional(),
   }),
 })
 

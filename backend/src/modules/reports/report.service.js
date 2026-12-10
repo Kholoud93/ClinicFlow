@@ -27,9 +27,12 @@ function startOfClinicDay(timezone, day) {
   return new Date(new Date(`${day}T00:00:00.000Z`).getTime() - offset)
 }
 
+/** Revenue figures are in pounds; dollar payments are reported on their own in finance. */
+const IN_POUNDS = { currency: { $ne: 'USD' } }
+
 async function revenueByMonth(clinicId, months) {
   const rows = await Payment.aggregate([
-    { $match: { clinicId, paidOn: { $gte: `${months[0]}-01`, $lte: `${months.at(-1)}-31` } } },
+    { $match: { clinicId, paidOn: { $gte: `${months[0]}-01`, $lte: `${months.at(-1)}-31` }, ...IN_POUNDS } },
     { $group: { _id: { $substrBytes: ['$paidOn', 0, 7] }, value: { $sum: SIGNED_AMOUNT } } },
   ])
   const byMonth = new Map(rows.map((row) => [row._id, row.value]))
@@ -104,7 +107,7 @@ export async function daySummary(clinic, date) {
   const [visits, money, expenses, newPatients, next] = await Promise.all([
     Appointment.find({ clinicId, date }).select('status doctorId').populate('doctorId', 'firstName lastName'),
     Payment.aggregate([
-      { $match: { clinicId, paidOn: date, method: { $in: PAYMENT_METHODS } } },
+      { $match: { clinicId, paidOn: date, method: { $in: PAYMENT_METHODS }, ...IN_POUNDS } },
       { $group: { _id: '$method', value: { $sum: SIGNED_AMOUNT } } },
     ]),
     Expense.aggregate([{ $match: { clinicId, paidOn: date } }, { $group: { _id: null, value: { $sum: '$amount' } } }]),
@@ -165,7 +168,7 @@ export async function summary(clinic, range) {
     Patient.aggregate([{ $match: { clinicId } }, { $group: { _id: '$status', value: { $sum: 1 } } }]),
     Patient.countDocuments({ clinicId, createdAt: { $gte: startOfClinicDay(clinic.timezone, start) } }),
     Payment.aggregate([
-      { $match: { clinicId, paidOn: inRange } },
+      { $match: { clinicId, paidOn: inRange, ...IN_POUNDS } },
       { $group: { _id: null, value: { $sum: SIGNED_AMOUNT } } },
     ]),
     revenueByMonth(clinicId, months),

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { PAYMENT_SOURCES } from '../../constants/roles.js'
+import { CURRENCIES, PAYMENT_SOURCES } from '../../constants/roles.js'
 
 const paymentSchema = new mongoose.Schema(
   {
@@ -14,6 +14,8 @@ const paymentSchema = new mongoose.Schema(
     refundOf: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment', default: null },
     // Paid from the deposit taken when this visit was booked.
     depositFor: { type: mongoose.Schema.Types.ObjectId, ref: 'Appointment', default: null },
+    // The invoice's currency, so pounds and dollars are never added together.
+    currency: { type: String, enum: CURRENCIES, default: 'EGP' },
   },
   { timestamps: true },
 )
@@ -32,6 +34,7 @@ paymentSchema.methods.toSafeObject = function toSafeObject() {
     kind: this.kind ?? 'payment',
     refundOf: this.refundOf ? this.refundOf.toString() : null,
     fromDeposit: Boolean(this.depositFor),
+    currency: this.currency || 'EGP',
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   }

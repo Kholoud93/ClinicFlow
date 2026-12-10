@@ -1,4 +1,6 @@
+import { ApiError } from '../../utils/api-error.js'
 import { sendSuccess } from '../../utils/response.js'
+import { clinicalScope } from '../clinical-access/clinical-access.js'
 import * as financeService from './finance.service.js'
 
 export async function listExpenses(req, res) {
@@ -29,6 +31,32 @@ export async function profit(req, res) {
 export async function earnings(req, res) {
   const data = await financeService.earnings(req.clinicId, req.query)
   return sendSuccess(res, { message: 'Clinician earnings', data })
+}
+
+export async function setOnlineShare(req, res) {
+  const data = await financeService.setOnlineShare(req.clinicId, req.params.doctorId, req.body)
+  return sendSuccess(res, { message: 'Online share saved', data })
+}
+
+/** A clinician's own sessions and pay for a period, optionally only online sessions. */
+export async function mine(req, res) {
+  const scope = await clinicalScope(req)
+  if (!scope.doctor) throw new ApiError(404, 'No clinician profile is linked to this account')
+  const report = await financeService.earnings(req.clinicId, { ...req.query, doctorId: scope.doctor._id })
+  const row = report.clinicians.find((item) => item.doctorId === scope.doctor._id.toString())
+  return sendSuccess(res, {
+    message: 'My earnings',
+    data: {
+      from: report.from,
+      to: report.to,
+      mode: report.mode,
+      sessions: row?.sessions ?? 0,
+      unbilledSessions: row?.unbilledSessions ?? 0,
+      revenue: row?.revenue ?? 0,
+      earned: row?.earned ?? 0,
+      usd: { revenue: row?.usd.revenue ?? 0, earned: row?.usd.earned ?? 0 },
+    },
+  })
 }
 
 export async function setShare(req, res) {

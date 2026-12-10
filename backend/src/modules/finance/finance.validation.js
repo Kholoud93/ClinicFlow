@@ -28,6 +28,11 @@ export const periodSchema = z.object({
   query: z.object({ from: day, to: day }),
 })
 
+/** A period, optionally only online or only in-clinic sessions. */
+export const earningsSchema = z.object({
+  query: z.object({ from: day, to: day, mode: z.enum(['all', 'online', 'in-person']).optional() }),
+})
+
 export const shareSchema = z.object({
   params: z.object({ doctorId: z.string().min(1) }),
   body: z.discriminatedUnion('type', [
@@ -38,12 +43,22 @@ export const shareSchema = z.object({
   ]),
 })
 
+/** Pay for online sessions: 'same' uses the clinic share; valueUsd is the amount on dollar sessions. */
+export const onlineShareSchema = z.object({
+  params: z.object({ doctorId: z.string().min(1) }),
+  body: z.object({
+    type: z.enum(['same', 'percent', 'fixed', 'clinic-fixed']),
+    value: z.number().min(0).optional(),
+    valueUsd: z.number().min(0).optional(),
+  }).refine((body) => body.type !== 'percent' || (body.value ?? 0) <= 100, { message: 'A percentage is at most 100' }),
+})
+
 export const yearSchema = z.object({
   query: z.object({ year: z.string().regex(/^\d{4}$/) }),
 })
 
 export const staffCutsSchema = z.object({
   body: z.object({
-    cuts: z.array(z.object({ userId: z.string().min(1), amount: z.number().min(0).max(100000) })).max(50),
+    cuts: z.array(z.object({ userId: z.string().min(1), amount: z.number().min(0).max(100000), onlineAmount: z.number().min(0).max(100000).optional() })).max(50),
   }),
 })

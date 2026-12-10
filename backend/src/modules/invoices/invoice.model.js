@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { INVOICE_STATUS } from '../../constants/roles.js'
+import { CURRENCIES, INVOICE_STATUS } from '../../constants/roles.js'
 
 const invoiceItemSchema = new mongoose.Schema(
   {
@@ -42,6 +42,8 @@ const invoiceSchema = new mongoose.Schema(
     items: { type: [invoiceItemSchema], default: [] },
     // A fixed amount off the items' sum (EGP).
     discount: { type: Number, default: 0, min: 0 },
+    // Dollar invoices (sessions priced in USD) are paid and reported apart from pounds.
+    currency: { type: String, enum: CURRENCIES, default: 'EGP' },
     // Billed to an insurer or company contract: it pays contractShare and the patient the rest.
     contractId: { type: mongoose.Schema.Types.ObjectId, ref: 'Contract', default: null },
     contractShare: { type: Number, default: 0, min: 0 },
@@ -82,6 +84,7 @@ invoiceSchema.methods.toSafeObject = function toSafeObject() {
     clinicId: this.clinicId.toString(),
     patientId: this.patientId.toString(),
     appointmentId: this.appointmentId ? this.appointmentId.toString() : null,
+    currency: this.currency || 'EGP',
     number: this.number,
     issuedOn: this.issuedOn,
     dueOn: this.dueOn,

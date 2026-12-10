@@ -69,6 +69,10 @@ async function savePayment(clinicId, invoice, input) {
   if (input.amount > balance + EPSILON) {
     throw new ApiError(409, 'Payment is more than the invoice balance')
   }
+  // The balance is kept in pounds, so it can't pay a dollar invoice.
+  if (input.method === 'balance' && invoice.currency === 'USD') {
+    throw new ApiError(409, 'A dollar invoice can\'t be paid from the balance')
+  }
   if (input.method === 'balance') {
     await assertBalanceCovers(clinicId, invoice.patientId, input.amount)
   }
@@ -80,6 +84,7 @@ async function savePayment(clinicId, invoice, input) {
     method: input.method,
     paidOn: input.paidOn,
     notes: input.notes || '',
+    currency: invoice.currency ?? 'EGP',
   })
 
   await refreshInvoiceStatus(clinicId, input.invoiceId)
@@ -108,6 +113,9 @@ async function saveRefund(clinicId, payment, input) {
   if (input.amount > refundable + EPSILON) {
     throw new ApiError(409, 'Refund is more than what is left of this payment')
   }
+  if (payment.currency === 'USD' && (input.method || payment.method) === 'balance') {
+    throw new ApiError(409, 'A dollar invoice can\'t be paid from the balance')
+  }
 
   const refund = await Payment.create({
     clinicId,
@@ -118,6 +126,7 @@ async function saveRefund(clinicId, payment, input) {
     notes: input.reason,
     kind: 'refund',
     refundOf: payment._id,
+    currency: payment.currency ?? 'EGP',
   })
   await refreshInvoiceStatus(clinicId, payment.invoiceId)
   return refund.toSafeObject()
