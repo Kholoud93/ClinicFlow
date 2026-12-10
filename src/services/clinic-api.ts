@@ -739,7 +739,7 @@ export const clinicApi = {
     return unwrapData(await api.get<ApiEnvelope<StaffCut[]>>('/finance/staff-cuts'))
   },
 
-  async saveStaffCuts(cuts: Array<{ userId: string; amount: number; onlineAmount: number }>) {
+  async saveStaffCuts(cuts: Array<{ userId: string; amount: number; onlineAmount: number; ownerAmount: number }>) {
     return unwrapData(await api.put<ApiEnvelope<StaffCut[]>>('/finance/staff-cuts', { cuts }))
   },
 

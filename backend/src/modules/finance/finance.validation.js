@@ -59,6 +59,6 @@ export const yearSchema = z.object({
 
 export const staffCutsSchema = z.object({
   body: z.object({
-    cuts: z.array(z.object({ userId: z.string().min(1), amount: z.number().min(0).max(100000), onlineAmount: z.number().min(0).max(100000).optional() })).max(50),
+    cuts: z.array(z.object({ userId: z.string().min(1), amount: z.number().min(0).max(100000), onlineAmount: z.number().min(0).max(100000).optional(), ownerAmount: z.number().min(0).max(100000).nullable().optional() })).max(50),
   }),
 })

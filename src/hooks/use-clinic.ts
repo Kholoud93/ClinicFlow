@@ -571,7 +571,7 @@ export function useStaffCuts(enabled = true) {
 
 export function useSaveStaffCuts() {
   return useMutation({
-    mutationFn: (cuts: Array<{ userId: string; amount: number; onlineAmount: number }>) => saved(() => clinicApi.saveStaffCuts(cuts)),
+    mutationFn: (cuts: Array<{ userId: string; amount: number; onlineAmount: number; ownerAmount: number }>) => saved(() => clinicApi.saveStaffCuts(cuts)),
   })
 }
 
