@@ -14,6 +14,7 @@ export const serverErrorsAr: Record<string, string> = {
   'A refund cannot be refunded': 'المرتجع مينفعش يترجع تاني.',
   'A dollar invoice can\'t be paid from the balance': 'فاتورة الدولار مينفعش تتدفع من رصيد المريض، لأن الرصيد بالجنيه.',
   'A deposit is taken in pounds; this session is priced in dollars': 'الديبوزيت بيتسجل بالجنيه، والجلسة دي سعرها بالدولار.',
+  'Dollar sessions are for the clinic owner only': 'جلسات الدولار لصاحب العيادة بس. شيل الخدمة اللي بالدولار من الدكتور أو الأخصائي ده.',
   'No clinician profile is linked to this account': 'الحساب ده مش مربوط بملف دكتور.',
   'A staff cut can only go to an active member of this clinic': 'التقسيمة بتكون لموظف شغال في العيادة دي بس.',
   'A service does not belong to this clinic': 'فيه خدمة مش تبع العيادة دي.',

@@ -225,7 +225,7 @@ function ShareForm({ row, onDone }: { row: ClinicianEarnings; onDone: () => void
           {
             onSuccess: () =>
               saveOnline.mutate(
-                { doctorId: row.doctorId, share: online },
+                { doctorId: row.doctorId, share: { ...online, valueUsd: 0 } },
                 {
                   onSuccess: () => {
                     toast.success(t('finance.shareSaved'))
@@ -274,15 +274,6 @@ function ShareForm({ row, onDone }: { row: ClinicianEarnings; onDone: () => void
               value={online.value}
               onChange={(event) => setOnline({ ...online, value: Number(event.target.value) })}
             />
-            {online.type !== 'percent' ? (
-              <Input
-                label={online.type === 'clinic-fixed' ? t('finance.shareClinicFixedUsd') : t('finance.shareFixedUsd')}
-                type="number"
-                min={0}
-                value={online.valueUsd}
-                onChange={(event) => setOnline({ ...online, valueUsd: Number(event.target.value) })}
-              />
-            ) : null}
           </div>
         ) : null}
         <p className="text-xs text-slate-500">{t('finance.onlineShareHint')}</p>

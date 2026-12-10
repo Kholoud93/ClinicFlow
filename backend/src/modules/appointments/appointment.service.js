@@ -20,6 +20,7 @@ import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { queuePositions } from '../queue/queue.service.js'
 import { withDoctorLock } from '../doctors/doctor-lock.js'
+import { assertDollarServicesAllowed } from '../doctors/owner-clinician.js'
 import { withRecordLock } from '../../utils/record-lock.js'
 import { Appointment } from './appointment.model.js'
 
@@ -40,7 +41,7 @@ function bookingReference() {
   return `CF-${crypto.randomBytes(4).toString('hex').toUpperCase()}`
 }
 
-async function loadScopedEntities(clinicId, input) {
+async function loadScopedEntities(clinicId, input, { checkDollars = true } = {}) {
   const [patient, doctor, specialty, service] = await Promise.all([
     Patient.findOne({ _id: input.patientId, clinicId }),
     Doctor.findOne({ _id: input.doctorId, clinicId }),
@@ -61,6 +62,7 @@ async function loadScopedEntities(clinicId, input) {
   if (!doctor.serviceIds.some((id) => id.toString() === service._id.toString())) {
     throw new ApiError(400, 'Service is not offered by this doctor')
   }
+  if (checkDollars) await assertDollarServicesAllowed(clinicId, doctor, [service])
 
   return { patient, doctor, specialty, service }
 }
@@ -463,7 +465,9 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
     approvalNumber: input.approvalNumber !== undefined ? input.approvalNumber : appointment.approvalNumber,
   }
 
-  const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, next)
+  // Past dollar visits stay editable; the owner-only rule applies when the clinician or service changes.
+  const rebooked = next.doctorId !== appointment.doctorId.toString() || next.serviceId !== appointment.serviceId.toString()
+  const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, next, { checkDollars: rebooked })
   // Coverage is checked again only when something it depends on changes, so a
   // contract stopped later doesn't block updating its past visits.
   const same = (a, b) => String(a ?? '') === String(b ?? '')

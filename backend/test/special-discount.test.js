@@ -52,7 +52,7 @@ test('special discount: the owner sets it, reception sees it, and new invoices s
   const doctorId = (await request('/doctors', {
     method: 'POST',
     ...owner,
-    body: { firstName: 'Mona', lastName: 'Test', specialtyId, email: 'mona@special.test', phone: '+201000000953', serviceIds: [session.id, abroad.id], workingHours: allWeek },
+    body: { firstName: 'Dr', lastName: 'Owner', specialtyId, email: 'owner@special.test', phone: '+201000000953', serviceIds: [session.id, abroad.id], workingHours: allWeek },
   })).json.data.id
   const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Vip', lastName: 'Test', phone: '+201000000954', dateOfBirth: '1990-01-01', gender: 'male' } })).json.data.id
 
