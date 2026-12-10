@@ -1,4 +1,7 @@
-import { Download, Share, SquarePlus } from 'lucide-react'
+import { Download, Share, SquarePlus, X } from 'lucide-react'
+import { useState } from 'react'
+import { BrandMark } from '../brand/BrandMark.tsx'
+import { Button } from '../ui/Button.tsx'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '../ui/Modal.tsx'
 import { MenuItem } from '../ui/Menu.tsx'
@@ -37,5 +40,51 @@ export function AppleInstallSteps({ open, onClose }: { open: boolean; onClose: (
       </ol>
       <p className="mt-4 text-xs text-slate-500">{t('install.appleSafari')}</p>
     </Modal>
+  )
+}
+
+const DISMISS_KEY = 'eyadix-install-dismissed'
+const QUIET_DAYS = 14
+
+function dismissedRecently() {
+  try {
+    const at = Number(localStorage.getItem(DISMISS_KEY))
+    return Boolean(at) && Date.now() - at < QUIET_DAYS * 86_400_000
+  } catch {
+    return false
+  }
+}
+
+/** A strip under the header offering to install the app; closed, it stays away for two weeks. */
+export function InstallAppBanner({ onAppleSteps }: { onAppleSteps: () => void }) {
+  const { t } = useTranslation()
+  const { mode, install } = useInstallApp()
+  const [hidden, setHidden] = useState(dismissedRecently)
+  if (!mode || hidden) return null
+
+  const close = () => {
+    setHidden(true)
+    try {
+      localStorage.setItem(DISMISS_KEY, String(Date.now()))
+    } catch {
+      // The strip comes back next time; nothing else depends on it.
+    }
+  }
+
+  return (
+    <div role="region" aria-label={t('install.action')} className="flex items-center gap-3 border-t border-teal-100 bg-teal-50 px-4 py-2.5 sm:px-6 dark:border-teal-900 dark:bg-teal-950/60">
+      <BrandMark className="h-9 w-9" />
+      <p className="min-w-0 flex-1 text-sm text-teal-950 dark:text-teal-50">
+        <span className="block font-semibold">{t('install.bannerTitle')}</span>
+        <span className="hidden text-xs text-teal-800 sm:block dark:text-teal-200">{t('install.bannerText')}</span>
+      </p>
+      <Button type="button" size="sm" onClick={() => (mode === 'prompt' ? void install() : onAppleSteps())}>
+        <Download className="h-4 w-4" aria-hidden />
+        {t('install.short')}
+      </Button>
+      <button type="button" onClick={close} aria-label={t('install.dismiss')} className="rounded-lg p-1.5 text-teal-800 hover:bg-teal-100 dark:text-teal-200 dark:hover:bg-teal-900">
+        <X className="h-4 w-4" aria-hidden />
+      </button>
+    </div>
   )
 }
