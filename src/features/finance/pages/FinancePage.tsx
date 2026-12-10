@@ -104,7 +104,7 @@ function IncomeList({ from, to }: { from: string; to: string }) {
   const invoices = useInvoices()
   const patients = usePatients()
   const money = (value: number) => formatMoney(value, i18n.language)
-  const rows = (payments.data ?? []).filter((item) => item.paidOn >= from && item.paidOn <= to).sort((a, b) => b.paidOn.localeCompare(a.paidOn))
+  const rows = (payments.data ?? []).filter((item) => item.currency !== 'USD' && item.paidOn >= from && item.paidOn <= to).sort((a, b) => b.paidOn.localeCompare(a.paidOn))
   const invoiceOf = (id: string) => (invoices.data ?? []).find((item) => item.id === id)
   const patientOf = (invoiceId: string) => {
     const invoice = invoiceOf(invoiceId)

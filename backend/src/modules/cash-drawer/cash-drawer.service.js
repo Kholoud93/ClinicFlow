@@ -30,7 +30,8 @@ async function shiftStart(clinic) {
 async function movementsBetween(clinicId, from, to) {
   const window = { clinicId, createdAt: { $gte: from, $lt: to } }
   const [payments, credits] = await Promise.all([
-    Payment.find({ ...window, method: { $in: PAYMENT_METHODS } })
+    // The drawer is counted in pounds; dollar payments are in the dollar accounts.
+    Payment.find({ ...window, method: { $in: PAYMENT_METHODS }, currency: { $ne: 'USD' } })
       .sort({ createdAt: 1 })
       .populate({ path: 'invoiceId', select: 'number patientId', populate: { path: 'patientId', select: 'firstName lastName' } }),
     CreditEntry.find(window).sort({ createdAt: 1 }).populate('patientId', 'firstName lastName'),
