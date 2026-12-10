@@ -152,7 +152,7 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
           type="number"
           min={0}
           disabled={!canDiscount}
-          hint={canDiscount ? t('billing.discountHint') : t('patients.specialDiscount.ownerOnly')}
+          hint={canDiscount ? t('billing.discountHint') : undefined}
           error={fieldError(t, form.formState.errors.discount?.message)}
           {...form.register('discount', { valueAsNumber: true })}
         />
