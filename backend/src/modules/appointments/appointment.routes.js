@@ -11,6 +11,7 @@ import {
   createAppointmentSchema,
   createSeriesSchema,
   daySchema,
+  depositSchema,
   followUpSchema,
   listAppointmentsSchema,
   pulsesSchema,
@@ -32,6 +33,7 @@ appointmentRouter.post('/series', validate(createSeriesSchema), asyncHandler(app
 appointmentRouter.get('/:appointmentId', validate(appointmentIdSchema), asyncHandler(appointmentController.getById))
 appointmentRouter.patch('/:appointmentId', validate(updateAppointmentSchema), asyncHandler(appointmentController.update))
 appointmentRouter.patch('/:appointmentId/pulses', requirePermission('appointments.edit'), validate(pulsesSchema), asyncHandler(appointmentController.pulses))
+appointmentRouter.put('/:appointmentId/deposit', requirePermission('billing.edit'), validate(depositSchema), asyncHandler(appointmentController.deposit))
 appointmentRouter.patch('/:appointmentId/status', validate(statusSchema), asyncHandler(appointmentController.changeStatus))
 appointmentRouter.delete('/:appointmentId', requirePermission('appointments.delete'), validate(appointmentIdSchema), asyncHandler(appointmentController.remove))
 appointmentRouter.post('/:appointmentId/cancel', validate(cancelAppointmentSchema), asyncHandler(appointmentController.cancel))

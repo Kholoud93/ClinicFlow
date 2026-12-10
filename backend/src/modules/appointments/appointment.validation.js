@@ -1,11 +1,17 @@
 import { z } from 'zod'
-import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, REPEAT_INTERVAL_DAYS } from '../../constants/roles.js'
+import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, PAYMENT_METHODS, REPEAT_INTERVAL_DAYS } from '../../constants/roles.js'
 
 const meetingUrl = z
   .string()
   .trim()
   .max(500)
   .refine((value) => value === '' || /^https?:\/\/\S+$/i.test(value), 'Meeting link must start with http:// or https://')
+
+/** A deposit taken at booking; an amount of 0 removes it. */
+const deposit = z.object({
+  amount: z.number().min(0).max(1_000_000),
+  method: z.enum(PAYMENT_METHODS),
+})
 
 export const createAppointmentSchema = z.object({
   body: z.object({
@@ -23,6 +29,7 @@ export const createAppointmentSchema = z.object({
     payer: z.enum(['cash', 'contract']).optional(),
     contractId: z.union([z.string().regex(/^[a-f\d]{24}$/i), z.literal(''), z.null()]).optional(),
     approvalNumber: z.string().trim().max(60).optional(),
+    deposit: deposit.optional(),
   }),
 })
 
@@ -52,6 +59,11 @@ export const updateAppointmentSchema = z.object({
     contractId: z.union([z.string().regex(/^[a-f\d]{24}$/i), z.literal(''), z.null()]).optional(),
     approvalNumber: z.string().trim().max(60).optional(),
   }),
+})
+
+export const depositSchema = z.object({
+  params: z.object({ appointmentId: z.string().regex(/^[a-f\d]{24}$/i) }),
+  body: deposit,
 })
 
 export const cancelAppointmentSchema = z.object({

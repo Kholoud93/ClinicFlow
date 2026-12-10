@@ -13,6 +13,7 @@ import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
+import { DepositLine } from '../components/DepositCard.tsx'
 import { useAppointment, useAppointmentStatus, useCanDelete, useAppointments, useCancelAppointment, useCurrentClinic, useDoctors, useCan, useIsClinicalRole, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
 import { useContracts } from '../../../hooks/use-contracts.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
@@ -168,6 +169,7 @@ export function AppointmentDetailsPage() {
               {current.contractId ? <bdi>{contract?.name ?? t('contracts.title')}</bdi> : t('contracts.cash')}
               {current.approvalNumber ? <span className="ms-2 text-xs text-slate-500">{t('contracts.approvalNumber')}: <span dir="ltr">{current.approvalNumber}</span></span> : null}
             </p>
+            {current.contractId ? null : <DepositLine appointment={current} canEdit={canBill && current.status !== 'cancelled'} />}
             {current.seriesId ? (
               <p><span className="block text-xs text-slate-500">{t('appointments.repeat')}</span>{t('appointments.partOfSeries')}</p>
             ) : null}

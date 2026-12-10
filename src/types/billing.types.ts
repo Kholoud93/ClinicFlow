@@ -53,6 +53,8 @@ export type Payment = {
   /** A refund gives money back from the payment in `refundOf`. */
   kind: 'payment' | 'refund'
   refundOf: string | null
+  /** Paid from the deposit taken when the visit was booked. */
+  fromDeposit: boolean
   notes: string
 }
 

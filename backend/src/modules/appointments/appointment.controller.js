@@ -3,7 +3,9 @@ import { clinicToday } from '../../utils/clinic-time.js'
 import mongoose from 'mongoose'
 import { ApiError } from '../../utils/api-error.js'
 import { sendSuccess } from '../../utils/response.js'
+import { memberPermissions } from '../../middleware/clinic-context.js'
 import { canReadPatient, clinicalScope } from '../clinical-access/clinical-access.js'
+import { setAppointmentDeposit } from '../payments/deposit.service.js'
 import { sendReminder } from '../reminders/reminder.service.js'
 import { Appointment } from './appointment.model.js'
 import * as appointmentService from './appointment.service.js'
@@ -47,23 +49,42 @@ async function assertClinicianBooking(req, { patientId, doctorId }) {
   }
 }
 
+/** Taking a deposit is handling money, so it needs billing rights as well as booking. */
+function assertCanTakeDeposit(req, deposit) {
+  if (deposit?.amount > 0 && !memberPermissions(req).includes('billing.edit')) {
+    throw new ApiError(403, 'Insufficient clinic permissions')
+  }
+}
+
+const takeDeposit = (req, appointmentId, deposit) =>
+  setAppointmentDeposit(req.clinicId, appointmentId, deposit, clinicToday(req.clinic.timezone))
+
 export async function create(req, res) {
   await assertClinicianBooking(req, req.body)
-  const data = await appointmentService.createAppointment(req.clinicId, req.body, {
+  assertCanTakeDeposit(req, req.body.deposit)
+  let data = await appointmentService.createAppointment(req.clinicId, req.body, {
     createdBy: req.user._id,
     source: req.body.source || BOOKING_SOURCE.RECEPTION,
     role: req.membership?.role,
   })
+  if (req.body.deposit?.amount > 0) data = await takeDeposit(req, data.id, req.body.deposit)
   return sendSuccess(res, { status: 201, message: 'Appointment created successfully', data })
 }
 
 export async function createSeries(req, res) {
   await assertClinicianBooking(req, req.body)
+  assertCanTakeDeposit(req, req.body.deposit)
   const data = await appointmentService.createSeries(req.clinicId, req.body, {
     createdBy: req.user._id,
     source: req.body.source || BOOKING_SOURCE.RECEPTION,
     role: req.membership?.role,
   })
+  // Each session of a series is paid its own deposit.
+  if (req.body.deposit?.amount > 0) {
+    for (const [index, session] of data.created.entries()) {
+      data.created[index] = await takeDeposit(req, session.id, req.body.deposit)
+    }
+  }
   const message = data.skipped.length
     ? `Booked ${data.created.length} sessions; ${data.skipped.length} could not be booked`
     : `Booked ${data.created.length} sessions`
@@ -158,4 +179,9 @@ export async function whatsappReminded(req, res) {
   await assertOwnAppointment(req)
   const data = await appointmentService.markWhatsappReminded(req.clinicId, req.params.appointmentId)
   return sendSuccess(res, { message: 'WhatsApp reminder noted', data })
+}
+
+export async function deposit(req, res) {
+  const data = await takeDeposit(req, req.params.appointmentId, req.body)
+  return sendSuccess(res, { message: 'Deposit saved', data })
 }

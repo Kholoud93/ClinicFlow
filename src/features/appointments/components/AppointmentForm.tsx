@@ -7,10 +7,10 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
-import { useCreateSeries, useIsClinicalRole, useSaveAppointment } from '../../../hooks/use-clinic.ts'
+import { useCan, useCreateSeries, useIsClinicalRole, useSaveAppointment } from '../../../hooks/use-clinic.ts'
 import { useContracts, useCoverage } from '../../../hooks/use-contracts.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
-import { appointmentModes, appointmentStatuses, repeatOptions, type Appointment, type AppointmentFormValues } from '../../../types/appointment.types.ts'
+import { appointmentModes, appointmentStatuses, depositMethods, repeatOptions, type Appointment, type AppointmentFormValues } from '../../../types/appointment.types.ts'
 import type { ClinicService } from '../../../types/catalog.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import type { Patient } from '../../../types/patient.types.ts'
@@ -35,6 +35,8 @@ const schema = z.object({
   repeatCount: z.number().int().min(2, 'repeatCount').max(12, 'repeatCount'),
   contractId: z.string(),
   approvalNumber: z.string().trim().max(60),
+  depositAmount: z.number().min(0, 'min'),
+  depositMethod: z.enum(['cash', 'card', 'transfer', 'instapay', 'wallet']),
 })
 
 type AppointmentFormProps = {
@@ -70,6 +72,8 @@ export function AppointmentForm({
   const save = useSaveAppointment()
   const createSeries = useCreateSeries()
   const canFinish = useIsClinicalRole()
+  // Taking money needs billing rights; a deposit on a booked visit is changed on the visit page.
+  const canTakeDeposit = useCan('billing.edit') && !appointment
   // A new visit starts as booked, confirmed or arrived (walk-in); the later steps happen on the visit itself.
   const statuses = appointment
     ? appointmentStatuses.filter((status) => canFinish || status !== 'completed' || appointment.status === 'completed')
@@ -91,6 +95,8 @@ export function AppointmentForm({
       repeatCount: 6,
       contractId: appointment ? appointment.contractId ?? '' : patients.find((item) => item.id === (initialPatientId ?? patients[0]?.id))?.contractId ?? '',
       approvalNumber: appointment?.approvalNumber ?? '',
+      depositAmount: 0,
+      depositMethod: 'cash',
     },
   })
   const contracts = useContracts()
@@ -104,6 +110,8 @@ export function AppointmentForm({
   const time = useWatch({ control: form.control, name: 'time' })
   const mode = useWatch({ control: form.control, name: 'mode' })
   const repeatEvery = useWatch({ control: form.control, name: 'repeatEvery' })
+  const repeatCount = useWatch({ control: form.control, name: 'repeatCount' })
+  const depositAmount = useWatch({ control: form.control, name: 'depositAmount' })
   const doctor = doctors.find((item) => item.id === doctorId)
   const doctorServices = services.filter((service) => doctor?.serviceIds.includes(service.id))
   const slots = doctor && date ? buildSlots(doctor.workingHours, appointments, doctor.id, date, appointment?.id) : []
@@ -254,6 +262,24 @@ export function AppointmentForm({
         options={['reception', 'online'].map((source) => ({ value: source, label: t(`status.${source}`) }))}
         {...form.register('source')}
       />
+      {canTakeDeposit ? (
+        <>
+          <Input
+            label={t('deposit.amount')}
+            type="number"
+            min={0}
+            placeholder="0"
+            hint={repeatEvery && depositAmount > 0 ? t('deposit.seriesHint', { count: repeatCount, total: formatMoney(depositAmount * repeatCount, i18n.language) }) : t('deposit.hint')}
+            error={fieldError(t, form.formState.errors.depositAmount?.message)}
+            {...form.register('depositAmount', { setValueAs: (value) => (value === '' ? 0 : Number(value)) })}
+          />
+          <Select
+            label={t('deposit.method')}
+            options={depositMethods.map((method) => ({ value: method, label: t(`deposit.methods.${method}`) }))}
+            {...form.register('depositMethod')}
+          />
+        </>
+      ) : null}
       <div className="sm:col-span-2">
         <Textarea label={t('appointments.reason')} error={fieldError(t, form.formState.errors.reason?.message)} {...form.register('reason')} />
       </div>

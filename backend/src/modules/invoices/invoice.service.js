@@ -8,6 +8,7 @@ import { Appointment, pulsesFromPackages } from '../appointments/appointment.mod
 import { contractTermsForVisit } from '../contracts/contract.service.js'
 import { PatientPackage } from '../packages/package.model.js'
 import { Patient } from '../patients/patient.model.js'
+import { applyDeposit } from '../payments/deposit.service.js'
 import { Payment } from '../payments/payment.model.js'
 import { netPaid, paidBySource, refreshInvoiceStatus } from '../payments/payment.service.js'
 import { Service } from '../services/service.model.js'
@@ -115,7 +116,14 @@ export async function createInvoice(clinicId, input) {
       return insertInvoice(clinicId, payload, input.issuedOn)
     })
     : await insertInvoice(clinicId, payload, input.issuedOn)
-  return invoice.toSafeObject()
+  return withDeposit(clinicId, invoice)
+}
+
+/** A visit booked with a deposit: its new invoice starts paid by that much. */
+async function withDeposit(clinicId, invoice) {
+  if (!invoice.appointmentId) return invoice.toSafeObject()
+  await applyDeposit(clinicId, invoice._id)
+  return (await Invoice.findById(invoice._id)).toSafeObject()
 }
 
 /**
@@ -166,7 +174,7 @@ export async function createInvoiceForAppointment(clinic, appointmentId) {
       ...terms,
     }, today)
   })
-  return invoice.toSafeObject()
+  return withDeposit(clinic._id, invoice)
 }
 
 /** Completed sessions that are neither invoiced nor covered by a package. */
@@ -280,6 +288,8 @@ export async function updateInvoice(clinicId, invoiceId, input) {
   await invoice.save()
   // A discount or price change can settle or reopen the invoice.
   await refreshInvoiceStatus(clinicId, invoice._id)
+  // Issuing a draft lets the visit's deposit pay into it.
+  await applyDeposit(clinicId, invoice._id)
   return (await Invoice.findById(invoice._id)).toSafeObject()
 }
 

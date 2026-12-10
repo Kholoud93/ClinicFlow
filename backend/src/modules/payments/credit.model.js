@@ -14,6 +14,8 @@ const creditEntrySchema = new mongoose.Schema(
     method: { type: String, enum: PAYMENT_METHODS, required: true },
     date: { type: String, required: true },
     notes: { type: String, default: '' },
+    // A deposit taken when booking this visit.
+    appointmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Appointment', default: null },
   },
   { timestamps: true },
 )
@@ -29,6 +31,7 @@ creditEntrySchema.methods.toSafeObject = function toSafeObject() {
     method: this.method,
     date: this.date,
     notes: this.notes,
+    appointmentId: this.appointmentId ? this.appointmentId.toString() : null,
     createdAt: this.createdAt,
   }
 }

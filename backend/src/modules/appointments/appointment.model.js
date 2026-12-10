@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, DEPARTMENTS } from '../../constants/roles.js'
+import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, DEPARTMENTS, PAYMENT_METHODS } from '../../constants/roles.js'
 import { visitToken } from '../../utils/visit-token.js'
 
 /** How many of a visit's pulses its patient's packages covered. */
@@ -48,6 +48,16 @@ const appointmentSchema = new mongoose.Schema(
     startedAt: { type: Date, default: null },
     finishedAt: { type: Date, default: null },
     patientPackageId: { type: mongoose.Schema.Types.ObjectId, ref: 'PatientPackage', default: null },
+    // Money the patient paid ahead to hold the booking. It sits in their balance
+    // (a CreditEntry for this visit) until the visit's invoice uses it.
+    deposit: {
+      type: new mongoose.Schema({
+        amount: { type: Number, required: true, min: 0.01 },
+        method: { type: String, enum: PAYMENT_METHODS, required: true },
+        paidOn: { type: String, required: true },
+      }, { _id: false }),
+      default: null,
+    },
     // Pulses used in a pulse-charged session (laser), as read off the device, and
     // how many each of the patient's pulse packages gave. The rest is billed.
     pulses: { type: Number, default: null, min: 0 },
@@ -117,6 +127,7 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     payer: this.payer ?? 'cash',
     contractId: this.contractId ? this.contractId.toString() : null,
     approvalNumber: this.approvalNumber ?? '',
+    deposit: this.deposit?.amount ? { amount: this.deposit.amount, method: this.deposit.method, paidOn: this.deposit.paidOn } : null,
     bookingReference: this.bookingReference,
     // For the patient's own page about this visit (/v/<token>).
     visitToken: visitToken(this._id),

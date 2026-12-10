@@ -163,6 +163,7 @@ export const serverErrorsAr: Record<string, string> = {
   'The logo is too large': 'اللوجو كبير أوي.',
   'The new total is less than what the patient already paid; refund first': 'الإجمالي الجديد أقل من اللي المريض دفعه؛ رجّع الفرق الأول.',
   'The patient already paid part of the contract share; refund them first': 'المريض دفع جزء من حصة التعاقد؛ رجّعله الأول.',
+  'The deposit is already paid into this visit\'s invoice': 'الديبوزيت اتخصم خلاص من فاتورة الزيارة، ومينفعش يتعدل من هنا.',
   'The patient balance is not enough': 'رصيد المريض مش كفاية.',
   'The photo is too large': 'الصورة كبيرة أوي.',
   'The public demo sign-ins cannot be changed': 'حسابات العيادة التجريبية مينفعش تتغير.',
