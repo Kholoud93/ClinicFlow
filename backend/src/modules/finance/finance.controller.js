@@ -44,9 +44,10 @@ export async function mine(req, res) {
   if (!scope.doctor) throw new ApiError(404, 'No clinician profile is linked to this account')
   const report = await financeService.earnings(req.clinicId, { ...req.query, doctorId: scope.doctor._id })
   const row = report.clinicians.find((item) => item.doctorId === scope.doctor._id.toString())
-  // The owner's sessions are the owner's own: what is left after any share and the
-  // staff's cuts goes to them, not to "the clinic", so it is their part too.
-  const owner = Boolean(row?.isOwner)
+  // The owner's sessions are the owner's own: with no share of their own set, what is
+  // left after the staff's cuts goes to them, not to "the clinic", so it is their part.
+  // An owner who sets a share (to leave the clinic a part, e.g. for the front desk) gets that share.
+  const owner = Boolean(row?.isOwner) && row.share.type === 'none' && row.onlineShare.type === 'same'
   const earned = owner ? (row?.earned ?? 0) + (row?.clinicNet ?? 0) : row?.earned ?? 0
   const usdEarned = owner ? (row?.usd.earned ?? 0) + (row?.usd.clinicNet ?? 0) : row?.usd.earned ?? 0
   return sendSuccess(res, {

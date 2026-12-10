@@ -256,6 +256,7 @@ function ShareForm({ row, onDone }: { row: ClinicianEarnings; onDone: () => void
         />
       ) : null}
       <p className="text-xs text-slate-500">{share.type === 'clinic-fixed' ? t('finance.clinicFixedHint') : t('finance.shareHint')}</p>
+      {row.isOwner ? <p className="rounded-lg bg-teal-50 p-2 text-xs text-teal-900 dark:bg-teal-950/40 dark:text-teal-100">{t('finance.ownerShareHint')}</p> : null}
       <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
         <h3 className="text-sm font-semibold">{t('finance.onlineShareTitle')}</h3>
         <Select
@@ -566,8 +567,8 @@ export function FinancePage() {
                               {row.isOwner ? <span className="ms-2 rounded-full bg-teal-100 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-900 dark:text-teal-200">{t('finance.you')}</span> : null}
                             </Td>
                             <Td>
-                              {row.isOwner ? '—' : shareLabel(row.share)}
-                              {!row.isOwner && row.onlineShare.type !== 'same' ? <span className="block text-xs text-slate-500">{t('finance.onlinePrefix')}: {onlineLabel(row.onlineShare)}</span> : null}
+                              {row.isOwner && row.share.type === 'none' ? '—' : shareLabel(row.share)}
+                              {row.onlineShare.type !== 'same' ? <span className="block text-xs text-slate-500">{t('finance.onlinePrefix')}: {onlineLabel(row.onlineShare)}</span> : null}
                             </Td>
                             <Td>
                               {formatNumber(row.sessions, i18n.language)}
@@ -581,7 +582,7 @@ export function FinancePage() {
                               {money(row.clinicNet)}
                               {row.usd.sessions > 0 ? <span className="block text-xs">{dollars(row.usd.clinicNet)}</span> : null}
                             </Td>
-                            <Td>{canEdit && !row.isOwner ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}</Td>
+                            <Td>{canEdit ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}</Td>
                           </tr>
                         ))}
                       </tbody>
@@ -593,13 +594,13 @@ export function FinancePage() {
                           title={row.isOwner ? `${row.name} · ${t('finance.you')}` : row.name}
                           meta={
                             <>
-                              <p>{row.isOwner ? '' : `${shareLabel(row.share)} · `}{t('finance.sessionsCount', { count: row.sessions })} · {money(row.revenue)}</p>
+                              <p>{row.isOwner && row.share.type === 'none' ? '' : `${shareLabel(row.share)} · `}{t('finance.sessionsCount', { count: row.sessions })} · {money(row.revenue)}</p>
                               <p>{t('finance.earned')}: {money(row.earned)} · {t('finance.staffCutsCol')}: {money(row.staffCuts)}</p>
                               <p className="font-semibold text-emerald-700">{t('finance.clinicNet')}: {money(row.clinicNet)}</p>
                               {row.usd.sessions > 0 ? <p>{t('finance.usdLine', { revenue: dollars(row.usd.revenue), earned: dollars(row.usd.earned), net: dollars(row.usd.clinicNet) })}</p> : null}
                             </>
                           }
-                          action={canEdit && !row.isOwner ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : undefined}
+                          action={canEdit ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : undefined}
                         />
                       ))}
                     </MobileCards>
