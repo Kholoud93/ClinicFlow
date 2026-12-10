@@ -20,6 +20,7 @@ import { LanguageSwitcher } from '../../../components/shared/LanguageSwitcher.ts
 import { ThemeToggle } from '../../../components/shared/ThemeToggle.tsx'
 import { buttonClassName } from '../../../components/ui/styles.ts'
 import { cn } from '../../../utils/cn.ts'
+import { useClinicBrand } from '../../../hooks/use-clinic-brand.ts'
 
 const featureIcons = {
   dayBoard: CalendarDays,
@@ -43,6 +44,7 @@ const audienceTones = ['teal', 'sky', 'amber'] as const
 
 export function LandingPage() {
   const { t } = useTranslation()
+  useClinicBrand(null)
 
   useEffect(() => {
     const nodes = document.querySelectorAll<HTMLElement>('[data-reveal]')
