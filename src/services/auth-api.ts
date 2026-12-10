@@ -13,6 +13,16 @@ export const authApi = {
     await api.patch('/auth/me', { fullName })
   },
 
+  /** Saves the signed-in member's own photo; returns its public address. */
+  async saveProfilePhoto(dataUrl: string): Promise<string> {
+    const response = await api.put<{ data: { user: { photo: string } } }>('/auth/me/photo', { dataUrl })
+    return response.data.data.user.photo
+  },
+
+  async removeProfilePhoto() {
+    await api.delete('/auth/me/photo')
+  },
+
   async changePassword(currentPassword: string, newPassword: string): Promise<string> {
     const response = await api.post<{ data: { token: string } }>('/auth/change-password', { currentPassword, newPassword })
     return response.data.data.token

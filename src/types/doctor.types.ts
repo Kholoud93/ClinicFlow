@@ -14,6 +14,8 @@ export type DoctorStatus = 'active' | 'on-leave'
 export type Doctor = {
   id: string
   clinicId: string
+  /** Profile photo from the clinician's account ('' = none). */
+  photo?: string
   firstName: string
   lastName: string
   /** The first specialty; use specialtyIds for all of them. */

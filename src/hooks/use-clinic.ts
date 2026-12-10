@@ -704,6 +704,10 @@ export function useSaveClinicNotes() {
   return useAdminAction(({ id, notes }: { id: string; notes: string }) => platformApi.saveNotes(id, notes))
 }
 
+export function useSaveClinicLogo() {
+  return useAdminAction(({ id, dataUrl }: { id: string; dataUrl: string | null }) => platformApi.saveLogo(id, dataUrl))
+}
+
 export function useResetOwnerPassword() {
   return useAdminAction(({ id, password }: { id: string; password: string }) => platformApi.resetOwnerPassword(id, password))
 }

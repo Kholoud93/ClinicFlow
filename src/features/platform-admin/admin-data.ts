@@ -1,3 +1,4 @@
+import { imageDataUrl } from '../../utils/image.ts'
 import type { Department } from '../../types/department.types.ts'
 import type { SubscriptionDiscount } from '../../types/platform.types.ts'
 
@@ -77,27 +78,8 @@ export function whatsappNumber(phone: string) {
   return digits
 }
 
-/** Shrinks an image to a square-ish logo of at most 256px and returns it as a data URL. */
-export async function logoDataUrl(file: File): Promise<string> {
-  const url = URL.createObjectURL(file)
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = reject
-      img.src = url
-    })
-    const scale = Math.min(1, 256 / Math.max(image.width, image.height))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(image.width * scale))
-    canvas.height = Math.max(1, Math.round(image.height * scale))
-    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
-    const webp = canvas.toDataURL('image/webp', 0.9)
-    return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png')
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
+/** Shrinks a logo to at most 256px; see imageDataUrl. */
+export const logoDataUrl = (file: File) => imageDataUrl(file, 256)
 
 /** The date one billing cycle after `start` (YYYY-MM-DD). */
 export function cycleEnd(start: string, plan: string) {

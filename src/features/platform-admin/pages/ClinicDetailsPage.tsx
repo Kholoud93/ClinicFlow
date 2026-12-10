@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Camera, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -11,10 +12,10 @@ import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { buttonClassName, cardClass } from '../../../components/ui/styles.ts'
-import { useAdminClinic, useClinicStatus, useResetOwnerPassword, useSaveClinicNotes } from '../../../hooks/use-clinic.ts'
+import { useAdminClinic, useClinicStatus, useResetOwnerPassword, useSaveClinicLogo, useSaveClinicNotes } from '../../../hooks/use-clinic.ts'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { getApiErrorMessage } from '../../../lib/api.ts'
-import { generatePassword } from '../admin-data.ts'
+import { generatePassword, logoDataUrl } from '../admin-data.ts'
 import { LastActivity } from '../components/SubscriptionEnd.tsx'
 import { WelcomeMessage } from '../components/WelcomeMessage.tsx'
 import { ClinicLog } from '../components/ClinicLog.tsx'
@@ -38,6 +39,33 @@ export function ClinicDetailsPage() {
   const [confirmReset, setConfirmReset] = useState(false)
   const [newPassword, setNewPassword] = useState('')
   const current = query.data?.clinic
+  const saveLogo = useSaveClinicLogo()
+  const logoInput = useRef<HTMLInputElement>(null)
+
+  const onLogoPicked = async (file: File | undefined) => {
+    if (!file || !current) return
+    if (!file.type.startsWith('image/')) {
+      toast.error(t('admin.logoNotImage'))
+      return
+    }
+    try {
+      const dataUrl = await logoDataUrl(file)
+      await saveLogo.mutateAsync({ id: current.id, dataUrl })
+      toast.success(t('admin.logoSaved'))
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('admin.actionFailed')))
+    }
+  }
+
+  const onLogoRemove = async () => {
+    if (!current) return
+    try {
+      await saveLogo.mutateAsync({ id: current.id, dataUrl: null })
+      toast.success(t('admin.logoRemoved'))
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('admin.actionFailed')))
+    }
+  }
   const bookingPath = current ? `/book/${current.slug}` : ''
 
   function setStatus(status: ClinicStatus) {
@@ -75,9 +103,40 @@ export function ClinicDetailsPage() {
           <Breadcrumbs items={[{ label: t('nav.clinics'), to: '/admin/clinics' }, { label: current.name }]} />
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-3">
-              {current.logo ? (
-                <img src={current.logo} alt="" className="h-14 w-14 rounded-xl bg-white object-contain p-1" />
-              ) : null}
+              <div className="flex flex-col items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => logoInput.current?.click()}
+                  disabled={saveLogo.isPending}
+                  title={current.logo ? t('admin.changeLogo') : t('admin.uploadLogo')}
+                  className="group relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white text-slate-400 hover:border-teal-500 dark:border-slate-600 dark:bg-slate-900"
+                >
+                  {current.logo ? (
+                    <img src={current.logo} alt="" className="h-full w-full object-contain p-1" />
+                  ) : (
+                    <Camera className="h-5 w-5" aria-hidden />
+                  )}
+                  <span className="sr-only">{current.logo ? t('admin.changeLogo') : t('admin.uploadLogo')}</span>
+                </button>
+                <input
+                  ref={logoInput}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(event) => {
+                    void onLogoPicked(event.target.files?.[0])
+                    event.target.value = ''
+                  }}
+                />
+                {current.logo ? (
+                  <button type="button" onClick={() => void onLogoRemove()} disabled={saveLogo.isPending} className="inline-flex items-center gap-1 text-[11px] text-rose-600 hover:underline">
+                    <Trash2 className="h-3 w-3" aria-hidden />
+                    {t('admin.removeLogo')}
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-slate-500">{t('admin.uploadLogo')}</span>
+                )}
+              </div>
               <div>
                 <h1 className="text-2xl font-semibold">{current.name}</h1>
                 <p className="mt-1 text-sm text-slate-500">{current.city}, {current.country}</p>

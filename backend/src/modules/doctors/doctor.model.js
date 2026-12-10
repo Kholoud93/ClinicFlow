@@ -16,6 +16,8 @@ const doctorSchema = new mongoose.Schema(
   {
     clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    // The linked account's profile photo, copied here when the member changes it.
+    photo: { type: String, default: '' },
     firstName: { type: String, required: true, trim: true },
     lastName: { type: String, required: true, trim: true },
     // The first specialty; kept for filters and older records.
@@ -74,6 +76,7 @@ doctorSchema.methods.toSafeObject = function toSafeObject() {
     id: this._id.toString(),
     clinicId: this.clinicId.toString(),
     userId: this.userId ? this.userId.toString() : null,
+    photo: this.photo || '',
     firstName: this.firstName,
     lastName: this.lastName,
     specialtyId: this.specialtyId.toString(),
@@ -94,6 +97,7 @@ doctorSchema.methods.toSafeObject = function toSafeObject() {
 doctorSchema.methods.toPublicObject = function toPublicObject() {
   return {
     id: this._id.toString(),
+    photo: this.photo || '',
     firstName: this.firstName,
     lastName: this.lastName,
     specialtyId: this.specialtyId.toString(),

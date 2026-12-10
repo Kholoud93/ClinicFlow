@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { Camera, Trash2 } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -12,6 +13,7 @@ import { authApi } from '../../../services/auth-api.ts'
 import { useAuth } from '../../auth/use-auth.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
+import { imageDataUrl } from '../../../utils/image.ts'
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, 'min'),
@@ -35,6 +37,8 @@ export function ProfileSettings() {
   const { t } = useTranslation()
   const { session, updateSession } = useAuth()
   const [passwordError, setPasswordError] = useState('')
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const photoInput = useRef<HTMLInputElement>(null)
   const profileForm = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: { name: session?.name ?? '' },
@@ -54,6 +58,38 @@ export function ProfileSettings() {
     }
   }
 
+  async function choosePhoto(file: File | undefined) {
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      toast.error(t('settings.photoNotImage'))
+      return
+    }
+    setPhotoBusy(true)
+    try {
+      const photo = await authApi.saveProfilePhoto(await imageDataUrl(file, 400))
+      updateSession({ photo })
+      toast.success(t('settings.photoSaved'))
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('common.errorTitle')))
+    } finally {
+      setPhotoBusy(false)
+      if (photoInput.current) photoInput.current.value = ''
+    }
+  }
+
+  async function removePhoto() {
+    setPhotoBusy(true)
+    try {
+      await authApi.removeProfilePhoto()
+      updateSession({ photo: '' })
+      toast.success(t('settings.photoRemoved'))
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('common.errorTitle')))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
   async function savePassword(values: PasswordValues) {
     setPasswordError('')
     try {
@@ -70,6 +106,31 @@ export function ProfileSettings() {
   return (
     <section className={cn(cardClass, 'p-5')}>
       <h2 className="text-base font-semibold">{t('settings.account')}</h2>
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        {session?.photo ? (
+          <img src={session.photo} alt="" className="h-20 w-20 rounded-full object-cover ring-2 ring-teal-500/40" />
+        ) : (
+          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-sky-600 text-2xl font-semibold text-white">
+            {session?.name.slice(0, 1)}
+          </span>
+        )}
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" disabled={photoBusy} onClick={() => photoInput.current?.click()}>
+              <Camera className="h-4 w-4" aria-hidden />
+              {session?.photo ? t('settings.changePhoto') : t('settings.addPhoto')}
+            </Button>
+            {session?.photo ? (
+              <Button variant="ghost" disabled={photoBusy} onClick={() => void removePhoto()}>
+                <Trash2 className="h-4 w-4" aria-hidden />
+                {t('settings.removePhoto')}
+              </Button>
+            ) : null}
+          </div>
+          <p className="text-xs text-slate-500">{t('settings.photoHint')}</p>
+          <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => void choosePhoto(event.target.files?.[0])} />
+        </div>
+      </div>
       <form className="mt-4 space-y-4" onSubmit={profileForm.handleSubmit(saveProfile)} noValidate>
         <Input label={t('settings.yourName')} error={fieldError(t, profileForm.formState.errors.name?.message)} {...profileForm.register('name')} />
         <Input label={t('common.email')} type="email" value={session?.email ?? ''} readOnly disabled hint={t('settings.emailHint')} dir="ltr" />

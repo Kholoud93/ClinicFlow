@@ -17,6 +17,7 @@ import {
   twoFactorCodeSchema,
   twoFactorLoginSchema,
   updateProfileSchema,
+  profilePhotoSchema,
 } from './auth.validation.js'
 import { keepDemoAccount, reserveDemoNames } from '../demo/public-demo.js'
 
@@ -67,6 +68,8 @@ authRouter.post('/forgot-password', resetLimiter, validate(forgotPasswordSchema)
 authRouter.post('/reset-password', resetLimiter, validate(resetPasswordSchema), asyncHandler(authController.resetPassword))
 authRouter.get('/me', authenticate, asyncHandler(authController.me))
 authRouter.patch('/me', authenticate, keepDemoAccount, validate(updateProfileSchema), asyncHandler(authController.updateProfile))
+authRouter.put('/me/photo', authenticate, keepDemoAccount, validate(profilePhotoSchema), asyncHandler(authController.saveProfilePhoto))
+authRouter.delete('/me/photo', authenticate, keepDemoAccount, asyncHandler(authController.removeProfilePhoto))
 authRouter.post('/change-password', changePasswordLimiter, authenticate, keepDemoAccount, validate(changePasswordSchema), asyncHandler(authController.changePassword))
 authRouter.get('/memberships', authenticate, asyncHandler(authController.listMemberships))
 authRouter.get('/invitations', authenticate, asyncHandler(authController.invitations))
@@ -74,3 +77,7 @@ authRouter.post('/invitations/:membershipId/accept', authenticate, keepDemoAccou
 authRouter.post('/invitations/:membershipId/decline', authenticate, keepDemoAccount, validate(invitationSchema), asyncHandler(authController.declineInvitation))
 authRouter.post('/select-clinic', authenticate, validate(selectClinicSchema), asyncHandler(authController.selectClinic))
 authRouter.post('/logout', authenticate, asyncHandler(authController.logout))
+
+// Profile photos are public: the booking page shows clinicians' photos.
+export const publicPhotoRouter = Router()
+publicPhotoRouter.get('/:userId', asyncHandler(authController.publicPhoto))

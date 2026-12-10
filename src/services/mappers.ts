@@ -57,6 +57,7 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
   return {
     id: String(raw.id),
     slug: String(raw.slug ?? ''),
+    logo: String(raw.logo ?? ''),
     type: isClinicType(raw.type) ? raw.type : 'mental-health',
     name: String(raw.name ?? ''),
     city: String(raw.city ?? ''),
@@ -249,6 +250,7 @@ export function mapUnbilledSession(raw: Record<string, unknown>): UnbilledSessio
 export function mapDoctor(raw: Record<string, unknown>): Doctor {
   return {
     id: String(raw.id),
+    photo: String(raw.photo ?? ''),
     clinicId: String(raw.clinicId),
     firstName: String(raw.firstName ?? ''),
     lastName: String(raw.lastName ?? ''),

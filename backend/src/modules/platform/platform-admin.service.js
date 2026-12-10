@@ -9,6 +9,7 @@ import { Membership } from '../memberships/membership.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { User } from '../users/user.model.js'
 import { ClinicLogo } from './clinic-logo.model.js'
+import { parseImageDataUrl } from '../../utils/image-upload.js'
 import { PlatformLog } from './platform-log.model.js'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -407,27 +408,15 @@ export async function resetOwnerPassword(actor, clinicId, password) {
   return { email: user.email }
 }
 
-const LOGO_TYPES = {
-  'image/png': (data) => data.subarray(0, 4).toString('hex') === '89504e47',
-  'image/jpeg': (data) => data[0] === 0xff && data[1] === 0xd8,
-  'image/webp': (data) => data.subarray(0, 4).toString() === 'RIFF' && data.subarray(8, 12).toString() === 'WEBP',
-}
 export const LOGO_MAX_BYTES = 300 * 1024
 
 /** Stores an uploaded logo and points the clinic's logo at its public address. */
 export async function saveClinicLogo(actor, clinicId, dataUrl, publicBase) {
   const clinic = await findClinic(clinicId)
-  const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl)
-  const data = match ? Buffer.from(match[2], 'base64') : null
-  if (!match || !data.length || !LOGO_TYPES[match[1]](data)) {
-    throw new ApiError(400, 'Send a PNG, JPEG or WebP image')
-  }
-  if (data.length > LOGO_MAX_BYTES) {
-    throw new ApiError(413, 'The logo is too large')
-  }
+  const { contentType, data } = parseImageDataUrl(dataUrl, LOGO_MAX_BYTES, 'The logo is too large')
   await ClinicLogo.findOneAndUpdate(
     { clinicId: clinic._id },
-    { contentType: match[1], data },
+    { contentType, data },
     { upsert: true },
   )
   clinic.logo = `${publicBase}/public/logos/${clinic._id}?v=${Date.now()}`

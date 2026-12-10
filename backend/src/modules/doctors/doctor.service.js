@@ -149,6 +149,7 @@ export async function findClinicianForUser(clinicId, user) {
   const byEmail = await Doctor.findOne({ clinicId, email: user.email.toLowerCase(), userId: null })
   if (byEmail) {
     byEmail.userId = user._id
+    byEmail.photo = user.photo || ''
     await byEmail.save()
   }
   return byEmail

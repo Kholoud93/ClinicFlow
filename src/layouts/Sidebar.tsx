@@ -51,9 +51,11 @@ type SidebarProps = {
   tone?: 'light' | 'ink'
   eyebrow: string
   title: string
+  /** The clinic's own logo; replaces the Eyadix mark when set. */
+  logo?: string
 }
 
-export function Sidebar({ items = clinicNav, tone = 'light', eyebrow, title }: SidebarProps) {
+export function Sidebar({ items = clinicNav, tone = 'light', eyebrow, title, logo }: SidebarProps) {
   return (
     <aside
       className={cn(
@@ -64,7 +66,11 @@ export function Sidebar({ items = clinicNav, tone = 'light', eyebrow, title }: S
       )}
     >
       <div className={cn('group flex items-center gap-3 px-5 py-5', tone === 'ink' ? 'border-b border-white/10' : 'border-b border-slate-200 dark:border-slate-800')}>
-        <BrandMark tone={tone === 'ink' ? 'light' : 'teal'} className="logo-3d shadow-lg shadow-teal-900/20" />
+        {logo ? (
+          <img src={logo} alt="" className="h-11 w-11 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-1 shadow-sm dark:border-slate-700" />
+        ) : (
+          <BrandMark tone={tone === 'ink' ? 'light' : 'teal'} className="logo-3d shadow-lg shadow-teal-900/20" />
+        )}
         <div className="min-w-0">
           <p className={cn('font-logo text-lg font-bold leading-tight', tone === 'ink' ? 'text-teal-200' : 'text-teal-700 dark:text-teal-300')}>
             {eyebrow}

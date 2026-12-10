@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { appointmentRouter } from '../modules/appointments/appointment.routes.js'
 import { auditLogRouter } from '../modules/audit-logs/audit-log.routes.js'
-import { authRouter } from '../modules/auth/auth.routes.js'
+import { authRouter, publicPhotoRouter } from '../modules/auth/auth.routes.js'
 import { cashDrawerRouter } from '../modules/cash-drawer/cash-drawer.routes.js'
 import { contractRouter } from '../modules/contracts/contract.routes.js'
 import { clinicRouter } from '../modules/clinics/clinic.routes.js'
@@ -61,6 +61,7 @@ apiRouter.use('/notifications', notificationRouter)
 apiRouter.use('/push', pushRouter)
 apiRouter.use('/platform', platformRouter)
 apiRouter.use('/public/logos', publicLogoRouter)
+apiRouter.use('/public/photos', publicPhotoRouter)
 apiRouter.use('/public/measures', publicMeasureRouter)
 apiRouter.use('/public', portalRouter)
 apiRouter.use('/public', publicBookingRouter)

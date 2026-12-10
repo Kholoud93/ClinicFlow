@@ -92,6 +92,7 @@ export type LoginSession = {
     email: string
     phone: string
     isPlatformAdmin: boolean
+    photo?: string
   }
   memberships: Array<{ clinic: { id: string } }>
   /** Clinics that added this existing account and wait for it to accept. */

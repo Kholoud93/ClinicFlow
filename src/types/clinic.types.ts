@@ -7,6 +7,8 @@ export type ClinicPlan = 'monthly' | 'yearly'
 
 export type Clinic = {
   id: string
+  /** Public URL of the clinic logo, or '' when none is set. */
+  logo: string
   slug: string
   type: ClinicType
   name: string
