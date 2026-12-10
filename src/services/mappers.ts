@@ -1,5 +1,5 @@
 import type { AuditAction, AuditEntry } from '../types/audit.types.ts'
-import type { Appointment, AppointmentFormValues, DayAppointment } from '../types/appointment.types.ts'
+import type { Appointment, AppointmentFormValues, DayAppointment, VisitType } from '../types/appointment.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
 import type { Invoice, InvoiceStatus, Payment, UnbilledSession } from '../types/billing.types.ts'
 import { measureIds, type MeasureId, type MeasureRequest, type MeasureResponse, type MeasureSeverity } from '../types/measure.types.ts'
@@ -190,6 +190,7 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     approvalNumber: String(raw.approvalNumber ?? ''),
     deposit: mapDeposit(raw.deposit),
     mode: raw.mode === 'online' ? 'online' : 'in-person',
+    visitType: (['first', 'follow-up', 'session'] as string[]).includes(String(raw.visitType)) ? (raw.visitType as VisitType) : '',
     meetingUrl: String(raw.meetingUrl ?? ''),
     seriesId: raw.seriesId ? String(raw.seriesId) : null,
     reminderSentAt: raw.reminderSentAt ? String(raw.reminderSentAt) : null,
@@ -290,6 +291,7 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
     durationMinutes: Number(raw.durationMinutes ?? 30),
     price: Number(raw.price ?? 0),
     mode: raw.mode === 'online' ? 'online' : 'in-person',
+    visitType: (['first', 'follow-up', 'session'] as string[]).includes(String(raw.visitType)) ? (raw.visitType as VisitType) : '',
     currency: raw.currency === 'USD' ? 'USD' : 'EGP',
     surgery: Boolean(raw.surgery),
     pricePerPulse: Number(raw.pricePerPulse ?? 0),
@@ -540,6 +542,7 @@ export function appointmentPayload(values: AppointmentFormValues, specialtyId: s
     status: values.status,
     source: values.source,
     mode: values.mode,
+    visitType: values.visitType,
     meetingUrl: values.mode === 'online' ? values.meetingUrl.trim() : '',
     payer: values.contractId ? 'contract' : 'cash',
     contractId: values.contractId || null,

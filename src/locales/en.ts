@@ -1867,6 +1867,13 @@ export const en = {
     printReceipt: 'Print receipt',
     receipt: 'Receipt',
   },
+  visitTypes: {
+    label: 'Visit type',
+    auto: 'Automatic (first visit for a new patient)',
+    types: { first: 'First visit', 'follow-up': 'Follow-up', session: 'Session' },
+    serviceLabel: 'Usual visit type for this service',
+    serviceHint: 'Set on each booking. A new patient is marked "first visit" whatever the service; reception can change it.',
+  },
   myEarnings: {
     title: 'My sessions and pay',
     hint: 'Your completed sessions this month, their value and your share.',

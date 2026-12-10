@@ -10,7 +10,7 @@ import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { useCan, useCreateSeries, useIsClinicalRole, useSaveAppointment } from '../../../hooks/use-clinic.ts'
 import { useContracts, useCoverage } from '../../../hooks/use-contracts.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
-import { appointmentModes, appointmentStatuses, depositMethods, repeatOptions, type Appointment, type AppointmentFormValues } from '../../../types/appointment.types.ts'
+import { appointmentModes, appointmentStatuses, depositMethods, repeatOptions, type Appointment, type AppointmentFormValues, visitTypes } from '../../../types/appointment.types.ts'
 import type { ClinicService } from '../../../types/catalog.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import type { Patient } from '../../../types/patient.types.ts'
@@ -30,6 +30,7 @@ const schema = z.object({
   source: z.enum(['reception', 'online']),
   reason: z.string().trim().min(2, 'min'),
   mode: z.enum(appointmentModes),
+  visitType: z.enum(['', ...visitTypes]),
   meetingUrl: z.string().trim().refine((value) => value === '' || /^https?:\/\/\S+$/i.test(value), 'url'),
   repeatEvery: z.enum(repeatOptions),
   repeatCount: z.number().int().min(2, 'repeatCount').max(12, 'repeatCount'),
@@ -90,6 +91,8 @@ export function AppointmentForm({
       source: appointment?.source ?? 'reception',
       reason: appointment ? contentText(t, appointment.reasonKey, appointment.reason) : '',
       mode: appointment?.mode ?? 'in-person',
+      // '' on a new visit: the server picks first visit for a new patient, else the service's kind.
+      visitType: appointment?.visitType ?? '',
       meetingUrl: appointment?.meetingUrl ?? '',
       repeatEvery: '',
       repeatCount: 6,
@@ -188,6 +191,14 @@ export function AppointmentForm({
         {form.formState.errors.time ? <p className="mt-2 text-xs text-rose-600">{fieldError(t, form.formState.errors.time.message)}</p> : null}
       </div>
 
+      <Select
+        label={t('visitTypes.label')}
+        options={[
+          ...(appointment ? [] : [{ value: '', label: t('visitTypes.auto') }]),
+          ...visitTypes.map((item) => ({ value: item, label: t(`visitTypes.types.${item}`) })),
+        ]}
+        {...form.register('visitType')}
+      />
       <Select
         label={t('appointments.mode')}
         options={appointmentModes.map((item) => ({ value: item, label: t(`appointments.modes.${item}`) }))}

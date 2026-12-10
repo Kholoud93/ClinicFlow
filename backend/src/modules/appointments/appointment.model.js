@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, DEPARTMENTS, PAYMENT_METHODS } from '../../constants/roles.js'
+import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, DEPARTMENTS, PAYMENT_METHODS, VISIT_TYPES } from '../../constants/roles.js'
 import { visitToken } from '../../utils/visit-token.js'
 
 /** How many of a visit's pulses its patient's packages covered. */
@@ -32,6 +32,8 @@ const appointmentSchema = new mongoose.Schema(
     },
     notes: { type: String, default: '' },
     mode: { type: String, enum: Object.values(APPOINTMENT_MODE), default: APPOINTMENT_MODE.IN_PERSON },
+    // First visit, follow-up or session ('' on visits booked before this existed).
+    visitType: { type: String, enum: ['', ...VISIT_TYPES], default: '' },
     meetingUrl: { type: String, default: '', trim: true },
     // Appointments booked together as a recurring series share this id.
     seriesId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
@@ -111,6 +113,7 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     source: this.source,
     notes: this.notes,
     mode: this.mode,
+    visitType: this.visitType || '',
     meetingUrl: this.meetingUrl,
     seriesId: this.seriesId ? this.seriesId.toString() : null,
     reminderSentAt: this.reminderSentAt,

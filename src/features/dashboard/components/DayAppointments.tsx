@@ -29,6 +29,8 @@ import { formatDate, formatTime, parseDateOnly, todayIso } from '../../../utils/
 import { fullName } from '../../../utils/people.ts'
 import { turnIsSoon } from '../../../utils/queue-soon.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
+import { VisitTypeBadge } from '../../appointments/components/VisitTypeBadge.tsx'
+import { VISIT_TYPE_EDGE } from '../../../utils/visit-type.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
 
 /**
@@ -145,14 +147,17 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
   const showQueue = Boolean(queue && (item.status === 'arrived' || (queue.booked && (item.status === 'pending' || item.status === 'confirmed'))))
 
   return (
-    <li className={cn('rounded-xl p-3 text-white shadow-sm', COLORS[status])}>
+    <li className={cn('rounded-xl p-3 text-white shadow-sm', COLORS[status], item.visitType ? VISIT_TYPE_EDGE[item.visitType] : '')}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <Link to={`/app/patients/${item.patientId}`} className="block truncate text-base font-semibold hover:underline">
             {item.patientFileNumber ? <span className="me-1 text-xs font-normal opacity-80">#{item.patientFileNumber}</span> : null}
             {item.patientName}
           </Link>
-          <span className="mt-1 inline-block rounded-md bg-white/20 px-2 py-0.5 text-xs font-medium">{item.doctorName}</span>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <VisitTypeBadge type={item.visitType} />
+            <span className="inline-block rounded-md bg-white/20 px-2 py-0.5 text-xs font-medium">{item.doctorName}</span>
+          </div>
           {item.serviceName ? <span className="ms-2 text-xs opacity-80">{item.serviceName}</span> : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">

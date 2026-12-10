@@ -27,6 +27,7 @@ import { PatientExportMenu } from './PatientExportMenu.tsx'
 import { PatientFollowUpCard } from './PatientFollowUpCard.tsx'
 import { PatientForm } from './PatientForm.tsx'
 import { RiskFlagPanel } from './RiskFlagPanel.tsx'
+import { VisitTypeBadge } from '../../appointments/components/VisitTypeBadge.tsx'
 import { SpecialDiscountPanel } from './SpecialDiscountPanel.tsx'
 import { ClinicalPhotosCard } from '../../specialty-tools/components/ClinicalPhotosCard.tsx'
 import { PatientFilesCard } from '../../patient-files/components/PatientFilesCard.tsx'
@@ -176,7 +177,10 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
                     <span className="block text-sm font-medium">{findName(doctors, visit.doctorId)}</span>
                     <span className="block text-xs text-slate-500">{formatDateTime(visit.date, visit.time, i18n.language)}</span>
                   </span>
-                  <StatusBadge status={visit.status} />
+                  <span className="flex flex-wrap items-center justify-end gap-1.5">
+                    <VisitTypeBadge type={visit.visitType} />
+                    <StatusBadge status={visit.status} />
+                  </span>
                 </Link>
               </li>
             ))}
