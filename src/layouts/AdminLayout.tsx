@@ -5,11 +5,13 @@ import { Header } from './Header.tsx'
 import { MobileNavigation } from './MobileNavigation.tsx'
 import { adminNav } from './navigation.tsx'
 import { Sidebar } from './Sidebar.tsx'
+import { useClinicBrand } from '../hooks/use-clinic-brand.ts'
 
 export function AdminLayout() {
   const { t } = useTranslation()
   const location = useLocation()
   const [open, setOpen] = useState(false)
+  useClinicBrand(null)
 
   return (
     <div className="app-canvas min-h-screen text-slate-900 dark:text-slate-100">

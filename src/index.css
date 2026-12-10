@@ -109,70 +109,83 @@ body {
 }
 
 :root[data-brand="gold"] {
-  --bg: #fff8e6;
-  --accent: #8a6200;
-  --focus: #8a6200;
-  --chart-1: #c49600;
-  --chart-2: #a16207;
-  --color-teal-50: oklch(98.4% 0.014 90);
-  --color-teal-100: oklch(95.3% 0.051 90);
-  --color-teal-200: oklch(91% 0.096 90);
-  --color-teal-300: oklch(85.5% 0.138 90);
-  --color-teal-400: oklch(78% 0.16 90);
-  --color-teal-500: oklch(68% 0.155 90);
-  --color-teal-600: oklch(58% 0.145 90);
-  --color-teal-700: oklch(50% 0.13 90);
-  --color-teal-800: oklch(46% 0.12 90);
-  --color-teal-900: oklch(38% 0.1 90);
-  --color-teal-950: oklch(28% 0.07 90);
-  --color-cyan-50: oklch(98.4% 0.019 82);
-  --color-cyan-100: oklch(95.6% 0.045 82);
-  --color-cyan-200: oklch(91.7% 0.08 82);
-  --color-cyan-300: oklch(86.5% 0.127 82);
-  --color-cyan-400: oklch(78.9% 0.154 82);
-  --color-cyan-500: oklch(71.5% 0.143 82);
-  --color-cyan-600: oklch(58% 0.14 82);
-  --color-cyan-700: oklch(50% 0.13 82);
-  --color-cyan-800: oklch(45% 0.12 82);
-  --color-cyan-900: oklch(38% 0.1 82);
-  --color-cyan-950: oklch(30.2% 0.056 82);
-  --color-emerald-50: oklch(97.9% 0.021 100);
-  --color-emerald-100: oklch(95% 0.052 100);
-  --color-emerald-200: oklch(90.5% 0.093 100);
-  --color-emerald-300: oklch(84.5% 0.143 100);
-  --color-emerald-400: oklch(76.5% 0.177 100);
-  --color-emerald-500: oklch(69.6% 0.17 100);
-  --color-emerald-600: oklch(58% 0.15 100);
-  --color-emerald-700: oklch(50% 0.135 100);
-  --color-emerald-800: oklch(44% 0.12 100);
-  --color-emerald-900: oklch(37.8% 0.077 100);
-  --color-emerald-950: oklch(26.2% 0.051 100);
-  --color-sky-50: oklch(97.7% 0.013 94);
-  --color-sky-100: oklch(95.1% 0.026 94);
-  --color-sky-200: oklch(90.1% 0.058 94);
-  --color-sky-300: oklch(82.8% 0.111 94);
-  --color-sky-400: oklch(74.6% 0.16 94);
-  --color-sky-500: oklch(68.5% 0.169 94);
-  --color-sky-600: oklch(58.8% 0.158 94);
-  --color-sky-700: oklch(50% 0.14 94);
-  --color-sky-800: oklch(45% 0.12 94);
-  --color-sky-900: oklch(38% 0.1 94);
-  --color-sky-950: oklch(29.3% 0.066 94);
+  --bg: #fffaf0;
+  --accent: #e8b010;
+  --focus: #e0b010;
+  --chart-1: #e8b010;
+  --chart-2: #e0b010;
+  --chart-3: #f8e090;
+  --color-teal-50: #fffcf4;
+  --color-teal-100: #fbf6e4;
+  --color-teal-200: #f8f0c8;
+  --color-teal-300: #f8e090;
+  --color-teal-400: #fbf3c8;
+  --color-teal-500: #f8e090;
+  --color-teal-600: #f8e090;
+  --color-teal-700: #f0cc4e;
+  --color-teal-800: #f8e090;
+  --color-teal-900: #7a5c10;
+  --color-teal-950: #3e2e08;
+  --color-cyan-50: #fffaf0;
+  --color-cyan-100: #fbf3d4;
+  --color-cyan-200: #f8e8b0;
+  --color-cyan-300: #f3d56a;
+  --color-cyan-400: #f8e090;
+  --color-cyan-500: #f3d56a;
+  --color-cyan-600: #e8b010;
+  --color-cyan-700: #e8b010;
+  --color-cyan-800: #e8b010;
+  --color-cyan-900: #8a6914;
+  --color-cyan-950: #3e2e08;
+  --color-emerald-50: #fffdf6;
+  --color-emerald-100: #fbf6dc;
+  --color-emerald-200: #f8ecc0;
+  --color-emerald-300: #f6e09a;
+  --color-emerald-400: #fbf0c0;
+  --color-emerald-500: #f8e090;
+  --color-emerald-600: #f3d56a;
+  --color-emerald-700: #ebb92d;
+  --color-emerald-800: #e8b010;
+  --color-emerald-900: #8a6914;
+  --color-emerald-950: #3e2e08;
+  --color-sky-50: #fffdf6;
+  --color-sky-100: #fbf6e4;
+  --color-sky-200: #f8f0c8;
+  --color-sky-300: #f8e090;
+  --color-sky-400: #fbf3c8;
+  --color-sky-500: #f6de8a;
+  --color-sky-600: #f0cc4e;
+  --color-sky-700: #edc145;
+  --color-sky-800: #ebb92d;
+  --color-sky-900: #8a6914;
+  --color-sky-950: #3e2e08;
 }
 
 :root[data-brand="gold"] .app-canvas {
-  background-color: #fff8e6;
+  background-color: #fffaf0;
   background-image:
-    radial-gradient(circle at 0% 0%, rgba(224, 176, 0, 0.28), transparent 36%),
-    radial-gradient(circle at 100% 0%, rgba(240, 196, 64, 0.22), transparent 34%),
-    radial-gradient(circle at 85% 100%, rgba(212, 168, 32, 0.18), transparent 30%);
+    radial-gradient(circle at 0% 0%, rgba(248, 224, 144, 0.55), transparent 38%),
+    radial-gradient(circle at 100% 0%, rgba(243, 213, 106, 0.35), transparent 34%),
+    radial-gradient(circle at 85% 100%, rgba(232, 176, 16, 0.16), transparent 32%);
+}
+
+:root[data-brand="gold"] .app-canvas :is(.text-white, .text-teal-50, .text-teal-100, .text-teal-200, .text-teal-50\/90, .text-emerald-200) {
+  color: #4a3408;
+}
+
+:root[data-brand="gold"] .app-canvas :is(.text-teal-600, .text-teal-700, .text-teal-800, .text-teal-900, .text-cyan-700, .text-cyan-800, .text-emerald-600, .text-emerald-700, .text-emerald-800) {
+  color: #6b4e0a;
+}
+
+html.dark[data-brand="gold"] .app-canvas :is(.text-teal-600, .text-teal-700, .text-teal-800, .text-teal-900, .text-cyan-700, .text-cyan-800, .text-emerald-600, .text-emerald-700, .text-emerald-800) {
+  color: #f8e090;
 }
 
 html.dark[data-brand="gold"] {
-  --accent: #e0b000;
-  --focus: #f0d060;
-  --chart-1: #e0b000;
-  --chart-2: #fbbf24;
+  --accent: #edc145;
+  --focus: #f8e090;
+  --chart-1: #e8b010;
+  --chart-2: #f8e090;
 }
 
 html.dark[data-brand="gold"] .app-canvas {
@@ -1252,6 +1265,7 @@ textarea:focus-visible {
 :root[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button,
 :root[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button:hover:not(:disabled) {
   background: linear-gradient(to bottom right, var(--color-teal-600), var(--color-cyan-700));
+  color: #4a3408;
 }
 
 :root[data-brand="gold"] .cf-calendar .rdp-dropdown:focus-visible ~ .rdp-caption_label {
@@ -1270,7 +1284,8 @@ html.dark[data-brand="gold"] .cf-calendar .rdp-day_button:hover:not(:disabled) {
 
 html.dark[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button,
 html.dark[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button:hover:not(:disabled) {
-  background: linear-gradient(to bottom right, var(--color-teal-600), var(--color-cyan-800));
+  background: linear-gradient(to bottom right, var(--color-teal-500), var(--color-emerald-400));
+  color: #4a3408;
 }
 
 /* Printing a prescription or a receipt prints only that sheet. */
