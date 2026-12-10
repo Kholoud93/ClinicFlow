@@ -21,6 +21,7 @@ export async function createService(clinicId, input) {
     price: input.price,
     mode: input.mode,
     currency: input.currency ?? 'EGP',
+    visitType: input.visitType ?? '',
     surgery: input.surgery ?? false,
     pricePerPulse: input.pricePerPulse ?? 0,
     active: input.active ?? true,

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { APPOINTMENT_MODE, CURRENCIES, DEPARTMENTS } from '../../constants/roles.js'
+import { APPOINTMENT_MODE, CURRENCIES, DEPARTMENTS, VISIT_TYPES } from '../../constants/roles.js'
 
 const serviceSchema = new mongoose.Schema(
   {
@@ -14,6 +14,8 @@ const serviceSchema = new mongoose.Schema(
     mode: { type: String, enum: Object.values(APPOINTMENT_MODE), default: APPOINTMENT_MODE.IN_PERSON },
     // A dollar price (e.g. online sessions for patients abroad) is billed and reported apart from pounds.
     currency: { type: String, enum: CURRENCIES, default: 'EGP' },
+    // The kind of visit this service usually is ('' = follow-up); a new patient's first visit is 'first' whatever the service.
+    visitType: { type: String, enum: ['', ...VISIT_TYPES], default: '' },
     // An operation (surgery or procedure). Contracts cover operations only for the doctors they name.
     surgery: { type: Boolean, default: false },
     // Charged by the pulse (laser and similar): the visit bills the pulses it used
@@ -37,6 +39,7 @@ serviceSchema.methods.toSafeObject = function toSafeObject() {
     price: this.price,
     mode: this.mode || 'in-person',
     currency: this.currency || 'EGP',
+    visitType: this.visitType || '',
     surgery: Boolean(this.surgery),
     pricePerPulse: this.pricePerPulse ?? 0,
     active: this.active,

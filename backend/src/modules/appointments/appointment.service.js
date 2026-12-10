@@ -143,6 +143,22 @@ async function assertNewVisitStatus(clinicId, input, role) {
   throw new ApiError(400, 'A new visit can only be booked, confirmed or marked arrived')
 }
 
+/**
+ * The kind of a new visit when staff don't pick one: a patient never seen
+ * before (no earlier visit that happened or is still booked) comes for a first
+ * visit; anyone else for the service's usual kind, or a follow-up.
+ */
+async function resolveVisitType(clinicId, patientId, service, chosen) {
+  if (chosen) return chosen
+  const seenBefore = await Appointment.exists({
+    clinicId,
+    patientId,
+    status: { $nin: [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW] },
+  })
+  if (!seenBefore) return 'first'
+  return service.visitType || 'follow-up'
+}
+
 export async function createAppointment(clinicId, input, { createdBy = null, source, seriesId = null, role = null } = {}) {
   await assertNewVisitStatus(clinicId, input, role)
   const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, input)
@@ -152,6 +168,7 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
   if (!isWithinWorkingHours(doctor.workingHours, input.date, input.startTime, endTime)) {
     throw new ApiError(400, 'Selected time is outside the doctor working hours')
   }
+  const visitType = await resolveVisitType(clinicId, patient._id, service, input.visitType)
 
   const startAt = combineDateTime(input.date, input.startTime)
   const endAt = combineDateTime(input.date, endTime)
@@ -173,6 +190,7 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
     source: source || input.source || BOOKING_SOURCE.RECEPTION,
     notes: input.notes || '',
     mode: input.mode || service.mode || APPOINTMENT_MODE.IN_PERSON,
+    visitType,
     meetingUrl: (input.mode || service.mode) === APPOINTMENT_MODE.ONLINE ? input.meetingUrl || '' : '',
     seriesId,
     ...billing,
@@ -438,6 +456,7 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
     notes: input.notes !== undefined ? input.notes : appointment.notes,
     status: input.status || appointment.status,
     mode: input.mode || appointment.mode,
+    visitType: input.visitType || appointment.visitType || '',
     meetingUrl: input.meetingUrl !== undefined ? input.meetingUrl : appointment.meetingUrl,
     payer: input.payer ?? appointment.payer ?? 'cash',
     contractId: input.contractId !== undefined ? input.contractId : appointment.contractId?.toString(),
@@ -503,6 +522,7 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
     appointment.endAt = endAt
     appointment.notes = next.notes
     appointment.mode = next.mode
+    appointment.visitType = next.visitType
     appointment.meetingUrl = next.mode === APPOINTMENT_MODE.ONLINE ? next.meetingUrl : ''
     Object.assign(appointment, billing)
     const newlyCancelled = isNewlyCancelled(appointment.status, next.status)

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, PAYMENT_METHODS, REPEAT_INTERVAL_DAYS } from '../../constants/roles.js'
+import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, PAYMENT_METHODS, REPEAT_INTERVAL_DAYS, VISIT_TYPES } from '../../constants/roles.js'
 
 const meetingUrl = z
   .string()
@@ -25,6 +25,8 @@ export const createAppointmentSchema = z.object({
     status: z.enum(Object.values(APPOINTMENT_STATUS)).optional(),
     source: z.enum(Object.values(BOOKING_SOURCE)).optional(),
     mode: z.enum(Object.values(APPOINTMENT_MODE)).optional(),
+    // '' = let the server decide (first visit for a new patient, else the service's kind).
+    visitType: z.enum(['', ...VISIT_TYPES]).optional(),
     meetingUrl: meetingUrl.optional(),
     payer: z.enum(['cash', 'contract']).optional(),
     contractId: z.union([z.string().regex(/^[a-f\d]{24}$/i), z.literal(''), z.null()]).optional(),
@@ -54,6 +56,8 @@ export const updateAppointmentSchema = z.object({
     notes: z.string().trim().max(2000).optional(),
     status: z.enum(Object.values(APPOINTMENT_STATUS)).optional(),
     mode: z.enum(Object.values(APPOINTMENT_MODE)).optional(),
+    // '' = let the server decide (first visit for a new patient, else the service's kind).
+    visitType: z.enum(['', ...VISIT_TYPES]).optional(),
     meetingUrl: meetingUrl.optional(),
     payer: z.enum(['cash', 'contract']).optional(),
     contractId: z.union([z.string().regex(/^[a-f\d]{24}$/i), z.literal(''), z.null()]).optional(),
