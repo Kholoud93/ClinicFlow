@@ -25,7 +25,7 @@ export function DashboardInvoices() {
     .filter((row) => !owedOnly || row.balance > 0)
     .sort((a, b) => b.invoice.issuedOn.localeCompare(a.invoice.issuedOn))
     .slice(0, 8)
-  const owedTotal = (invoices.data ?? []).reduce((sum, invoice) => sum + invoiceBalance(invoice, paid), 0)
+  const owedTotal = (invoices.data ?? []).filter((invoice) => invoice.currency !== 'USD').reduce((sum, invoice) => sum + invoiceBalance(invoice, paid), 0)
   const money = (value: number) => formatMoney(value, i18n.language)
 
   return (
@@ -60,7 +60,7 @@ export function DashboardInvoices() {
                   </span>
                 </span>
                 <span className="shrink-0 text-end">
-                  <span className="block text-sm font-semibold">{money(balance > 0 ? balance : invoiceTotal(invoice))}</span>
+                  <span className="block text-sm font-semibold">{formatMoney(balance > 0 ? balance : invoiceTotal(invoice), i18n.language, invoice.currency)}</span>
                   <StatusBadge status={status} />
                 </span>
               </Link>
