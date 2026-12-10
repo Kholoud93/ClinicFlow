@@ -39,6 +39,7 @@ const baseSchema = z.object({
   maritalStatus: z.enum(['', ...maritalStatuses]),
   occupation: z.string().trim().max(120),
   primaryDoctorId: z.string(),
+  primaryTherapistId: z.string(),
   tagsText: z.string().max(400),
   insuranceCompany: z.string().trim().max(120),
   insuranceNumber: z.string().trim().max(60),
@@ -74,6 +75,7 @@ function defaults(patient: Patient | undefined, translate: TFunction): FormValue
     maritalStatus: patient?.maritalStatus ?? '',
     occupation: patient?.occupation ?? '',
     primaryDoctorId: patient?.primaryDoctorId ?? '',
+    primaryTherapistId: patient?.primaryTherapistId ?? '',
     tagsText: (patient?.tags ?? []).join('، '),
     insuranceCompany: patient?.insuranceCompany ?? '',
     insuranceNumber: patient?.insuranceNumber ?? '',
@@ -187,6 +189,11 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
           label={t('patients.primaryDoctor')}
           options={[{ value: '', label: '—' }, ...(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}
           {...form.register('primaryDoctorId')}
+        />
+        <Select
+          label={t('patients.primaryTherapist')}
+          options={[{ value: '', label: '—' }, ...(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}
+          {...form.register('primaryTherapistId')}
         />
         <Select
           label={t('common.status')}

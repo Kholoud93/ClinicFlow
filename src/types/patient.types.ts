@@ -37,6 +37,8 @@ export type PatientDetailsFields = {
   maritalStatus: MaritalStatus | ''
   occupation: string
   primaryDoctorId: string
+  /** The specialist (therapist) following the case alongside the doctor. */
+  primaryTherapistId: string
   tags: string[]
   insuranceCompany: string
   insuranceNumber: string
