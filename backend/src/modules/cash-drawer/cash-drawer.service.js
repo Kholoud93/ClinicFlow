@@ -43,6 +43,7 @@ async function movementsBetween(clinicId, from, to) {
       method: item.method,
       patientName: name(item.invoiceId?.patientId),
       invoiceNumber: item.invoiceId?.number ?? null,
+      currency: item.currency ?? 'EGP',
       at: item.createdAt,
     })),
     ...credits.map((item) => ({
@@ -52,16 +53,20 @@ async function movementsBetween(clinicId, from, to) {
       method: item.method,
       patientName: name(item.patientId),
       invoiceNumber: null,
+      currency: 'EGP',
       at: item.createdAt,
     })),
   ].sort((a, b) => new Date(a.at) - new Date(b.at))
 
+  // Dollars are counted apart: the drawer's pounds never include them.
   const byMethod = Object.fromEntries(PAYMENT_METHODS.map((method) => [method, 0]))
+  const byMethodUsd = Object.fromEntries(PAYMENT_METHODS.map((method) => [method, 0]))
   for (const item of items) {
     const sign = item.kind === 'refund' || item.kind === 'withdraw' ? -1 : 1
-    byMethod[item.method] = round(byMethod[item.method] + sign * item.amount)
+    const totals = item.currency === 'USD' ? byMethodUsd : byMethod
+    totals[item.method] = round(totals[item.method] + sign * item.amount)
   }
-  return { items, byMethod }
+  return { items, byMethod, byMethodUsd }
 }
 
 /** The clinic owner's phone, so the desk can send the closing to them on WhatsApp. */
@@ -74,12 +79,13 @@ async function ownerPhone(clinicId) {
 export async function currentShift(clinic) {
   const to = new Date()
   const { from, last } = await shiftStart(clinic)
-  const [{ items, byMethod }, phone] = await Promise.all([movementsBetween(clinic._id, from, to), ownerPhone(clinic._id)])
+  const [{ items, byMethod, byMethodUsd }, phone] = await Promise.all([movementsBetween(clinic._id, from, to), ownerPhone(clinic._id)])
   return {
     from,
     to,
     expectedCash: byMethod.cash,
     byMethod,
+    byMethodUsd,
     movements: items,
     lastClosing: last ? last.toSafeObject() : null,
     ownerPhone: phone,

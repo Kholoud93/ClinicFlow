@@ -1,0 +1,67 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '../../../components/ui/Button.tsx'
+import { Input } from '../../../components/ui/Input.tsx'
+import { cardClass } from '../../../components/ui/styles.ts'
+import { useMyEarnings } from '../../../hooks/use-clinic.ts'
+import type { EarningsMode } from '../../../types/billing.types.ts'
+import { cn } from '../../../utils/cn.ts'
+import { formatMoney, formatNumber, todayIso } from '../../../utils/formatDate.ts'
+
+function monthRange(month: string) {
+  const [year, index] = month.split('-').map(Number)
+  const last = new Date(Date.UTC(year, index, 0)).getUTCDate()
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` }
+}
+
+/** A clinician's own completed sessions in a month and what they earned, with an online filter. */
+export function MyEarningsCard() {
+  const { t, i18n } = useTranslation()
+  const [month, setMonth] = useState(todayIso().slice(0, 7))
+  const [mode, setMode] = useState<EarningsMode>('online')
+  const { from, to } = monthRange(month)
+  const mine = useMyEarnings(from, to, mode)
+  // No clinician profile linked to this account: nothing to show.
+  if (mine.isSuccess && !mine.data) return null
+  const data = mine.data
+  const money = (value: number) => formatMoney(value, i18n.language)
+  const dollars = (value: number) => formatMoney(value, i18n.language, 'USD')
+
+  return (
+    <section className={cn(cardClass, 'depth-panel space-y-4 p-5')}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{t('myEarnings.title')}</h2>
+          <p className="text-sm text-slate-500">{t('myEarnings.hint')}</p>
+        </div>
+        <Input label={t('finance.month')} type="month" value={month} onChange={(event) => event.target.value && setMonth(event.target.value)} />
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t('finance.modeFilter')}>
+        {(['online', 'in-person', 'all'] as const).map((item) => (
+          <Button key={item} variant={mode === item ? 'primary' : 'secondary'} aria-pressed={mode === item} onClick={() => setMode(item)}>
+            {t(`finance.modes.${item}`)}
+          </Button>
+        ))}
+      </div>
+      {data ? (
+        <dl className="grid gap-4 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-xs text-slate-500">{t('myEarnings.sessions')}</dt>
+            <dd className="text-xl font-semibold">{formatNumber(data.sessions, i18n.language)}</dd>
+            {data.unbilledSessions > 0 ? <dd className="text-xs text-amber-700">{t('finance.unbilled', { count: data.unbilledSessions })}</dd> : null}
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500">{t('myEarnings.revenue')}</dt>
+            <dd className="text-xl font-semibold">{money(data.revenue)}</dd>
+            {data.usd.revenue > 0 ? <dd className="font-semibold">{dollars(data.usd.revenue)}</dd> : null}
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500">{t('myEarnings.earned')}</dt>
+            <dd className="text-xl font-semibold text-emerald-700">{money(data.earned)}</dd>
+            {data.usd.earned > 0 ? <dd className="font-semibold text-emerald-700">{dollars(data.usd.earned)}</dd> : null}
+          </div>
+        </dl>
+      ) : null}
+    </section>
+  )
+}

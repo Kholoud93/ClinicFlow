@@ -109,6 +109,8 @@ const clinicSchema = new mongoose.Schema(
       type: [new mongoose.Schema({
         userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
         amount: { type: Number, required: true, min: 0 },
+        // Their cut from an online session instead (often one desk handles those alone).
+        onlineAmount: { type: Number, default: 0, min: 0 },
       }, { _id: false })],
       default: [],
       select: false,

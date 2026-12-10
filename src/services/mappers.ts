@@ -276,6 +276,7 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
     durationMinutes: Number(raw.durationMinutes ?? 30),
     price: Number(raw.price ?? 0),
     mode: raw.mode === 'online' ? 'online' : 'in-person',
+    currency: raw.currency === 'USD' ? 'USD' : 'EGP',
     surgery: Boolean(raw.surgery),
     pricePerPulse: Number(raw.pricePerPulse ?? 0),
     active: Boolean(raw.active ?? true),
@@ -454,6 +455,7 @@ export function mapInvoice(raw: Record<string, unknown>): Invoice & { status?: I
         })
       : [],
     discount: Number(raw.discount ?? 0),
+    currency: raw.currency === 'USD' ? 'USD' : 'EGP',
     voidReason: String(raw.voidReason ?? ''),
     status: mapInvoiceStatus(raw),
     voided: raw.status === 'void',
@@ -477,6 +479,7 @@ export function mapPayment(raw: Record<string, unknown>): Payment {
     kind: raw.kind === 'refund' ? 'refund' : 'payment',
     refundOf: raw.refundOf ? String(raw.refundOf) : null,
     fromDeposit: raw.fromDeposit === true,
+    currency: raw.currency === 'USD' ? 'USD' : 'EGP',
     notes: String(raw.notes ?? ''),
   }
 }

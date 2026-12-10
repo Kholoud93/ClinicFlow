@@ -76,6 +76,9 @@ export const BILLING_ROLES = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN, CLINIC_ROLE.
 /** Who sees the clinic's revenue figures. Receptionists take payments but do not see totals. */
 export const FINANCE_REPORT_ROLES = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN, CLINIC_ROLE.ACCOUNTANT]
 
+/** Money is kept in pounds; online sessions for patients abroad can be priced in dollars, kept apart. */
+export const CURRENCIES = ['EGP', 'USD']
+
 /** How a payment was made. InstaPay and mobile wallets (e.g. Vodafone Cash) are common in Egypt. */
 export const PAYMENT_METHODS = ['cash', 'card', 'transfer', 'instapay', 'wallet']
 /** Invoice payments can also come from the patient's prepaid balance. */

@@ -262,7 +262,8 @@ export function AppointmentForm({
         options={['reception', 'online'].map((source) => ({ value: source, label: t(`status.${source}`) }))}
         {...form.register('source')}
       />
-      {canTakeDeposit ? (
+      {/* A deposit is in pounds; a session priced in dollars is paid directly. */}
+      {canTakeDeposit && services.find((item) => item.id === serviceId)?.currency !== 'USD' ? (
         <>
           <Input
             label={t('deposit.amount')}

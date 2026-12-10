@@ -183,7 +183,7 @@ function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreate
           { value: '', label: t('common.select') },
           ...openInvoices.map((invoice) => ({
             value: invoice.id,
-            label: `${invoice.number} · ${findName(patients.data, invoice.patientId)} · ${formatMoney(invoiceBalance(invoice, payments.data ?? []), i18n.language)}`,
+            label: `${invoice.number} · ${findName(patients.data, invoice.patientId)} · ${formatMoney(invoiceBalance(invoice, payments.data ?? []), i18n.language, invoice.currency)}`,
           })),
         ]}
         error={fieldError(t, form.formState.errors.invoiceId?.message)}
@@ -204,7 +204,8 @@ function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreate
         error={fieldError(t, form.formState.errors.amount?.message)}
         {...form.register('amount', { valueAsNumber: true })}
       />
-      <Select label={t('common.method')} options={paymentSources.map((item) => ({ value: item, label: t(`methods.${item}`) }))} {...form.register('method')} />
+      {/* The balance is kept in pounds, so a dollar invoice is paid directly. */}
+      <Select label={t('common.method')} options={paymentSources.filter((item) => item !== 'balance' || selectedInvoice?.currency !== 'USD').map((item) => ({ value: item, label: t(`methods.${item}`) }))} {...form.register('method')} />
       {method === 'balance' && selectedInvoice && credit.data ? (
         <p className={credit.data.balance > 0 ? 'text-sm text-slate-600 dark:text-slate-300' : 'text-sm text-rose-600'}>
           {t('balance.available', { amount: formatMoney(credit.data.balance, i18n.language) })}
@@ -272,8 +273,8 @@ export function BillingPage() {
                       <Td className="font-medium">{invoice.number}</Td>
                       <Td>{findName(patients.data, invoice.patientId)}</Td>
                       <Td>{formatDate(invoice.issuedOn, i18n.language)}</Td>
-                      <Td>{formatMoney(invoiceTotal(invoice), i18n.language)}</Td>
-                      <Td>{formatMoney(invoiceBalance(invoice, payments.data ?? []), i18n.language)}</Td>
+                      <Td>{formatMoney(invoiceTotal(invoice), i18n.language, invoice.currency)}</Td>
+                      <Td>{formatMoney(invoiceBalance(invoice, payments.data ?? []), i18n.language, invoice.currency)}</Td>
                       <Td><StatusBadge status={invoiceStatus(invoice, payments.data ?? [])} /></Td>
                       <Td>
                         <div className="flex items-center gap-2">
@@ -313,7 +314,7 @@ export function BillingPage() {
                         {payment.kind === 'refund' ? <span className="ms-2 text-xs font-medium text-rose-600">{t('billing.refund')}</span> : null}
                       </Td>
                       <Td className={payment.kind === 'refund' ? 'text-rose-600' : undefined}>
-                        {formatMoney(payment.kind === 'refund' ? -payment.amount : payment.amount, i18n.language)}
+                        {formatMoney(payment.kind === 'refund' ? -payment.amount : payment.amount, i18n.language, payment.currency)}
                       </Td>
                       <Td>{canDelete ? <RecordActions onDelete={() => remove(`/payments/${payment.id}`)} /> : null}</Td>
                     </tr>

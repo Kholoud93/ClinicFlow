@@ -7,6 +7,8 @@ export type DrawerMovement = {
   method: PaymentMethod
   patientName: string
   invoiceNumber: string | null
+  /** Dollar payments (sessions priced in USD) are counted apart from the drawer's pounds. */
+  currency?: 'EGP' | 'USD'
   at: string
 }
 
@@ -29,6 +31,7 @@ export type OpenShift = {
   to: string
   expectedCash: number
   byMethod: Record<PaymentMethod, number>
+  byMethodUsd?: Record<PaymentMethod, number>
   movements: DrawerMovement[]
   lastClosing: CashClosing | null
   ownerPhone: string

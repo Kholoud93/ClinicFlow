@@ -149,7 +149,7 @@ export function AppointmentDetailsPage() {
             <p><span className="block text-xs text-slate-500">{t('common.service')}</span>{service ? contentText(t, service.nameKey, service.name) : ''}</p>
             <p>
               <span className="block text-xs text-slate-500">{t('common.price')}</span>
-              {current.patientPackageId ? t('appointments.covered') : coveredName ? t('appointments.willUsePackage', { name: coveredName }) : service ? formatMoney(service.price, i18n.language) : ''}
+              {current.patientPackageId ? t('appointments.covered') : coveredName ? t('appointments.willUsePackage', { name: coveredName }) : service ? formatMoney(service.price, i18n.language, service.currency) : ''}
             </p>
             <p className="flex flex-col gap-2"><span className="text-xs text-slate-500">{t('common.status')}</span><span><StatusBadge status={current.status} /></span></p>
             <p className="flex flex-col gap-2"><span className="text-xs text-slate-500">{t('common.source')}</span><span><StatusBadge status={current.source} /></span></p>
@@ -169,7 +169,7 @@ export function AppointmentDetailsPage() {
               {current.contractId ? <bdi>{contract?.name ?? t('contracts.title')}</bdi> : t('contracts.cash')}
               {current.approvalNumber ? <span className="ms-2 text-xs text-slate-500">{t('contracts.approvalNumber')}: <span dir="ltr">{current.approvalNumber}</span></span> : null}
             </p>
-            {current.contractId ? null : <DepositLine appointment={current} canEdit={canBill && current.status !== 'cancelled'} />}
+            {current.contractId || service?.currency === 'USD' ? null : <DepositLine appointment={current} canEdit={canBill && current.status !== 'cancelled'} />}
             {current.seriesId ? (
               <p><span className="block text-xs text-slate-500">{t('appointments.repeat')}</span>{t('appointments.partOfSeries')}</p>
             ) : null}

@@ -42,6 +42,13 @@ const doctorSchema = new mongoose.Schema(
       type: { type: String, enum: ['none', 'percent', 'fixed', 'clinic-fixed'], default: 'none' },
       value: { type: Number, default: 0, min: 0 },
     },
+    // Its own pay for online sessions (none: as in the clinic). valueUsd is the
+    // fixed amount on sessions priced in dollars.
+    onlineShare: {
+      type: { type: String, enum: ['same', 'percent', 'fixed', 'clinic-fixed'], default: 'same' },
+      value: { type: Number, default: 0, min: 0 },
+      valueUsd: { type: Number, default: 0, min: 0 },
+    },
     // Held for a moment while a booking checks and takes a slot (see doctor-lock.js).
     bookingLockUntil: { type: Date, default: null, select: false },
   },

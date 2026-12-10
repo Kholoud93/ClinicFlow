@@ -2,6 +2,7 @@ import { INVOICE_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
+import { Service } from '../services/service.model.js'
 import { assertBalanceCovers, balanceOf } from './credit.service.js'
 import { CreditEntry } from './credit.model.js'
 import { withPatientLock } from './patient-lock.js'
@@ -24,6 +25,8 @@ async function depositUsed(clinicId, appointmentId) {
 /** Pays the visit's invoice from its booking deposit, once. Call while holding the patient's lock. */
 async function applyDepositLocked(clinicId, invoice, appointment) {
   if (!invoice?.appointmentId || [INVOICE_STATUS.DRAFT, INVOICE_STATUS.VOID].includes(invoice.status)) return
+  // The deposit is in pounds; a dollar invoice is paid directly.
+  if (invoice.currency === 'USD') return
   if (!(appointment?.deposit?.amount > 0)) return
   if (await depositUsed(clinicId, appointment._id)) return
   const paid = await paidBySource(clinicId, invoice._id)
@@ -59,6 +62,10 @@ export async function setAppointmentDeposit(clinicId, appointmentId, input, toda
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found')
+  }
+  const service = await Service.findOne({ _id: appointment.serviceId, clinicId }).select('currency')
+  if (input.amount > 0 && service?.currency === 'USD') {
+    throw new ApiError(400, 'A deposit is taken in pounds; this session is priced in dollars')
   }
   return withPatientLock(clinicId, appointment.patientId, async () => {
     if (await depositUsed(clinicId, appointment._id)) {

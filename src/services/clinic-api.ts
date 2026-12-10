@@ -5,6 +5,9 @@ import type {
   ClinicianShare,
   PaymentMethod,
   StaffCut,
+  EarningsMode,
+  MyEarnings,
+  OnlineShare,
   EarningsReport,
   BalanceEntryValues,
   Expense,
@@ -365,6 +368,7 @@ export const clinicApi = {
       durationMinutes: values.durationMinutes,
       price: values.price,
       mode: values.mode,
+      currency: values.currency,
       surgery: values.surgery,
       pricePerPulse: values.pricePerPulse,
       active: values.active,
@@ -707,8 +711,16 @@ export const clinicApi = {
     return unwrapData(await api.get<ApiEnvelope<YearSummary>>('/finance/yearly', { params: { year: String(year) } }))
   },
 
-  async earnings(from: string, to: string) {
-    return unwrapData(await api.get<ApiEnvelope<EarningsReport>>('/finance/earnings', { params: { from, to } }))
+  async earnings(from: string, to: string, mode: EarningsMode = 'all') {
+    return unwrapData(await api.get<ApiEnvelope<EarningsReport>>('/finance/earnings', { params: { from, to, mode } }))
+  },
+
+  async myEarnings(from: string, to: string, mode: EarningsMode = 'all') {
+    return unwrapData(await api.get<ApiEnvelope<MyEarnings>>('/finance/mine', { params: { from, to, mode } }))
+  },
+
+  async saveOnlineShare(doctorId: string, share: OnlineShare) {
+    return unwrapData(await api.put<ApiEnvelope<unknown>>(`/finance/shares/${doctorId}/online`, share))
   },
 
   async saveShare(doctorId: string, share: ClinicianShare) {
@@ -719,7 +731,7 @@ export const clinicApi = {
     return unwrapData(await api.get<ApiEnvelope<StaffCut[]>>('/finance/staff-cuts'))
   },
 
-  async saveStaffCuts(cuts: Array<{ userId: string; amount: number }>) {
+  async saveStaffCuts(cuts: Array<{ userId: string; amount: number; onlineAmount: number }>) {
     return unwrapData(await api.put<ApiEnvelope<StaffCut[]>>('/finance/staff-cuts', { cuts }))
   },
 

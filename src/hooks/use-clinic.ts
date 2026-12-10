@@ -4,7 +4,7 @@ import { clinicApi, portalApi, publicMeasureApi } from '../services/clinic-api.t
 import { platformApi } from '../services/platform-api.ts'
 import type { AppointmentFormValues, AppointmentStatus } from '../types/appointment.types.ts'
 import type { BalanceEntryValues, ClinicianShare, ExpenseFormValues, InvoiceFormValues, PaymentFormValues, RefundFormValues } from '../types/billing.types.ts'
-import type { PaymentMethod as BillingPaymentMethod } from '../types/billing.types.ts'
+import type { PaymentMethod as BillingPaymentMethod, EarningsMode, OnlineShare } from '../types/billing.types.ts'
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
 import { clinicTypeProfile, type ClinicFeature } from '../types/clinic-type.ts'
 import type { ClinicProfileValues, ClinicReminders, ClinicStatus } from '../types/clinic.types.ts'
@@ -531,8 +531,23 @@ export function useYearSummary(year: number) {
   return useQuery({ queryKey: ['finance', 'yearly', year], queryFn: () => clinicApi.yearly(year) })
 }
 
-export function useEarnings(from: string, to: string) {
-  return useQuery({ queryKey: ['finance', 'earnings', from, to], queryFn: () => clinicApi.earnings(from, to) })
+export function useEarnings(from: string, to: string, mode: EarningsMode = 'all') {
+  return useQuery({ queryKey: ['finance', 'earnings', from, to, mode], queryFn: () => clinicApi.earnings(from, to, mode) })
+}
+
+/** A clinician's own sessions and pay; null when no clinician profile is linked. */
+export function useMyEarnings(from: string, to: string, mode: EarningsMode, enabled = true) {
+  return useQuery({
+    queryKey: ['finance', 'mine', from, to, mode],
+    queryFn: () => clinicApi.myEarnings(from, to, mode).catch(() => null),
+    enabled,
+  })
+}
+
+export function useSaveOnlineShare() {
+  return useMutation({
+    mutationFn: ({ doctorId, share }: { doctorId: string; share: OnlineShare }) => saved(() => clinicApi.saveOnlineShare(doctorId, share)),
+  })
 }
 
 export function useSaveShare() {
@@ -547,7 +562,7 @@ export function useStaffCuts(enabled = true) {
 
 export function useSaveStaffCuts() {
   return useMutation({
-    mutationFn: (cuts: Array<{ userId: string; amount: number }>) => saved(() => clinicApi.saveStaffCuts(cuts)),
+    mutationFn: (cuts: Array<{ userId: string; amount: number; onlineAmount: number }>) => saved(() => clinicApi.saveStaffCuts(cuts)),
   })
 }
 

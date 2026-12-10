@@ -88,12 +88,15 @@ export async function createInvoice(clinicId, input) {
     throw new ApiError(400, 'Patient does not belong to this clinic')
   }
   let terms = {}
+  let currency = input.currency ?? 'EGP'
   if (input.appointmentId) {
     const appointment = await Appointment.findOne({ _id: input.appointmentId, clinicId })
     if (!appointment || appointment.patientId.toString() !== patient._id.toString()) {
       throw new ApiError(400, 'Appointment does not belong to this patient')
     }
     await assertBillable(clinicId, appointment)
+    // A visit is billed in its service's currency.
+    currency = (await Service.findOne({ _id: appointment.serviceId, clinicId }).select('currency'))?.currency ?? 'EGP'
     const subtotal = input.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
     terms = await contractTermsForVisit(clinicId, appointment, subtotal - Math.min(input.discount ?? 0, subtotal))
   }
@@ -107,6 +110,7 @@ export async function createInvoice(clinicId, input) {
     status: input.status === INVOICE_STATUS.DRAFT ? INVOICE_STATUS.DRAFT : INVOICE_STATUS.OPEN,
     items: input.items,
     discount: input.discount ?? 0,
+    currency,
     ...terms,
   }
   const invoice = input.appointmentId
@@ -171,6 +175,7 @@ export async function createInvoiceForAppointment(clinic, appointmentId) {
       dueOn: today,
       status: INVOICE_STATUS.OPEN,
       items,
+      currency: service.currency ?? 'EGP',
       ...terms,
     }, today)
   })

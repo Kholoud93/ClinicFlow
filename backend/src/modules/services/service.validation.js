@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { APPOINTMENT_MODE } from '../../constants/roles.js'
+import { APPOINTMENT_MODE, CURRENCIES } from '../../constants/roles.js'
 
 export const createServiceSchema = z.object({
   body: z.object({
@@ -8,6 +8,7 @@ export const createServiceSchema = z.object({
     durationMinutes: z.number().int().min(5).max(480),
     price: z.number().min(0),
     mode: z.enum(Object.values(APPOINTMENT_MODE)).optional(),
+    currency: z.enum(CURRENCIES).optional(),
     surgery: z.boolean().optional(),
     pricePerPulse: z.number().min(0).max(100000).optional(),
     active: z.boolean().optional(),

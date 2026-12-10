@@ -105,7 +105,7 @@ export function ClinicHero({
                   {contentText(t, service.nameKey, service.name)}
                 </span>
                 <span className="font-medium text-slate-900 dark:text-slate-50">
-                  {formatMoney(service.price, i18n.language)}
+                  {formatMoney(service.price, i18n.language, service.currency)}
                 </span>
               </li>
             ))}
