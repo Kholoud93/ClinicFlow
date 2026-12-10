@@ -124,6 +124,16 @@ test('online sessions: pounds and dollars apart, their own pay and desk cut, and
   assert.deepEqual(all.staff.map((item) => [item.name, item.sessions, item.earned]), [['desk1', 2, 15], ['desk2', 1, 5], ['desk3', 1, 5]])
   assert.deepEqual(all.usd, { totalRevenue: 100, totalEarned: 0, clinicNet: 100 })
 
+  // The dollar accounts on their own: the invoice, who it was for, and how it was paid.
+  const usd = (await request(`/finance/usd${july}`, owner)).json.data
+  assert.deepEqual(usd.totals, { invoices: 1, invoiced: 100, collected: 100, due: 0 })
+  assert.deepEqual(usd.byMethod, { transfer: 100 })
+  assert.deepEqual(
+    [usd.invoices[0].patientName, usd.invoices[0].doctorName, usd.invoices[0].mode, usd.invoices[0].paid],
+    ['Sara Test', 'Dr Owner', 'online', 100],
+  )
+  assert.deepEqual(usd.payments.map((item) => [item.method, item.amount, item.patientName]), [['transfer', 100, 'Sara Test']])
+
   // Only online sessions: only the first desk had a cut.
   const online = (await request(`/finance/earnings${july}&mode=online`, owner)).json.data
   const onlineRow = online.clinicians.find((item) => item.doctorId === specialist)

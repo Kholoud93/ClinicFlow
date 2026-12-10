@@ -555,9 +555,8 @@ export function FinancePage() {
                   <StatCard tone="violet" label={t('finance.clinicNetTotal')} value={money(earnings.data.clinicNet)} />
                 </div>
                 {earnings.data.usd.totalRevenue > 0 ? (
-                  <div className="stagger grid gap-4 sm:grid-cols-3">
+                  <div className="stagger grid gap-4 sm:grid-cols-2">
                     <StatCard tone="emerald" label={t('finance.usdRevenue')} value={dollars(earnings.data.usd.totalRevenue)} />
-                    <StatCard tone="sky" label={t('finance.usdEarned')} value={dollars(earnings.data.usd.totalEarned)} />
                     <StatCard tone="violet" label={t('finance.usdClinicNet')} value={dollars(earnings.data.usd.clinicNet)} />
                   </div>
                 ) : null}

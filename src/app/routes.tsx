@@ -37,6 +37,7 @@ import { SubscriptionsPage } from '../features/platform-admin/pages/Subscription
 import { ActivityLogPage } from '../features/platform-admin/pages/ActivityLogPage.tsx'
 import { CollectionsPage } from '../features/platform-admin/pages/CollectionsPage.tsx'
 import { FinancePage } from '../features/finance/pages/FinancePage.tsx'
+import { UsdAccountsPage } from '../features/finance/pages/UsdAccountsPage.tsx'
 import { CashDrawerPage } from '../features/cash-drawer/pages/CashDrawerPage.tsx'
 import { ReportsPage } from '../features/reports/pages/ReportsPage.tsx'
 import { ServicesPage } from '../features/services/pages/ServicesPage.tsx'
@@ -128,6 +129,7 @@ export function AppRoutes() {
           <Route path="billing/:invoiceId" element={<InvoiceDetailsPage />} />
           <Route path="cash-drawer" element={<CashDrawerPage />} />
           <Route path="finance" element={<FinancePage />} />
+          <Route path="finance/usd" element={<UsdAccountsPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="audit-log" element={<AuditLogPage />} />
           <Route path="settings" element={<SettingsPage />} />

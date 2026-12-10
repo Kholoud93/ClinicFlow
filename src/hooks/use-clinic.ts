@@ -532,6 +532,10 @@ export function useSaveExpense() {
   })
 }
 
+export function useUsdLedger(from: string, to: string) {
+  return useQuery({ queryKey: ['finance', 'usd', from, to], queryFn: () => clinicApi.usdLedger(from, to) })
+}
+
 export function useProfit(from: string, to: string) {
   return useQuery({ queryKey: ['finance', 'profit', from, to], queryFn: () => clinicApi.profit(from, to) })
 }

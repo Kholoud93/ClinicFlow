@@ -85,3 +85,8 @@ export async function setStaffCuts(req, res) {
   const data = await financeService.setStaffCuts(req.clinicId, req.body.cuts)
   return sendSuccess(res, { message: 'Staff cuts saved', data })
 }
+
+export async function usd(req, res) {
+  const data = await financeService.usdLedger(req.clinicId, req.query)
+  return sendSuccess(res, { message: 'Dollar accounts', data })
+}
