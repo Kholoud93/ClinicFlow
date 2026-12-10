@@ -162,7 +162,7 @@ export function AppointmentForm({
         },
       })} />
       <Select label={t('common.doctor')} options={doctors.map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.doctorId?.message)} {...form.register('doctorId')} />
-      <Select label={t('common.service')} options={doctorServices.map((service) => ({ value: service.id, label: `${contentText(t, service.nameKey, service.name)} · ${t(`appointments.modes.${service.mode}`)}` }))} error={fieldError(t, form.formState.errors.serviceId?.message)} {...form.register('serviceId', {
+      <Select label={t('common.service')} options={doctorServices.map((service) => ({ value: service.id, label: `${contentText(t, service.nameKey, service.name)} · ${formatMoney(service.price, i18n.language, service.currency)} · ${t(`appointments.modes.${service.mode}`)}` }))} error={fieldError(t, form.formState.errors.serviceId?.message)} {...form.register('serviceId', {
         // An online service makes an online visit, and an in-clinic one an in-person visit.
         onChange: (event) => {
           const chosen = services.find((item) => item.id === event.target.value)
