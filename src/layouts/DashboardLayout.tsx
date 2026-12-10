@@ -45,9 +45,9 @@ export function DashboardLayout() {
         {t('common.skip')}
       </a>
       <div className="lg:flex">
-        <Sidebar items={items} eyebrow={t('appName')} title={clinic.data?.name ?? t('tagline')} />
+        <Sidebar items={items} eyebrow={t('appName')} title={clinic.data?.name ?? t('tagline')} logo={clinic.data?.logo} />
         <div className="min-w-0 flex-1">
-          <Header onMenu={() => setOpen(true)} settingsTo="/app/settings" />
+          <Header onMenu={() => setOpen(true)} settingsTo="/app/settings" clinicLogo={clinic.data?.logo} clinicName={clinic.data?.name} />
           <CurrentSessionBar />
           <main id="main" className="px-4 py-6 sm:px-6 lg:px-8">
             <div key={location.pathname} className="page-enter mx-auto max-w-7xl">

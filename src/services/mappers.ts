@@ -57,6 +57,7 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
   return {
     id: String(raw.id),
     slug: String(raw.slug ?? ''),
+    logo: String(raw.logo ?? ''),
     type: isClinicType(raw.type) ? raw.type : 'mental-health',
     name: String(raw.name ?? ''),
     city: String(raw.city ?? ''),

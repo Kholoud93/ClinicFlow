@@ -21,6 +21,9 @@ import { VisitPopups } from './VisitPopups.tsx'
 type HeaderProps = {
   onMenu: () => void
   settingsTo: string
+  /** On phones, show the clinic's logo and name instead of the Eyadix mark. */
+  clinicLogo?: string
+  clinicName?: string
 }
 
 /** A small on/off switch drawn inside a toggle button (the button carries aria-pressed). */
@@ -32,7 +35,7 @@ function Switch({ on }: { on: boolean }) {
   )
 }
 
-export function Header({ onMenu, settingsTo }: HeaderProps) {
+export function Header({ onMenu, settingsTo, clinicLogo, clinicName }: HeaderProps) {
   const { t, i18n } = useTranslation()
   const { session, logout } = useAuth()
   const notifications = useNotifications(session?.role === 'clinic' && Boolean(session.clinicId))
@@ -109,7 +112,14 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
         <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t('common.menu')} onClick={onMenu}>
           <MenuIcon className="h-5 w-5" />
         </Button>
-        <p className="font-logo flex items-center gap-2 text-sm font-bold text-teal-800 lg:hidden dark:text-teal-200"><BrandMark className="h-7 w-7" />{t('appName')}</p>
+        {clinicLogo ? (
+          <p className="flex min-w-0 items-center gap-2 text-sm font-bold text-teal-800 lg:hidden dark:text-teal-200">
+            <img src={clinicLogo} alt="" className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-0.5" />
+            <span className="truncate">{clinicName}</span>
+          </p>
+        ) : (
+          <p className="font-logo flex items-center gap-2 text-sm font-bold text-teal-800 lg:hidden dark:text-teal-200"><BrandMark className="h-7 w-7" />{t('appName')}</p>
+        )}
         <div className="ms-auto flex items-center gap-2">
           <ThemeToggle />
           <div className="hidden sm:block">
