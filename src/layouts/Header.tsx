@@ -1,8 +1,10 @@
-import { Bell, BellOff, LogOut, Menu as MenuIcon, Volume2 } from 'lucide-react'
+import { Bell, BellOff, BellRing, LogOut, Menu as MenuIcon, Volume2 } from 'lucide-react'
 import { BrandMark } from '../components/brand/BrandMark.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { enablePush, disablePush, usePushNotices } from '../lib/pwa.ts'
 import { AppleInstallSteps, InstallAppBanner, InstallAppItem } from '../components/shared/InstallAppItem.tsx'
 import { LanguageSwitcher } from '../components/shared/LanguageSwitcher.tsx'
 import { ThemeToggle } from '../components/shared/ThemeToggle.tsx'
@@ -30,6 +32,33 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
   const text = (item: AppNotification) => t(`notifications.${item.type}`, { patient: item.patientName, doctor: item.doctorName })
 
   const [appleSteps, setAppleSteps] = useState(false)
+  const push = usePushNotices()
+  const [pushBusy, setPushBusy] = useState(false)
+  const togglePush = async () => {
+    if (push === 'install-first') {
+      setAppleSteps(true)
+      return
+    }
+    if (push === 'blocked') {
+      toast.info(t('push.blockedHelp'))
+      return
+    }
+    setPushBusy(true)
+    try {
+      if (push === 'on') {
+        await disablePush()
+        toast.success(t('push.turnedOff'))
+      } else {
+        const state = await enablePush(i18n.language)
+        if (state === 'on') toast.success(t('push.turnedOn'))
+        else if (state === 'blocked') toast.info(t('push.blockedHelp'))
+      }
+    } catch {
+      toast.error(t('push.failed'))
+    } finally {
+      setPushBusy(false)
+    }
+  }
   const [popups, setPopups] = useState<AppNotification[]>([])
   const [soundOn, setSoundOn] = useState(notificationSoundOn)
   const soundRef = useRef(soundOn)
@@ -106,6 +135,18 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
               {soundOn ? <Volume2 className="h-4 w-4 text-teal-700 dark:text-teal-300" aria-hidden /> : <BellOff className="h-4 w-4" aria-hidden />}
               {soundOn ? t('notifications.soundOn') : t('notifications.soundOff')}
             </button>
+            {session?.role === 'clinic' && push !== 'unsupported' ? (
+              <button
+                type="button"
+                aria-pressed={push === 'on'}
+                disabled={pushBusy}
+                onClick={() => void togglePush()}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-60 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                {push === 'on' ? <BellRing className="h-4 w-4 text-teal-700 dark:text-teal-300" aria-hidden /> : <BellOff className="h-4 w-4" aria-hidden />}
+                {t(`push.state.${push}`)}
+              </button>
+            ) : null}
             <div className="mt-1 max-h-80 space-y-1 overflow-y-auto">
               {notifications.data?.length ? (
                 notifications.data.map((item) => (

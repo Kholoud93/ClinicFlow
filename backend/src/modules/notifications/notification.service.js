@@ -3,6 +3,7 @@ import { Doctor } from '../doctors/doctor.model.js'
 import { Membership } from '../memberships/membership.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { User } from '../users/user.model.js'
+import { sendPush } from '../push/push.service.js'
 import { Notification } from './notification.model.js'
 
 const name = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
@@ -15,6 +16,26 @@ async function clinicianUserId(clinicId, doctor) {
   if (!user) return null
   const member = await Membership.exists({ clinicId, userId: user._id, status: MEMBERSHIP_STATUS.ACTIVE })
   return member ? user._id : null
+}
+
+const PUSH_TEXT = {
+  ar: {
+    'patient-arrived': (patient) => ['وصل مريض', `${patient} وصل ومستني دخول الجلسة.`],
+    'session-started': (patient, doctor) => ['دخل الجلسة', `${patient} دخل الجلسة مع ${doctor}.`],
+    'session-finished': (patient, doctor) => ['خلصت الجلسة', `خلصت جلسة ${patient} مع ${doctor}. تقدر تدخّل اللي بعده.`],
+  },
+  en: {
+    'patient-arrived': (patient) => ['Patient arrived', `${patient} is here and waiting to go in.`],
+    'session-started': (patient, doctor) => ['Session started', `${patient} went in with ${doctor}.`],
+    'session-finished': (patient, doctor) => ['Session finished', `${patient}'s session with ${doctor} is done. You can call the next patient.`],
+  },
+}
+
+/** The push notice for a visit step, in each device's language; it opens the same page as the bell's notice. */
+const pushText = (type, patient, doctor, appointment) => (language) => {
+  const [title, body] = (PUSH_TEXT[language] ?? PUSH_TEXT.ar)[type](patient, doctor)
+  const url = type === 'session-finished' ? `/app/patients/${appointment.patientId}` : `/app/appointments/${appointment._id}`
+  return { title, body, url, tag: `${type}:${appointment._id}` }
 }
 
 const TYPE_FOR_STATUS = {
@@ -62,6 +83,9 @@ export async function notifyVisitStep(clinicId, appointment, status, actorId) {
         doctorName: name(doctor),
       })),
     )
+    // Also to members' phones and computers, for when the app is closed. Not awaited: the
+    // status change answers right away.
+    void sendPush(recipients, pushText(type, name(patient), name(doctor), appointment))
   } catch (error) {
     // A missed notice must never undo the status change.
     console.error(`[notifications] could not save visit notice: ${error.message}`)

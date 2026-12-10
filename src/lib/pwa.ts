@@ -68,3 +68,88 @@ const subscribeOnline = (listener: () => void) => {
 export function useOnline() {
   return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true)
 }
+
+/* ---------- Notices on the device (Web Push) ---------- */
+
+const pushListeners = new Set<() => void>()
+const pushChanged = () => pushListeners.forEach((listener) => listener())
+
+export type PushState = 'unsupported' | 'install-first' | 'blocked' | 'off' | 'on'
+
+let pushOn = false
+
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+
+/** Where this device stands: can't do it, needs installing first (iPhone), blocked in settings, off or on. */
+function pushState(): PushState {
+  if (!pushSupported()) return isAppleMobile() && !isStandalone() ? 'install-first' : 'unsupported'
+  if (Notification.permission === 'denied') return 'blocked'
+  return pushOn ? 'on' : 'off'
+}
+
+/** Reads whether this browser is already subscribed (after a reload, for example). */
+async function refreshPush() {
+  if (!pushSupported()) return
+  const registration = await navigator.serviceWorker.getRegistration()
+  pushOn = Boolean(await registration?.pushManager.getSubscription()) && Notification.permission === 'granted'
+  pushChanged()
+}
+
+const base64ToBytes = (value: string) => {
+  const padded = (value + '='.repeat((4 - (value.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')
+  return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0))
+}
+
+/** Asks for permission and registers this device for visit notices. Returns the new state. */
+export async function enablePush(language: string): Promise<PushState> {
+  if (!pushSupported()) return pushState()
+  const permission = await Notification.requestPermission()
+  if (permission !== 'granted') {
+    pushChanged()
+    return pushState()
+  }
+  const { api } = await import('./axios.ts')
+  const registration = await navigator.serviceWorker.ready
+  const key = (await api.get<{ data: { publicKey: string } }>('/push/key')).data.data.publicKey
+  const subscription = (await registration.pushManager.getSubscription())
+    ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToBytes(key) })
+  const json = subscription.toJSON()
+  await api.post('/push/subscriptions', { endpoint: json.endpoint, keys: json.keys, language: language.startsWith('ar') ? 'ar' : 'en' })
+  pushOn = true
+  pushChanged()
+  return pushState()
+}
+
+/**
+ * Stops notices on this device. On sign-out the token is passed in, because the
+ * session is cleared before the request goes out.
+ */
+export async function disablePush(token?: string) {
+  if (!pushSupported()) return
+  try {
+    const registration = await navigator.serviceWorker.getRegistration()
+    const subscription = await registration?.pushManager.getSubscription()
+    if (!subscription) return
+    const { api } = await import('./axios.ts')
+    await api.delete('/push/subscriptions', {
+      data: { endpoint: subscription.endpoint },
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    }).catch(() => undefined)
+    await subscription.unsubscribe()
+  } finally {
+    pushOn = false
+    pushChanged()
+  }
+}
+
+export function usePushNotices() {
+  return useSyncExternalStore(
+    (listener) => {
+      pushListeners.add(listener)
+      if (pushListeners.size === 1) void refreshPush()
+      return () => pushListeners.delete(listener)
+    },
+    pushState,
+    () => 'unsupported' as PushState,
+  )
+}

@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { queryClient } from '../../lib/query-client.ts'
 import type { SessionUser } from '../../types/common.types.ts'
+import { disablePush } from '../../lib/pwa.ts'
 import { AuthContext, type AuthContextValue } from './auth-state.ts'
 
 const storageKey = 'clinicflow-session'
@@ -57,7 +58,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         persist({ ...session, ...patch })
       },
-      logout: () => persist(null),
+      logout: () => {
+        // A shared front-desk computer must stop showing this member's notices.
+        void disablePush(session?.token)
+        persist(null)
+      },
     }
   }, [session])
 
