@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { IMPORT_FIELDS, MAX_IMPORT_ROWS } from './patient-import.js'
-import { CONSENT_TYPES, MARITAL_STATUSES, PATIENT_TITLES, REFERRAL_SOURCES, RISK_FLAG_LEVELS } from './patient.model.js'
+import { CONSENT_TYPES, MARITAL_STATUSES, PATIENT_TITLES, REFERRAL_SOURCES, RISK_FLAG_LEVELS, SPECIAL_DISCOUNT_KINDS } from './patient.model.js'
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
@@ -65,6 +65,25 @@ export const riskFlagSchema = z.object({
     level: z.enum(RISK_FLAG_LEVELS),
     note: z.string().trim().max(1000).optional(),
   }),
+})
+
+export const specialDiscountSchema = z.object({
+  params: z.object({ patientId: z.string().min(1) }),
+  body: z
+    .object({
+      kind: z.enum(SPECIAL_DISCOUNT_KINDS),
+      type: z.enum(['percent', 'fixed']).default('percent'),
+      value: z.number().min(0).default(0),
+      note: z.string().trim().max(300).optional(),
+    })
+    .refine((body) => body.type !== 'percent' || body.value <= 100, {
+      message: 'A percentage discount is at most 100',
+      path: ['value'],
+    })
+    .refine((body) => !body.kind || body.value > 0, {
+      message: 'Enter the discount amount',
+      path: ['value'],
+    }),
 })
 
 export const addConsentSchema = z.object({

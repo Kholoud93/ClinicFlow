@@ -5,6 +5,8 @@ export const CONSENT_TYPES = ['treatment', 'privacy', 'telehealth']
 export const REFERRAL_SOURCES = ['', 'self', 'family', 'friend', 'physician', 'other-clinic', 'online', 'other']
 export const PATIENT_TITLES = ['', 'mr', 'mrs', 'ms', 'dr', 'eng']
 export const MARITAL_STATUSES = ['', 'single', 'engaged', 'married', 'divorced', 'widowed']
+// Why the owner gives this patient a standing discount ('' = none).
+export const SPECIAL_DISCOUNT_KINDS = ['', 'vip', 'colleague', 'other']
 
 const emergencyContactSchema = new mongoose.Schema(
   {
@@ -36,6 +38,20 @@ const riskFlagSchema = new mongoose.Schema(
     source: { type: String, enum: ['', 'note', 'manual', 'measure'], default: '' },
     sourceRecordId: { type: mongoose.Schema.Types.ObjectId, ref: 'MedicalRecord', default: null },
     sourceDate: { type: String, default: '' },
+    updatedAt: { type: Date, default: null },
+    updatedByName: { type: String, default: '' },
+  },
+  { _id: false },
+)
+
+// A standing discount the owner gives a patient (a VIP, a colleague). Reception
+// sees it on the file every visit, and new invoices start with it applied.
+const specialDiscountSchema = new mongoose.Schema(
+  {
+    kind: { type: String, enum: SPECIAL_DISCOUNT_KINDS, default: '' },
+    type: { type: String, enum: ['percent', 'fixed'], default: 'percent' },
+    value: { type: Number, default: 0, min: 0 },
+    note: { type: String, default: '', trim: true },
     updatedAt: { type: Date, default: null },
     updatedByName: { type: String, default: '' },
   },
@@ -84,6 +100,7 @@ const patientSchema = new mongoose.Schema(
     referralSource: { type: String, enum: REFERRAL_SOURCES, default: '' },
     consents: { type: [consentSchema], default: [] },
     riskFlag: { type: riskFlagSchema, default: () => ({}) },
+    specialDiscount: { type: specialDiscountSchema, default: () => ({}) },
   },
   { timestamps: true },
 )
@@ -129,6 +146,14 @@ patientSchema.methods.toSafeObject = function toSafeObject(options = {}) {
       phone: this.emergencyContact?.phone || '',
     },
     referralSource: this.referralSource || '',
+    specialDiscount: {
+      kind: this.specialDiscount?.kind || '',
+      type: this.specialDiscount?.type || 'percent',
+      value: this.specialDiscount?.value ?? 0,
+      note: this.specialDiscount?.note || '',
+      updatedAt: this.specialDiscount?.updatedAt || null,
+      updatedByName: this.specialDiscount?.updatedByName || '',
+    },
     consents: (this.consents || []).map((consent) => ({
       id: consent._id.toString(),
       type: consent.type,
@@ -157,3 +182,16 @@ patientSchema.methods.toSafeObject = function toSafeObject(options = {}) {
 }
 
 export const Patient = mongoose.model('Patient', patientSchema)
+
+/**
+ * What the patient's standing discount takes off a bill of `subtotal`. A fixed
+ * amount is in pounds, so it is not taken off a dollar bill; a percentage is.
+ */
+export function specialDiscountAmount(patient, subtotal, currency = 'EGP') {
+  const discount = patient?.specialDiscount
+  if (!discount?.kind || !(discount.value > 0) || !(subtotal > 0)) return 0
+  if (discount.type === 'percent') {
+    return Math.round(subtotal * Math.min(discount.value, 100)) / 100
+  }
+  return currency === 'EGP' ? Math.min(discount.value, subtotal) : 0
+}

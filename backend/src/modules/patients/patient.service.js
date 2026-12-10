@@ -367,6 +367,23 @@ export async function withdrawConsent(clinicId, patientId, consentId, user, view
   return patient.toSafeObject(view)
 }
 
+// The owner sets or clears the patient's standing discount.
+export async function setSpecialDiscount(clinicId, patientId, user, input, view = {}) {
+  const patient = await findPatient(clinicId, patientId)
+  patient.specialDiscount = input.kind
+    ? {
+        kind: input.kind,
+        type: input.type,
+        value: input.value,
+        note: input.note || '',
+        updatedAt: new Date(),
+        updatedByName: user.fullName,
+      }
+    : { kind: '', type: 'percent', value: 0, note: '', updatedAt: new Date(), updatedByName: user.fullName }
+  await patient.save()
+  return patient.toSafeObject(view)
+}
+
 // A clinician sets the flag by hand (e.g. after a phone call, or to clear it).
 export async function setRiskFlag(clinicId, patientId, user, input, view = {}) {
   const patient = await findPatient(clinicId, patientId)

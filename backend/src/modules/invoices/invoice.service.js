@@ -7,7 +7,7 @@ import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Appointment, pulsesFromPackages } from '../appointments/appointment.model.js'
 import { contractTermsForVisit } from '../contracts/contract.service.js'
 import { PatientPackage } from '../packages/package.model.js'
-import { Patient } from '../patients/patient.model.js'
+import { Patient, specialDiscountAmount } from '../patients/patient.model.js'
 import { applyDeposit } from '../payments/deposit.service.js'
 import { Payment } from '../payments/payment.model.js'
 import { netPaid, paidBySource, refreshInvoiceStatus } from '../payments/payment.service.js'
@@ -89,16 +89,21 @@ export async function createInvoice(clinicId, input) {
   }
   let terms = {}
   let currency = input.currency ?? 'EGP'
+  let appointment = null
   if (input.appointmentId) {
-    const appointment = await Appointment.findOne({ _id: input.appointmentId, clinicId })
+    appointment = await Appointment.findOne({ _id: input.appointmentId, clinicId })
     if (!appointment || appointment.patientId.toString() !== patient._id.toString()) {
       throw new ApiError(400, 'Appointment does not belong to this patient')
     }
     await assertBillable(clinicId, appointment)
     // A visit is billed in its service's currency.
     currency = (await Service.findOne({ _id: appointment.serviceId, clinicId }).select('currency'))?.currency ?? 'EGP'
-    const subtotal = input.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
-    terms = await contractTermsForVisit(clinicId, appointment, subtotal - Math.min(input.discount ?? 0, subtotal))
+  }
+  const subtotal = chargeTotal(input.items)
+  // No discount given: the patient's standing discount (VIP, colleague) applies.
+  const discount = input.discount ?? specialDiscountAmount(patient, subtotal, currency)
+  if (appointment) {
+    terms = await contractTermsForVisit(clinicId, appointment, subtotal - Math.min(discount, subtotal))
   }
 
   const payload = {
@@ -109,7 +114,7 @@ export async function createInvoice(clinicId, input) {
     // Paid or partly paid comes from recorded payments, never from the request.
     status: input.status === INVOICE_STATUS.DRAFT ? INVOICE_STATUS.DRAFT : INVOICE_STATUS.OPEN,
     items: input.items,
-    discount: input.discount ?? 0,
+    discount,
     currency,
     ...terms,
   }
@@ -168,14 +173,18 @@ export async function createInvoiceForAppointment(clinic, appointmentId) {
     if (items.length === 0) {
       throw new ApiError(409, 'This session is covered by a package')
     }
-    const terms = await contractTermsForVisit(clinic._id, appointment, chargeTotal(items))
+    const patient = await Patient.findOne({ _id: appointment.patientId, clinicId: clinic._id })
+    const currency = service.currency ?? 'EGP'
+    const discount = specialDiscountAmount(patient, chargeTotal(items), currency)
+    const terms = await contractTermsForVisit(clinic._id, appointment, chargeTotal(items) - discount)
     return insertInvoice(clinic._id, {
       patientId: appointment.patientId,
       appointmentId: appointment._id,
       dueOn: today,
       status: INVOICE_STATUS.OPEN,
       items,
-      currency: service.currency ?? 'EGP',
+      discount,
+      currency,
       ...terms,
     }, today)
   })
