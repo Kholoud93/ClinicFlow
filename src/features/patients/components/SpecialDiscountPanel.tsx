@@ -86,10 +86,7 @@ export function SpecialDiscountPanel({ patient, canEdit }: { patient: Patient; c
                 ) : null}
               </>
             ) : (
-              <>
-                <p className="font-semibold text-slate-700 dark:text-slate-200">{t('patients.specialDiscount.none')}</p>
-                <p className="mt-0.5 text-xs text-slate-500">{t('patients.specialDiscount.hint')}</p>
-              </>
+              <p className="font-semibold text-slate-700 dark:text-slate-200">{t('patients.specialDiscount.none')}</p>
             )}
           </div>
         </div>
@@ -127,7 +124,6 @@ export function SpecialDiscountPanel({ patient, canEdit }: { patient: Patient; c
             />
           </div>
           <Textarea label={kind === 'vip' ? t('patients.specialDiscount.vipReason') : t('patients.specialDiscount.note')} required={kind === 'vip'} rows={2} value={note} onChange={(event) => setNote(event.target.value)} />
-          <p className="text-xs text-slate-500">{t('patients.specialDiscount.appliesHint')}</p>
           <div className="flex flex-wrap justify-between gap-2">
             {discount.kind ? (
               <Button variant="ghost" onClick={() => submit(true)} disabled={save.isPending}>{t('patients.specialDiscount.remove')}</Button>

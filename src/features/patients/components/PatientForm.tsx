@@ -278,7 +278,6 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
               </div>
             </>
           ) : null}
-          <p className="text-xs text-slate-500 sm:col-span-2 lg:col-span-3">{t('patients.specialDiscount.sectionHint')}</p>
         </fieldset>
       ) : null}
 
