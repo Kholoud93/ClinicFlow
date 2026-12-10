@@ -1,3 +1,4 @@
+import { CLINIC_ROLE } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { sendSuccess } from '../../utils/response.js'
 import { clinicalScope } from '../clinical-access/clinical-access.js'
@@ -44,10 +45,8 @@ export async function mine(req, res) {
   if (!scope.doctor) throw new ApiError(404, 'No clinician profile is linked to this account')
   const report = await financeService.earnings(req.clinicId, { ...req.query, doctorId: scope.doctor._id })
   const row = report.clinicians.find((item) => item.doctorId === scope.doctor._id.toString())
-  // The owner's sessions are the owner's own: with no share of their own set, what is
-  // left after the staff's cuts goes to them, not to "the clinic", so it is their part.
-  // An owner who sets a share (to leave the clinic a part, e.g. for the front desk) gets that share.
-  const owner = Boolean(row?.isOwner) && row.share.type === 'none' && row.onlineShare.type === 'same'
+  // The owner's sessions are the owner's own: what is left after the staff's cuts is their part.
+  const owner = Boolean(row?.isOwner) || req.membership?.role === CLINIC_ROLE.OWNER
   const earned = owner ? (row?.earned ?? 0) + (row?.clinicNet ?? 0) : row?.earned ?? 0
   const usdEarned = owner ? (row?.usd.earned ?? 0) + (row?.usd.clinicNet ?? 0) : row?.usd.earned ?? 0
   return sendSuccess(res, {
@@ -85,4 +84,9 @@ export async function staffCuts(req, res) {
 export async function setStaffCuts(req, res) {
   const data = await financeService.setStaffCuts(req.clinicId, req.body.cuts)
   return sendSuccess(res, { message: 'Staff cuts saved', data })
+}
+
+export async function usd(req, res) {
+  const data = await financeService.usdLedger(req.clinicId, req.query)
+  return sendSuccess(res, { message: 'Dollar accounts', data })
 }

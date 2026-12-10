@@ -124,6 +124,16 @@ test('online sessions: pounds and dollars apart, their own pay and desk cut, and
   assert.deepEqual(all.staff.map((item) => [item.name, item.sessions, item.earned]), [['desk1', 2, 15], ['desk2', 1, 5], ['desk3', 1, 5]])
   assert.deepEqual(all.usd, { totalRevenue: 100, totalEarned: 0, clinicNet: 100 })
 
+  // The dollar accounts on their own: the invoice, who it was for, and how it was paid.
+  const usd = (await request(`/finance/usd${july}`, owner)).json.data
+  assert.deepEqual(usd.totals, { invoices: 1, invoiced: 100, collected: 100, due: 0 })
+  assert.deepEqual(usd.byMethod, { transfer: 100 })
+  assert.deepEqual(
+    [usd.invoices[0].patientName, usd.invoices[0].doctorName, usd.invoices[0].mode, usd.invoices[0].paid],
+    ['Sara Test', 'Dr Owner', 'online', 100],
+  )
+  assert.deepEqual(usd.payments.map((item) => [item.method, item.amount, item.patientName]), [['transfer', 100, 'Sara Test']])
+
   // Only online sessions: only the first desk had a cut.
   const online = (await request(`/finance/earnings${july}&mode=online`, owner)).json.data
   const onlineRow = online.clinicians.find((item) => item.doctorId === specialist)
@@ -152,10 +162,10 @@ test('online sessions: pounds and dollars apart, their own pay and desk cut, and
     { sessions: ownerMine.sessions, earned: ownerMine.earned, usd: ownerMine.usd, owner: ownerMine.owner, staffCuts: ownerMine.staffCuts },
     { sessions: 1, earned: 0, usd: { revenue: 100, earned: 100 }, owner: true, staffCuts: 0 },
   )
-  // The owner can set a share of their own, leaving the clinic the rest (which pays the desk): then that share is theirs.
+  // A share left on the owner's profile changes nothing: their sessions stay theirs.
   assert.equal((await request(`/finance/shares/${ownerDoctor}`, { method: 'PUT', ...owner, body: { type: 'percent', value: 80 } })).status, 200)
   const ownerShared = (await request(`/finance/mine${july}`, owner)).json.data
-  assert.deepEqual({ earned: ownerShared.earned, usd: ownerShared.usd, owner: ownerShared.owner }, { earned: 0, usd: { revenue: 100, earned: 80 }, owner: false })
+  assert.deepEqual({ earned: ownerShared.earned, usd: ownerShared.usd, owner: ownerShared.owner }, { earned: 0, usd: { revenue: 100, earned: 100 }, owner: true })
   const report = (await request(`/finance/earnings${july}`, owner)).json.data.clinicians.find((item) => item.doctorId === ownerDoctor)
   assert.deepEqual([report.isOwner, report.share], [true, { type: 'percent', value: 80 }])
   // A clinician who isn't the owner keeps only their share.

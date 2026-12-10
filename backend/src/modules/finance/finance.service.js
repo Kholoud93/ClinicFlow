@@ -6,6 +6,7 @@ import { Doctor } from '../doctors/doctor.model.js'
 import { Membership } from '../memberships/membership.model.js'
 import { User } from '../users/user.model.js'
 import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
+import { Patient } from '../patients/patient.model.js'
 import { PatientPackage, SessionPackage } from '../packages/package.model.js'
 import { Payment } from '../payments/payment.model.js'
 import { Expense, EXPENSE_CATEGORIES } from './expense.model.js'
@@ -239,8 +240,9 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       continue
     }
     charged[row.isOwner ? 'owner' : 'other'][online ? 1 : 0] += 1
-    // An online session can have its own pay and its own staff cuts.
-    const share = online && row.onlineShare.type !== 'same' ? row.onlineShare : row.share
+    // An online session can have its own pay and its own staff cuts. The owner's own sessions
+    // take no share: what is left after the staff's cuts is the owner's.
+    const share = row.isOwner ? { type: 'none' } : online && row.onlineShare.type !== 'same' ? row.onlineShare : row.share
     const cut = cutFor(online, row.isOwner)
     // The staff's cuts are in pounds, whatever the session was priced in.
     row.staffCuts += cut
@@ -325,4 +327,81 @@ export async function yearly(clinicId, year) {
   })
   const total = (field) => round(months.reduce((sum, row) => sum + row[field], 0))
   return { year, months, income: total('income'), expenses: total('expenses'), net: total('net') }
+}
+
+/**
+ * The dollar accounts for a period, kept apart from pounds: every dollar invoice issued in it
+ * (patient, clinician, session, what was paid and what is still due) and every dollar payment made in it.
+ */
+export async function usdLedger(clinicId, { from, to }) {
+  const [invoices, payments] = await Promise.all([
+    Invoice.find({ clinicId, currency: 'USD', issuedOn: { $gte: from, $lte: to }, status: { $ne: INVOICE_STATUS.VOID } }).sort({ issuedOn: -1, createdAt: -1 }),
+    Payment.find({ clinicId, currency: 'USD', paidOn: { $gte: from, $lte: to } }).sort({ paidOn: -1, createdAt: -1 }),
+  ])
+  const paymentInvoices = await Invoice.find({ clinicId, _id: { $in: payments.map((item) => item.invoiceId) } }).select('number patientId')
+  const allInvoices = new Map([...invoices, ...paymentInvoices].map((item) => [item._id.toString(), item]))
+  const [allPaid, appointments, patients] = await Promise.all([
+    Payment.find({ clinicId, invoiceId: { $in: invoices.map((item) => item._id) } }).select('invoiceId amount kind'),
+    Appointment.find({ clinicId, _id: { $in: invoices.map((item) => item.appointmentId).filter(Boolean) } }).select('doctorId date mode'),
+    Patient.find({ clinicId, _id: { $in: [...allInvoices.values()].map((item) => item.patientId) } }).select('firstName lastName'),
+  ])
+  const doctors = await Doctor.find({ clinicId, _id: { $in: appointments.map((item) => item.doctorId) } }).select('firstName lastName')
+  const nameOf = (person) => (person ? `${person.firstName} ${person.lastName}`.trim() : '')
+  const patientName = new Map(patients.map((item) => [item._id.toString(), nameOf(item)]))
+  const doctorName = new Map(doctors.map((item) => [item._id.toString(), nameOf(item)]))
+  const appointmentOf = new Map(appointments.map((item) => [item._id.toString(), item]))
+  const paidOn = new Map()
+  for (const payment of allPaid) {
+    const key = payment.invoiceId.toString()
+    paidOn.set(key, (paidOn.get(key) ?? 0) + (payment.kind === 'refund' ? -payment.amount : payment.amount))
+  }
+
+  const invoiceRows = invoices.map((invoice) => {
+    const total = invoiceTotals(invoice).total
+    const paid = round(paidOn.get(invoice._id.toString()) ?? 0)
+    const appointment = invoice.appointmentId ? appointmentOf.get(invoice.appointmentId.toString()) : null
+    return {
+      invoiceId: invoice._id.toString(),
+      number: invoice.number,
+      issuedOn: invoice.issuedOn,
+      patientId: invoice.patientId.toString(),
+      patientName: patientName.get(invoice.patientId.toString()) ?? '',
+      doctorName: appointment ? (doctorName.get(appointment.doctorId.toString()) ?? '') : '',
+      sessionDate: appointment?.date ?? '',
+      mode: appointment?.mode ?? null,
+      description: invoice.items.map((item) => item.description).join(' · '),
+      total: round(total),
+      paid,
+      due: round(Math.max(0, total - paid)),
+    }
+  })
+  const paymentRows = payments.map((payment) => {
+    const invoice = allInvoices.get(payment.invoiceId.toString())
+    return {
+      id: payment._id.toString(),
+      paidOn: payment.paidOn,
+      invoiceId: payment.invoiceId.toString(),
+      number: invoice?.number ?? '',
+      patientName: invoice ? (patientName.get(invoice.patientId.toString()) ?? '') : '',
+      method: payment.method,
+      kind: payment.kind ?? 'payment',
+      amount: round(payment.kind === 'refund' ? -payment.amount : payment.amount),
+    }
+  })
+  const byMethod = {}
+  for (const row of paymentRows) byMethod[row.method] = round((byMethod[row.method] ?? 0) + row.amount)
+  const sum = (rows, field) => round(rows.reduce((total, row) => total + row[field], 0))
+  return {
+    from,
+    to,
+    totals: {
+      invoices: invoiceRows.length,
+      invoiced: sum(invoiceRows, 'total'),
+      collected: sum(paymentRows, 'amount'),
+      due: sum(invoiceRows, 'due'),
+    },
+    byMethod,
+    invoices: invoiceRows,
+    payments: paymentRows,
+  }
 }

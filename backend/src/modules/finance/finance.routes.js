@@ -32,6 +32,7 @@ financeRouter.post('/expenses', requirePermission('finance.edit'), validate(crea
 financeRouter.patch('/expenses/:expenseId', requirePermission('finance.edit'), validate(updateExpenseSchema), asyncHandler(financeController.updateExpense))
 financeRouter.delete('/expenses/:expenseId', requirePermission('finance.edit'), validate(expenseIdSchema), asyncHandler(financeController.deleteExpense))
 financeRouter.get('/profit', validate(periodSchema), asyncHandler(financeController.profit))
+financeRouter.get('/usd', validate(periodSchema), asyncHandler(financeController.usd))
 financeRouter.get('/yearly', validate(yearSchema), asyncHandler(financeController.yearly))
 financeRouter.get('/earnings', validate(earningsSchema), asyncHandler(financeController.earnings))
 financeRouter.put('/shares/:doctorId', requirePermission('finance.edit'), validate(shareSchema), asyncHandler(financeController.setShare))

@@ -31,6 +31,7 @@ import {
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatMoney, formatMonth, formatNumber, todayIso } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
+import { UsdAccounts } from '../components/UsdAccounts.tsx'
 
 /** First and last day of a 'YYYY-MM' month. */
 function monthRange(month: string) {
@@ -433,6 +434,7 @@ export function FinancePage() {
           { id: 'expenses', label: t('finance.expenses') },
           { id: 'year', label: t('finance.yearTab') },
           { id: 'earnings', label: t('finance.earnings') },
+          { id: 'usd', label: t('usdAccounts.title') },
         ]}
       >
         <TabPanel value="profit">
@@ -555,9 +557,8 @@ export function FinancePage() {
                   <StatCard tone="violet" label={t('finance.clinicNetTotal')} value={money(earnings.data.clinicNet)} />
                 </div>
                 {earnings.data.usd.totalRevenue > 0 ? (
-                  <div className="stagger grid gap-4 sm:grid-cols-3">
+                  <div className="stagger grid gap-4 sm:grid-cols-2">
                     <StatCard tone="emerald" label={t('finance.usdRevenue')} value={dollars(earnings.data.usd.totalRevenue)} />
-                    <StatCard tone="sky" label={t('finance.usdEarned')} value={dollars(earnings.data.usd.totalEarned)} />
                     <StatCard tone="violet" label={t('finance.usdClinicNet')} value={dollars(earnings.data.usd.clinicNet)} />
                   </div>
                 ) : null}
@@ -650,6 +651,9 @@ export function FinancePage() {
               </div>
             ) : null}
           </QueryState>
+        </TabPanel>
+        <TabPanel value="usd">
+          <UsdAccounts from={from} to={to} />
         </TabPanel>
       </Tabs>
       <Modal open={editingExpense !== null} title={editingExpense === 'new' ? t('finance.addExpense') : t('finance.editExpense')} onClose={() => setEditingExpense(null)}>

@@ -5,6 +5,7 @@ import type {
   ClinicianShare,
   PaymentMethod,
   StaffCut,
+  UsdLedger,
   EarningsMode,
   MyEarnings,
   OnlineShare,
@@ -709,6 +710,10 @@ export const clinicApi = {
         ? await api.patch<ApiEnvelope<Expense>>(`/finance/expenses/${id}`, body)
         : await api.post<ApiEnvelope<Expense>>('/finance/expenses', body),
     )
+  },
+
+  async usdLedger(from: string, to: string) {
+    return unwrapData(await api.get<ApiEnvelope<UsdLedger>>('/finance/usd', { params: { from, to } }))
   },
 
   async profit(from: string, to: string) {

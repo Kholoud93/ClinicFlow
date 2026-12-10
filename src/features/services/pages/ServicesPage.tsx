@@ -73,7 +73,6 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
           options={appointmentModes.map((item) => ({ value: item, label: t(`appointments.modes.${item}`) }))}
           {...form.register('mode')}
         />
-        <p className="mt-1 text-xs text-slate-500">{t('services.modeHint')}</p>
       </div>
       <div className="sm:col-span-2">
         <Input label={t('services.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
@@ -86,7 +85,6 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
           options={(['EGP', 'USD'] as const).map((item) => ({ value: item, label: t(`services.currencies.${item}`) }))}
           {...form.register('currency')}
         />
-        <p className="mt-1 text-xs text-slate-500">{t('services.currencyHint')}</p>
       </div>
       <div className="sm:col-span-2">
         <Select
@@ -98,15 +96,13 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
           ]}
           {...form.register('visitType')}
         />
-        <p className="mt-1 text-xs text-slate-500">{t('visitTypes.serviceHint')}</p>
       </div>
       <div className="sm:col-span-2">
         <Input label={t('services.pricePerPulse')} type="number" min={0} step="0.01" error={fieldError(t, form.formState.errors.pricePerPulse?.message)} {...form.register('pricePerPulse', { valueAsNumber: true })} />
-        <p className="mt-1 text-xs text-slate-500">{t('services.pricePerPulseHint')}</p>
       </div>
       <label className="flex items-start gap-2 text-sm sm:col-span-2">
         <input type="checkbox" className="mt-1" {...form.register('surgery')} />
-        <span>{t('services.surgery')}<span className="block text-xs text-slate-500">{t('services.surgeryHint')}</span></span>
+        <span>{t('services.surgery')}</span>
       </label>
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
         <input type="checkbox" {...form.register('active')} />

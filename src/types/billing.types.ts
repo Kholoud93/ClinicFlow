@@ -202,3 +202,25 @@ export type UnbilledSession = {
   date: string
   time: string
 }
+
+export type UsdLedger = {
+  from: string
+  to: string
+  totals: { invoices: number; invoiced: number; collected: number; due: number }
+  byMethod: Record<string, number>
+  invoices: Array<{
+    invoiceId: string
+    number: string
+    issuedOn: string
+    patientId: string
+    patientName: string
+    doctorName: string
+    sessionDate: string
+    mode: 'in-person' | 'online' | null
+    description: string
+    total: number
+    paid: number
+    due: number
+  }>
+  payments: Array<{ id: string; paidOn: string; invoiceId: string; number: string; patientName: string; method: string; kind: 'payment' | 'refund'; amount: number }>
+}
