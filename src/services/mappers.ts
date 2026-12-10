@@ -249,6 +249,7 @@ export function mapUnbilledSession(raw: Record<string, unknown>): UnbilledSessio
 export function mapDoctor(raw: Record<string, unknown>): Doctor {
   return {
     id: String(raw.id),
+    photo: String(raw.photo ?? ''),
     clinicId: String(raw.clinicId),
     firstName: String(raw.firstName ?? ''),
     lastName: String(raw.lastName ?? ''),

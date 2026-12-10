@@ -179,9 +179,13 @@ export function Header({ onMenu, settingsTo }: HeaderProps) {
             label={t('common.profile')}
             trigger={
               <button type="button" className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-start hover:bg-slate-100 dark:hover:bg-slate-800">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-sky-600 text-sm font-semibold text-white shadow-md shadow-teal-700/30">
-                  {session?.name.slice(0, 1)}
-                </span>
+                {session?.photo ? (
+                  <img src={session.photo} alt="" className="h-9 w-9 rounded-full object-cover shadow-md shadow-teal-700/30" />
+                ) : (
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-sky-600 text-sm font-semibold text-white shadow-md shadow-teal-700/30">
+                    {session?.name.slice(0, 1)}
+                  </span>
+                )}
                 <span className="hidden sm:block">
                   <span className="block text-sm font-medium text-slate-900 dark:text-slate-50">{session?.name}</span>
                   <span className="block text-xs text-slate-500">{session?.email}</span>

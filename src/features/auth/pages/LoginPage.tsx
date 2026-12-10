@@ -53,6 +53,7 @@ export function LoginPage() {
     const role = data.user.isPlatformAdmin ? 'platform' : 'clinic'
     login({
       name: data.user.fullName,
+      photo: data.user.photo ?? '',
       email: data.user.email,
       role,
       clinicId: clinicId ?? data.memberships[0]?.clinic.id ?? null,

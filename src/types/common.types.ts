@@ -13,6 +13,8 @@ export type SessionUser = {
   role: SessionRole
   clinicId: string | null
   token?: string
+  /** Public address of the profile photo; '' or missing = show the initial. */
+  photo?: string
 }
 
 export type AppNotification = {

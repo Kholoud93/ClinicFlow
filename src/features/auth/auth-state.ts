@@ -4,7 +4,7 @@ import type { SessionUser } from '../../types/common.types.ts'
 export type AuthContextValue = {
   session: SessionUser | null
   login: (user: SessionUser) => void
-  updateSession: (patch: Partial<Pick<SessionUser, 'name' | 'token'>>) => void
+  updateSession: (patch: Partial<Pick<SessionUser, 'name' | 'token' | 'photo'>>) => void
   logout: () => void
 }
 
