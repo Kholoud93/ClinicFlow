@@ -348,6 +348,13 @@ export function useSetRiskFlag() {
   })
 }
 
+export function useSetSpecialDiscount() {
+  return useMutation({
+    mutationFn: ({ patientId, ...discount }: { patientId: string; kind: string; type: 'percent' | 'fixed'; value: number; note: string }) =>
+      saved(() => clinicApi.setSpecialDiscount(patientId, discount)),
+  })
+}
+
 export function useSignRecord() {
   return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.signRecord(id)) })
 }

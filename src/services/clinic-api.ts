@@ -185,6 +185,10 @@ export const clinicApi = {
     return mapPatient(unwrapData(await api.put<ApiEnvelope<Record<string, unknown>>>(`/patients/${patientId}/risk-flag`, { level, note })))
   },
 
+  async setSpecialDiscount(patientId: string, discount: { kind: string; type: 'percent' | 'fixed'; value: number; note: string }) {
+    return mapPatient(unwrapData(await api.put<ApiEnvelope<Record<string, unknown>>>(`/patients/${patientId}/special-discount`, discount)))
+  },
+
   async appointments() {
     return listResource('/appointments', mapAppointment)
   },

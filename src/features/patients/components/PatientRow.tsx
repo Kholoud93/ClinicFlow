@@ -9,6 +9,7 @@ import { formatPhone } from '../../../utils/formatPhone.ts'
 import { fullName } from '../../../utils/people.ts'
 import { IncompleteBadge } from './IncompleteBadge.tsx'
 import { RiskFlagBadge } from './RiskFlagBadge.tsx'
+import { SpecialDiscountBadge } from './SpecialDiscountPanel.tsx'
 
 type PatientRowProps = {
   patient: Patient
@@ -49,6 +50,7 @@ export function PatientRow({ patient, onEdit, onDelete, selected, onSelect }: Pa
           {patient.fileNumber ? <span className="text-xs font-normal text-slate-500">#{patient.fileNumber}</span> : null}
           {name}
           <RiskFlagBadge level={patient.riskFlag.level} compact />
+          <SpecialDiscountBadge discount={patient.specialDiscount} />
         </span>
       </Td>
       <Td>{formatPhone(patient.phone)}</Td>
@@ -87,6 +89,7 @@ export function PatientCard({ patient, onEdit, onDelete, selected, onSelect }: P
           <span className="flex flex-wrap gap-2">
             <StatusBadge status={patient.status} />
             <RiskFlagBadge level={patient.riskFlag.level} compact />
+          <SpecialDiscountBadge discount={patient.specialDiscount} />
           </span>
         </>
       }

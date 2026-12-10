@@ -28,6 +28,7 @@ import { todayIso, formatDate, formatMoney } from '../../../utils/formatDate.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { invoiceBalance, invoiceStatus, invoiceSubtotal, invoiceTotal } from '../../../utils/invoice.ts'
 import { findName, fullName } from '../../../utils/people.ts'
+import { specialDiscountAmount, useSpecialDiscountLabel } from '../../patients/utils/special-discount.ts'
 import { UnbilledSessions } from '../components/UnbilledSessions.tsx'
 
 const invoiceSchema = z.object({
@@ -73,6 +74,9 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
   const watchedItems = useWatch({ control: form.control, name: 'items' }) ?? []
   const watchedDiscount = useWatch({ control: form.control, name: 'discount' }) || 0
   const subtotal = invoiceSubtotal({ items: watchedItems })
+  const watchedPatient = useWatch({ control: form.control, name: 'patientId' })
+  const special = (patients.data ?? []).find((item) => item.id === watchedPatient)?.specialDiscount
+  const discountLabel = useSpecialDiscountLabel()
 
   function addLine() {
     const service = services.data?.find((item) => item.id === serviceId)
@@ -118,6 +122,18 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
           </li>
         ))}
       </ul>
+      {special?.kind && !invoice ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-sm text-violet-900 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-200">
+          <span>{t('patients.specialDiscount.invoiceNotice', { label: discountLabel(special) })}</span>
+          <Button
+            variant="secondary"
+            disabled={subtotal <= 0}
+            onClick={() => form.setValue('discount', specialDiscountAmount(special, subtotal), { shouldValidate: true })}
+          >
+            {t('patients.specialDiscount.apply')}
+          </Button>
+        </div>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
         <Input
           label={t('billing.discount')}

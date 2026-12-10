@@ -27,6 +27,7 @@ import { PatientExportMenu } from './PatientExportMenu.tsx'
 import { PatientFollowUpCard } from './PatientFollowUpCard.tsx'
 import { PatientForm } from './PatientForm.tsx'
 import { RiskFlagPanel } from './RiskFlagPanel.tsx'
+import { SpecialDiscountPanel } from './SpecialDiscountPanel.tsx'
 import { ClinicalPhotosCard } from '../../specialty-tools/components/ClinicalPhotosCard.tsx'
 import { PatientFilesCard } from '../../patient-files/components/PatientFilesCard.tsx'
 import { DentalChartCard } from '../../specialty-tools/components/DentalChartCard.tsx'
@@ -112,6 +113,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           {t('patients.incompleteNotice')}
         </p>
       ) : null}
+      <SpecialDiscountPanel patient={patient} canEdit={role === 'owner'} />
       {mentalHealthCare ? <RiskFlagPanel patient={patient} canEdit={canEditRisk} /> : null}
       {clinical ? <PatientFollowUpCard patientId={patient.id} records={records} appointments={appointments} doctors={doctors} /> : null}
       <SummaryGrid
