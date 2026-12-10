@@ -12,6 +12,7 @@ import { formatDateTime } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
 import { AppointmentStatusBadge } from './AppointmentStatusBadge.tsx'
+import { VisitTypeBadge } from './VisitTypeBadge.tsx'
 
 type AppointmentRowProps = {
   appointment: Appointment
@@ -39,6 +40,7 @@ export function AppointmentRow({ appointment, patients, doctors, services, onEdi
       <Td>
         <span className="flex flex-wrap items-center gap-2 whitespace-nowrap">
           {formatDateTime(appointment.date, appointment.time, i18n.language)}
+          <VisitTypeBadge type={appointment.visitType} />
           {appointment.mode === 'online' ? <Badge tone="info">{t('appointments.modes.online')}</Badge> : null}
         </span>
       </Td>
@@ -67,6 +69,7 @@ export function AppointmentCard(props: AppointmentRowProps) {
           <p>{formatDateTime(appointment.date, appointment.time, i18n.language)}</p>
           <span className="flex flex-wrap gap-2">
             <AppointmentStatusBadge status={appointment.status} />
+            <VisitTypeBadge type={appointment.visitType} />
             {appointment.mode === 'online' ? <Badge tone="info">{t('appointments.modes.online')}</Badge> : null}
           </span>
         </>

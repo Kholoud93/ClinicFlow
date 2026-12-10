@@ -373,6 +373,7 @@ export const clinicApi = {
       price: values.price,
       mode: values.mode,
       currency: values.currency,
+      visitType: values.visitType,
       surgery: values.surgery,
       pricePerPulse: values.pricePerPulse,
       active: values.active,

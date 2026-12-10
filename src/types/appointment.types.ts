@@ -1,6 +1,10 @@
 import type { PaymentMethod } from './billing.types.ts'
 import type { Department } from './department.types.ts'
 
+/** First visit, follow-up or treatment session ('' on visits booked before this existed). */
+export const visitTypes = ['first', 'follow-up', 'session'] as const
+export type VisitType = (typeof visitTypes)[number]
+
 export type AppointmentStatus =
   | 'pending'
   | 'confirmed'
@@ -42,6 +46,7 @@ export type Appointment = {
   /** Paid ahead to hold the booking; the visit's invoice uses it. */
   deposit: AppointmentDeposit | null
   mode: AppointmentMode
+  visitType: VisitType | ''
   meetingUrl: string
   seriesId: string | null
   reminderSentAt: string | null
@@ -87,6 +92,7 @@ export type AppointmentFormValues = {
   source: BookingSource
   reason: string
   mode: AppointmentMode
+  visitType: VisitType | ''
   meetingUrl: string
   repeatEvery: RepeatEvery
   repeatCount: number

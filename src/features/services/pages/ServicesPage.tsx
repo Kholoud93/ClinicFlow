@@ -32,6 +32,7 @@ const schema = z.object({
   price: z.number().min(0, 'required'),
   mode: z.enum(appointmentModes),
   currency: z.enum(['EGP', 'USD']),
+  visitType: z.enum(['', 'first', 'follow-up', 'session']),
   surgery: z.boolean(),
   pricePerPulse: z.number().min(0, 'required'),
   active: z.boolean(),
@@ -53,6 +54,7 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
       price: service?.price ?? 150,
       mode: service?.mode ?? 'in-person',
       currency: service?.currency ?? 'EGP',
+      visitType: service?.visitType ?? '',
       surgery: service?.surgery ?? false,
       pricePerPulse: service?.pricePerPulse ?? 0,
       active: service?.active ?? true,
@@ -85,6 +87,18 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
           {...form.register('currency')}
         />
         <p className="mt-1 text-xs text-slate-500">{t('services.currencyHint')}</p>
+      </div>
+      <div className="sm:col-span-2">
+        <Select
+          label={t('visitTypes.serviceLabel')}
+          options={[
+            { value: '', label: t('visitTypes.types.follow-up') },
+            { value: 'session', label: t('visitTypes.types.session') },
+            { value: 'first', label: t('visitTypes.types.first') },
+          ]}
+          {...form.register('visitType')}
+        />
+        <p className="mt-1 text-xs text-slate-500">{t('visitTypes.serviceHint')}</p>
       </div>
       <div className="sm:col-span-2">
         <Input label={t('services.pricePerPulse')} type="number" min={0} step="0.01" error={fieldError(t, form.formState.errors.pricePerPulse?.message)} {...form.register('pricePerPulse', { valueAsNumber: true })} />

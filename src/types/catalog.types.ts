@@ -1,4 +1,4 @@
-import type { AppointmentMode } from './appointment.types.ts'
+import type { AppointmentMode, VisitType } from './appointment.types.ts'
 import type { Department } from './department.types.ts'
 
 export type Specialty = {
@@ -32,6 +32,8 @@ export type ClinicService = {
   price: number
   /** Where the visit happens. */
   mode: AppointmentMode
+  /** The kind of visit this service usually is ('' = follow-up). */
+  visitType: VisitType | ''
   /** Dollar prices (online sessions for patients abroad) are billed and reported apart from pounds. */
   currency: Currency
   /** An operation (surgery or procedure); contracts cover these only for doctors they name. */
@@ -47,6 +49,8 @@ export type ServiceFormValues = {
   durationMinutes: number
   price: number
   mode: AppointmentMode
+  /** The kind of visit this service usually is ('' = follow-up). */
+  visitType: VisitType | ''
   currency: Currency
   surgery: boolean
   pricePerPulse: number
