@@ -117,10 +117,10 @@ test('online sessions: pounds and dollars apart, their own pay and desk cut, and
     { sessions: row.sessions, online: row.onlineSessions, revenue: row.revenue, earned: row.earned, staffCuts: row.staffCuts, clinicNet: row.clinicNet },
     { sessions: 2, online: 1, revenue: 1350, earned: 845, staffCuts: 25, clinicNet: 480 },
   )
-  assert.deepEqual(row.usd, { sessions: 0, revenue: 0, earned: 0, clinicNet: 0 })
+  assert.deepEqual(row.usd, { sessions: 0, onlineSessions: 0, revenue: 0, earned: 0, clinicNet: 0 })
   // The dollar session is the owner's, with no share: it all stays with the clinic.
   const ownerRow = all.clinicians.find((item) => item.doctorId === ownerDoctor)
-  assert.deepEqual(ownerRow.usd, { sessions: 1, revenue: 100, earned: 0, clinicNet: 100 })
+  assert.deepEqual(ownerRow.usd, { sessions: 1, onlineSessions: 1, revenue: 100, earned: 0, clinicNet: 100 })
   assert.deepEqual(all.staff.map((item) => [item.name, item.sessions, item.earned]), [['desk1', 2, 15], ['desk2', 1, 5], ['desk3', 1, 5]])
   assert.deepEqual(all.usd, { totalRevenue: 100, totalEarned: 0, clinicNet: 100 })
 
@@ -162,6 +162,15 @@ test('online sessions: pounds and dollars apart, their own pay and desk cut, and
     { sessions: ownerMine.sessions, earned: ownerMine.earned, usd: ownerMine.usd, owner: ownerMine.owner, staffCuts: ownerMine.staffCuts },
     { sessions: 1, earned: 0, usd: { revenue: 100, earned: 100 }, owner: true, staffCuts: 0 },
   )
+  // A desk cut from the owner's sessions is in pounds only: the owner's dollar session pays none.
+  assert.equal((await request('/finance/staff-cuts', {
+    method: 'PUT',
+    ...owner,
+    body: { cuts: [{ userId: byName.desk1, amount: 10, onlineAmount: 5, ownerAmount: 50 }, { userId: byName.desk2, amount: 5 }, { userId: byName.desk3, amount: 5 }] },
+  })).status, 200)
+  const withOwnerCut = (await request(`/finance/earnings${july}`, owner)).json.data
+  assert.equal(withOwnerCut.clinicians.find((item) => item.doctorId === ownerDoctor).staffCuts, 0)
+  assert.equal(withOwnerCut.staff.find((item) => item.name === 'desk1').earned, 15)
   // A share left on the owner's profile changes nothing: their sessions stay theirs.
   assert.equal((await request(`/finance/shares/${ownerDoctor}`, { method: 'PUT', ...owner, body: { type: 'percent', value: 80 } })).status, 200)
   const ownerShared = (await request(`/finance/mine${july}`, owner)).json.data
