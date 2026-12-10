@@ -60,11 +60,6 @@ export function MyEarningsCard() {
             <dd className="text-xl font-semibold text-emerald-700">{money(data.earned)}</dd>
             {data.usd.earned > 0 ? <dd className="font-semibold text-emerald-700">{dollars(data.usd.earned)}</dd> : null}
           </div>
-          {data.owner ? (
-            <p className="text-xs text-slate-500 sm:col-span-3">
-              {data.staffCuts ? t('myEarnings.ownerCutsHint', { amount: money(data.staffCuts) }) : t('myEarnings.ownerHint')}
-            </p>
-          ) : null}
         </dl>
       ) : null}
     </section>

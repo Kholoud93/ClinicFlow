@@ -1886,8 +1886,6 @@ export const en = {
     sessions: 'Completed sessions',
     revenue: 'Sessions value',
     earned: 'Your share',
-    ownerHint: 'You own the clinic: your part is the full value of your sessions.',
-    ownerCutsHint: 'You own the clinic: your part is the value of your sessions after the front desk’s cut ({{amount}}).',
   },
   deposit: {
     title: 'Deposit',
@@ -1965,7 +1963,6 @@ export const en = {
     sharePercent: 'Percentage (%)',
     shareFixed: 'Amount per session',
     shareHint: 'Counted on completed sessions. A session’s value is its invoice after discount, or its part of the package price.',
-    ownerShareHint: 'This is your own share as the clinic owner. With none, your sessions are all yours after the front desk’s cut. With a share, your part is that share and the rest goes to the clinic, which pays the front desk’s cut.',
     shareSaved: 'Share saved.',
     shareTitle: '{{name}}’s share',
     editShare: 'Edit share',

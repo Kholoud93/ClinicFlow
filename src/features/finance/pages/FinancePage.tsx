@@ -142,7 +142,6 @@ function IncomeList({ from, to }: { from: string; to: string }) {
             ))}
           </MobileCards>
           <p className="mt-4 text-sm font-semibold">{t('finance.incomeTotal')}: {money(total)}</p>
-          <p className="mt-1 text-xs text-slate-500">{t('finance.incomeHint')}</p>
         </>
       )}
     </QueryState>
@@ -255,8 +254,6 @@ function ShareForm({ row, onDone }: { row: ClinicianEarnings; onDone: () => void
           onChange={(event) => setShare({ ...share, value: Number(event.target.value) })}
         />
       ) : null}
-      <p className="text-xs text-slate-500">{share.type === 'clinic-fixed' ? t('finance.clinicFixedHint') : t('finance.shareHint')}</p>
-      {row.isOwner ? <p className="rounded-lg bg-teal-50 p-2 text-xs text-teal-900 dark:bg-teal-950/40 dark:text-teal-100">{t('finance.ownerShareHint')}</p> : null}
       <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
         <h3 className="text-sm font-semibold">{t('finance.onlineShareTitle')}</h3>
         <Select
@@ -277,7 +274,6 @@ function ShareForm({ row, onDone }: { row: ClinicianEarnings; onDone: () => void
             />
           </div>
         ) : null}
-        <p className="text-xs text-slate-500">{t('finance.onlineShareHint')}</p>
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
@@ -324,7 +320,6 @@ function StaffCutsForm({ onDone }: { onDone: () => void }) {
             )
           }}
         >
-          <p className="text-xs text-slate-500">{t('finance.staffHint')}</p>
           <div className="space-y-3">
             {list.map((member) => (
               <div key={member.userId} className="grid grid-cols-[1fr_6.5rem_6.5rem] items-end gap-2 sm:gap-3">
@@ -399,7 +394,6 @@ export function FinancePage() {
     <div className="space-y-6">
       <PageHeader
         title={t('finance.title')}
-        description={t('finance.description')}
         actions={
           <>
             <Input label={t('finance.month')} type="month" value={month} onChange={(event) => event.target.value && setMonth(event.target.value)} />
@@ -455,8 +449,6 @@ export function FinancePage() {
                       <dd className={profit.data.netAfterPay < 0 ? 'text-rose-600' : 'text-emerald-700'}>{money(profit.data.netAfterPay)}</dd>
                     </div>
                   </dl>
-                  <p className="mt-4 text-xs text-slate-500">{t('finance.netHint')}</p>
-                  <p className="mt-1 text-xs text-slate-500">{t('finance.payHint')}</p>
                 </section>
                 {profit.data.usd.income !== 0 || profit.data.usd.clinicianPay > 0 ? (
                   <section className={cn(cardClass, 'p-5')}>
@@ -469,7 +461,6 @@ export function FinancePage() {
                         <dd className={profit.data.usd.netAfterPay < 0 ? 'text-rose-600' : 'text-emerald-700'}>{dollars(profit.data.usd.netAfterPay)}</dd>
                       </div>
                     </dl>
-                    <p className="mt-4 text-xs text-slate-500">{t('finance.usdHint')}</p>
                   </section>
                 ) : null}
               </div>
@@ -604,7 +595,6 @@ export function FinancePage() {
                         />
                       ))}
                     </MobileCards>
-                    <p className="text-xs text-slate-500">{t('finance.earningsHint')}</p>
                   </section>
                 )}
                 <section className={cn(cardClass, 'space-y-3 p-5')}>
@@ -612,7 +602,6 @@ export function FinancePage() {
                     <h2 className="text-base font-semibold">{t('finance.staffTitle')}</h2>
                     {canEdit ? <Button variant="secondary" onClick={() => setEditingCuts(true)}>{t('finance.editStaffCuts')}</Button> : null}
                   </div>
-                  <p className="text-xs text-slate-500">{t('finance.staffHint')}</p>
                   {earnings.data.staff.length === 0 ? (
                     <p className="text-sm text-slate-500">{t('finance.noStaffCuts')}</p>
                   ) : (
