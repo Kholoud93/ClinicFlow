@@ -292,10 +292,14 @@ function StaffCutsForm({ onDone }: { onDone: () => void }) {
   const [online, setOnline] = useState<Record<string, number>>({})
   const amountOf = (member: StaffCut) => amounts[member.userId] ?? member.amount
   const onlineOf = (member: StaffCut) => online[member.userId] ?? member.onlineAmount
+  const [fromOwner, setFromOwner] = useState<Record<string, number>>({})
+  // From the owner's own sessions; until set, the same as from any session.
+  const ownerOf = (member: StaffCut) => fromOwner[member.userId] ?? member.ownerAmount ?? amountOf(member)
   const list = members.data ?? []
   const total = list.reduce((sum, member) => sum + amountOf(member), 0)
   const onlineTotal = list.reduce((sum, member) => sum + onlineOf(member), 0)
-  const valid = list.every((member) => amountOf(member) >= 0 && onlineOf(member) >= 0)
+  const ownerTotal = list.reduce((sum, member) => sum + ownerOf(member), 0)
+  const valid = list.every((member) => amountOf(member) >= 0 && onlineOf(member) >= 0 && ownerOf(member) >= 0)
 
   return (
     <QueryState isLoading={members.isLoading} isError={members.isError} onRetry={() => void members.refetch()}>
@@ -309,7 +313,7 @@ function StaffCutsForm({ onDone }: { onDone: () => void }) {
             event.preventDefault()
             if (!valid) return
             save.mutate(
-              list.map((member) => ({ userId: member.userId, amount: amountOf(member), onlineAmount: onlineOf(member) })),
+              list.map((member) => ({ userId: member.userId, amount: amountOf(member), onlineAmount: onlineOf(member), ownerAmount: ownerOf(member) })),
               {
                 onSuccess: () => {
                   toast.success(t('finance.staffCutsSaved'))
@@ -348,6 +352,23 @@ function StaffCutsForm({ onDone }: { onDone: () => void }) {
           </div>
           <p className="text-sm font-semibold">{t('finance.cutsTotal', { amount: formatMoney(total, i18n.language) })}</p>
           <p className="text-sm font-semibold">{t('finance.cutsOnlineTotal', { amount: formatMoney(onlineTotal, i18n.language) })}</p>
+          <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+            <h3 className="text-sm font-semibold">{t('finance.fromOwnerSessions')}</h3>
+            {list.map((member) => (
+              <div key={member.userId} className="grid grid-cols-[1fr_6.5rem] items-end gap-2 sm:gap-3">
+                <p className="min-w-0 truncate pb-2 text-sm font-medium">{member.name}</p>
+                <Input
+                  label={t('finance.cutPerOwnerSession')}
+                  type="number"
+                  min={0}
+                  value={ownerOf(member) || ''}
+                  placeholder="0"
+                  onChange={(event) => setFromOwner({ ...fromOwner, [member.userId]: Math.max(0, Number(event.target.value)) })}
+                />
+              </div>
+            ))}
+            <p className="text-sm font-semibold">{t('finance.cutsOwnerTotal', { amount: formatMoney(ownerTotal, i18n.language) })}</p>
+          </div>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
             <Button type="submit" disabled={!valid || save.isPending}>{t('common.save')}</Button>
@@ -558,8 +579,8 @@ export function FinancePage() {
                               {row.isOwner ? <span className="ms-2 rounded-full bg-teal-100 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-900 dark:text-teal-200">{t('finance.you')}</span> : null}
                             </Td>
                             <Td>
-                              {row.isOwner && row.share.type === 'none' ? '—' : shareLabel(row.share)}
-                              {row.onlineShare.type !== 'same' ? <span className="block text-xs text-slate-500">{t('finance.onlinePrefix')}: {onlineLabel(row.onlineShare)}</span> : null}
+                              {row.isOwner ? '—' : shareLabel(row.share)}
+                              {!row.isOwner && row.onlineShare.type !== 'same' ? <span className="block text-xs text-slate-500">{t('finance.onlinePrefix')}: {onlineLabel(row.onlineShare)}</span> : null}
                             </Td>
                             <Td>
                               {formatNumber(row.sessions, i18n.language)}
@@ -573,7 +594,7 @@ export function FinancePage() {
                               {money(row.clinicNet)}
                               {row.usd.sessions > 0 ? <span className="block text-xs">{dollars(row.usd.clinicNet)}</span> : null}
                             </Td>
-                            <Td>{canEdit ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}</Td>
+                            <Td>{canEdit && !row.isOwner ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}</Td>
                           </tr>
                         ))}
                       </tbody>
@@ -585,13 +606,13 @@ export function FinancePage() {
                           title={row.isOwner ? `${row.name} · ${t('finance.you')}` : row.name}
                           meta={
                             <>
-                              <p>{row.isOwner && row.share.type === 'none' ? '' : `${shareLabel(row.share)} · `}{t('finance.sessionsCount', { count: row.sessions })} · {money(row.revenue)}</p>
+                              <p>{row.isOwner ? '' : `${shareLabel(row.share)} · `}{t('finance.sessionsCount', { count: row.sessions })} · {money(row.revenue)}</p>
                               <p>{t('finance.earned')}: {money(row.earned)} · {t('finance.staffCutsCol')}: {money(row.staffCuts)}</p>
                               <p className="font-semibold text-emerald-700">{t('finance.clinicNet')}: {money(row.clinicNet)}</p>
                               {row.usd.sessions > 0 ? <p>{t('finance.usdLine', { revenue: dollars(row.usd.revenue), earned: dollars(row.usd.earned), net: dollars(row.usd.clinicNet) })}</p> : null}
                             </>
                           }
-                          action={canEdit ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : undefined}
+                          action={canEdit && !row.isOwner ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : undefined}
                         />
                       ))}
                     </MobileCards>

@@ -114,6 +114,14 @@ test('the split: the clinic keeps a fixed part, the front desk a cut of every se
     { income: 850, expenses: 100, clinicianPay: 150, staffPay: 40, netAfterPay: 560 },
   )
 
+  // From the owner's own sessions desk1 takes 30 instead of 10; desk2 takes nothing.
+  assert.equal((await request('/finance/staff-cuts', { method: 'PUT', ...owner, body: { cuts: [{ userId: byName.desk1, amount: 10, ownerAmount: 30 }, { userId: byName.desk2, amount: 5, ownerAmount: 0 }, { userId: byName.desk3, amount: 5 }] } })).status, 200)
+  const withOwner = (await request(`/finance/earnings${may}`, owner)).json.data
+  const rowOf = (id) => withOwner.clinicians.find((item) => item.doctorId === id)
+  assert.deepEqual([rowOf(specialist).staffCuts, rowOf(specialist).earned, rowOf(ownDoctor).staffCuts, rowOf(ownDoctor).clinicNet], [20, 150, 35, 465])
+  assert.deepEqual(withOwner.staff.map((item) => [item.name, item.earned]), [['desk1', 40], ['desk2', 5], ['desk3', 10]])
+  assert.deepEqual((await request('/finance/staff-cuts', owner)).json.data.map((item) => item.ownerAmount), [30, 0, null])
+
   // The front desk sees none of this.
   const desk = { token: (await request('/auth/login', { method: 'POST', body: { email: 'desk1@split.test', password: 'password123' } })).json.data.token, clinicId: owner.clinicId }
   assert.equal((await request('/finance/staff-cuts', desk)).status, 403)

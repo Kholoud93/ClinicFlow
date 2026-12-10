@@ -165,7 +165,7 @@ export type MyEarnings = {
 }
 
 /** A staff member's fixed cut from every charged session. */
-export type StaffCut = { userId: string; name: string; role: string; amount: number; onlineAmount: number }
+export type StaffCut = { userId: string; name: string; role: string; amount: number; onlineAmount: number; ownerAmount?: number | null }
 
 export type StaffEarnings = StaffCut & { sessions: number; earned: number }
 

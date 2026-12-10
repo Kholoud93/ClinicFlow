@@ -111,6 +111,8 @@ const clinicSchema = new mongoose.Schema(
         amount: { type: Number, required: true, min: 0 },
         // Their cut from an online session instead (often one desk handles those alone).
         onlineAmount: { type: Number, default: 0, min: 0 },
+        // Their cut from each of the owner's own sessions instead; null takes the cuts above.
+        ownerAmount: { type: Number, default: null, min: 0 },
       }, { _id: false })],
       default: [],
       select: false,

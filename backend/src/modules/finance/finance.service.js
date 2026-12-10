@@ -92,7 +92,7 @@ export async function staffCuts(clinicId) {
   return members
     .map((member) => {
       const cut = saved.get(member.userId.toString())
-      return { userId: member.userId.toString(), name: names.get(member.userId.toString()) ?? '', role: member.role, amount: cut?.amount ?? 0, onlineAmount: cut?.onlineAmount ?? 0 }
+      return { userId: member.userId.toString(), name: names.get(member.userId.toString()) ?? '', role: member.role, amount: cut?.amount ?? 0, onlineAmount: cut?.onlineAmount ?? 0, ownerAmount: cut?.ownerAmount ?? null }
     })
     .sort((a, b) => b.amount - a.amount || b.onlineAmount - a.onlineAmount || a.name.localeCompare(b.name))
 }
@@ -105,8 +105,8 @@ export async function setStaffCuts(clinicId, cuts) {
     throw new ApiError(400, 'A staff cut can only go to an active member of this clinic')
   }
   const kept = cuts
-    .map((cut) => ({ userId: cut.userId, amount: cut.amount, onlineAmount: cut.onlineAmount ?? 0 }))
-    .filter((cut) => cut.amount > 0 || cut.onlineAmount > 0)
+    .map((cut) => ({ userId: cut.userId, amount: cut.amount, onlineAmount: cut.onlineAmount ?? 0, ownerAmount: cut.ownerAmount ?? null }))
+    .filter((cut) => cut.amount > 0 || cut.onlineAmount > 0 || cut.ownerAmount > 0)
   await Clinic.updateOne({ _id: clinicId }, { $set: { staffCuts: kept } })
   return staffCuts(clinicId)
 }
@@ -159,9 +159,12 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
     ),
     staffCuts(clinicId),
   ])
-  const paidCuts = cuts.filter((cut) => cut.amount > 0 || cut.onlineAmount > 0)
-  const cutPerSession = paidCuts.reduce((sum, cut) => sum + cut.amount, 0)
-  const cutPerOnlineSession = paidCuts.reduce((sum, cut) => sum + cut.onlineAmount, 0)
+  const paidCuts = cuts.filter((cut) => cut.amount > 0 || cut.onlineAmount > 0 || cut.ownerAmount > 0)
+  // What one member takes from a session: from the owner's own sessions, their owner amount when set.
+  const cutOf = (cut, online, ownerSession) => (ownerSession && cut.ownerAmount != null ? cut.ownerAmount : online ? cut.onlineAmount : cut.amount)
+  const cutFor = (online, ownerSession) => paidCuts.reduce((sum, cut) => sum + cutOf(cut, online, ownerSession), 0)
+  // Charged sessions by kind: [in clinic, online] for other clinicians, then for the owner.
+  const charged = { other: [0, 0], owner: [0, 0] }
   const owners = await ownerDoctorIds(clinicId, doctors)
 
   const [invoices, enrollments] = await Promise.all([
@@ -208,8 +211,6 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       },
     ]),
   )
-  let chargedInClinic = 0
-  let chargedOnline = 0
   for (const session of sessions) {
     const row = rows.get(session.doctorId.toString())
     if (!row) continue
@@ -231,11 +232,10 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       row.unbilledSessions += 1
       continue
     }
-    if (online) chargedOnline += 1
-    else chargedInClinic += 1
+    charged[row.isOwner ? 'owner' : 'other'][online ? 1 : 0] += 1
     // An online session can have its own pay and its own staff cuts.
     const share = online && row.onlineShare.type !== 'same' ? row.onlineShare : row.share
-    const cut = online ? cutPerOnlineSession : cutPerSession
+    const cut = cutFor(online, row.isOwner)
     // The staff's cuts are in pounds, whatever the session was priced in.
     row.staffCuts += cut
     if (currency === 'USD') {
@@ -264,8 +264,16 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
   const list = [...rows.values()].filter((row) => row.sessions > 0 || (mode === 'all' && (row.share.type !== 'none' || row.isOwner)))
   const staff = paidCuts
     .map((cut) => {
-      const sessionsPaid = (cut.amount > 0 ? chargedInClinic : 0) + (cut.onlineAmount > 0 ? chargedOnline : 0)
-      return { ...cut, sessions: sessionsPaid, earned: round(cut.amount * chargedInClinic + cut.onlineAmount * chargedOnline) }
+      let sessionsPaid = 0
+      let earned = 0
+      for (const [kind, ownerSession] of [['other', false], ['owner', true]]) {
+        for (const [index, online] of [[0, false], [1, true]]) {
+          const each = cutOf(cut, online, ownerSession)
+          if (each > 0) sessionsPaid += charged[kind][index]
+          earned += each * charged[kind][index]
+        }
+      }
+      return { ...cut, sessions: sessionsPaid, earned: round(earned) }
     })
     .filter((cut) => mode === 'all' || cut.sessions > 0)
   const total = (field) => round(list.reduce((sum, row) => sum + row[field], 0))
