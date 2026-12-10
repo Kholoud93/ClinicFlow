@@ -94,16 +94,16 @@ test('the split: the clinic keeps a fixed part, the front desk a cut of every se
     { earned: row(specialist).earned, staffCuts: row(specialist).staffCuts, clinicNet: row(specialist).clinicNet, isOwner: row(specialist).isOwner },
     { earned: 150, staffCuts: 20, clinicNet: 180, isOwner: false },
   )
-  // The owner's own session: 500 - 20 for the front desk = 480.
+  // The owner's own session pays the front desk nothing until a cut from it is set.
   assert.deepEqual(
     { earned: row(ownDoctor).earned, staffCuts: row(ownDoctor).staffCuts, clinicNet: row(ownDoctor).clinicNet, isOwner: row(ownDoctor).isOwner },
-    { earned: 0, staffCuts: 20, clinicNet: 480, isOwner: true },
+    { earned: 0, staffCuts: 0, clinicNet: 500, isOwner: true },
   )
   assert.equal(split.clinicians[0].doctorId, ownDoctor, 'the owner\'s own sessions come first')
-  assert.deepEqual(split.staff.map((item) => [item.name, item.sessions, item.earned]), [['desk1', 2, 20], ['desk2', 2, 10], ['desk3', 2, 10]])
+  assert.deepEqual(split.staff.map((item) => [item.name, item.sessions, item.earned]), [['desk1', 1, 10], ['desk2', 1, 5], ['desk3', 1, 5]])
   assert.deepEqual(
     { revenue: split.totalRevenue, earned: split.totalEarned, staff: split.totalStaff, net: split.clinicNet },
-    { revenue: 850, earned: 150, staff: 40, net: 660 },
+    { revenue: 850, earned: 150, staff: 20, net: 680 },
   )
 
   // The month's profit after paying everyone, less a rent expense.
@@ -111,7 +111,7 @@ test('the split: the clinic keeps a fixed part, the front desk a cut of every se
   const profit = (await request(`/finance/profit${may}`, owner)).json.data
   assert.deepEqual(
     { income: profit.income, expenses: profit.expenses, clinicianPay: profit.clinicianPay, staffPay: profit.staffPay, netAfterPay: profit.netAfterPay },
-    { income: 850, expenses: 100, clinicianPay: 150, staffPay: 40, netAfterPay: 560 },
+    { income: 850, expenses: 100, clinicianPay: 150, staffPay: 20, netAfterPay: 580 },
   )
 
   // From the owner's own sessions desk1 takes 30 instead of 10; desk2 takes nothing.
@@ -122,9 +122,9 @@ test('the split: the clinic keeps a fixed part, the front desk a cut of every se
   assert.equal((await request('/finance/staff-cuts', { method: 'PUT', ...owner, body: { cuts: [{ userId: byName.desk1, amount: 10, ownerAmount: 30 }, { userId: byName.desk2, amount: 5, ownerAmount: 0 }, { userId: byName.desk3, amount: 5 }, { userId: therapistId, amount: 7, ownerAmount: 7 }] } })).status, 200)
   const withOwner = (await request(`/finance/earnings${may}`, owner)).json.data
   const rowOf = (id) => withOwner.clinicians.find((item) => item.doctorId === id)
-  assert.deepEqual([rowOf(specialist).staffCuts, rowOf(specialist).earned, rowOf(ownDoctor).staffCuts, rowOf(ownDoctor).clinicNet], [27, 143, 35, 465])
+  assert.deepEqual([rowOf(specialist).staffCuts, rowOf(specialist).earned, rowOf(ownDoctor).staffCuts, rowOf(ownDoctor).clinicNet], [27, 143, 30, 470])
   const earnedBy = Object.fromEntries(withOwner.staff.map((item) => [item.name, item.earned]))
-  assert.deepEqual(earnedBy, { desk1: 40, desk2: 5, desk3: 10, thera: 7 })
+  assert.deepEqual(earnedBy, { desk1: 40, desk2: 5, desk3: 5, thera: 7 })
   const ownerAmounts = Object.fromEntries((await request('/finance/staff-cuts', owner)).json.data.map((item) => [item.name, item.ownerAmount]))
   assert.deepEqual(ownerAmounts, { desk1: 30, desk2: 0, desk3: null, thera: 7 })
 

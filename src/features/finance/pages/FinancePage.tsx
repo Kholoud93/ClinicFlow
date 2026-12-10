@@ -295,8 +295,7 @@ function StaffCutsForm({ onDone }: { onDone: () => void }) {
   const amountOf = (member: StaffCut) => amounts[member.userId] ?? member.amount
   const onlineOf = (member: StaffCut) => online[member.userId] ?? member.onlineAmount
   const [fromOwner, setFromOwner] = useState<Record<string, number>>({})
-  // From the owner's own sessions; until set, the same as from any session.
-  const ownerOf = (member: StaffCut) => (isClinician(member) ? 0 : (fromOwner[member.userId] ?? member.ownerAmount ?? amountOf(member)))
+  const ownerOf = (member: StaffCut) => (isClinician(member) ? 0 : (fromOwner[member.userId] ?? member.ownerAmount ?? 0))
   const list = members.data ?? []
   const total = list.reduce((sum, member) => sum + amountOf(member), 0)
   const onlineTotal = list.reduce((sum, member) => sum + onlineOf(member), 0)
