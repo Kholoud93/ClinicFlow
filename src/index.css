@@ -316,6 +316,44 @@ html.dark[data-brand="gold"] .app-canvas {
   animation-delay: -1.8s;
 }
 
+.hamza-about {
+  border-radius: 1.25rem;
+  transition: background-color 0.35s ease;
+}
+
+.hamza-about:hover {
+  background-color: #fffdf8;
+}
+
+.hamza-about-num {
+  display: inline-block;
+  transition: transform 0.45s ease;
+}
+
+.hamza-about:hover .hamza-about-num {
+  transform: translateY(-8px);
+}
+
+.hamza-about h3 {
+  position: relative;
+  display: inline-block;
+}
+
+.hamza-about h3::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: -6px;
+  height: 2px;
+  width: 0;
+  background: #e6b422;
+  transition: width 0.45s ease;
+}
+
+.hamza-about:hover h3::after {
+  width: 100%;
+}
+
 @keyframes canvas-drift {
   0%,
   100% {
@@ -535,6 +573,20 @@ html.dark[data-brand="gold"] .app-canvas {
 
   .tilt-card::after {
     display: none;
+  }
+
+  .hamza-about,
+  .hamza-about-num,
+  .hamza-about h3::after {
+    transition: none;
+  }
+
+  .hamza-about:hover .hamza-about-num {
+    transform: none;
+  }
+
+  .hamza-about:hover h3::after {
+    width: 0;
   }
 }
 

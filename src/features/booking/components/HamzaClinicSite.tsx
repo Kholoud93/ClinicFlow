@@ -2,6 +2,7 @@ import { Brain, CalendarCheck, ChevronDown, Heart, HeartHandshake, Mail, MapPin,
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { BrandMark } from '../../../components/brand/BrandMark.tsx'
 import { LanguageSwitcher } from '../../../components/shared/LanguageSwitcher.tsx'
 import { LegalLinks } from '../../legal/LegalPage.tsx'
 import type { ClinicService, Specialty } from '../../../types/catalog.types.ts'
@@ -10,7 +11,6 @@ import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
-import { DepartmentIcon } from './DepartmentIcon.tsx'
 
 type HamzaClinicSiteProps = {
   clinic: Clinic
@@ -58,6 +58,7 @@ const teamProfiles = [
   { id: 'aya', photo: '/team/aya-elargawy.jpg', frame: 'object-[center_22%]', match: /عرجاو|ارجاو|عرجا|ارجا|argaw|ergaw|elargaw|elergaw/i },
   { id: 'sara', photo: '/team/sara-yosry.jpg', frame: 'object-top', match: /يسري|yosry|yousry|yosri|yousri/i },
   { id: 'abdelrahman', photo: '/team/abdelrahman-alawy.jpg', frame: 'object-top', match: /علوي|alawy|elwy|allawy|elawi/i },
+  { id: 'radwa', photo: '/team/radwa-sameh.jpg', frame: 'object-top', match: /رضو|radwa|sameh|samah/i },
 ] as const
 
 function doctorName(doctor: Pick<Doctor, 'firstName' | 'lastName' | 'bio'>) {
@@ -204,7 +205,6 @@ export function HamzaClinicSite({
   doctors,
   services,
   onBook,
-  onSpecialty,
   onDoctor,
 }: HamzaClinicSiteProps) {
   const { t, i18n } = useTranslation()
@@ -216,7 +216,9 @@ export function HamzaClinicSite({
   const [openProfile, setOpenProfile] = useState('')
   const [query, setQuery] = useState('')
   const [specialtyId, setSpecialtyId] = useState('')
+  const [specialtyOpen, setSpecialtyOpen] = useState(false)
   const [applied, setApplied] = useState({ query: '', specialtyId: '' })
+  const specialtyMenu = useRef<HTMLDivElement>(null)
 
   const activeSpecialties = specialties.filter((item) => item.active)
   const activeDoctors = doctors.filter((item) => item.status === 'active')
@@ -273,8 +275,18 @@ export function HamzaClinicSite({
     event.preventDefault()
     setApplied({ query, specialtyId })
     setMenuOpen(false)
+    setSpecialtyOpen(false)
     document.getElementById('team')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+
+  useEffect(() => {
+    if (!specialtyOpen) return
+    const close = (event: PointerEvent) => {
+      if (!specialtyMenu.current?.contains(event.target as Node)) setSpecialtyOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [specialtyOpen])
 
   function clearSearch() {
     setQuery('')
@@ -287,7 +299,7 @@ export function HamzaClinicSite({
     { href: '#care', label: copy('navCare') },
     { href: '#team', label: copy('navTeam') },
     { href: '#about', label: copy('navAbout') },
-    ...(activeSpecialties.length > 0 ? [{ href: '#specialties', label: copy('navSpecialties') }] : []),
+    { href: '#specialties', label: copy('navSpecialties') },
     { href: '#contact', label: copy('navContact') },
   ]
 
@@ -322,38 +334,42 @@ export function HamzaClinicSite({
   })
   const visibleProfiles = profiles.filter((profile) => profile.visible)
   const listedDoctors = visibleDoctors.filter((doctor) => !teamProfiles.some((profile) => profile.match.test(doctorName(doctor))))
+  const specialtyChoices = [
+    { id: '', name: copy('searchAll') },
+    ...activeSpecialties.map((item) => ({ id: item.id, name: contentText(t, item.nameKey, item.name) })),
+  ]
 
   return (
     <div className="hamza-site min-h-screen scroll-smooth pb-24 text-[#1c1608] lg:pb-0" style={{ colorScheme: 'light' }}>
       <header className="sticky top-0 z-30 border-b border-[#f3e6c0] bg-[#fbf6ea]/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <a href="#top" className="flex min-w-0 items-center gap-3">
-            <img src="/brand/hamza-mark.png" alt="" className="h-16 w-16 shrink-0 object-contain" />
-            <span className="hamza-name truncate text-xl font-semibold text-[#1c1608] sm:text-2xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2">
+          <a href="#top" className="flex min-w-0 items-center gap-2">
+            <img src="/brand/hamza-mark.png" alt="" className="h-11 w-11 shrink-0 object-contain" />
+            <span className="hamza-name truncate text-base font-semibold text-[#1c1608]">
               {clinic.name}
               <span className="pulse-dot ms-2 inline-block h-2 w-2 rounded-full bg-[#e6b422] align-middle" aria-hidden />
             </span>
           </a>
-          <nav className="hidden items-center gap-5 lg:flex" aria-label={copy('menu')}>
+          <nav className="hidden items-center gap-3 whitespace-nowrap lg:flex" aria-label={copy('menu')}>
             {links.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
                 className={section === link.href
-                  ? 'relative text-sm font-semibold text-[#a67c12] after:absolute after:inset-x-0 after:-bottom-1.5 after:h-0.5 after:rounded-full after:bg-[#e6b422]'
-                  : 'text-sm font-medium text-[#5c4a28] transition hover:text-[#a67c12]'}
+                  ? 'relative text-xs font-semibold text-[#a67c12] after:absolute after:inset-x-0 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-[#e6b422]'
+                  : 'text-xs font-medium text-[#5c4a28] transition hover:text-[#a67c12]'}
                 aria-current={section === link.href ? 'true' : undefined}
               >
                 {link.label}
               </a>
             ))}
           </nav>
-          <div className="flex shrink-0 items-center gap-2">
-            <LanguageSwitcher className="h-9 px-2 [&_span]:hidden sm:[&_span]:inline" />
-            <a href="#team" className="hidden rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e] sm:inline-flex">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <LanguageSwitcher className="h-8 px-2 text-xs [&_span]:hidden sm:[&_span]:inline" />
+            <a href="#team" className="hidden rounded-full bg-[#e6b422] px-3 py-1.5 text-xs font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e] sm:inline-flex">
               {copy('bookNow')}
             </a>
-            <Link to="/login" className="hidden rounded-full border border-[#e6d7a8] px-4 py-2 text-sm font-medium text-[#1c1608] transition hover:border-[#e6b422] lg:inline-flex">
+            <Link to="/login" className="hidden whitespace-nowrap rounded-full border border-[#e6d7a8] px-3 py-1.5 text-xs font-medium text-[#1c1608] transition hover:border-[#e6b422] lg:inline-flex">
               {copy('login')}
             </Link>
             <button
@@ -429,22 +445,44 @@ export function HamzaClinicSite({
                     className="w-full bg-transparent text-sm text-[#1c1608] outline-none placeholder:text-[#8a7350]"
                   />
                 </label>
-                <label className="flex items-center gap-2 border-t border-[#f3e6c0] px-2 py-2">
-                  <Stethoscope className="h-4 w-4 shrink-0 text-[#a67c12]" aria-hidden />
-                  <select
+                <div ref={specialtyMenu} className="border-t border-[#f3e6c0]">
+                  <button
+                    type="button"
                     aria-label={copy('searchSpecialty')}
-                    value={specialtyId}
-                    onChange={(event) => setSpecialtyId(event.target.value)}
-                    className="w-full bg-transparent text-sm text-[#1c1608] outline-none"
+                    aria-expanded={specialtyOpen}
+                    aria-haspopup="listbox"
+                    onClick={() => setSpecialtyOpen((open) => !open)}
+                    className="flex w-full items-center gap-2 px-2 py-2 text-start"
                   >
-                    <option value="">{copy('searchAll')}</option>
-                    {activeSpecialties.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {contentText(t, item.nameKey, item.name)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <Stethoscope className="h-4 w-4 shrink-0 text-[#a67c12]" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate text-sm text-[#1c1608]">
+                      {specialtyChoices.find((item) => item.id === specialtyId)?.name}
+                    </span>
+                    <ChevronDown className={`h-4 w-4 shrink-0 text-[#a67c12] transition ${specialtyOpen ? 'rotate-180' : ''}`} aria-hidden />
+                  </button>
+                  {specialtyOpen ? (
+                    <ul role="listbox" aria-label={copy('searchSpecialty')} className="mb-1 overflow-hidden rounded-2xl border border-[#e6d7a8] bg-[#fffdf8]">
+                      {specialtyChoices.map((item) => (
+                        <li key={item.id || 'all'}>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={item.id === specialtyId}
+                            onClick={() => {
+                              setSpecialtyId(item.id)
+                              setSpecialtyOpen(false)
+                            }}
+                            className={item.id === specialtyId
+                              ? 'block w-full bg-[#e6b422] px-3 py-2 text-start text-sm font-semibold text-[#1c1608]'
+                              : 'block w-full px-3 py-2 text-start text-sm text-[#1c1608] hover:bg-[#fbf6ea]'}
+                          >
+                            {item.name}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
                 <button type="submit" className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#1c1608] py-3 text-sm font-semibold text-[#f8e7a8] transition hover:bg-[#3a2c12]">
                   <Search className="h-4 w-4" aria-hidden />
                   {copy('search')}
@@ -490,29 +528,33 @@ export function HamzaClinicSite({
           </CardRail>
         </section>
 
-        {activeSpecialties.length > 0 ? (
-          <>
-          <GoldRule />
-          <section id="specialties" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-12">
-            <h2 className="text-2xl font-semibold text-[#1c1608]">{copy('specialtiesTitle')}</h2>
-            <div className="mt-6 flex snap-x snap-proximity gap-4 overflow-x-auto pb-4 pe-4">
-              {activeSpecialties.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSpecialty(item.id)}
-                  className="flex w-40 shrink-0 flex-col items-center gap-3 rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/75 px-4 py-5 text-center shadow-[0_18px_40px_-30px_rgba(166,124,18,0.85)] transition hover:-translate-y-0.5 hover:border-[#e6b422]"
-                >
-                  <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#fbf6ea] text-[#a67c12]">
-                    <DepartmentIcon department={item.department} className="h-7 w-7" />
-                  </span>
-                  <span className="text-sm font-semibold text-[#1c1608]">{contentText(t, item.nameKey, item.name)}</span>
-                </button>
+        <GoldRule />
+        <section id="specialties" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-16">
+          <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('specialtiesTitle')}</h2>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5c4a28]">{copy('expertiseLead')}</p>
+          <article className="mt-8 rounded-[1.75rem] bg-[#1c1608] px-6 py-6 text-white">
+            <p className="text-sm font-medium text-[#e6b422]">{copy('profiles.hamza.role')}</p>
+            <h3 className="mt-1 text-2xl font-semibold">{copy('profiles.hamza.name')}</h3>
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {textList('profiles.hamza.focus').map((item) => (
+                <li key={item} className="rounded-full border border-[#e6b422]/35 px-3 py-1 text-sm text-[#f8e7a8]">{item}</li>
               ))}
-            </div>
-          </section>
-          </>
-        ) : null}
+            </ul>
+          </article>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {teamProfiles.filter((profile) => profile.id !== 'hamza').map((profile) => (
+              <article key={profile.id} className="rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/85 p-5">
+                <p className="text-sm font-medium text-[#a67c12]">{copy(`profiles.${profile.id}.role`)}</p>
+                <h3 className="mt-1 text-xl font-semibold text-[#1c1608]">{copy(`profiles.${profile.id}.name`)}</h3>
+                <ul className="mt-4 flex flex-wrap gap-2">
+                  {textList(`profiles.${profile.id}.focus`).map((item) => (
+                    <li key={item} className="rounded-full bg-[#fbf6ea] px-3 py-1 text-sm text-[#3d3118] ring-1 ring-[#e6d7a8]">{item}</li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </section>
 
         <GoldRule />
         <section id="team" className="scroll-mt-24">
@@ -532,7 +574,7 @@ export function HamzaClinicSite({
               <>
                 {visibleProfiles.filter((profile) => profile.id === 'hamza').map((profile) => (
                   <article key={profile.id} className="mx-auto mt-10 max-w-xl text-center">
-                    <div className="relative mx-auto aspect-[3/4] w-[min(88vw,24rem)] overflow-hidden rounded-[2.6rem] border-[3px] border-[#e6b422] bg-[#1c1608] shadow-[0_28px_60px_-30px_rgba(28,22,8,0.9)]">
+                    <div className="card-float relative mx-auto aspect-[3/4] w-[min(88vw,24rem)] overflow-hidden rounded-[2.6rem] border-[3px] border-[#e6b422] bg-[#1c1608] shadow-[0_28px_60px_-30px_rgba(28,22,8,0.9)]">
                       <img src={profile.photo} alt="" className={`h-full w-full object-cover ${profile.frame}`} />
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1c1608] via-[#1c1608]/80 to-transparent px-5 pb-5 pt-20">
                         <p className="text-sm font-medium text-[#e6b422]">{profile.role}</p>
@@ -717,8 +759,8 @@ export function HamzaClinicSite({
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5c4a28]">{copy('aboutLead')}</p>
           <div className="mt-10 border-t border-[#e6d7a8]">
             {(['vision', 'purpose', 'visit'] as const).map((item, index) => (
-              <article key={item} className="grid gap-3 border-b border-[#e6d7a8] py-8 sm:grid-cols-[5rem_1fr] sm:gap-8">
-                <span className="text-4xl font-semibold text-[#e6b422]">0{index + 1}</span>
+              <article key={item} className="hamza-about grid gap-3 border-b border-[#e6d7a8] py-8 sm:grid-cols-[5rem_1fr] sm:gap-8">
+                <span className="hamza-about-num text-4xl font-semibold text-[#e6b422]">0{index + 1}</span>
                 <div>
                   <h3 className="text-2xl font-semibold text-[#1c1608]">{copy(`${item}Title`)}</h3>
                   <p className="mt-3 max-w-2xl text-base leading-relaxed text-[#5c4a28]">{copy(`${item}Body`)}</p>
@@ -746,7 +788,7 @@ export function HamzaClinicSite({
               ][index]
               const bodyTone = ['text-[#5c4a28]', 'text-[#1c1608]/80', 'text-white/75'][index]
               return (
-                <article key={item.key} className={`rounded-[1.75rem] p-6 ${tone}`}>
+                <article key={item.key} className={`tilt-card rounded-[1.75rem] p-6 ${tone}`}>
                   <span className={`flex h-12 w-12 items-center justify-center rounded-full ${iconTone}`}>
                     <Icon className="h-5 w-5" aria-hidden />
                   </span>
@@ -834,9 +876,18 @@ export function HamzaClinicSite({
             {copy('openMap')}
           </a>
         </div>
-        <p className="border-t border-white/10 px-4 py-4 text-center text-xs text-white/60">
-          {copy('rights', { year: new Date().getFullYear(), clinic: clinic.name })}
-        </p>
+        <div className="border-t border-white/10">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4">
+            <div className="flex items-center gap-3">
+              <img src="/brand/hamza-mark.png" alt="" className="h-12 w-12 object-contain" />
+              <p className="text-xs text-white/60">{copy('rights', { year: new Date().getFullYear(), clinic: clinic.name })}</p>
+            </div>
+            <Link to="/" className="flex items-center gap-2 text-sm font-semibold text-white">
+              <BrandMark tone="light" className="h-8 w-8" />
+              {t('appName')}
+            </Link>
+          </div>
+        </div>
       </footer>
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e6d7a8] bg-[#fbf6ea]/95 px-3 py-2 backdrop-blur lg:hidden">
