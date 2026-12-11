@@ -25,7 +25,7 @@ import type { ClinicProfileValues, ClinicReminders } from '../types/clinic.types
 import type { DoctorFormValues, WorkingHours } from '../types/doctor.types.ts'
 import type { DashboardSummary, ReportRange, ReportSummary } from '../types/dashboard.types.ts'
 import type { PatientFormValues, PatientImportResult, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
-import type { PrescriptionFormValues } from '../types/prescription.types.ts'
+import type { ClinicDrug, ClinicDrugValues, PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
 import type { MeasureFormValues, MeasureId, PublicMeasureRequest } from '../types/measure.types.ts'
@@ -561,6 +561,15 @@ export const clinicApi = {
   async usePackageSession(id: string) {
     const raw = unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/packages/enrollments/${id}/use`))
     return mapPatientPackage(raw)
+  },
+
+  async drugs() {
+    return unwrapData(await api.get<ApiEnvelope<ClinicDrug[]>>('/drugs'))
+  },
+
+  async saveDrug(values: Partial<ClinicDrugValues>, id?: string) {
+    const request = id ? api.patch<ApiEnvelope<ClinicDrug>>(`/drugs/${id}`, values) : api.post<ApiEnvelope<ClinicDrug>>('/drugs', values)
+    return unwrapData(await request)
   },
 
   async prescriptions(patientId?: string) {

@@ -24,7 +24,7 @@ const PRESCRIBING_ROLES = {
   [CLINIC_TYPE.MENTAL_HEALTH]: [CLINIC_ROLE.PSYCHIATRIST, CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN],
   [CLINIC_TYPE.GENERAL]: [CLINIC_ROLE.DOCTOR, CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN],
 }
-function requirePrescribingRole(req, _res, next) {
+export function requirePrescribingRole(req, _res, next) {
   const roles = PRESCRIBING_ROLES[req.clinic.type] ?? PRESCRIBING_ROLES[CLINIC_TYPE.MENTAL_HEALTH]
   if (!req.membership || !roles.includes(req.membership.role)) {
     next(new ApiError(403, 'Insufficient clinic permissions'))

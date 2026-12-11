@@ -1,37 +1,31 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { useWatch, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Input } from '../../../components/ui/Input.tsx'
-import { useClinicFeature } from '../../../hooks/use-clinic.ts'
-import type { PrescriptionFormValues } from '../../../types/prescription.types.ts'
+import { useDrugs } from '../../../hooks/use-clinic.ts'
+import type { ClinicDrug, PrescriptionFormValues } from '../../../types/prescription.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
 
-/** [brand name, active ingredient, strength, form] */
-type Drug = [string, string, string, string]
-
-let catalog: Promise<Drug[]> | null = null
-const loadCatalog = () => (catalog ??= import('../data/psychiatry-drugs.json').then((module) => module.default as Drug[]))
-
-/** Brand names starting with what was typed come first, then active ingredients. */
-function search(drugs: Drug[], query: string) {
+/** Brand names starting with what was typed come first, then active ingredients; the clinic's usual drugs lead each. */
+function search(drugs: ClinicDrug[], query: string) {
   const needle = query.trim().toLowerCase()
   if (!needle) return []
-  const byBrand = drugs.filter(([name]) => name.toLowerCase().startsWith(needle))
-  const byIngredient = drugs.filter(
-    ([name, ingredient]) => !name.toLowerCase().startsWith(needle) && ingredient.toLowerCase().split(/[\s/+,-]+/).some((word) => word.startsWith(needle)),
+  const shown = drugs.filter((drug) => !drug.hidden)
+  const byBrand = shown.filter((drug) => drug.name.toLowerCase().startsWith(needle))
+  const byIngredient = shown.filter(
+    (drug) => !drug.name.toLowerCase().startsWith(needle) && drug.ingredient.toLowerCase().split(/[\s/+,-]+/).some((word) => word.startsWith(needle)),
   )
   return [...byBrand, ...byIngredient].slice(0, 12)
 }
 
 type Props = { form: UseFormReturn<PrescriptionFormValues>; index: number }
 
-/** The drug name, suggesting drugs from the psychiatry list as the doctor types. */
+/** The drug name, suggesting drugs from the clinic's list as the doctor types. */
 export function DrugNameField({ form, index }: Props) {
   const { t } = useTranslation()
   const listId = useId()
-  const enabled = useClinicFeature('mental-health-care')
-  const [drugs, setDrugs] = useState<Drug[]>([])
+  const drugs = useDrugs().data ?? []
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const name = `items.${index}.drugName` as const
@@ -39,14 +33,14 @@ export function DrugNameField({ form, index }: Props) {
   const field = form.register(name)
   const matches = open ? search(drugs, value) : []
 
-  useEffect(() => {
-    if (enabled) void loadCatalog().then(setDrugs)
-  }, [enabled])
-
-  function pick([drug, , strength, shape]: Drug) {
-    form.setValue(name, drug, { shouldValidate: true, shouldDirty: true })
-    form.setValue(`items.${index}.strength`, strength, { shouldDirty: true })
-    form.setValue(`items.${index}.form`, shape, { shouldDirty: true })
+  function pick(drug: ClinicDrug) {
+    form.setValue(name, drug.name, { shouldValidate: true, shouldDirty: true })
+    form.setValue(`items.${index}.strength`, drug.strength, { shouldDirty: true })
+    form.setValue(`items.${index}.form`, drug.form, { shouldDirty: true })
+    // What the doctor usually writes for it, when set.
+    for (const key of ['dose', 'frequency', 'duration', 'instructions'] as const) {
+      if (drug[key]) form.setValue(`items.${index}.${key}`, drug[key], { shouldValidate: key !== 'instructions', shouldDirty: true })
+    }
     setOpen(false)
   }
 
@@ -94,7 +88,7 @@ export function DrugNameField({ form, index }: Props) {
         >
           {matches.map((drug, position) => (
             <li
-              key={`${drug[0]}-${drug[2]}-${drug[3]}`}
+              key={drug.id}
               role="option"
               aria-selected={position === active}
               className={cn('cursor-pointer px-3 py-2 text-sm', position === active && 'bg-teal-50 dark:bg-teal-950')}
@@ -104,11 +98,8 @@ export function DrugNameField({ form, index }: Props) {
                 pick(drug)
               }}
             >
-              <span dir="ltr" className="font-medium">{[drug[0], drug[2]].filter(Boolean).join(' ')}</span>
-              <span className="block text-xs text-slate-500">
-                <span dir="ltr">{drug[1]}</span>
-                {drug[3] ? ` · ${drug[3]}` : ''}
-              </span>
+              <span dir="ltr" className="font-medium">{[drug.name, drug.strength].filter(Boolean).join(' ')}</span>
+              <span className="block text-xs text-slate-500">{[drug.ingredient, drug.form].filter(Boolean).join(' · ')}</span>
             </li>
           ))}
         </ul>

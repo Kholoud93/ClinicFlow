@@ -123,6 +123,8 @@ export const serverErrorsAr: Record<string, string> = {
   'Platform admin access required': 'الصفحة دي لإدارة المنصة بس.',
   'Prescription is already cancelled': 'الروشتة دي ملغية بالفعل.',
   'Prescription not found': 'الروشتة مش موجودة.',
+  'Drug not found': 'الدواء مش موجود.',
+  'This drug is already on the list': 'الدواء ده موجود في القايمة بنفس الاسم والتركيز والشكل.',
   'Psychiatric notes must be written by a psychiatry clinician': 'الكشف النفسي لازم يكتبه طبيب نفسي.',
   'Pulses are recorded for this visit; clear them before changing the patient, the service or who pays': 'الزيارة دي متسجّل عليها نبضات؛ امسحها الأول قبل ما تغيّر المريض أو الخدمة أو مين بيدفع.',
   'Questionnaire not found': 'الاستبيان مش موجود.',

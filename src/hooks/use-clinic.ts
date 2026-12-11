@@ -14,7 +14,7 @@ import type { ReportRange } from '../types/dashboard.types.ts'
 import type { PatientFormValues, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
 import type { PaymentChange, PaymentMethod, PlatformClinicFormValues } from '../types/platform.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
-import type { PrescriptionFormValues } from '../types/prescription.types.ts'
+import type { ClinicDrugValues, PrescriptionFormValues } from '../types/prescription.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
 import type { MeasureFormValues, MeasureId } from '../types/measure.types.ts'
 import type { MedicalRecordFormValues } from '../types/record.types.ts'
@@ -429,6 +429,20 @@ export function usePrescriptions(patientId?: string) {
 
 export function usePrescription(id: string) {
   return useQuery({ queryKey: ['prescriptions', 'detail', id], queryFn: () => clinicApi.prescription(id) })
+}
+
+/** The clinic's drug list; kept for a while, it changes only when someone edits it. */
+export function useDrugs(enabled = true) {
+  const feature = useClinicFeature('prescriptions')
+  return useQuery({ queryKey: ['drugs'], queryFn: () => clinicApi.drugs(), enabled: enabled && feature, staleTime: 10 * 60 * 1000 })
+}
+
+export function useSaveDrug() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ values, id }: { values: Partial<ClinicDrugValues>; id?: string }) => clinicApi.saveDrug(values, id),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['drugs'] }),
+  })
 }
 
 export function useIssuePrescription() {

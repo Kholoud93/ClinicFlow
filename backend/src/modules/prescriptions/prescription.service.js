@@ -7,6 +7,7 @@ import { assertCanReadPatient, scopeFilter } from '../clinical-access/clinical-a
 import { findClinicianForUser } from '../doctors/doctor.service.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { Patient } from '../patients/patient.model.js'
+import { countUses } from '../drugs/drug.service.js'
 import { PRESCRIPTION_STATUS, Prescription } from './prescription.model.js'
 
 function prescriptionReference() {
@@ -63,6 +64,7 @@ export async function createPrescription(clinicId, user, input, scope = null) {
     notes: input.notes || '',
     createdBy: user._id,
   })
+  await countUses(clinicId, input.items)
   return prescription.toSafeObject()
 }
 
