@@ -49,8 +49,8 @@ test('a mental-health clinic starts with the psychiatry list and keeps its own d
   const [first, second] = await Promise.all([request('/drugs', owner), request('/drugs', owner)])
   assert.equal(first.status, 200)
   const listed = (await request('/drugs', owner)).json.data
-  assert.equal(listed.length, 1344)
-  assert.ok(second.json.data.length <= 1344)
+  assert.equal(listed.length, 1499)
+  assert.ok(second.json.data.length <= 1499)
   const lustral = listed.find((drug) => drug.name === 'Lustral' && drug.strength === '50 mg')
   assert.equal(lustral?.ingredient, 'Sertraline')
 
@@ -70,11 +70,11 @@ test('a mental-health clinic starts with the psychiatry list and keeps its own d
   assert.equal(rx.status, 201)
   const after = (await request('/drugs', owner)).json.data
   assert.deepEqual([after[0].name, after[0].strength, after[0].uses], ['Lustral', '50 mg', 1])
-  assert.equal(after.length, 1345)
+  assert.equal(after.length, 1500)
 
   // Deleting one; the front desk neither reads nor changes the list.
   assert.equal((await request(`/drugs/${added.json.data.id}`, { method: 'DELETE', ...owner })).status, 200)
-  assert.equal((await request('/drugs', owner)).json.data.length, 1344)
+  assert.equal((await request('/drugs', owner)).json.data.length, 1499)
   await request('/staff', { method: 'POST', ...owner, body: { fullName: 'Desk', email: 'desk@drugs.test', phone: '+201000000764', role: 'receptionist', status: 'active', password: 'password123' } })
   const desk = { token: (await request('/auth/login', { method: 'POST', body: { email: 'desk@drugs.test', password: 'password123' } })).json.data.token, clinicId: owner.clinicId }
   assert.equal((await request('/drugs', desk)).status, 403)
