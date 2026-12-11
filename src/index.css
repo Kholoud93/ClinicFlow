@@ -281,6 +281,41 @@ html.dark[data-brand="gold"] .app-canvas {
   animation: bar-grow 0.7s ease backwards;
 }
 
+@keyframes card-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.card-float {
+  animation: card-float 4.8s ease-in-out infinite;
+}
+
+.card-float:nth-child(2) {
+  animation-delay: -1.2s;
+}
+
+.card-float:nth-child(3) {
+  animation-delay: -2.4s;
+}
+
+.card-float:nth-child(4) {
+  animation-delay: -0.6s;
+}
+
+.card-float:nth-child(5) {
+  animation-delay: -3s;
+}
+
+.card-float:nth-child(6) {
+  animation-delay: -1.8s;
+}
+
 @keyframes canvas-drift {
   0%,
   100% {
@@ -479,6 +514,8 @@ html.dark[data-brand="gold"] .app-canvas {
   .float-delayed,
   .pulse-dot,
   .bar-grow,
+  .card-float,
+  .hamza-site,
   .accent-sheen,
   .slab-a,
   .slab-b,
@@ -1335,6 +1372,60 @@ html.dark[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button:hover:no
 
 .slide-in-right {
   animation: slide-in-right 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hamza-site {
+  --font-heading: "El Messiri", "IBM Plex Sans Arabic", Georgia, serif;
+  background-color: #fbf6ea;
+  background-image:
+    radial-gradient(circle at 0% 8%, rgba(230, 180, 34, 0.22), transparent 32%),
+    radial-gradient(circle at 100% 16%, rgba(240, 204, 78, 0.16), transparent 28%),
+    radial-gradient(circle at 78% 100%, rgba(166, 124, 18, 0.1), transparent 26%);
+  background-size: 140% 140%, 140% 140%, 140% 140%;
+  animation: canvas-drift 22s ease-in-out infinite;
+}
+
+.hamza-name {
+  font-family: "El Messiri", "IBM Plex Sans Arabic", Georgia, serif;
+  letter-spacing: 0.01em;
+}
+
+.hamza-flow {
+  --color-teal-50: #fbf6ea;
+  --color-teal-100: #f8e7a8;
+  --color-teal-200: #f3e6c0;
+  --color-teal-500: #c49216;
+  --color-teal-600: #a67c12;
+  --color-teal-700: #8a6914;
+  --color-teal-800: #6b4e0a;
+  --color-cyan-600: #c49216;
+  --color-cyan-700: #a67c12;
+  --color-cyan-800: #8a6914;
+  color: #1c1608;
+}
+
+.hamza-flow .from-teal-600 {
+  background-image: linear-gradient(to bottom right, #e6b422, #f0cc4e);
+  color: #1c1608;
+}
+
+.hamza-flow .from-teal-600:hover {
+  background-image: linear-gradient(to bottom right, #f0cc4e, #e6b422);
+}
+
+.hamza-flow .from-teal-600.text-white,
+.hamza-flow .from-teal-600 .text-white,
+.hamza-flow .from-teal-600 .text-teal-50 {
+  color: #1c1608;
+}
+
+html.dark .hamza-flow {
+  --color-slate-50: #1c1608;
+  --color-slate-100: #1c1608;
+  --color-slate-200: #5c4a28;
+  --color-slate-800: #fffdf8;
+  --color-slate-900: #fffdf8;
+  --color-slate-950: #fffdf8;
 }
 
 @media (prefers-reduced-motion: reduce) {
