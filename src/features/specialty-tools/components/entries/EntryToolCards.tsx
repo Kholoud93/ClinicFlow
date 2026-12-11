@@ -1,6 +1,7 @@
 import { useSpecialtyTool } from '../../../../hooks/use-specialty-tools.ts'
 import { BodyMapCard } from './BodyMapCard.tsx'
 import { EyeCard } from './EyeCard.tsx'
+import { GynCard } from './GynCard.tsx'
 import { LaserCard } from './LaserCard.tsx'
 import { PhysioCard } from './PhysioCard.tsx'
 import { PregnancyCard } from './PregnancyCard.tsx'
@@ -20,6 +21,7 @@ export function EntryToolCards({ patientId, patientName }: { patientId: string; 
     <>
       {vitals ? <VitalsCard patientId={patientId} /> : null}
       {pregnancy ? <PregnancyCard patientId={patientId} /> : null}
+      {pregnancy ? <GynCard patientId={patientId} /> : null}
       {surgery ? <SurgeryCard patientId={patientId} /> : null}
       {body ? <BodyMapCard patientId={patientId} /> : null}
       {eye ? <EyeCard patientId={patientId} patientName={patientName} /> : null}

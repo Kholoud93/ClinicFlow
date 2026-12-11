@@ -61,8 +61,41 @@ const pregnancyVisit = z.object({
   fetalHeartRate: int(60, 220),
   fundalHeightCm: num(5, 50),
   efwGrams: int(50, 6000),
+  // Ultrasound biometry: biparietal diameter, head and abdominal circumference, femur length (mm), amniotic fluid index (cm).
+  bpdMm: num(10, 120),
+  hcMm: num(50, 400),
+  acMm: num(40, 450),
+  flMm: num(5, 90),
+  afiCm: num(0, 40),
   presentation: z.enum(['', 'cephalic', 'breech', 'transverse']).optional().default(''),
   ultrasound: text(1000),
+  notes: text(),
+})
+
+// Gynecology outside pregnancy: the cycle, contraception and the Pap smear.
+const cycle = z.object({
+  lmp: day.or(z.literal('')).optional().default(''),
+  cycleDays: int(10, 120),
+  periodDays: int(1, 20),
+  pattern: z.enum(['', 'regular', 'irregular', 'amenorrhea', 'menopause']).optional().default(''),
+  flow: z.enum(['', 'light', 'normal', 'heavy']).optional().default(''),
+  painful: z.boolean().optional().default(false),
+  notes: text(),
+})
+
+const CONTRACEPTION_METHODS = ['iud-copper', 'iud-hormonal', 'implant', 'injection', 'pills', 'other']
+
+const contraception = z.object({
+  method: z.enum(CONTRACEPTION_METHODS),
+  changeOn: day.or(z.literal('')).optional().default(''),
+  removedOn: day.or(z.literal('')).optional().default(''),
+  notes: text(),
+})
+
+const pap = z.object({
+  result: z.enum(['', 'normal', 'ascus', 'lsil', 'hsil', 'other']).optional().default(''),
+  hpv: z.enum(['', 'negative', 'positive']).optional().default(''),
+  nextOn: day.or(z.literal('')).optional().default(''),
   notes: text(),
 })
 
@@ -157,7 +190,7 @@ const vaccine = z.object({
 export const TOOL_KINDS = {
   growth: { vaccine },
   vitals: { reading: vitalsReading },
-  pregnancy: { pregnancy, visit: pregnancyVisit },
+  pregnancy: { pregnancy, visit: pregnancyVisit, cycle, contraception, pap },
   surgery: { operation: surgery },
   body: { mark: bodyMark, cast },
   eye: { exam: eyeExam },
