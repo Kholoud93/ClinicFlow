@@ -18,6 +18,7 @@ import {
 import { fieldError } from '../../../utils/forms.ts'
 import { findName, fullName } from '../../../utils/people.ts'
 import { todayIso } from '../../../utils/formatDate.ts'
+import { DrugNameField } from './DrugNameField.tsx'
 
 const item = z.object({
   drugName: z.string().trim().min(2, 'min'),
@@ -95,10 +96,10 @@ export function PrescriptionForm({ patientId, recordId, onDone }: PrescriptionFo
           <fieldset key={field.id} className="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-6 dark:border-slate-700">
             <legend className="px-1 text-sm font-semibold">{t('prescriptions.medication', { number: index + 1 })}</legend>
             <div className="sm:col-span-3">
-              <Input label={t('prescriptions.drugName')} error={fieldError(t, errors.items?.[index]?.drugName?.message)} {...form.register(`items.${index}.drugName`)} />
+              <DrugNameField form={form} index={index} />
             </div>
             <div className="sm:col-span-2">
-              <Input label={t('prescriptions.strength')} placeholder="50 mg" {...form.register(`items.${index}.strength`)} />
+              <Input label={t('prescriptions.strength')} placeholder="50 mg" dir="ltr" className="text-end" {...form.register(`items.${index}.strength`)} />
             </div>
             <Input label={t('prescriptions.form')} placeholder={t('prescriptions.formHint')} {...form.register(`items.${index}.form`)} />
             <div className="sm:col-span-2">
@@ -127,7 +128,6 @@ export function PrescriptionForm({ patientId, recordId, onDone }: PrescriptionFo
       </div>
 
       <Textarea label={t('prescriptions.notes')} rows={2} {...form.register('notes')} />
-      <p className="text-xs text-slate-500">{t('prescriptions.immutableHint')}</p>
 
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={() => onDone()}>{t('common.cancel')}</Button>

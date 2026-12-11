@@ -1663,7 +1663,6 @@ export const en = {
     addMedication: 'Add medication',
     removeMedication: 'Remove medication',
     notes: 'Notes for the patient',
-    immutableHint: 'A prescription cannot be edited after it is issued. To change it, cancel it and write a new one.',
     active: 'Active',
     cancelled: 'Cancelled',
     cancel: 'Cancel prescription',
