@@ -303,7 +303,7 @@ export function useCanPrescribe() {
   const department = me.data?.department
   if (!clinic || me.data?.status === 'on-leave') return false
   if (clinic.type === 'general') return department === 'general' && ['doctor', 'owner', 'admin'].includes(clinic.myRole ?? '')
-  return department === 'psychiatry' && clinic.myRole === 'psychiatrist'
+  return department === 'psychiatry' && ['psychiatrist', 'owner', 'admin'].includes(clinic.myRole ?? '')
 }
 
 /** Clinicians see only their own appointments and patients (the API's OWN_PATIENTS_ROLES). */

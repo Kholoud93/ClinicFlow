@@ -1669,7 +1669,6 @@ export const ar = {
     addMedication: 'إضافة دواء',
     removeMedication: 'حذف الدواء',
     notes: 'ملاحظات للمريض',
-    immutableHint: 'الروشتة لا تُعدل بعد إصدارها. لتغييرها، ألغها واكتب روشتة جديدة.',
     active: 'سارية',
     cancelled: 'ملغاة',
     cancel: 'إلغاء الروشتة',
