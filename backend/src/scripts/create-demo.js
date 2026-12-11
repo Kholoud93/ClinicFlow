@@ -496,6 +496,18 @@ export async function createDemo({ variant = 'default', api, email = 'demo@eyadi
   for (const [offset, painScore, rangeDeg] of [[-20, 7, 85], [-13, 5, 100], [-6, 3, 115]]) {
     await entry(patients[8], 'physio', 'session', day(offset), { painScore, joint: 'الركبة اليمنى', movement: 'ثني', rangeDeg, exercises: 'تمارين تقوية العضلة الأمامية 3 مرات يومياً، وكمادات تلج بعد التمرين.' })
   }
+  for (const [offset, rate, qtc, rhythm, finding] of [[-60, 110, 448, 'af', 'رجفان أذيني مع سرعة مرتفعة.'], [-10, 74, 420, 'sinus', 'نظم جيبي، مفيش تغيرات إقفارية.']]) {
+    await entry(patients[4], 'heart', 'ecg', day(offset), { rhythm, rate, qtcMs: qtc, st: 'normal', finding })
+  }
+  for (const [offset, ef, wall] of [[-60, 48, 'hypokinesia'], [-10, 55, 'normal']]) {
+    await entry(patients[4], 'heart', 'echo', day(offset), { ef, lvidd: ef < 50 ? 58 : 50, la: 42, pasp: ef < 50 ? 40 : 28, wall, valves: 'ارتجاع ميترالي بسيط.', effusion: 'none' })
+  }
+  await entry(patients[9], 'neuro', 'exam', day(-20), { consciousness: 'alert', gcs: 15, pupils: 'equal', powerRight: 5, powerLeft: 4, sensation: 'normal', gait: 'normal', cranial: 'ضعف بسيط في العصب السابع الأيسر.' })
+  await entry(patients[9], 'neuro', 'seizure', day(-40), { type: 'focal', durationMin: 2, notes: 'تشنج في الذراع اليمين، ورجع الوعي بعدها.' })
+  await entry(patients[9], 'neuro', 'headache', day(-20), { score: 7, site: 'نصف الرأس الشمال', quality: 'throbbing', aura: true, notes: 'صداع نصفي مع غثيان.' })
+  await entry(patients[9], 'neuro', 'headache', day(-3), { score: 3, site: 'نصف الرأس الشمال', quality: 'throbbing', aura: false })
+  await entry(patients[9], 'neuro', 'stroke', day(-8), { nihss: 6, side: 'left', thrombolysis: false, notes: 'ضعف في الطرف الأيمن بدأ من ساعات.' })
+  await entry(patients[9], 'neuro', 'eeg', day(-30), { result: 'epileptiform', finding: 'موجات حادة في الفص الصدغي الأيسر.' })
 
   return { clinicId: owner.clinicId, requests: calls, patients: patients.length, finishedVisits: done.length, ownerEmail: EMAIL, receptionEmail: RECEPTION_EMAIL, doctorEmail }
 }

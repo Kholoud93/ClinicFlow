@@ -178,6 +178,67 @@ const physioSession = z.object({
   notes: text(),
 }).superRefine(anyOf(['painScore', 'rangeDeg', 'exercises', 'notes'], 'Enter the pain score, the range or a note'))
 
+const ecg = z.object({
+  rhythm: z.enum(['', 'sinus', 'af', 'flutter', 'svt', 'bradycardia', 'other']).optional().default(''),
+  rate: int(20, 300),
+  prMs: int(40, 400),
+  qrsMs: int(40, 250),
+  qtcMs: int(250, 700),
+  st: z.enum(['', 'normal', 'elevation', 'depression']).optional().default(''),
+  finding: text(),
+  notes: text(),
+}).superRefine(anyOf(['rhythm', 'rate', 'prMs', 'qrsMs', 'qtcMs', 'st', 'finding'], 'Enter at least one finding'))
+
+const echo = z.object({
+  ef: int(5, 80),
+  lvidd: int(20, 90),
+  la: int(15, 80),
+  pasp: int(10, 150),
+  wall: z.enum(['', 'normal', 'hypokinesia', 'akinesia']).optional().default(''),
+  valves: text(),
+  effusion: z.enum(['', 'none', 'small', 'moderate', 'large']).optional().default(''),
+  notes: text(),
+}).superRefine(anyOf(['ef', 'lvidd', 'la', 'pasp', 'wall', 'valves', 'effusion', 'notes'], 'Enter at least one finding'))
+
+const neuroExam = z.object({
+  consciousness: z.enum(['', 'alert', 'drowsy', 'stupor', 'coma']).optional().default(''),
+  gcs: int(3, 15),
+  pupils: z.enum(['', 'equal', 'unequal', 'fixed']).optional().default(''),
+  powerRight: int(0, 5),
+  powerLeft: int(0, 5),
+  sensation: z.enum(['', 'normal', 'reduced', 'absent']).optional().default(''),
+  gait: z.enum(['', 'normal', 'ataxic', 'hemiparetic', 'unable']).optional().default(''),
+  cranial: text(),
+  notes: text(),
+}).superRefine(anyOf(['consciousness', 'gcs', 'pupils', 'powerRight', 'powerLeft', 'sensation', 'gait', 'cranial', 'notes'], 'Enter at least one finding'))
+
+const seizure = z.object({
+  type: z.enum(['focal', 'generalized', 'absence', 'unknown']),
+  durationMin: int(0, 240),
+  notes: text(),
+})
+
+const headache = z.object({
+  score: int(0, 10),
+  site: text(80),
+  quality: z.enum(['', 'throbbing', 'pressure', 'stabbing']).optional().default(''),
+  aura: z.boolean().optional().default(false),
+  notes: text(),
+}).superRefine(anyOf(['score', 'site', 'notes'], 'Enter the severity or a note'))
+
+const stroke = z.object({
+  nihss: z.number().int().min(0).max(42),
+  side: z.enum(['', 'left', 'right', 'bilateral']).optional().default(''),
+  thrombolysis: z.boolean().optional().default(false),
+  notes: text(),
+})
+
+const eeg = z.object({
+  result: z.enum(['', 'normal', 'slow', 'epileptiform']).optional().default(''),
+  finding: text(),
+  notes: text(),
+}).superRefine(anyOf(['result', 'finding', 'notes'], 'Enter the result or a finding'))
+
 // A vaccine dose given to a child: a code from the schedule (e.g. 'penta1') or the name of an extra vaccine.
 const vaccine = z.object({
   vaccine: z.string().trim().min(1).max(60),
@@ -190,6 +251,8 @@ const vaccine = z.object({
 export const TOOL_KINDS = {
   growth: { vaccine },
   vitals: { reading: vitalsReading },
+  heart: { ecg, echo },
+  neuro: { exam: neuroExam, seizure, headache, stroke, eeg },
   pregnancy: { pregnancy, visit: pregnancyVisit, cycle, contraception, pap },
   surgery: { operation: surgery },
   body: { mark: bodyMark, cast },

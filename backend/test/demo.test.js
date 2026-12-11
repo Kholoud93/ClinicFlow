@@ -53,7 +53,7 @@ test('the demo clinic builds end to end and stays within the API rate limit', as
 
   // Every specialty tool is on, and the new ones come with examples (a cast due off soon).
   const clinic = await get('/clinics/current', desk.token, summary.clinicId)
-  assert.equal(clinic.specialtyTools.length, 10)
+  assert.equal(clinic.specialtyTools.length, 12)
   const due = await get('/specialty-tools/due', desk.token, summary.clinicId)
   assert.ok(due.some((item) => item.type === 'cast'), JSON.stringify(due))
 

@@ -1,5 +1,5 @@
 /** Extra tools a clinic can switch on for its specialty. */
-export const specialtyTools = ['dental', 'photos', 'growth', 'vitals', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio'] as const
+export const specialtyTools = ['dental', 'photos', 'growth', 'vitals', 'heart', 'neuro', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio'] as const
 export type SpecialtyTool = (typeof specialtyTools)[number]
 
 export const toothStatuses = ['caries', 'filled', 'crown', 'root-canal', 'implant', 'bridge', 'missing', 'extract'] as const
@@ -70,7 +70,7 @@ export type GrowthFormValues = {
 }
 
 /** Tools whose records are generic entries: one shape per tool and kind. */
-export type EntryTool = 'growth' | 'vitals' | 'pregnancy' | 'surgery' | 'body' | 'eye' | 'laser' | 'physio'
+export type EntryTool = 'growth' | 'vitals' | 'heart' | 'neuro' | 'pregnancy' | 'surgery' | 'body' | 'eye' | 'laser' | 'physio'
 
 export type ToolEntry<T = Record<string, unknown>> = {
   id: string
@@ -230,6 +230,81 @@ export type PhysioSession = {
   movement: string
   rangeDeg: number | null
   exercises: string
+  notes: string
+}
+
+export const heartRhythms = ['sinus', 'af', 'flutter', 'svt', 'bradycardia', 'other'] as const
+export const stChanges = ['normal', 'elevation', 'depression'] as const
+export const wallMotions = ['normal', 'hypokinesia', 'akinesia'] as const
+export const effusions = ['none', 'small', 'moderate', 'large'] as const
+
+export type Ecg = {
+  rhythm: '' | (typeof heartRhythms)[number]
+  rate: number | null
+  prMs: number | null
+  qrsMs: number | null
+  qtcMs: number | null
+  st: '' | (typeof stChanges)[number]
+  finding: string
+  notes: string
+}
+
+export type Echo = {
+  ef: number | null
+  lvidd: number | null
+  la: number | null
+  pasp: number | null
+  wall: '' | (typeof wallMotions)[number]
+  valves: string
+  effusion: '' | (typeof effusions)[number]
+  notes: string
+}
+
+export const consciousnessLevels = ['alert', 'drowsy', 'stupor', 'coma'] as const
+export const pupilFindings = ['equal', 'unequal', 'fixed'] as const
+export const sensationFindings = ['normal', 'reduced', 'absent'] as const
+export const gaitFindings = ['normal', 'ataxic', 'hemiparetic', 'unable'] as const
+export const seizureTypes = ['focal', 'generalized', 'absence', 'unknown'] as const
+export const headacheQualities = ['throbbing', 'pressure', 'stabbing'] as const
+export const strokeSides = ['left', 'right', 'bilateral'] as const
+export const eegResults = ['normal', 'slow', 'epileptiform'] as const
+
+export type NeuroExam = {
+  consciousness: '' | (typeof consciousnessLevels)[number]
+  gcs: number | null
+  pupils: '' | (typeof pupilFindings)[number]
+  powerRight: number | null
+  powerLeft: number | null
+  sensation: '' | (typeof sensationFindings)[number]
+  gait: '' | (typeof gaitFindings)[number]
+  cranial: string
+  notes: string
+}
+
+export type Seizure = {
+  type: (typeof seizureTypes)[number]
+  durationMin: number | null
+  notes: string
+}
+
+export type Headache = {
+  score: number | null
+  site: string
+  quality: '' | (typeof headacheQualities)[number]
+  aura: boolean
+  notes: string
+}
+
+export type StrokeScore = {
+  nihss: number
+  side: '' | (typeof strokeSides)[number]
+  thrombolysis: boolean
+  notes: string
+}
+
+export type Eeg = {
+  result: '' | (typeof eegResults)[number]
+  finding: string
   notes: string
 }
 
