@@ -234,15 +234,19 @@ export function GynCard({ patientId }: { patientId: string }) {
 
       <Block title={t('tools.gyn.contraception')} addLabel={t('tools.gyn.addMethod')} onAdd={() => setEditing({ kind: 'contraception' })}>
         {current ? (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-base font-semibold">{t(`tools.gyn.method.${current.data.method}`)}</span>
-            <span className="text-slate-500">{t('tools.gyn.since', { date: formatDate(current.takenOn, lang) })}</span>
-            {current.data.changeOn ? <DueBadge date={current.data.changeOn} today={today} /> : null}
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-base font-semibold">{t(`tools.gyn.method.${current.data.method}`)}</span>
+              <span className="text-slate-500">{t('tools.gyn.since', { date: formatDate(current.takenOn, lang) })}</span>
+              {current.data.changeOn ? <DueBadge date={current.data.changeOn} today={today} /> : null}
+              {current.data.notes ? <span className="text-slate-500">{current.data.notes}</span> : null}
+            </div>
+            <EntryActions id={current.id} onEdit={() => setEditing({ kind: 'contraception', entry: current })} confirmText={t('tools.deleteConfirm')} />
           </div>
         ) : <EmptyNote>{t('tools.gyn.noMethod')}</EmptyNote>}
-        {methods.length ? (
-          <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
-            {methods.map((entry) => (
+        {methods.some((entry) => entry !== current) ? (
+          <ul className="divide-y divide-slate-100 border-t border-slate-100 text-sm dark:divide-slate-800 dark:border-slate-800">
+            {methods.filter((entry) => entry !== current).map((entry) => (
               <li key={entry.id} className="flex items-start justify-between gap-2 py-2">
                 <span>
                   {t(`tools.gyn.method.${entry.data.method}`)} · {formatDate(entry.takenOn, lang)}
@@ -258,16 +262,20 @@ export function GynCard({ patientId }: { patientId: string }) {
 
       <Block title={t('tools.gyn.pap')} addLabel={t('tools.gyn.addPap')} onAdd={() => setEditing({ kind: 'pap' })}>
         {paps[0] ? (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-base font-semibold">{t(`tools.gyn.result.${paps[0].data.result || 'none'}`)}</span>
-            <span className="text-slate-500">{formatDate(paps[0].takenOn, lang)}</span>
-            {paps[0].data.hpv ? <Badge tone={paps[0].data.hpv === 'positive' ? 'danger' : 'success'}>{t(`tools.gyn.hpv.${paps[0].data.hpv}`)}</Badge> : null}
-            {paps[0].data.nextOn ? <DueBadge date={paps[0].data.nextOn} today={today} /> : null}
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-base font-semibold">{t(`tools.gyn.result.${paps[0].data.result || 'none'}`)}</span>
+              <span className="text-slate-500">{formatDate(paps[0].takenOn, lang)}</span>
+              {paps[0].data.hpv ? <Badge tone={paps[0].data.hpv === 'positive' ? 'danger' : 'success'}>{t(`tools.gyn.hpv.${paps[0].data.hpv}`)}</Badge> : null}
+              {paps[0].data.nextOn ? <DueBadge date={paps[0].data.nextOn} today={today} /> : null}
+              {paps[0].data.notes ? <span className="text-slate-500">{paps[0].data.notes}</span> : null}
+            </div>
+            <EntryActions id={paps[0].id} onEdit={() => setEditing({ kind: 'pap', entry: paps[0] })} confirmText={t('tools.deleteConfirm')} />
           </div>
         ) : <EmptyNote>{t('tools.gyn.noPap')}</EmptyNote>}
-        {paps.length ? (
-          <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
-            {paps.map((entry) => (
+        {paps.length > 1 ? (
+          <ul className="divide-y divide-slate-100 border-t border-slate-100 text-sm dark:divide-slate-800 dark:border-slate-800">
+            {paps.slice(1).map((entry) => (
               <li key={entry.id} className="flex items-start justify-between gap-2 py-2">
                 <span>
                   {formatDate(entry.takenOn, lang)} · {t(`tools.gyn.result.${entry.data.result || 'none'}`)}

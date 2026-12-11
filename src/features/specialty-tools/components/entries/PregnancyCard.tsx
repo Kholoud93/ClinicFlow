@@ -274,7 +274,7 @@ function PregnancyPanel({ pregnancy, visits, onEdit }: { pregnancy: ToolEntry<Pr
 
       {visits.length ? (
         <div className="relative overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm [&_td]:px-1.5 [&_th]:px-1.5">
             <thead className="text-xs text-slate-500">
               <tr>
                 <th className="py-2 text-start font-medium">{t('tools.takenOn')}</th>
@@ -319,7 +319,8 @@ function PregnancyPanel({ pregnancy, visits, onEdit }: { pregnancy: ToolEntry<Pr
                       ) : '—'}
                     </td>
                     <td className="py-2 text-slate-600 dark:text-slate-300">
-                      {[item.data.presentation && t(`tools.pregnancy.presentation.${item.data.presentation}`), biometry.length ? <bdi key="b" dir="ltr">{biometry.join(' · ')}</bdi> : null, item.data.ultrasound, item.data.notes].filter(Boolean).flatMap((part, index) => (index ? [' · ', part] : [part]))}
+                      {[item.data.presentation && t(`tools.pregnancy.presentation.${item.data.presentation}`), item.data.ultrasound, item.data.notes].filter(Boolean).join(' · ')}
+                      {biometry.length ? <bdi dir="ltr" className="block min-w-40 text-xs text-slate-500 tabular-nums">{biometry.join(' · ')}</bdi> : null}
                       {!(item.data.presentation || biometry.length || item.data.ultrasound || item.data.notes) ? '—' : null}
                     </td>
                     <td className="py-2 text-end"><EntryActions id={item.id} onEdit={() => setVisit(item)} confirmText={t('tools.deleteConfirm')} /></td>

@@ -882,7 +882,7 @@ export const ar = {
         afiCm: 'مؤشر السائل (AFI)',
       },
       biometry: 'قياسات السونار',
-      computedEfw: 'الوزن المحسوب من HC وAC وFL (Hadlock): {{grams}} جم',
+      computedEfw: 'وزن الجنين المحسوب (Hadlock): {{grams}} جم',
       useEfw: 'استخدمه',
       fetalGrowth: 'نمو الجنين',
       chartLabel: 'رسم وزن الجنين على أسبوع الحمل',
