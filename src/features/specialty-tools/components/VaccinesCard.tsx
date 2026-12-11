@@ -16,6 +16,9 @@ import { LATE_AFTER_DAYS, VACCINE_SCHEDULE, dueDate } from '../vaccine-schedule.
 
 type Status = 'given' | 'late' | 'due' | 'upcoming'
 
+/** The card is hidden from patients older than this (6 years) who have no recorded doses. */
+const HIDE_AFTER_MONTHS = 72
+
 /** Records one dose: a scheduled vaccine (code fixed) or an extra one (name typed). */
 function DoseForm({ patientId, vaccine, onDone }: { patientId: string; vaccine: string | null; onDone: () => void }) {
   const { t } = useTranslation()
@@ -128,6 +131,8 @@ export function VaccinesCard({ patientId }: { patientId: string }) {
   const dueNow = next?.items.some((item) => item.status === 'due') ?? false
   const lateCount = visits.flatMap((visit) => visit.items).filter((item) => item.status === 'late').length
   const ageLabel = (months: number) => (months === 0 ? t('tools.vaccines.atBirth') : t('tools.growth.ageMonths', { count: months }))
+  // Older children and adults have no use for the schedule, unless doses were recorded for them.
+  if (known && daysBetween(dueDate(dateOfBirth, HIDE_AFTER_MONTHS), today) > 0 && doses.isSuccess && !entries.length) return null
   const doseLabel = (entry: ToolEntry<VaccineDose>) => (entry.data.extra ? entry.data.vaccine : t(`tools.vaccines.names.${entry.data.vaccine}`))
 
   return (
