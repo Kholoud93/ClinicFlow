@@ -39,6 +39,7 @@ const baseSchema = z.object({
   nationality: z.string().trim().max(60),
   maritalStatus: z.enum(['', ...maritalStatuses]),
   occupation: z.string().trim().max(120),
+  allergies: z.string().trim().max(300),
   primaryDoctorId: z.string(),
   primaryTherapistId: z.string(),
   tagsText: z.string().max(400),
@@ -75,6 +76,7 @@ function defaults(patient: Patient | undefined, translate: TFunction): FormValue
     nationality: patient?.nationality ?? (patient ? '' : translate('patients.defaultNationality')),
     maritalStatus: patient?.maritalStatus ?? '',
     occupation: patient?.occupation ?? '',
+    allergies: patient?.allergies ?? '',
     primaryDoctorId: patient?.primaryDoctorId ?? '',
     primaryTherapistId: patient?.primaryTherapistId ?? '',
     tagsText: (patient?.tags ?? []).join('، '),
@@ -202,6 +204,7 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
           {...form.register('maritalStatus')}
         />
         <Input label={t('patients.occupation')} {...form.register('occupation')} />
+        <Input label={t('patients.allergies')} placeholder={t('patients.allergiesHint')} {...form.register('allergies')} />
         <Select
           label={t('patients.primaryDoctor')}
           options={[{ value: '', label: '—' }, ...(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}

@@ -112,6 +112,7 @@ export function mapPatient(raw: Record<string, unknown>): Patient {
     nationality: String(raw.nationality ?? ''),
     maritalStatus: (maritalStatuses as readonly string[]).includes(String(raw.maritalStatus)) ? (raw.maritalStatus as MaritalStatus) : '',
     occupation: String(raw.occupation ?? ''),
+    allergies: String(raw.allergies ?? ''),
     primaryDoctorId: raw.primaryDoctorId ? String(raw.primaryDoctorId) : '',
     primaryTherapistId: raw.primaryTherapistId ? String(raw.primaryTherapistId) : '',
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],

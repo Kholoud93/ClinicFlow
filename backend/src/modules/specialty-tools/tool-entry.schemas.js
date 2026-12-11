@@ -14,7 +14,7 @@ function anyOf(keys, message) {
   }
 }
 
-const VITAL_KEYS = ['systolic', 'diastolic', 'pulse', 'sugarFasting', 'sugarRandom', 'hba1c', 'cholesterol', 'ldl', 'hdl', 'triglycerides', 'weightKg', 'heightCm', 'waistCm']
+const VITAL_KEYS = ['systolic', 'diastolic', 'pulse', 'sugarFasting', 'sugarRandom', 'hba1c', 'cholesterol', 'ldl', 'hdl', 'triglycerides', 'weightKg', 'heightCm', 'waistCm', 'creatinine', 'urea', 'uricAcid', 'alt', 'ast', 'tsh', 'hemoglobin']
 
 const vitalsReading = z.object({
   systolic: int(50, 260),
@@ -30,6 +30,13 @@ const vitalsReading = z.object({
   weightKg: num(1, 350),
   heightCm: num(30, 250),
   waistCm: num(30, 250),
+  creatinine: num(0.1, 20),
+  urea: num(1, 400),
+  uricAcid: num(0.5, 20),
+  alt: num(1, 5000),
+  ast: num(1, 5000),
+  tsh: num(0.001, 100),
+  hemoglobin: num(2, 25),
   notes: text(),
 }).superRefine(anyOf(VITAL_KEYS, 'Enter at least one reading'))
 
@@ -138,8 +145,17 @@ const physioSession = z.object({
   notes: text(),
 }).superRefine(anyOf(['painScore', 'rangeDeg', 'exercises', 'notes'], 'Enter the pain score, the range or a note'))
 
+// A vaccine dose given to a child: a code from the schedule (e.g. 'penta1') or the name of an extra vaccine.
+const vaccine = z.object({
+  vaccine: z.string().trim().min(1).max(60),
+  extra: z.boolean().optional().default(false),
+  batch: text(40),
+  notes: text(),
+})
+
 /** The shape of each tool's records, by tool and kind. */
 export const TOOL_KINDS = {
+  growth: { vaccine },
   vitals: { reading: vitalsReading },
   pregnancy: { pregnancy, visit: pregnancyVisit },
   surgery: { operation: surgery },

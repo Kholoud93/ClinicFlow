@@ -105,6 +105,7 @@ export async function createPatient(clinicId, input, view = {}, createdBy = null
     nationality: input.nationality || '',
     maritalStatus: input.maritalStatus || '',
     occupation: input.occupation || '',
+    allergies: input.allergies || '',
     primaryDoctorId: input.primaryDoctorId || null,
     primaryTherapistId: input.primaryTherapistId || null,
     tags: cleanTags(input.tags),
@@ -335,7 +336,7 @@ export async function updatePatient(clinicId, patientId, input, view = {}) {
     // The contract's name is the insurer shown on the file and in exports.
     if (contract) input.insuranceCompany = contract.name
   }
-  for (const field of ['title', 'secondPhone', 'nationality', 'maritalStatus', 'occupation', 'insuranceCompany', 'insuranceNumber', 'referralDetails']) {
+  for (const field of ['title', 'secondPhone', 'nationality', 'maritalStatus', 'occupation', 'allergies', 'insuranceCompany', 'insuranceNumber', 'referralDetails']) {
     if (input[field] !== undefined) patient[field] = input[field]
   }
 

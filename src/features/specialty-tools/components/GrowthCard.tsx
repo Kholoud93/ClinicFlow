@@ -13,6 +13,7 @@ import { cn } from '../../../utils/cn.ts'
 import { formatDate, todayIso } from '../../../utils/formatDate.ts'
 import { growthMetrics, type GrowthMetric } from '../../../types/specialty-tools.types.ts'
 import { GrowthChart } from './GrowthChart.tsx'
+import { formatPercentile, percentileOf } from '../growth-percentiles.ts'
 
 const numberOrNull = (value: string) => (value.trim() === '' ? null : Number(value))
 
@@ -69,6 +70,7 @@ export function GrowthCard({ patientId }: { patientId: string }) {
   const [metric, setMetric] = useState<GrowthMetric>('weightKg')
   const entries = growth.data?.entries ?? []
   const latest = entries.at(-1)
+  const sex = growth.data?.gender ?? ''
   const ageLabel = (months: number) =>
     months < 24 ? t('tools.growth.ageMonths', { count: months }) : t('tools.growth.ageYears', { years: Math.floor(months / 12), months: months % 12 })
 
@@ -89,12 +91,14 @@ export function GrowthCard({ patientId }: { patientId: string }) {
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {growthMetrics.map((key) => {
             const last = [...entries].reverse().find((entry) => entry[key] != null)
+            const percentile = last ? percentileOf(sex, key, last.ageMonths, last[key]) : null
             return (
               <div key={key} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
                 <dt className="text-xs text-slate-500">{t(`tools.growth.${key}`)}</dt>
                 <dd className="mt-1 text-lg font-semibold tabular-nums">
                   {last ? last[key] : '—'} <span className="text-xs font-normal text-slate-500">{last ? t(`tools.growth.unit.${key}`) : ''}</span>
                 </dd>
+                {percentile != null ? <dd className="mt-0.5 text-xs text-teal-700 dark:text-teal-300">{t('tools.growth.percentile', { value: formatPercentile(percentile) })}</dd> : null}
               </div>
             )
           })}
@@ -120,7 +124,7 @@ export function GrowthCard({ patientId }: { patientId: string }) {
             ))}
           </div>
           <div className="mt-3">
-            <GrowthChart entries={entries} metric={metric} unit={t(`tools.growth.unit.${metric}`)} ageLabel={ageLabel} />
+            <GrowthChart entries={entries} metric={metric} unit={t(`tools.growth.unit.${metric}`)} ageLabel={ageLabel} sex={sex} />
           </div>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-sm">
@@ -158,7 +162,7 @@ export function GrowthCard({ patientId }: { patientId: string }) {
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-slate-500">{t('tools.growth.percentileNote')}</p>
+          <p className="mt-3 text-xs text-slate-500">{sex ? t('tools.growth.percentileNote') : t('tools.growth.percentileNoSex')}</p>
         </>
       ) : null}
 

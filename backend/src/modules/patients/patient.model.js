@@ -83,6 +83,8 @@ const patientSchema = new mongoose.Schema(
     nationality: { type: String, default: '', trim: true },
     maritalStatus: { type: String, enum: MARITAL_STATUSES, default: '' },
     occupation: { type: String, default: '', trim: true },
+    // Drugs (or drug groups) the patient is allergic to, as the clinic wrote them; shown on prescriptions.
+    allergies: { type: String, default: '', trim: true },
     // The clinician who usually follows this patient.
     primaryDoctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', default: null },
     // The specialist (therapist) following the case alongside the doctor, so each sees the other.
@@ -135,6 +137,7 @@ patientSchema.methods.toSafeObject = function toSafeObject(options = {}) {
     nationality: this.nationality || '',
     maritalStatus: this.maritalStatus || '',
     occupation: this.occupation || '',
+    allergies: this.allergies || '',
     primaryDoctorId: this.primaryDoctorId ? this.primaryDoctorId.toString() : null,
     primaryTherapistId: this.primaryTherapistId ? this.primaryTherapistId.toString() : null,
     tags: this.tags || [],

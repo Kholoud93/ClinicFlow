@@ -36,6 +36,8 @@ export type PatientDetailsFields = {
   nationality: string
   maritalStatus: MaritalStatus | ''
   occupation: string
+  /** Drug allergies as written by the clinic (e.g. «بنسلين، سلفا»); '' = none known. */
+  allergies: string
   primaryDoctorId: string
   /** The specialist (therapist) following the case alongside the doctor. */
   primaryTherapistId: string
