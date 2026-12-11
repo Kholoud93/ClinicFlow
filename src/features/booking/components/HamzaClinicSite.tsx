@@ -42,9 +42,9 @@ const faqs = ['faqBook', 'faqCancel', 'faqOther', 'faqPrivacy', 'faqVisit'] as c
 
 const clinicLine = '01553558202'
 const clinicPlace = '١٦ شارع الإسكندر الأكبر، الأزاريطة، الإسكندرية'
-const mapQuery = '16 شارع الإسكندر الأكبر، الأزاريطة، الإسكندرية، مصر'
-const mapEmbed = `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&hl=ar&z=18&output=embed`
-const mapHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`
+const mapPin = '31.2038041,29.9051446'
+const mapEmbed = `https://maps.google.com/maps?q=${mapPin}&hl=ar&z=19&output=embed`
+const mapHref = `https://www.google.com/maps/search/?api=1&query=${mapPin}`
 
 const profileCertificates: Record<string, readonly { src: string; label: string }[]> = {
   sara: [
@@ -55,10 +55,14 @@ const profileCertificates: Record<string, readonly { src: string; label: string 
 
 const teamProfiles = [
   { id: 'hamza', photo: '/team/mohamed-hamza.jpg', frame: 'object-[center_18%]', match: /حمزة|حمزه|hamza/i },
-  { id: 'aya', photo: '/team/aya-elargawy.jpg', frame: 'object-[center_22%]', match: /عرجاو|ارجاو|argaw/i },
+  { id: 'aya', photo: '/team/aya-elargawy.jpg', frame: 'object-[center_22%]', match: /عرجاو|ارجاو|عرجا|ارجا|argaw|ergaw|elargaw|elergaw/i },
   { id: 'sara', photo: '/team/sara-yosry.jpg', frame: 'object-top', match: /يسري|yosry|yousry|yosri|yousri/i },
   { id: 'abdelrahman', photo: '/team/abdelrahman-alawy.jpg', frame: 'object-top', match: /علوي|alawy|elwy|allawy|elawi/i },
 ] as const
+
+function doctorName(doctor: Pick<Doctor, 'firstName' | 'lastName' | 'bio'>) {
+  return `${doctor.firstName} ${doctor.lastName} ${doctor.bio ?? ''}`
+}
 
 const railCard = 'card-float w-[min(86vw,26rem)] shrink-0 snap-start'
 
@@ -128,32 +132,59 @@ function CardRail({ children }: { children: ReactNode }) {
     const node = ref.current
     if (!node || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let paused = false
+    let resumeTimer = 0
+    let lastPos = -1
+    const place = () => {
+      const rtl = getComputedStyle(node).direction === 'rtl'
+      const max = Math.max(0, node.scrollWidth - node.clientWidth)
+      const pos = Math.min(max, Math.max(0, rtl ? -node.scrollLeft : node.scrollLeft))
+      return { rtl, max, pos }
+    }
+    const go = (pos: number, rtl: boolean) => {
+      node.scrollTo({ left: rtl ? -pos : pos, behavior: 'smooth' })
+    }
     const step = () => {
       if (paused) return
       const card = node.querySelector<HTMLElement>(':scope > *')
       const amount = (card?.offsetWidth ?? 280) + 16
-      const max = node.scrollWidth - node.clientWidth
+      const { rtl, max, pos } = place()
       if (max <= 8) return
-      const rtl = getComputedStyle(node).direction === 'rtl'
-      const pos = rtl ? -node.scrollLeft : node.scrollLeft
-      if (pos + amount >= max - 8) node.scrollTo({ left: 0, behavior: 'smooth' })
-      else node.scrollBy({ left: rtl ? -amount : amount, behavior: 'smooth' })
+      if (lastPos >= 0 && Math.abs(pos - lastPos) > 2) {
+        lastPos = pos
+        return
+      }
+      lastPos = pos
+      if (pos >= max - 8) go(0, rtl)
+      else go(Math.min(pos + amount, max), rtl)
     }
     const timer = window.setInterval(step, 3200)
-    const pause = () => { paused = true }
-    const resume = () => { paused = false }
-    node.addEventListener('pointerdown', pause)
-    node.addEventListener('pointerup', resume)
-    node.addEventListener('pointercancel', resume)
+    const hold = () => {
+      paused = true
+      window.clearTimeout(resumeTimer)
+    }
+    const release = () => {
+      window.clearTimeout(resumeTimer)
+      resumeTimer = window.setTimeout(() => { paused = false }, 6000)
+    }
+    node.addEventListener('pointerdown', hold)
+    node.addEventListener('pointerup', release)
+    node.addEventListener('pointercancel', release)
+    node.addEventListener('wheel', hold, { passive: true })
+    node.addEventListener('mouseenter', hold)
+    node.addEventListener('mouseleave', release)
     return () => {
       window.clearInterval(timer)
-      node.removeEventListener('pointerdown', pause)
-      node.removeEventListener('pointerup', resume)
-      node.removeEventListener('pointercancel', resume)
+      window.clearTimeout(resumeTimer)
+      node.removeEventListener('pointerdown', hold)
+      node.removeEventListener('pointerup', release)
+      node.removeEventListener('pointercancel', release)
+      node.removeEventListener('wheel', hold)
+      node.removeEventListener('mouseenter', hold)
+      node.removeEventListener('mouseleave', release)
     }
   }, [])
   return (
-    <div ref={ref} className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div ref={ref} className="mt-8 flex snap-x snap-proximity gap-4 overflow-x-auto pb-4 pe-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {children}
     </div>
   )
@@ -272,7 +303,7 @@ export function HamzaClinicSite({
     const qualifications = textList(`profiles.${profile.id}.qualifications`)
     const courses = textList(`profiles.${profile.id}.courses`)
     const focus = textList(`profiles.${profile.id}.focus`)
-    const doctor = activeDoctors.find((item) => profile.match.test(`${item.firstName} ${item.lastName} ${item.bio ?? ''}`))
+    const doctor = activeDoctors.find((item) => profile.match.test(doctorName(item)))
     const profileText = [field('name'), field('search'), field('role'), field('focusIntro'), ...experience, ...qualifications, ...courses, ...focus].join(' ').toLowerCase()
     const matchesSpecialty = !applied.specialtyId
       || Boolean(doctor && (doctor.specialtyId === applied.specialtyId || doctor.specialtyIds.includes(applied.specialtyId)))
@@ -290,7 +321,7 @@ export function HamzaClinicSite({
     }
   })
   const visibleProfiles = profiles.filter((profile) => profile.visible)
-  const listedDoctors = visibleDoctors.filter((doctor) => !teamProfiles.some((profile) => profile.match.test(`${doctor.firstName} ${doctor.lastName}`)))
+  const listedDoctors = visibleDoctors.filter((doctor) => !teamProfiles.some((profile) => profile.match.test(doctorName(doctor))))
 
   return (
     <div className="hamza-site min-h-screen scroll-smooth pb-24 text-[#1c1608] lg:pb-0" style={{ colorScheme: 'light' }}>
@@ -464,7 +495,7 @@ export function HamzaClinicSite({
           <GoldRule />
           <section id="specialties" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-12">
             <h2 className="text-2xl font-semibold text-[#1c1608]">{copy('specialtiesTitle')}</h2>
-            <div className="mt-6 flex gap-4 overflow-x-auto pb-2">
+            <div className="mt-6 flex snap-x snap-proximity gap-4 overflow-x-auto pb-4 pe-4">
               {activeSpecialties.map((item) => (
                 <button
                   key={item.id}
@@ -506,19 +537,19 @@ export function HamzaClinicSite({
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1c1608] via-[#1c1608]/80 to-transparent px-5 pb-5 pt-20">
                         <p className="text-sm font-medium text-[#e6b422]">{profile.role}</p>
                         <h3 className="mt-1 text-3xl font-semibold text-white">{profile.name}</h3>
-                        <button
-                          type="button"
-                          onClick={() => profile.doctor && openDoctor(profile.doctor)}
-                          className="mt-4 rounded-full bg-[#e6b422] px-5 py-2.5 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]"
-                        >
-                          {copy('book')}
-                        </button>
                       </div>
                     </div>
                     <div className="mx-auto mt-4 max-w-md space-y-2 text-sm leading-relaxed text-[#5c4a28]">
                       {profile.qualifications[0] ? <p>{profile.qualifications[0]}</p> : null}
                       {profile.experience[0] ? <p>{profile.experience[0]}</p> : null}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => profile.doctor && openDoctor(profile.doctor)}
+                      className="mx-auto mt-4 rounded-full bg-[#e6b422] px-5 py-2.5 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]"
+                    >
+                      {copy('book')}
+                    </button>
                     <button
                       type="button"
                       aria-expanded={openProfile === profile.id}
@@ -533,25 +564,25 @@ export function HamzaClinicSite({
               {(visibleProfiles.some((profile) => profile.id !== 'hamza') || listedDoctors.length > 0) ? (
               <CardRail>
                 {visibleProfiles.filter((profile) => profile.id !== 'hamza').map((profile) => (
-                  <article key={profile.id} className="card-float w-[min(78vw,19rem)] shrink-0 snap-center">
+                  <article key={profile.id} className="card-float w-[min(78vw,19rem)] shrink-0 snap-start">
                     <div className="relative aspect-[3/4] overflow-hidden rounded-[2.4rem] border-[3px] border-[#e6b422] bg-[#1c1608] shadow-[0_22px_50px_-28px_rgba(28,22,8,0.85)]">
                       <img src={profile.photo} alt="" className={`h-full w-full object-cover ${profile.frame}`} />
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1c1608] via-[#1c1608]/80 to-transparent px-4 pb-4 pt-16">
                         <p className="text-xs font-medium text-[#e6b422]">{profile.role}</p>
                         <h3 className="mt-1 text-xl font-semibold text-white">{profile.name}</h3>
-                        <button
-                          type="button"
-                          onClick={() => profile.doctor && openDoctor(profile.doctor)}
-                          className="mt-3 rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]"
-                        >
-                          {copy('book')}
-                        </button>
                       </div>
                     </div>
                     <div className="mt-3 space-y-1 text-sm leading-relaxed text-[#5c4a28]">
                       {profile.qualifications[0] ? <p className="line-clamp-2">{profile.qualifications[0]}</p> : null}
                       {profile.experience[0] ? <p className="line-clamp-2">{profile.experience[0]}</p> : null}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => profile.doctor && openDoctor(profile.doctor)}
+                      className="mt-3 rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]"
+                    >
+                      {copy('book')}
+                    </button>
                     <button
                       type="button"
                       aria-expanded={openProfile === profile.id}
@@ -569,7 +600,7 @@ export function HamzaClinicSite({
                   const fee = consultationFee(doctor, services)
                   const hasProfile = Boolean(bio || fee || doctor.yearsExperience > 0)
                   return (
-                    <article key={doctor.id} className="card-float w-[min(78vw,19rem)] shrink-0 snap-center">
+                    <article key={doctor.id} className="card-float w-[min(78vw,19rem)] shrink-0 snap-start">
                       <div className="relative aspect-[3/4] overflow-hidden rounded-[2.4rem] border-[3px] border-[#e6b422] bg-[#1c1608] shadow-[0_22px_50px_-28px_rgba(28,22,8,0.85)]">
                         {doctor.photo ? (
                           <img src={doctor.photo} alt="" className="h-full w-full object-cover object-top" />
@@ -582,16 +613,17 @@ export function HamzaClinicSite({
                         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1c1608] via-[#1c1608]/80 to-transparent px-4 pb-4 pt-16">
                           {label ? <p className="text-xs font-medium text-[#e6b422]">{label}</p> : null}
                           <h3 className="mt-1 text-xl font-semibold text-white">{fullName(doctor)}</h3>
-                          <button
-                            type="button"
-                            onClick={() => openDoctor(doctor)}
-                            className="mt-3 rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]"
-                          >
-                            {copy('book')}
-                          </button>
                         </div>
                       </div>
                       {bio ? <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-[#5c4a28]">{bio}</p> : null}
+                      {fee ? <p className="mt-2 text-sm font-semibold text-[#1c1608]">{formatMoney(fee.price, i18n.language, fee.currency)}</p> : null}
+                      <button
+                        type="button"
+                        onClick={() => openDoctor(doctor)}
+                        className="mt-3 rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]"
+                      >
+                        {copy('book')}
+                      </button>
                       {hasProfile ? (
                         <button
                           type="button"
@@ -680,54 +712,69 @@ export function HamzaClinicSite({
         </section>
 
         <GoldRule />
-        <section id="about" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-14">
+        <section id="about" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-16">
           <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('aboutTitle')}</h2>
-          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#5c4a28]">{copy('aboutLead')}</p>
-          <CardRail>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5c4a28]">{copy('aboutLead')}</p>
+          <div className="mt-10 border-t border-[#e6d7a8]">
             {(['vision', 'purpose', 'visit'] as const).map((item, index) => (
-              <article key={item} className={`${railCard} rounded-3xl bg-[#1c1608] p-6 text-white`}>
-                <span className="text-sm font-semibold text-[#e6b422]">0{index + 1}</span>
-                <h3 className="mt-3 text-lg font-semibold">{copy(`${item}Title`)}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-white/75">{copy(`${item}Body`)}</p>
+              <article key={item} className="grid gap-3 border-b border-[#e6d7a8] py-8 sm:grid-cols-[5rem_1fr] sm:gap-8">
+                <span className="text-4xl font-semibold text-[#e6b422]">0{index + 1}</span>
+                <div>
+                  <h3 className="text-2xl font-semibold text-[#1c1608]">{copy(`${item}Title`)}</h3>
+                  <p className="mt-3 max-w-2xl text-base leading-relaxed text-[#5c4a28]">{copy(`${item}Body`)}</p>
+                </div>
               </article>
             ))}
-          </CardRail>
+          </div>
         </section>
 
         <GoldRule />
-        <section className="mx-auto max-w-6xl px-4 py-14">
+        <section className="mx-auto max-w-6xl px-4 py-16">
           <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('whyTitle')}</h2>
-          <CardRail>
-            {whyItems.map((item) => {
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            {whyItems.map((item, index) => {
               const Icon = item.icon
+              const tone = [
+                'bg-[#fffdf8] text-[#1c1608] ring-1 ring-[#e6d7a8]',
+                'bg-[#e6b422] text-[#1c1608]',
+                'bg-[#1c1608] text-white',
+              ][index]
+              const iconTone = [
+                'bg-[#fbf6ea] text-[#a67c12]',
+                'bg-[#1c1608]/10 text-[#1c1608]',
+                'bg-white/10 text-[#e6b422]',
+              ][index]
+              const bodyTone = ['text-[#5c4a28]', 'text-[#1c1608]/80', 'text-white/75'][index]
               return (
-                <article key={item.key} className={`${railCard} relative overflow-hidden rounded-[1.75rem] bg-[#fffdf8]/75 p-5 pt-6 shadow-[0_18px_40px_-30px_rgba(166,124,18,0.85)]`}>
-                  <span className="absolute start-6 top-0 h-1 w-12 rounded-b-md bg-[#e6b422]" aria-hidden />
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#fbf6ea] text-[#a67c12]">
+                <article key={item.key} className={`rounded-[1.75rem] p-6 ${tone}`}>
+                  <span className={`flex h-12 w-12 items-center justify-center rounded-full ${iconTone}`}>
                     <Icon className="h-5 w-5" aria-hidden />
                   </span>
-                  <h3 className="mt-4 font-semibold text-[#1c1608]">{copy(`${item.key}Title`)}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#5c4a28]">{copy(`${item.key}Body`)}</p>
+                  <h3 className="mt-5 text-xl font-semibold">{copy(`${item.key}Title`)}</h3>
+                  <p className={`mt-3 text-sm leading-relaxed ${bodyTone}`}>{copy(`${item.key}Body`)}</p>
                 </article>
               )
             })}
-          </CardRail>
+          </div>
         </section>
 
         <GoldRule />
-        <section className="bg-[#1c1608] text-white">
-          <div className="mx-auto max-w-6xl px-4 py-14">
-            <h2 className="text-3xl font-semibold">{copy('stepsTitle')}</h2>
-            <CardRail>
-              {steps.map((step, index) => (
-                <article key={step} className={`${railCard} rounded-3xl border border-[#e6b422]/25 bg-white/5 p-5`}>
-                  <span className="text-sm font-semibold text-[#e6b422]">0{index + 1}</span>
-                  <h3 className="mt-2 font-semibold">{copy(`${step}Title`)}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-white/75">{copy(`${step}Body`)}</p>
-                </article>
-              ))}
-            </CardRail>
-          </div>
+        <section className="mx-auto max-w-6xl px-4 py-16">
+          <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('stepsTitle')}</h2>
+          <ol className="mt-10 grid gap-8 md:grid-cols-3">
+            {steps.map((step, index) => (
+              <li key={step} className="relative">
+                <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#e6b422] bg-[#fbf6ea] text-lg font-semibold text-[#8a6914]">
+                  {index + 1}
+                </span>
+                {index < steps.length - 1 ? (
+                  <span className="absolute top-6 z-0 hidden h-px bg-[#e6d7a8] md:block start-12 end-0" aria-hidden />
+                ) : null}
+                <h3 className="mt-4 text-lg font-semibold text-[#1c1608]">{copy(`${step}Title`)}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#5c4a28]">{copy(`${step}Body`)}</p>
+              </li>
+            ))}
+          </ol>
         </section>
 
         <GoldRule />

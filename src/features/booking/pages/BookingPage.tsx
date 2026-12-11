@@ -4,7 +4,7 @@ import { useClinicLook } from '../../../hooks/use-clinic-look.ts'
 import { clinicBrand } from '../../../utils/clinic-brand.ts'
 import { clinicLook } from '../../../utils/clinic-look.ts'
 import { addDays, getDay, parseISO } from 'date-fns'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
@@ -81,13 +81,19 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
     if (!data || !doctor) {
       return []
     }
+    const allServices = clinicBrand(data.clinic) === 'gold'
     return data.services
-      .filter((item) => item.active && item.specialtyId === specialtyId && doctor.serviceIds.includes(item.id))
+      .filter((item) => item.active && doctor.serviceIds.includes(item.id) && (allServices || item.specialtyId === specialtyId))
       .sort((a, b) => (a.mode === b.mode ? a.price - b.price : a.mode === 'in-person' ? -1 : 1))
   }, [data, doctor, specialtyId])
   const [chosenServiceId, setChosenServiceId] = useState('')
   const service = sessionOptions.find((item) => item.id === chosenServiceId) ?? sessionOptions[0]
   const serviceId = service?.id
+
+  useEffect(() => {
+    if (!data || !service || clinicBrand(data.clinic) !== 'gold' || service.specialtyId === specialtyId) return
+    setSpecialtyId(service.specialtyId)
+  }, [data, service, specialtyId])
 
   const days = useMemo(() => {
     if (!doctor) {
