@@ -36,3 +36,20 @@ export type PrescriptionFormValues = {
 export function emptyPrescriptionItem(): PrescriptionItem {
   return { drugName: '', strength: '', form: '', dose: '', frequency: '', duration: '', instructions: '' }
 }
+
+/** A drug on the clinic's own list, suggested when writing a prescription. */
+export type ClinicDrug = {
+  id: string
+  name: string
+  ingredient: string
+  strength: string
+  form: string
+  dose: string
+  frequency: string
+  duration: string
+  instructions: string
+  hidden: boolean
+  uses: number
+}
+
+export type ClinicDrugValues = Omit<ClinicDrug, 'id' | 'uses'>

@@ -20,6 +20,7 @@ import { packageRouter } from '../modules/packages/package.routes.js'
 import { paymentRouter } from '../modules/payments/payment.routes.js'
 import { portalRouter, queueDisplayRouter } from '../modules/portal/portal.routes.js'
 import { reportRouter } from '../modules/reports/report.routes.js'
+import { drugRouter } from '../modules/drugs/drug.routes.js'
 import { prescriptionRouter } from '../modules/prescriptions/prescription.routes.js'
 import { treatmentPlanRouter } from '../modules/treatment-plans/treatment-plan.routes.js'
 import { platformRouter, publicLogoRouter } from '../modules/platform/platform.routes.js'
@@ -44,6 +45,7 @@ apiRouter.use('/staff', staffRouter)
 apiRouter.use('/appointments', appointmentRouter)
 apiRouter.use('/medical-records', medicalRecordRouter)
 apiRouter.use('/prescriptions', prescriptionRouter)
+apiRouter.use('/drugs', drugRouter)
 apiRouter.use('/treatment-plans', treatmentPlanRouter)
 apiRouter.use('/packages', packageRouter)
 apiRouter.use('/invoices', invoiceRouter)

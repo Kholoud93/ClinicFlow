@@ -8,6 +8,7 @@ import { Badge } from '../../../components/ui/Badge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
+import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
@@ -15,6 +16,7 @@ import { useDoctors, useCanPrescribe, usePatients, usePrescriptions } from '../.
 import type { Prescription } from '../../../types/prescription.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
+import { DrugList } from '../components/DrugList.tsx'
 import { PrescriptionForm } from '../components/PrescriptionForm.tsx'
 
 function StatusTag({ prescription }: { prescription: Prescription }) {
@@ -32,6 +34,7 @@ export function PrescriptionsPage() {
   const doctors = useDoctors()
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
+  const [tab, setTab] = useState('list')
   const canPrescribe = useCanPrescribe()
   const remove = useRecordDelete()
   const term = search.trim().toLowerCase()
@@ -47,52 +50,67 @@ export function PrescriptionsPage() {
         description={t('prescriptions.description')}
         actions={canPrescribe ? <Button onClick={() => setCreating(true)}>{t('prescriptions.add')}</Button> : undefined}
       />
-      <div className="mb-4 max-w-md"><SearchInput label={t('prescriptions.search')} value={search} onChange={setSearch} /></div>
-      {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('prescriptions.empty')} /> : (
-        <>
-          <DataTable>
-            <THead>
-              <tr>
-                <Th>{t('prescriptions.reference')}</Th>
-                <Th>{t('common.patient')}</Th>
-                <Th>{t('common.date')}</Th>
-                <Th>{t('prescriptions.medications')}</Th>
-                <Th>{t('prescriptions.prescriber')}</Th>
-                <Th>{t('common.status')}</Th>
-                <Th>{t('common.actions')}</Th>
-              </tr>
-            </THead>
-            <tbody>
-              {filtered.map((item) => (
-                <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-                  <Td className="font-mono text-xs">{item.reference}</Td>
-                  <Td className="font-medium">{findName(patients.data, item.patientId)}</Td>
-                  <Td>{formatDate(item.date, i18n.language)}</Td>
-                  <Td>{item.items.map((entry) => entry.drugName).join(', ')}</Td>
-                  <Td>{findName(doctors.data, item.doctorId)}</Td>
-                  <Td><StatusTag prescription={item} /></Td>
-                  <Td>
-                    <div className="flex items-center gap-2">
-                      <Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link>
-                      {canPrescribe ? <RecordActions onDelete={() => remove(`/prescriptions/${item.id}`)} /> : null}
-                    </div>
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </DataTable>
-          <MobileCards>
-            {filtered.map((item) => (
-              <RecordCard
-                key={item.id}
-                title={findName(patients.data, item.patientId)}
-                meta={<div className="flex flex-wrap items-center gap-2"><span>{item.items.map((entry) => entry.drugName).join(', ')}</span><StatusTag prescription={item} /></div>}
-                action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link>{canPrescribe ? <RecordActions onDelete={() => remove(`/prescriptions/${item.id}`)} /> : null}</div>}
-              />
-            ))}
-          </MobileCards>
-        </>
-      )}
+      <Tabs
+        label={t('prescriptions.title')}
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          { id: 'list', label: t('drugs.listTab') },
+          { id: 'drugs', label: t('drugs.tab') },
+        ]}
+      >
+        <TabPanel value="list">
+          <div className="mb-4 max-w-md"><SearchInput label={t('prescriptions.search')} value={search} onChange={setSearch} /></div>
+          {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('prescriptions.empty')} /> : (
+            <>
+              <DataTable>
+                <THead>
+                  <tr>
+                    <Th>{t('prescriptions.reference')}</Th>
+                    <Th>{t('common.patient')}</Th>
+                    <Th>{t('common.date')}</Th>
+                    <Th>{t('prescriptions.medications')}</Th>
+                    <Th>{t('prescriptions.prescriber')}</Th>
+                    <Th>{t('common.status')}</Th>
+                    <Th>{t('common.actions')}</Th>
+                  </tr>
+                </THead>
+                <tbody>
+                  {filtered.map((item) => (
+                    <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                      <Td className="font-mono text-xs">{item.reference}</Td>
+                      <Td className="font-medium">{findName(patients.data, item.patientId)}</Td>
+                      <Td>{formatDate(item.date, i18n.language)}</Td>
+                      <Td>{item.items.map((entry) => entry.drugName).join(', ')}</Td>
+                      <Td>{findName(doctors.data, item.doctorId)}</Td>
+                      <Td><StatusTag prescription={item} /></Td>
+                      <Td>
+                        <div className="flex items-center gap-2">
+                          <Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link>
+                          {canPrescribe ? <RecordActions onDelete={() => remove(`/prescriptions/${item.id}`)} /> : null}
+                        </div>
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </DataTable>
+              <MobileCards>
+                {filtered.map((item) => (
+                  <RecordCard
+                    key={item.id}
+                    title={findName(patients.data, item.patientId)}
+                    meta={<div className="flex flex-wrap items-center gap-2"><span>{item.items.map((entry) => entry.drugName).join(', ')}</span><StatusTag prescription={item} /></div>}
+                    action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link>{canPrescribe ? <RecordActions onDelete={() => remove(`/prescriptions/${item.id}`)} /> : null}</div>}
+                  />
+                ))}
+              </MobileCards>
+            </>
+          )}
+        </TabPanel>
+        <TabPanel value="drugs">
+          <DrugList />
+        </TabPanel>
+      </Tabs>
       <Modal wide open={creating} title={t('prescriptions.add')} onClose={() => setCreating(false)}>
         {creating ? (
           <PrescriptionForm

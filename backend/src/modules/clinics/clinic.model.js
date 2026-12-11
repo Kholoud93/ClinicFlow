@@ -103,6 +103,8 @@ const clinicSchema = new mongoose.Schema(
     },
     // The subscription ledger the platform keeps. A renewal adds a billing cycle with what it
     // costs (amountDue) and what was paid then (amount); a collection is money received later.
+    // Whether the clinic got its starting drug list (mental-health clinics: the psychiatry list).
+    drugListSeeded: { type: Boolean, default: false, select: false },
     // A fixed amount some members (usually the front desk) take from every charged session.
     // Finance only, read through /finance/staff-cuts.
     staffCuts: {
@@ -111,7 +113,7 @@ const clinicSchema = new mongoose.Schema(
         amount: { type: Number, required: true, min: 0 },
         // Their cut from an online session instead (often one desk handles those alone).
         onlineAmount: { type: Number, default: 0, min: 0 },
-        // Their cut from each of the owner's own sessions instead; null takes the cuts above.
+        // Their cut from each of the owner's own sessions (none until set; never a clinician's).
         ownerAmount: { type: Number, default: null, min: 0 },
       }, { _id: false })],
       default: [],
