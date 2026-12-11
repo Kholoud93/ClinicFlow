@@ -14,9 +14,10 @@ export function parseStrength(strength: string): { mg: number; ml: number | null
 
 /** One dose for a child: mg from mg/kg and weight, and the volume when the drug is a liquid. */
 export function doseForWeight(mgPerKg: number, weightKg: number, strength: { mg: number; ml: number | null } | null) {
-  const mg = Math.round(mgPerKg * weightKg * 10) / 10
-  // Oral syringes are marked in 0.1 ml; very small doses keep two decimals so they never show as 0.
-  const exact = strength?.ml ? (mg * strength.ml) / strength.mg : null
-  const ml = exact == null ? null : exact >= 0.1 ? Math.round(exact * 10) / 10 : Math.round(exact * 100) / 100
+  const raw = mgPerKg * weightKg
+  const mg = raw >= 1 ? Math.round(raw * 10) / 10 : Number(raw.toPrecision(2))
+  // Oral syringes are marked in 0.1 ml; smaller doses keep two significant digits so they never show as 0.
+  const exact = strength?.ml ? (raw * strength.ml) / strength.mg : null
+  const ml = exact == null ? null : exact >= 0.1 ? Math.round(exact * 10) / 10 : Number(exact.toPrecision(2))
   return { mg, ml }
 }
