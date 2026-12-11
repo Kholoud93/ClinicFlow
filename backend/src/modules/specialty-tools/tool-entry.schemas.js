@@ -14,7 +14,7 @@ function anyOf(keys, message) {
   }
 }
 
-const VITAL_KEYS = ['systolic', 'diastolic', 'pulse', 'sugarFasting', 'sugarRandom', 'hba1c', 'cholesterol', 'ldl', 'hdl', 'triglycerides', 'weightKg', 'heightCm', 'waistCm']
+const VITAL_KEYS = ['systolic', 'diastolic', 'pulse', 'sugarFasting', 'sugarRandom', 'hba1c', 'cholesterol', 'ldl', 'hdl', 'triglycerides', 'weightKg', 'heightCm', 'waistCm', 'creatinine', 'urea', 'uricAcid', 'alt', 'ast', 'tsh', 'hemoglobin']
 
 const vitalsReading = z.object({
   systolic: int(50, 260),
@@ -30,6 +30,13 @@ const vitalsReading = z.object({
   weightKg: num(1, 350),
   heightCm: num(30, 250),
   waistCm: num(30, 250),
+  creatinine: num(0.1, 20),
+  urea: num(1, 400),
+  uricAcid: num(0.5, 20),
+  alt: num(1, 5000),
+  ast: num(1, 5000),
+  tsh: num(0.001, 100),
+  hemoglobin: num(2, 25),
   notes: text(),
 }).superRefine(anyOf(VITAL_KEYS, 'Enter at least one reading'))
 

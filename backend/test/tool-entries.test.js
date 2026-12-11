@@ -60,6 +60,11 @@ test('specialty tool records: vitals, pregnancy, surgery, body map and casts, ey
     ...owner,
     body: { firstName: 'Salma', lastName: 'Test', phone: '+201000000805', dateOfBirth: '1990-01-10', gender: 'female' },
   })).json.data.id
+  // Drug allergies are kept on the patient file.
+  const allergic = await request(`/patients/${patientId}`, { method: 'PATCH', ...owner, body: { allergies: 'Penicillin، سلفا' } })
+  assert.equal(allergic.status, 200)
+  assert.equal(allergic.json.data.allergies, 'Penicillin، سلفا')
+
   const add = (body, who = owner) => request('/specialty-tools/entries', { method: 'POST', ...who, body: { patientId, takenOn: '2026-11-01', ...body } })
 
   // Off until switched on.
@@ -70,6 +75,11 @@ test('specialty tool records: vitals, pregnancy, surgery, body map and casts, ey
   // ---- Vitals ----
   assert.equal((await add({ tool: 'vitals', kind: 'reading', data: {} })).status, 400)
   assert.equal((await add({ tool: 'vitals', kind: 'reading', data: { systolic: 400 } })).status, 400)
+  const labs = await add({ tool: 'vitals', kind: 'reading', data: { creatinine: 1.6, alt: 55, tsh: 2.1, hemoglobin: 12.4 } })
+  assert.equal(labs.status, 201)
+  assert.equal(labs.json.data.data.creatinine, 1.6)
+  assert.equal((await add({ tool: 'vitals', kind: 'reading', data: { creatinine: 40 } })).status, 400)
+  assert.equal((await request(`/specialty-tools/entries/${labs.json.data.id}`, { method: 'DELETE', ...owner })).status, 200)
   assert.equal((await add({ tool: 'vitals', kind: 'nonsense', data: { systolic: 120 } })).status, 400)
   const reading = await add({ tool: 'vitals', kind: 'reading', data: { systolic: 150, diastolic: 95, sugarFasting: 130, extra: 'dropped' } })
   assert.equal(reading.status, 201)

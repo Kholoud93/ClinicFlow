@@ -29,12 +29,22 @@ const METRICS: { key: Metric; unit: string; step: string; min: number; max: numb
   { key: 'weightKg', unit: 'kg', step: '0.1', min: 1, max: 350 },
   { key: 'heightCm', unit: 'cm', step: '0.1', min: 30, max: 250 },
   { key: 'waistCm', unit: 'cm', step: '0.1', min: 30, max: 250 },
+  { key: 'creatinine', unit: 'mg/dL', step: '0.01', min: 0.1, max: 20, high: { value: 1.3 } },
+  { key: 'urea', unit: 'mg/dL', step: '1', min: 1, max: 400, high: { value: 45 } },
+  { key: 'uricAcid', unit: 'mg/dL', step: '0.1', min: 0.5, max: 20, high: { value: 7 } },
+  { key: 'alt', unit: 'U/L', step: '1', min: 1, max: 5000, high: { value: 40 } },
+  { key: 'ast', unit: 'U/L', step: '1', min: 1, max: 5000, high: { value: 40 } },
+  { key: 'tsh', unit: 'mIU/L', step: '0.01', min: 0.001, max: 100, high: { value: 4.5 } },
+  { key: 'hemoglobin', unit: 'g/dL', step: '0.1', min: 2, max: 25 },
 ]
 const GROUPS: { key: string; metrics: Metric[] }[] = [
   { key: 'pressure', metrics: ['systolic', 'diastolic', 'pulse'] },
   { key: 'sugar', metrics: ['sugarFasting', 'sugarRandom', 'hba1c'] },
   { key: 'lipids', metrics: ['cholesterol', 'ldl', 'hdl', 'triglycerides'] },
   { key: 'body', metrics: ['weightKg', 'heightCm', 'waistCm'] },
+  { key: 'kidney', metrics: ['creatinine', 'urea', 'uricAcid'] },
+  { key: 'liver', metrics: ['alt', 'ast'] },
+  { key: 'thyroidBlood', metrics: ['tsh', 'hemoglobin'] },
 ]
 const metric = (key: Metric) => METRICS.find((item) => item.key === key)!
 
@@ -78,7 +88,7 @@ function VitalsForm({ patientId, entry, onDone }: { patientId: string; entry?: T
         <fieldset key={group.key} className="space-y-2">
           <legend className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t(`tools.vitals.group.${group.key}`)}</legend>
           <NumberFields
-            columns={group.metrics.length === 4 ? 4 : 3}
+            columns={group.metrics.length === 4 ? 4 : group.metrics.length === 2 ? 2 : 3}
             specs={group.metrics.map((key): NumberSpec => ({ ...metric(key), label: t(`tools.vitals.${key}`) }))}
             values={values}
             onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))}

@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { SessionPanel } from '../../session/SessionPanel.tsx'
 import { useTranslation } from 'react-i18next'
@@ -130,6 +131,12 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
       {isIncomplete(patient) ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           {t('patients.incompleteNotice')}
+        </p>
+      ) : null}
+      {patient.allergies ? (
+        <p role="alert" className="flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
+          <TriangleAlert className="size-4 shrink-0" aria-hidden />
+          {t('patients.allergiesAlert', { list: patient.allergies })}
         </p>
       ) : null}
       <SpecialDiscountPanel patient={patient} canEdit={role === 'owner'} />

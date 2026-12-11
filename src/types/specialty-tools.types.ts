@@ -109,6 +109,13 @@ export type VitalsReading = {
   weightKg: number | null
   heightCm: number | null
   waistCm: number | null
+  creatinine: number | null
+  urea: number | null
+  uricAcid: number | null
+  alt: number | null
+  ast: number | null
+  tsh: number | null
+  hemoglobin: number | null
   notes: string
 }
 
