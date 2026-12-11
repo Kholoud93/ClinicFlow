@@ -35,7 +35,7 @@ test.after(async () => {
   await mongoose.disconnect()
 })
 
-test('specialty tool records: vitals, pregnancy, surgery, body map and casts, eye, laser, physio', async () => {
+test('specialty tool records: vitals, pregnancy, surgery, body map and casts, eye, laser, physio, vaccinations', async () => {
   const register = await request('/auth/register', {
     method: 'POST',
     body: { fullName: 'Entries Owner', email: 'entries-owner@example.com', phone: '+201000000800', password: 'password123' },
@@ -136,11 +136,23 @@ test('specialty tool records: vitals, pregnancy, surgery, body map and casts, ey
   assert.equal((await add({ tool: 'physio', kind: 'session', data: { painScore: 11 } })).status, 400)
   assert.equal((await add({ tool: 'physio', kind: 'session', data: { painScore: 6, joint: 'Knee', movement: 'Flexion', rangeDeg: 95 } })).status, 201)
 
+  // ---- Vaccinations (part of the growth tool) ----
+  assert.equal((await add({ tool: 'growth', kind: 'vaccine', data: { vaccine: 'bcg' } })).status, 403)
+  await request('/clinics/current', { method: 'PATCH', ...owner, body: { specialtyTools: ['vitals', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio', 'growth'] } })
+  assert.equal((await add({ tool: 'growth', kind: 'vaccine', data: {} })).status, 400)
+  const dose = await add({ tool: 'growth', kind: 'vaccine', data: { vaccine: 'penta1', batch: 'B-12' } })
+  assert.equal(dose.status, 201)
+  assert.deepEqual(dose.json.data.data, { vaccine: 'penta1', extra: false, batch: 'B-12', notes: '' })
+  assert.equal((await add({ tool: 'growth', kind: 'vaccine', data: { vaccine: 'Rotavirus', extra: true } })).status, 201)
+  const doses = await request(`/specialty-tools/entries?tool=growth&patientId=${patientId}`, owner)
+  assert.deepEqual(doses.json.data.map((item) => item.data.vaccine), ['penta1', 'Rotavirus'])
+
   // Each tool lists only its own records, oldest first; switching a tool off hides it.
   const bodyList = await request(`/specialty-tools/entries?tool=body&patientId=${patientId}`, owner)
   assert.deepEqual(bodyList.json.data.map((item) => item.kind).sort(), ['cast', 'cast', 'mark'])
   await request('/clinics/current', { method: 'PATCH', ...owner, body: { specialtyTools: ['vitals'] } })
   assert.equal((await request(`/specialty-tools/entries?tool=eye&patientId=${patientId}`, owner)).status, 403)
+  assert.equal((await request(`/specialty-tools/entries?tool=growth&patientId=${patientId}`, owner)).status, 403)
   assert.equal((await request(`/specialty-tools/entries/${exam.json.data.id}`, { method: 'DELETE', ...owner })).status, 403)
   assert.equal((await request('/specialty-tools/due', desk)).json.data.length, 0)
 

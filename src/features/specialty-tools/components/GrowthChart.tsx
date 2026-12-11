@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GrowthEntry, GrowthMetric } from '../../../types/specialty-tools.types.ts'
 import { formatDate, parseDateOnly } from '../../../utils/formatDate.ts'
+import { formatPercentile, hasCurves, percentileCurves, percentileOf } from '../growth-percentiles.ts'
 
 
 // Validated against light and dark card surfaces (3:1 contrast).
@@ -36,7 +37,7 @@ function ticks(min: number, max: number, count = 4) {
 }
 
 /** One measurement over the child's age (or over time when the birth date isn't known). */
-export function GrowthChart({ entries, metric, unit, ageLabel }: { entries: GrowthEntry[]; metric: GrowthMetric; unit: string; ageLabel: (months: number) => string }) {
+export function GrowthChart({ entries, metric, unit, ageLabel, sex = '' }: { entries: GrowthEntry[]; metric: GrowthMetric; unit: string; ageLabel: (months: number) => string; sex?: string }) {
   const { t, i18n } = useTranslation()
   const [ref, width] = useWidth<HTMLDivElement>()
   const [active, setActive] = useState<number | null>(null)
@@ -44,14 +45,20 @@ export function GrowthChart({ entries, metric, unit, ageLabel }: { entries: Grow
   const byAge = points.every((entry) => entry.ageMonths != null)
   const xs = points.map((entry) => (byAge ? (entry.ageMonths as number) : parseDateOnly(entry.takenOn).getTime()))
   const ys = points.map((entry) => entry[metric] as number)
-  const yTicks = points.length ? ticks(Math.min(...ys), Math.max(...ys)) : []
+  // WHO percentile curves behind the child's line, when the sex and ages (0–5 years) allow it.
+  const withCurves = byAge && points.length > 0 && points.every((entry) => hasCurves(sex, entry.ageMonths))
+  const curveFrom = withCurves ? Math.max(0, Math.min(...xs) - 1) : 0
+  const curveTo = withCurves ? Math.min(60, Math.max(...xs, curveFrom + 6) + 1) : 0
+  const curves = withCurves && (sex === 'male' || sex === 'female') ? percentileCurves(sex, metric, curveFrom, curveTo) : []
+  const curveValues = curves.flatMap((curve) => curve.points.map((point) => point.value))
+  const yTicks = points.length ? ticks(Math.min(...ys, ...curveValues), Math.max(...ys, ...curveValues)) : []
   const yMin = yTicks[0] ?? 0
   const yMax = yTicks.at(-1) ?? 1
 
   const plotWidth = Math.max(width - PAD.left - PAD.right, 1)
   const plotHeight = HEIGHT - PAD.top - PAD.bottom
-  const first = Math.min(...xs)
-  const last = Math.max(...xs)
+  const first = withCurves ? curveFrom : Math.min(...xs)
+  const last = withCurves ? curveTo : Math.max(...xs)
   const INSET = 14
   const x = (value: number) => PAD.left + (last === first ? plotWidth / 2 : INSET + ((value - first) / (last - first)) * (plotWidth - INSET * 2))
   const y = (value: number) => PAD.top + plotHeight - ((value - yMin) / (yMax - yMin || 1)) * plotHeight
@@ -60,6 +67,18 @@ export function GrowthChart({ entries, metric, unit, ageLabel }: { entries: Grow
   const xLabel = (entry: GrowthEntry) => (byAge ? ageLabel(entry.ageMonths as number) : formatDate(entry.takenOn, i18n.language))
   const current = active !== null ? coords[active] : null
   const rtl = i18n.dir() === 'rtl'
+  const curvePath = (index: number) => curves[index].points.map((point, i) => `${i === 0 ? 'M' : 'L'}${x(point.age)},${y(point.value)}`).join(' ')
+  const band = (low: number, high: number) =>
+    `${curvePath(low)} ${[...curves[high].points].reverse().map((point) => `L${x(point.age)},${y(point.value)}`).join(' ')} Z`
+  // Name the 3rd, 50th and 97th curves at their right end, skipping labels that would touch.
+  const curveLabels: { p: number; cx: number; cy: number }[] = []
+  curves.forEach((curve) => {
+    if (![3, 50, 97].includes(curve.p)) return
+    const end = curve.points[curve.points.length - 1]
+    const label = { p: curve.p, cx: x(end.age), cy: y(end.value) }
+    if (curveLabels.every((other) => Math.abs(other.cy - label.cy) >= 10)) curveLabels.push(label)
+  })
+  const activePercentile = current ? percentileOf(sex, metric, current.entry.ageMonths, current.entry[metric]) : null
   // Labels in the reading direction; 'end' is the left edge for right-to-left text.
   const anchor = (side: 'left' | 'right') => ((side === 'left') !== rtl ? 'start' : 'end')
 
@@ -70,8 +89,9 @@ export function GrowthChart({ entries, metric, unit, ageLabel }: { entries: Grow
   return (
     <div ref={ref} dir="ltr" className="relative w-full">
       {current ? (
-        <div className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-md bg-slate-900 px-2 py-1 text-xs text-white shadow dark:bg-slate-100 dark:text-slate-900" style={{ left: current.cx }}>
+        <div dir={rtl ? 'rtl' : 'ltr'} className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs text-white shadow dark:bg-slate-100 dark:text-slate-900" style={{ left: current.cx }}>
           <span className="font-semibold tabular-nums">{current.entry[metric]} {unit}</span> · {xLabel(current.entry)}
+          {activePercentile != null ? <> · {t('tools.growth.percentile', { value: formatPercentile(activePercentile) })}</> : null}
         </div>
       ) : null}
       {width > 0 ? (
@@ -96,6 +116,20 @@ export function GrowthChart({ entries, metric, unit, ageLabel }: { entries: Grow
               <text x={PAD.left + plotWidth + 6} y={y(value) + 4} className="fill-slate-500 text-[11px] tabular-nums dark:fill-slate-400">{value}</text>
             </g>
           ))}
+          {curves.length ? (
+            <g aria-hidden>
+              <path d={band(0, 4)} className="fill-teal-500/10 dark:fill-teal-400/10" />
+              <path d={band(1, 3)} className="fill-teal-500/15 dark:fill-teal-400/15" />
+              {curves.map((curve, index) => (
+                <path key={curve.p} d={curvePath(index)} fill="none" strokeWidth={1} strokeDasharray={curve.p === 50 ? undefined : '3 3'} className={curve.p === 50 ? 'stroke-teal-600/50' : 'stroke-teal-600/30'} />
+              ))}
+              {curveLabels.map(({ p, cx, cy }) => (
+                <text key={p} x={cx - 3} y={cy - 3} textAnchor="end" className="fill-teal-700/70 text-[9px] tabular-nums dark:fill-teal-300/70">
+                  {p}
+                </text>
+              ))}
+            </g>
+          ) : null}
           <text x={coords[0].cx} y={HEIGHT - 8} direction={rtl ? 'rtl' : 'ltr'} textAnchor={coords.length === 1 ? 'middle' : anchor('left')} className="fill-slate-500 text-[11px] dark:fill-slate-400">
             {xLabel(coords[0].entry)}
           </text>

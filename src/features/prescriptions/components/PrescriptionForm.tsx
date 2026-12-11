@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus, Trash2 } from 'lucide-react'
-import { useFieldArray, useForm } from 'react-hook-form'
+import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -19,6 +19,8 @@ import { fieldError } from '../../../utils/forms.ts'
 import { findName, fullName } from '../../../utils/people.ts'
 import { todayIso } from '../../../utils/formatDate.ts'
 import { DrugNameField } from './DrugNameField.tsx'
+import { DoseByWeight } from './DoseByWeight.tsx'
+import { useGrowth, useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
 
 const item = z.object({
   drugName: z.string().trim().min(2, 'min'),
@@ -62,6 +64,11 @@ export function PrescriptionForm({ patientId, recordId, onDone }: PrescriptionFo
   })
   const items = useFieldArray({ control: form.control, name: 'items' })
   const errors = form.formState.errors
+  // Children with a recorded weight (growth tool) get a dose-by-weight helper on each drug.
+  const chosenPatient = useWatch({ control: form.control, name: 'patientId' })
+  const growthOn = useSpecialtyTool('growth')
+  const growth = useGrowth(chosenPatient, growthOn)
+  const weightKg = growthOn ? ([...(growth.data?.entries ?? [])].reverse().find((entry) => entry.weightKg != null)?.weightKg ?? null) : null
 
   function onSubmit(values: PrescriptionFormValues) {
     issue.mutate(values, {
@@ -105,6 +112,11 @@ export function PrescriptionForm({ patientId, recordId, onDone }: PrescriptionFo
             <div className="sm:col-span-2">
               <Input label={t('prescriptions.dose')} placeholder={t('prescriptions.doseHint')} error={fieldError(t, errors.items?.[index]?.dose?.message)} {...form.register(`items.${index}.dose`)} />
             </div>
+            {weightKg != null ? (
+              <div className="sm:col-span-6">
+                <DoseByWeight form={form} index={index} weightKg={weightKg} />
+              </div>
+            ) : null}
             <div className="sm:col-span-2">
               <Input label={t('prescriptions.frequency')} placeholder={t('prescriptions.frequencyHint')} error={fieldError(t, errors.items?.[index]?.frequency?.message)} {...form.register(`items.${index}.frequency`)} />
             </div>

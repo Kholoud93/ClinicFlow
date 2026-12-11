@@ -70,7 +70,7 @@ export type GrowthFormValues = {
 }
 
 /** Tools whose records are generic entries: one shape per tool and kind. */
-export type EntryTool = 'vitals' | 'pregnancy' | 'surgery' | 'body' | 'eye' | 'laser' | 'physio'
+export type EntryTool = 'growth' | 'vitals' | 'pregnancy' | 'surgery' | 'body' | 'eye' | 'laser' | 'physio'
 
 export type ToolEntry<T = Record<string, unknown>> = {
   id: string
@@ -200,4 +200,12 @@ export type ToolDueItem = {
   time: string
   hospital: string
   patient: { id: string; name: string; phone: string; fileNumber: number | null }
+}
+
+/** A vaccine dose given to a child (growth tool): a schedule code, or an extra vaccine's name. */
+export type VaccineDose = {
+  vaccine: string
+  extra: boolean
+  batch: string
+  notes: string
 }

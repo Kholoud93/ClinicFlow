@@ -138,8 +138,17 @@ const physioSession = z.object({
   notes: text(),
 }).superRefine(anyOf(['painScore', 'rangeDeg', 'exercises', 'notes'], 'Enter the pain score, the range or a note'))
 
+// A vaccine dose given to a child: a code from the schedule (e.g. 'penta1') or the name of an extra vaccine.
+const vaccine = z.object({
+  vaccine: z.string().trim().min(1).max(60),
+  extra: z.boolean().optional().default(false),
+  batch: text(40),
+  notes: text(),
+})
+
 /** The shape of each tool's records, by tool and kind. */
 export const TOOL_KINDS = {
+  growth: { vaccine },
   vitals: { reading: vitalsReading },
   pregnancy: { pregnancy, visit: pregnancyVisit },
   surgery: { operation: surgery },

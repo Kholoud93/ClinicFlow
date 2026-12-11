@@ -33,6 +33,7 @@ import { ClinicalPhotosCard } from '../../specialty-tools/components/ClinicalPho
 import { PatientFilesCard } from '../../patient-files/components/PatientFilesCard.tsx'
 import { DentalChartCard } from '../../specialty-tools/components/DentalChartCard.tsx'
 import { GrowthCard } from '../../specialty-tools/components/GrowthCard.tsx'
+import { VaccinesCard } from '../../specialty-tools/components/VaccinesCard.tsx'
 import { EntryToolCards } from '../../specialty-tools/components/entries/EntryToolCards.tsx'
 import { useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
 import { SummaryGrid } from './PatientSummary.tsx'
@@ -171,6 +172,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
       {/* Specialty tools hold clinical data: the same people who read the notes. */}
       {dental && (oversight || onCareTeam) ? <DentalChartCard patientId={patient.id} /> : null}
       {growth && (oversight || onCareTeam) ? <GrowthCard patientId={patient.id} /> : null}
+      {growth && (oversight || onCareTeam) ? <VaccinesCard patientId={patient.id} /> : null}
       {photos && (oversight || onCareTeam) ? <ClinicalPhotosCard patientId={patient.id} /> : null}
       {oversight || onCareTeam ? <EntryToolCards patientId={patient.id} patientName={fullName(patient)} /> : null}
       {oversight || onCareTeam ? <PatientFilesCard patientId={patient.id} /> : null}

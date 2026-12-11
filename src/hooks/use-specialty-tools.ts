@@ -45,8 +45,8 @@ export function useRemovePhoto() {
   })
 }
 
-export function useGrowth(patientId: string) {
-  return useQuery({ queryKey: ['growth', patientId], queryFn: () => specialtyToolsApi.growth(patientId) })
+export function useGrowth(patientId: string, enabled = true) {
+  return useQuery({ queryKey: ['growth', patientId], queryFn: () => specialtyToolsApi.growth(patientId), enabled: enabled && Boolean(patientId), retry: false })
 }
 
 export function useAddGrowth() {
