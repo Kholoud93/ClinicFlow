@@ -135,6 +135,39 @@ test('specialty tool records: vitals, pregnancy, surgery, body map and casts, ey
   await request(`/specialty-tools/entries/${doneOp.json.data.id}`, { method: 'PATCH', ...owner, body: { data: { ...doneOp.json.data.data, stitchesRemoved: true } } })
   assert.deepEqual((await request('/specialty-tools/due', desk)).json.data.map((item) => item.type), ['surgery'])
 
+  // ---- Obstetrics and gynecology: biometry, the cycle, contraception, Pap smears and the desk's reminders ----
+  const ntLmp = addDays(today, 3 - 77) // the NT scan window (week 11) opens in 3 days
+  const ob = await add({ tool: 'pregnancy', kind: 'pregnancy', takenOn: ntLmp, data: { lmp: ntLmp, bloodGroup: 'A+', doneMilestones: ['dating'] } })
+  assert.equal(ob.status, 201)
+  const scan = await add({ tool: 'pregnancy', kind: 'visit', parentId: ob.json.data.id, data: { bpdMm: 76, hcMm: 280, acMm: 260, flMm: 57, afiCm: 14 } })
+  assert.equal(scan.status, 201)
+  assert.equal(scan.json.data.data.acMm, 260)
+  assert.equal((await add({ tool: 'pregnancy', kind: 'visit', parentId: ob.json.data.id, data: { flMm: 200 } })).status, 400)
+  const eddLmp = addDays(today, 2 - 280) // due in 2 days
+  assert.equal((await add({ tool: 'pregnancy', kind: 'pregnancy', takenOn: eddLmp, data: { lmp: eddLmp } })).status, 201)
+  const cycle = await add({ tool: 'pregnancy', kind: 'cycle', data: { cycleDays: 28, periodDays: 5, pattern: 'regular', flow: 'heavy', painful: true } })
+  assert.equal(cycle.status, 201)
+  assert.equal(cycle.json.data.data.lmp, '')
+  assert.equal((await add({ tool: 'pregnancy', kind: 'cycle', data: { pattern: 'sometimes' } })).status, 400)
+  assert.equal((await add({ tool: 'pregnancy', kind: 'contraception', data: { method: 'ring' } })).status, 400)
+  const iud = await add({ tool: 'pregnancy', kind: 'contraception', takenOn: addDays(today, -3650), data: { method: 'iud-copper', changeOn: addDays(today, 5) } })
+  assert.equal(iud.status, 201)
+  assert.equal(iud.json.data.data.removedOn, '')
+  assert.equal((await add({ tool: 'pregnancy', kind: 'pap', takenOn: addDays(today, -1100), data: { result: 'normal', nextOn: addDays(today, -4) } })).status, 201)
+  assert.equal((await add({ tool: 'pregnancy', kind: 'pap', data: { result: 'bad' } })).status, 400)
+
+  const obDue = await request('/specialty-tools/due', desk)
+  assert.deepEqual(obDue.json.data.map((item) => item.type).sort(), ['contraception', 'edd', 'milestone', 'pap', 'surgery'])
+  assert.equal(obDue.json.data.find((item) => item.type === 'milestone').label, 'nt')
+  assert.equal(obDue.json.data.find((item) => item.type === 'contraception').label, 'iud-copper')
+  assert.equal(obDue.json.data[0].type, 'pap')
+  // A newer smear replaces the old date; a removed IUD and a done check need no reminder.
+  assert.equal((await add({ tool: 'pregnancy', kind: 'pap', takenOn: today, data: { result: 'normal', hpv: 'negative', nextOn: addDays(today, 1095) } })).status, 201)
+  await request(`/specialty-tools/entries/${iud.json.data.id}`, { method: 'PATCH', ...owner, body: { data: { ...iud.json.data.data, removedOn: today } } })
+  await request(`/specialty-tools/entries/${ob.json.data.id}`, { method: 'PATCH', ...owner, body: { data: { ...ob.json.data.data, doneMilestones: ['dating', 'nt'] } } })
+  assert.deepEqual((await request('/specialty-tools/due', desk)).json.data.map((item) => item.type).sort(), ['edd', 'surgery'])
+  assert.equal((await request('/specialty-tools/due', doctor)).json.data.length, 0)
+
   // ---- Eye, laser, physio ----
   assert.equal((await add({ tool: 'eye', kind: 'exam', data: {} })).status, 400)
   const exam = await add({ tool: 'eye', kind: 'exam', data: { vaRight: '6/9', iopRight: 24, right: { sph: -1.25, cyl: -0.5, axis: 180 }, pd: 62 } })

@@ -140,8 +140,43 @@ export type PregnancyVisit = {
   fetalHeartRate: number | null
   fundalHeightCm: number | null
   efwGrams: number | null
+  bpdMm?: number | null
+  hcMm?: number | null
+  acMm?: number | null
+  flMm?: number | null
+  afiCm?: number | null
   presentation: '' | 'cephalic' | 'breech' | 'transverse'
   ultrasound: string
+  notes: string
+}
+
+/** Gynecology outside pregnancy (pregnancy tool): the menstrual cycle at a visit. */
+export type GynCycle = {
+  lmp: string
+  cycleDays: number | null
+  periodDays: number | null
+  pattern: '' | 'regular' | 'irregular' | 'amenorrhea' | 'menopause'
+  flow: '' | 'light' | 'normal' | 'heavy'
+  painful: boolean
+  notes: string
+}
+
+export const contraceptionMethods = ['iud-copper', 'iud-hormonal', 'implant', 'injection', 'pills', 'other'] as const
+export type ContraceptionMethod = (typeof contraceptionMethods)[number]
+
+/** A contraception method started on takenOn, with the date it should be changed or renewed. */
+export type Contraception = {
+  method: ContraceptionMethod
+  changeOn: string
+  removedOn: string
+  notes: string
+}
+
+/** A Pap smear done on takenOn, its result and when to repeat it. */
+export type PapSmear = {
+  result: '' | 'normal' | 'ascus' | 'lsil' | 'hsil' | 'other'
+  hpv: '' | 'negative' | 'positive'
+  nextOn: string
   notes: string
 }
 
@@ -201,7 +236,7 @@ export type PhysioSession = {
 /** Something the front desk should call a patient about this week. */
 export type ToolDueItem = {
   id: string
-  type: 'cast' | 'stitches' | 'surgery'
+  type: 'cast' | 'stitches' | 'surgery' | 'milestone' | 'edd' | 'contraception' | 'pap'
   date: string
   label: string
   time: string

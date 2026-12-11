@@ -20,3 +20,16 @@ export function isToothNumber(tooth) {
 export const PHOTO_STAGES = ['before', 'progress', 'after']
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 export const PHOTO_MAX_BYTES = 3 * 1024 * 1024
+
+// The usual checks of a pregnancy and the weeks they are done in (kept in step with PregnancyCard.tsx).
+export const PREGNANCY_MILESTONES = [
+  { key: 'dating', from: 6, to: 10 },
+  { key: 'firstLabs', from: 8, to: 13 },
+  { key: 'nt', from: 11, to: 14 },
+  { key: 'anomaly', from: 18, to: 22 },
+  { key: 'glucose', from: 24, to: 28 },
+  { key: 'antiD', from: 28, to: 29, rhNegativeOnly: true },
+  { key: 'tetanus', from: 27, to: 36 },
+  { key: 'growth', from: 32, to: 34 },
+  { key: 'gbs', from: 36, to: 37 },
+]
