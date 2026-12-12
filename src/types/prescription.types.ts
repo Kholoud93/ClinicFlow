@@ -53,3 +53,23 @@ export type ClinicDrug = {
 }
 
 export type ClinicDrugValues = Omit<ClinicDrug, 'id' | 'uses'>
+
+/** A spot on the printed pad, in percent of the page: x from the left, y from the top. */
+export type PadPoint = { x: number; y: number }
+export type PadBox = PadPoint & { w: number; h: number }
+
+export type PadLayout = {
+  name: PadPoint
+  date: PadPoint
+  diagnosis: PadPoint
+  notes: PadPoint
+  body: PadBox
+  signature: PadPoint & { w: number }
+}
+
+/** The clinic's printed prescription pad. Image values are version stamps (null when none). */
+export type PrescriptionPad = {
+  background: number | null
+  layout: PadLayout
+  signatures: Record<string, number>
+}

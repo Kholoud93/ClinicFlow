@@ -24,7 +24,7 @@ function assertObjectId(value, message) {
 // psychiatrist, or a doctor in a general clinic (therapists never). The
 // prescriber is always the signed-in user, never a client value.
 const PRESCRIBING_DEPARTMENTS = [DEPARTMENT.PSYCHIATRY, DEPARTMENT.GENERAL]
-async function requirePrescriber(clinicId, user) {
+export async function requirePrescriber(clinicId, user) {
   const doctor = await findClinicianForUser(clinicId, user)
   if (!doctor || !PRESCRIBING_DEPARTMENTS.includes(doctor.department)) {
     throw new ApiError(403, 'Only a doctor in this clinic can prescribe')

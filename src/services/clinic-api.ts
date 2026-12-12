@@ -25,7 +25,7 @@ import type { ClinicProfileValues, ClinicReminders } from '../types/clinic.types
 import type { DoctorFormValues, WorkingHours } from '../types/doctor.types.ts'
 import type { DashboardSummary, ReportRange, ReportSummary } from '../types/dashboard.types.ts'
 import type { PatientFormValues, PatientImportResult, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
-import type { ClinicDrug, ClinicDrugValues, PrescriptionFormValues } from '../types/prescription.types.ts'
+import type { ClinicDrug, ClinicDrugValues, PrescriptionFormValues, PrescriptionPad } from '../types/prescription.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
 import type { MeasureFormValues, MeasureId, PublicMeasureRequest } from '../types/measure.types.ts'
@@ -571,6 +571,32 @@ export const clinicApi = {
   async saveDrug(values: Partial<ClinicDrugValues>, id?: string) {
     const request = id ? api.patch<ApiEnvelope<ClinicDrug>>(`/drugs/${id}`, values) : api.post<ApiEnvelope<ClinicDrug>>('/drugs', values)
     return unwrapData(await request)
+  },
+
+  async prescriptionPad() {
+    return unwrapData(await api.get<ApiEnvelope<PrescriptionPad>>('/prescription-pad'))
+  },
+
+  /** A pad image (background or a doctor's signature), fetched with the member's token. */
+  async padImage(path: string) {
+    const { data } = await api.get<Blob>(`/prescription-pad/${path}`, { responseType: 'blob' })
+    return data
+  },
+
+  async savePadBackground(image: string) {
+    return unwrapData(await api.put<ApiEnvelope<PrescriptionPad>>('/prescription-pad/background', { image }))
+  },
+
+  async removePadBackground() {
+    return unwrapData(await api.delete<ApiEnvelope<PrescriptionPad>>('/prescription-pad/background'))
+  },
+
+  async saveSignature(image: string) {
+    return unwrapData(await api.put<ApiEnvelope<PrescriptionPad>>('/prescription-pad/signature', { image }))
+  },
+
+  async removeSignature() {
+    return unwrapData(await api.delete<ApiEnvelope<PrescriptionPad>>('/prescription-pad/signature'))
   },
 
   async prescriptions(patientId?: string) {

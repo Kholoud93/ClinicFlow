@@ -1864,6 +1864,28 @@ export const ar = {
     empty: 'مفيش أدوية تطابق البحث.',
     saved: 'تم حفظ الدواء.',
   },
+  pad: {
+    tab: 'شكل الروشتة',
+    uploadBackground: 'رفع ورقة الروشتة',
+    changeBackground: 'تغيير ورقة الروشتة',
+    removeBackground: 'حذف ورقة الروشتة',
+    uploadSignature: 'رفع التوقيع والختم',
+    changeSignature: 'تغيير التوقيع والختم',
+    removeSignature: 'حذف التوقيع والختم',
+    saved: 'تم الحفظ.',
+    removed: 'تم الحذف.',
+    badImage: 'مقدرناش نقرا الصورة دي.',
+    noBackground: 'مفيش ورقة روشتة لسه.',
+    sample: {
+      name: 'أحمد محمد علي',
+      diagnosis: 'Generalized anxiety disorder',
+      notes: 'متابعة بعد أسبوعين',
+      dose: 'قرص واحد',
+      frequency: 'مرة يوميًا بعد الفطار',
+      night: 'مرة قبل النوم',
+      duration: 'شهر',
+    },
+  },
   prescriptions: {
     allergyWarning: 'تحذير: المريض عنده حساسية من {{allergy}}',
     byWeight: {
