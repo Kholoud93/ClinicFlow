@@ -120,26 +120,36 @@ export async function enablePush(language: string): Promise<PushState> {
   return pushState()
 }
 
-/**
- * Stops notices on this device. On sign-out the token is passed in, because the
- * session is cleared before the request goes out.
- */
-export async function disablePush(token?: string) {
-  if (!pushSupported()) return
+/** This browser's push subscription, if it gets notices. */
+export async function pushSubscription(): Promise<PushSubscription | null> {
+  if (!pushSupported()) return null
   try {
     const registration = await navigator.serviceWorker.getRegistration()
-    const subscription = await registration?.pushManager.getSubscription()
-    if (!subscription) return
-    const { api } = await import('./axios.ts')
-    await api.delete('/push/subscriptions', {
-      data: { endpoint: subscription.endpoint },
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    }).catch(() => undefined)
-    await subscription.unsubscribe()
+    return (await registration?.pushManager.getSubscription()) ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Stops notices in this browser only; the server forgets the device on its own (logging out). */
+export async function dropPushLocally(subscription: PushSubscription | null) {
+  try {
+    await subscription?.unsubscribe()
+  } catch {
+    // Already gone.
   } finally {
     pushOn = false
     pushChanged()
   }
+}
+
+/** Turns notices off on this device, while signed in. */
+export async function disablePush() {
+  const subscription = await pushSubscription()
+  if (!subscription) return
+  const { api } = await import('./axios.ts')
+  await api.delete('/push/subscriptions', { data: { endpoint: subscription.endpoint } }).catch(() => undefined)
+  await dropPushLocally(subscription)
 }
 
 export function usePushNotices() {

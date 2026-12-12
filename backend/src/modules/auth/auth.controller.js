@@ -28,7 +28,7 @@ export async function selectClinic(req, res) {
 }
 
 export async function logout(req, res) {
-  await authService.endSession(req.accessSession)
+  await authService.endSession(req.user, req.accessSession, req.body?.endpoint)
   return sendSuccess(res, { message: 'Logged out' })
 }
 

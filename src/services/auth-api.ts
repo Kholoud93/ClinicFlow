@@ -23,9 +23,20 @@ export const authApi = {
     await api.delete('/auth/me/photo')
   },
 
-  /** Ends this sign-in on the server, so its token stops working even if a copy was kept. */
-  async logout(token: string) {
-    await api.post('/auth/logout', null, { headers: { Authorization: `Bearer ${token}` } })
+  /**
+   * Ends this sign-in on the server, so its token stops working even if a copy was kept,
+   * and this device's notices with it. Sent to finish even if the tab closes right after.
+   */
+  async logout(token: string, pushEndpoint?: string) {
+    const send = (keepalive: boolean) =>
+      fetch(`${api.defaults.baseURL}/auth/logout`, {
+        method: 'POST',
+        keepalive,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(pushEndpoint ? { endpoint: pushEndpoint } : {}),
+      })
+    // A browser that can't keep a cross-site request alive sends it the usual way.
+    await send(true).catch(() => send(false))
   },
 
   /** Ends every sign-in of this account, on every device, this one included. */

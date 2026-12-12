@@ -11,6 +11,7 @@ import {
   forgotPasswordSchema,
   invitationSchema,
   loginSchema,
+  logoutSchema,
   registerSchema,
   resetPasswordSchema,
   selectClinicSchema,
@@ -76,7 +77,7 @@ authRouter.get('/invitations', authenticate, asyncHandler(authController.invitat
 authRouter.post('/invitations/:membershipId/accept', authenticate, keepDemoAccount, validate(invitationSchema), asyncHandler(authController.acceptInvitation))
 authRouter.post('/invitations/:membershipId/decline', authenticate, keepDemoAccount, validate(invitationSchema), asyncHandler(authController.declineInvitation))
 authRouter.post('/select-clinic', authenticate, validate(selectClinicSchema), asyncHandler(authController.selectClinic))
-authRouter.post('/logout', authenticate, asyncHandler(authController.logout))
+authRouter.post('/logout', authenticate, validate(logoutSchema), asyncHandler(authController.logout))
 authRouter.post('/logout-all', authenticate, keepDemoAccount, asyncHandler(authController.logoutEverywhere))
 
 // Profile photos are public: the booking page shows clinicians' photos.

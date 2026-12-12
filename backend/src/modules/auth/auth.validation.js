@@ -50,6 +50,11 @@ export const updateProfileSchema = z.object({
   }),
 })
 
+// The device's push address, so it stops getting notices once logged out.
+export const logoutSchema = z.object({
+  body: z.object({ endpoint: z.string().url().max(2000).optional() }).optional(),
+})
+
 export const changePasswordSchema = z.object({
   body: z.object({
     currentPassword: z.string().min(1),
