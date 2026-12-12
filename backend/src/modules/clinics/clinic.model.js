@@ -39,6 +39,9 @@ const clinicSchema = new mongoose.Schema(
     structure: { type: String, enum: CLINIC_STRUCTURES, default: 'clinic' },
     description: { type: String, default: '', trim: true },
     logo: { type: String, default: '' },
+    // Where each part of a prescription is written on the clinic's printed pad, in percent of
+    // the page (x from the left, y from the top). Null until the pad is first laid out.
+    prescriptionPadLayout: { type: mongoose.Schema.Types.Mixed, default: null, select: false },
     phone: { type: String, required: true, trim: true },
     email: { type: String, required: true, lowercase: true, trim: true },
     website: { type: String, default: '', trim: true },

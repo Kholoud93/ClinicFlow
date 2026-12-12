@@ -1318,6 +1318,19 @@ html.dark[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button:hover:no
     background: #fff;
     color: #000;
   }
+
+  /* A prescription on the clinic's own pad fills an A4 page edge to edge. */
+  #printable-prescription.rx-pad {
+    bottom: auto;
+    width: 210mm;
+    padding: 0;
+    border-radius: 0;
+  }
+}
+
+/* Text on the pad scales with the sheet, so the screen and the paper match. */
+.rx-pad {
+  container-type: inline-size;
 }
 
 /* Visit notices glide in from the right edge of the screen. */

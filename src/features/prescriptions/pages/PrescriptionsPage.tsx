@@ -12,11 +12,12 @@ import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useDoctors, useCanPrescribe, usePatients, usePrescriptions } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useCanPrescribe, useMyClinicRole, usePatients, usePrescriptions } from '../../../hooks/use-clinic.ts'
 import type { Prescription } from '../../../types/prescription.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { DrugList } from '../components/DrugList.tsx'
+import { PadSettings } from '../components/PadSettings.tsx'
 import { PrescriptionForm } from '../components/PrescriptionForm.tsx'
 
 function StatusTag({ prescription }: { prescription: Prescription }) {
@@ -36,6 +37,7 @@ export function PrescriptionsPage() {
   const [creating, setCreating] = useState(false)
   const [tab, setTab] = useState('list')
   const canPrescribe = useCanPrescribe()
+  const managesPad = ['owner', 'admin'].includes(useMyClinicRole() ?? '')
   const remove = useRecordDelete()
   const term = search.trim().toLowerCase()
   const filtered = (prescriptions.data ?? []).filter((item) =>
@@ -57,6 +59,7 @@ export function PrescriptionsPage() {
         tabs={[
           { id: 'list', label: t('drugs.listTab') },
           { id: 'drugs', label: t('drugs.tab') },
+          ...(canPrescribe || managesPad ? [{ id: 'pad', label: t('pad.tab') }] : []),
         ]}
       >
         <TabPanel value="list">
@@ -110,6 +113,11 @@ export function PrescriptionsPage() {
         <TabPanel value="drugs">
           <DrugList />
         </TabPanel>
+        {canPrescribe || managesPad ? (
+          <TabPanel value="pad">
+            <PadSettings />
+          </TabPanel>
+        ) : null}
       </Tabs>
       <Modal wide open={creating} title={t('prescriptions.add')} onClose={() => setCreating(false)}>
         {creating ? (

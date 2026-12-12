@@ -14,7 +14,7 @@ import type { ReportRange } from '../types/dashboard.types.ts'
 import type { PatientFormValues, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
 import type { PaymentChange, PaymentMethod, PlatformClinicFormValues } from '../types/platform.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
-import type { ClinicDrugValues, PrescriptionFormValues } from '../types/prescription.types.ts'
+import type { ClinicDrugValues, PrescriptionFormValues, PrescriptionPad } from '../types/prescription.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
 import type { MeasureFormValues, MeasureId } from '../types/measure.types.ts'
 import type { MedicalRecordFormValues } from '../types/record.types.ts'
@@ -322,8 +322,8 @@ export function useRecords() {
   return useQuery({ queryKey: ['records'], queryFn: () => clinicApi.records(), enabled: clinical })
 }
 
-export function useRecord(id: string) {
-  return useQuery({ queryKey: ['records', id], queryFn: () => clinicApi.record(id) })
+export function useRecord(id: string, enabled = true) {
+  return useQuery({ queryKey: ['records', id], queryFn: () => clinicApi.record(id), enabled: enabled && Boolean(id) })
 }
 
 export function useQuickRecord() {
@@ -442,6 +442,35 @@ export function useSaveDrug() {
   return useMutation({
     mutationFn: ({ values, id }: { values: Partial<ClinicDrugValues>; id?: string }) => clinicApi.saveDrug(values, id),
     onSuccess: () => client.invalidateQueries({ queryKey: ['drugs'] }),
+  })
+}
+
+export function usePrescriptionPad() {
+  const feature = useClinicFeature('prescriptions')
+  return useQuery({ queryKey: ['prescription-pad'], queryFn: () => clinicApi.prescriptionPad(), enabled: feature, staleTime: 10 * 60 * 1000 })
+}
+
+/**
+ * A pad image as an object URL, or '' while loading. `version` is the image's
+ * stamp from the pad, so a new upload fetches again; null skips the request.
+ */
+export function usePadImage(path: string, version: number | null | undefined) {
+  // The object URL lives in the cache with the image, so every sheet showing it shares one.
+  const image = useQuery({
+    queryKey: ['prescription-pad', 'image', path, version],
+    queryFn: async () => URL.createObjectURL(await clinicApi.padImage(path)),
+    enabled: Boolean(version),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
+  return version ? image.data ?? '' : ''
+}
+
+export function usePadMutation<T>(work: (input: T) => Promise<PrescriptionPad>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: work,
+    onSuccess: (pad) => client.setQueryData(['prescription-pad'], pad),
   })
 }
 

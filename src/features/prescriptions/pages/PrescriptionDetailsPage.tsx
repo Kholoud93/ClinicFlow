@@ -18,13 +18,17 @@ import {
   useCurrentClinic,
   useDoctors,
   useMyClinicianProfile,
+  usePadImage,
   usePatients,
   usePrescription,
+  usePrescriptionPad,
+  useRecord,
 } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
+import { PadSheet } from '../components/PadSheet.tsx'
 
 function age(dateOfBirth: string) {
   if (!dateOfBirth) return null
@@ -54,6 +58,10 @@ export function PrescriptionDetailsPage() {
   const prescriber = doctors.data?.find((item) => item.id === current?.doctorId)
   const canCancel = current?.status === 'active' && me.data?.id === current.doctorId
   const patientAge = patient ? age(patient.dateOfBirth) : null
+  const pad = usePrescriptionPad()
+  const padBackground = usePadImage('background', pad.data?.background)
+  const padSignature = usePadImage(`signatures/${current?.doctorId ?? ''}`, current ? pad.data?.signatures[current.doctorId] : null)
+  const record = useRecord(current?.recordId ?? '', Boolean(pad.data?.background))
 
   function confirmCancel() {
     if (!current) return
@@ -95,6 +103,21 @@ export function PrescriptionDetailsPage() {
           ) : null}
 
           {/* The printable sheet. Everything else on the page is hidden when printing. */}
+          {padBackground && pad.data ? (
+            <PadSheet
+              id="printable-prescription"
+              background={padBackground}
+              layout={pad.data.layout}
+              signature={padSignature || undefined}
+              values={{
+                name: findName(patients.data, current.patientId),
+                date: formatDate(current.date, 'en'),
+                diagnosis: record.data?.diagnosis ?? '',
+                notes: current.notes,
+                items: current.items,
+              }}
+            />
+          ) : (
           <article id="printable-prescription" className={cn(cardClass, 'mx-auto max-w-3xl space-y-6 p-6 sm:p-8 print:max-w-none print:border-0 print:shadow-none')}>
             <header className="flex flex-col gap-2 border-b border-slate-200 pb-4 sm:flex-row sm:items-start sm:justify-between dark:border-slate-700">
               <div>
@@ -136,6 +159,7 @@ export function PrescriptionDetailsPage() {
               <div className="w-56 border-t border-slate-400 pt-2 text-center text-sm text-slate-500">{t('prescriptions.signature')}</div>
             </footer>
           </article>
+          )}
 
           <Modal open={cancelling} title={t('prescriptions.cancel')} onClose={() => setCancelling(false)}>
             <div className="space-y-4">
