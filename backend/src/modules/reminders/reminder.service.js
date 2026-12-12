@@ -113,9 +113,34 @@ async function deliver(appointment, clinic) {
     return false
   }
   await sendMail({ to: patient.email, ...reminderMessage({ clinic, patient, doctor, appointment }) })
-  appointment.reminderSentAt = new Date()
-  await appointment.save()
   return true
+}
+
+/**
+ * Marks the reminder as sent before the email goes out, so two runs (two
+ * server instances, or a run that overlaps the next) never remind twice.
+ * If sending fails, the mark is taken back and the next run tries again.
+ */
+async function deliverOnce(appointment, clinic) {
+  const sentAt = new Date()
+  const claimed = await Appointment.findOneAndUpdate(
+    { _id: appointment._id, reminderSentAt: null, status: { $in: OPEN_STATUSES } },
+    { $set: { reminderSentAt: sentAt } },
+    { new: true },
+  )
+  if (!claimed) {
+    return false
+  }
+  let delivered = false
+  try {
+    delivered = await deliver(claimed, clinic)
+  } finally {
+    if (!delivered) {
+      // Only undo our own mark: a reschedule in the meantime may have reset it already.
+      await Appointment.updateOne({ _id: claimed._id, reminderSentAt: sentAt }, { $set: { reminderSentAt: null } })
+    }
+  }
+  return delivered
 }
 
 /** Sends a reminder now, at reception's request. */
@@ -130,6 +155,8 @@ export async function sendReminder(clinic, appointmentId) {
   if (!(await deliver(appointment, clinic))) {
     throw new ApiError(400, 'This patient has no email address')
   }
+  appointment.reminderSentAt = new Date()
+  await appointment.save()
   return appointment.toSafeObject()
 }
 
@@ -151,7 +178,7 @@ export async function sendDueReminders(at = new Date()) {
     })
     for (const appointment of due) {
       try {
-        if (await deliver(appointment, clinic)) sent += 1
+        if (await deliverOnce(appointment, clinic)) sent += 1
       } catch (error) {
         console.error(`[reminders] could not remind appointment ${appointment._id}: ${error.message}`)
       }
