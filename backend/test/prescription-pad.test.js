@@ -79,6 +79,16 @@ test('the clinic prints on its own pad, each prescriber signs with their own sig
   assert.equal((await request('/prescription-pad/background', { method: 'PUT', ...desk, body: { image: PNG } })).status, 403)
   assert.equal((await request('/prescription-pad/signature', { method: 'PUT', ...desk, body: { image: PNG } })).status, 403)
 
+  // A colleague prints with their own signature, never with someone else's.
+  await request('/staff', { method: 'POST', ...owner, body: { fullName: 'Colleague Doctor', email: 'colleague@pad.test', phone: '+201000000784', role: 'psychiatrist', status: 'active', password: 'password123' } })
+  const colleagueDoctorId = (await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Colleague', lastName: 'Doctor', specialtyId: psychiatry, email: 'colleague@pad.test', phone: '+201000000785', serviceIds: [] } })).json.data.id
+  const colleague = { token: (await request('/auth/login', { method: 'POST', body: { email: 'colleague@pad.test', password: 'password123' } })).json.data.token, clinicId: owner.clinicId }
+  const readAs = (who, id) => fetch(`${baseUrl}/prescription-pad/signatures/${id}`, { headers: { Authorization: `Bearer ${who.token}`, 'X-Clinic-Id': who.clinicId } })
+  assert.equal((await readAs(colleague, doctorId)).status, 404)
+  assert.equal((await request('/prescription-pad/signature', { method: 'PUT', ...colleague, body: { image: PNG } })).status, 200)
+  assert.equal((await readAs(colleague, colleagueDoctorId)).status, 200)
+  assert.equal((await readAs(owner, colleagueDoctorId)).status, 200)
+
   // Removing them.
   assert.equal((await request('/prescription-pad/signature', { method: 'DELETE', ...owner })).json.data.signatures[doctorId], undefined)
   assert.equal((await request('/prescription-pad/background', { method: 'DELETE', ...owner })).json.data.background, null)

@@ -1,7 +1,9 @@
 import mongoose from 'mongoose'
+import { CLINIC_ROLE } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { parseImageDataUrl } from '../../utils/image-upload.js'
 import { Clinic } from '../clinics/clinic.model.js'
+import { findClinicianForUser } from '../doctors/doctor.service.js'
 import { requirePrescriber } from '../prescriptions/prescription.service.js'
 import { PadImage } from './pad-image.model.js'
 
@@ -65,6 +67,18 @@ export async function removeSignature(clinicId, user) {
   const doctor = await requirePrescriber(clinicId, user)
   await PadImage.deleteOne({ clinicId, kind: 'signature', doctorId: doctor._id })
   return getPad(clinicId)
+}
+
+/**
+ * A signature and stamp are sensitive: a clinician reads only their own; the owner
+ * and admin read every prescriber's, to print the clinic's prescriptions.
+ */
+export async function signatureImage(clinicId, membership, user, doctorId) {
+  if (![CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN].includes(membership?.role)) {
+    const own = await findClinicianForUser(clinicId, user)
+    if (!own || own._id.toString() !== String(doctorId)) throw new ApiError(404, 'Image not found')
+  }
+  return image(clinicId, 'signature', doctorId)
 }
 
 export async function image(clinicId, kind, doctorId = null) {
