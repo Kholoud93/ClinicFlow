@@ -16,7 +16,8 @@ api.interceptors.request.use((config) => {
   }
   try {
     const session = JSON.parse(raw) as { token?: string; clinicId?: string | null; role?: string }
-    if (session.token) {
+    // A request that names its own token (logging out an older sign-in) keeps it.
+    if (session.token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${session.token}`
     }
     if (session.role === 'clinic' && session.clinicId) {

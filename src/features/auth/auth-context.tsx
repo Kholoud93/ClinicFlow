@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { queryClient } from '../../lib/query-client.ts'
 import type { SessionUser } from '../../types/common.types.ts'
 import { disablePush } from '../../lib/pwa.ts'
+import { authApi } from '../../services/auth-api.ts'
 import { AuthContext, type AuthContextValue } from './auth-state.ts'
 
 const storageKey = 'clinicflow-session'
@@ -59,9 +60,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         persist({ ...session, ...patch })
       },
       logout: () => {
-        // A shared front-desk computer must stop showing this member's notices.
-        void disablePush(session?.token)
+        const token = session?.token
         persist(null)
+        // A shared front-desk computer must stop showing this member's notices,
+        // then the sign-in itself ends on the server.
+        void disablePush(token).finally(() => {
+          if (token) authApi.logout(token).catch(() => undefined)
+        })
       },
     }
   }, [session])

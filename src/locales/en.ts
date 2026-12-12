@@ -2336,6 +2336,8 @@ export const en = {
     confirmPassword: 'Confirm new password',
     passwordChanged: 'Password changed. Use the new password next time you sign in.',
     wrongPassword: 'The current password is incorrect.',
+    logoutEverywhere: 'Log out of all devices',
+    logoutEverywhereMessage: 'You will be logged out on every device, this one included.',
     timezone: 'Timezone',
     name: 'Clinic name',
     yourName: 'Your name',

@@ -77,6 +77,7 @@ authRouter.post('/invitations/:membershipId/accept', authenticate, keepDemoAccou
 authRouter.post('/invitations/:membershipId/decline', authenticate, keepDemoAccount, validate(invitationSchema), asyncHandler(authController.declineInvitation))
 authRouter.post('/select-clinic', authenticate, validate(selectClinicSchema), asyncHandler(authController.selectClinic))
 authRouter.post('/logout', authenticate, asyncHandler(authController.logout))
+authRouter.post('/logout-all', authenticate, keepDemoAccount, asyncHandler(authController.logoutEverywhere))
 
 // Profile photos are public: the booking page shows clinicians' photos.
 export const publicPhotoRouter = Router()

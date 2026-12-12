@@ -1,8 +1,11 @@
+import crypto from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import { env } from '../config/env.js'
 
+// Each sign-in gets its own id, so two sign-ins in the same second are still two
+// different tokens, and logging out of one leaves the other signed in.
 export function signAccessToken(payload) {
-  return jwt.sign(payload, env.jwtSecret, { expiresIn: env.jwtExpiresIn })
+  return jwt.sign(payload, env.jwtSecret, { expiresIn: env.jwtExpiresIn, jwtid: crypto.randomUUID() })
 }
 
 export function verifyAccessToken(token) {
