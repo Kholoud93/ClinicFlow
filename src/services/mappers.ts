@@ -434,6 +434,7 @@ export function mapPrescription(raw: Record<string, unknown>): Prescription {
     reference: String(raw.reference ?? ''),
     date: dateOnly(raw.date),
     items: items.map((item) => ({ ...emptyPrescriptionItem(), ...item })),
+    diagnosis: String(raw.diagnosis ?? ''),
     notes: String(raw.notes ?? ''),
     status: raw.status === 'cancelled' ? 'cancelled' : 'active',
     cancelledAt: raw.cancelledAt ? String(raw.cancelledAt) : null,

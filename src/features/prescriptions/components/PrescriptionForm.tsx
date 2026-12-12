@@ -38,6 +38,7 @@ const schema = z.object({
   recordId: z.string(),
   date: z.string().min(1, 'required'),
   items: z.array(item).min(1),
+  diagnosis: z.string().max(300),
   notes: z.string(),
 })
 
@@ -60,6 +61,7 @@ export function PrescriptionForm({ patientId, recordId, onDone }: PrescriptionFo
       recordId: recordId ?? '',
       date: todayIso(),
       items: [emptyPrescriptionItem()],
+      diagnosis: '',
       notes: '',
     },
   })
@@ -95,11 +97,16 @@ export function PrescriptionForm({ patientId, recordId, onDone }: PrescriptionFo
         ) : (
           <Select
             label={t('common.patient')}
+            searchable
+            searchLabel={t('prescriptions.searchPatient')}
             options={(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))}
             {...form.register('patientId')}
           />
         )}
         <Input label={t('common.date')} type="date" error={fieldError(t, errors.date?.message)} {...form.register('date')} />
+        <div className="sm:col-span-2">
+          <Input label={t('prescriptions.diagnosis')} dir="auto" maxLength={300} {...form.register('diagnosis')} />
+        </div>
       </div>
 
       {allergiesText ? (

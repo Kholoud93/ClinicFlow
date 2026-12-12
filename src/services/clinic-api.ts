@@ -626,6 +626,7 @@ export const clinicApi = {
         duration: item.duration.trim(),
         instructions: item.instructions.trim(),
       })),
+      ...(values.diagnosis.trim() ? { diagnosis: values.diagnosis.trim() } : {}),
       notes: values.notes,
     }
     return mapPrescription(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>('/prescriptions', payload)))

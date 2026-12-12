@@ -61,7 +61,7 @@ export function PrescriptionDetailsPage() {
   const pad = usePrescriptionPad()
   const padBackground = usePadImage('background', pad.data?.background)
   const padSignature = usePadImage(`signatures/${current?.doctorId ?? ''}`, current ? pad.data?.signatures[current.doctorId] : null)
-  const record = useRecord(current?.recordId ?? '', Boolean(pad.data?.background))
+  const record = useRecord(current?.recordId ?? '', Boolean(pad.data?.background) && !current?.diagnosis)
 
   function confirmCancel() {
     if (!current) return
@@ -112,7 +112,7 @@ export function PrescriptionDetailsPage() {
               values={{
                 name: findName(patients.data, current.patientId),
                 date: formatDate(current.date, 'en'),
-                diagnosis: record.data?.diagnosis ?? '',
+                diagnosis: current.diagnosis || record.data?.diagnosis || '',
                 notes: current.notes,
                 items: current.items,
               }}
@@ -136,6 +136,7 @@ export function PrescriptionDetailsPage() {
               <p><span className="text-slate-500">{t('common.patient')}: </span><span className="font-medium">{findName(patients.data, current.patientId)}</span></p>
               {patientAge !== null ? <p><span className="text-slate-500">{t('prescriptions.age')}: </span>{patientAge}</p> : null}
               <p><span className="text-slate-500">{t('prescriptions.prescriber')}: </span>{prescriber ? findName(doctors.data, prescriber.id) : ''}</p>
+              {current.diagnosis ? <p className="sm:col-span-2"><span className="text-slate-500">{t('prescriptions.diagnosis')}: </span><span dir="auto">{current.diagnosis}</span></p> : null}
             </section>
 
             <section>

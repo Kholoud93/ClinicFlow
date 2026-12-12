@@ -28,9 +28,12 @@ export async function stampDataUrl(file: File, max: number): Promise<string> {
   }
 }
 
-/** Colour distance under which a pixel counts as background, and the soft edge above it. */
-const CLEAR = 70
-const SOFT = 120
+/**
+ * How far (largest channel difference) a pixel is from the background: up to NOISE it is
+ * background (paper grain, JPEG noise); from INK on it is solid ink; between, it fades.
+ */
+const NOISE = 25
+const INK = 110
 
 function clearBackground(context: CanvasRenderingContext2D, width: number, height: number) {
   const frame = context.getImageData(0, 0, width, height)
@@ -50,10 +53,21 @@ function clearBackground(context: CanvasRenderingContext2D, width: number, heigh
   red /= 4
   green /= 4
   blue /= 4
+  const background = [red, green, blue]
   for (let at = 0; at < pixels.length; at += 4) {
-    const distance = Math.hypot(pixels[at] - red, pixels[at + 1] - green, pixels[at + 2] - blue)
-    if (distance <= CLEAR) pixels[at + 3] = 0
-    else if (distance < SOFT) pixels[at + 3] = Math.round((pixels[at + 3] * (distance - CLEAR)) / (SOFT - CLEAR))
+    const distance = Math.max(...background.map((value, channel) => Math.abs(pixels[at + channel] - value)))
+    if (distance <= NOISE) {
+      pixels[at + 3] = 0
+      continue
+    }
+    // Edge pixels are ink mixed with the background. Take the background back out, so the
+    // edge keeps the ink's colour and only fades, instead of leaving a dark (or pale) outline.
+    const strength = Math.min(1, distance / INK)
+    for (let channel = 0; channel < 3; channel += 1) {
+      const value = background[channel] + (pixels[at + channel] - background[channel]) / strength
+      pixels[at + channel] = Math.max(0, Math.min(255, Math.round(value)))
+    }
+    pixels[at + 3] = Math.round(pixels[at + 3] * Math.min(1, (distance - NOISE) / (INK - NOISE)))
   }
   context.putImageData(frame, 0, 0)
 }

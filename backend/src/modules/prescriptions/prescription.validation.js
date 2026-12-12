@@ -18,6 +18,7 @@ export const createPrescriptionSchema = z.object({
     recordId: z.string().min(1).optional(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     items: z.array(item).min(1).max(20),
+    diagnosis: text(300).optional(),
     notes: text(2000).optional(),
   }),
 })

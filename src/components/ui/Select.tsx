@@ -10,7 +10,29 @@ type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children'> & {
   options: SelectOption[]
   error?: string
   hideLabel?: boolean
+  /** Adds a search box at the top of the list: typing a letter or two narrows it. */
+  searchable?: boolean
+  searchLabel?: string
   ref?: Ref<HTMLSelectElement>
+}
+
+/** Folds the Arabic letter variants people type interchangeably, and drops diacritics. */
+function fold(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/[ً-ْـ]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .trim()
+}
+
+/** An option matches when one of its words starts with the search, or it contains it. */
+function matches(label: string, search: string) {
+  const term = fold(search)
+  if (!term) return true
+  const text = fold(label)
+  return text.split(/\s+/).some((word) => word.startsWith(term)) || text.includes(term)
 }
 
 export function Select({
@@ -28,7 +50,11 @@ export function Select({
   name,
   disabled,
   required,
+  searchable = false,
+  searchLabel,
 }: SelectProps) {
+  const [search, setSearch] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
   const reactId = useId()
   const selectId = id ?? name ?? reactId
   const listId = `${selectId}-listbox`
@@ -68,7 +94,10 @@ export function Select({
   function choose(next: string) {
     emit(next)
     setOpen(false)
+    setSearch('')
   }
+
+  const shown = searchable ? options.filter((option) => matches(option.label, search)) : options
 
   return (
     <label className={cn('flex w-full flex-col gap-1.5 text-sm', className)} htmlFor={selectId}>
@@ -98,7 +127,15 @@ export function Select({
             </option>
           ))}
         </select>
-        <Popover.Root modal open={open} onOpenChange={(next) => !disabled && setOpen(next)}>
+        <Popover.Root
+          modal
+          open={open}
+          onOpenChange={(next) => {
+            if (disabled) return
+            setOpen(next)
+            if (!next) setSearch('')
+          }}
+        >
           <Popover.Trigger asChild>
             <button
               id={selectId}
@@ -132,11 +169,36 @@ export function Select({
               align="start"
               sideOffset={6}
               collisionPadding={12}
+              onOpenAutoFocus={(event) => {
+                if (!searchable) return
+                event.preventDefault()
+                // After the opening frame, or a surrounding dialog keeps focus on the trigger.
+                requestAnimationFrame(() => searchRef.current?.focus())
+              }}
               onWheel={(event) => event.stopPropagation()}
               onTouchMove={(event) => event.stopPropagation()}
               className="pointer-events-auto z-[80] max-h-64 w-[var(--radix-popover-trigger-width)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 outline-none dark:border-slate-700 dark:bg-slate-900"
             >
-              {options.map((option) => {
+              {searchable ? (
+                <div className="sticky -top-1.5 z-10 -mx-1.5 -mt-1.5 mb-1 bg-white p-1.5 dark:bg-slate-900">
+                  <input
+                    ref={searchRef}
+                    type="search"
+                    value={search}
+                    aria-label={searchLabel ?? label}
+                    className={cn(controlClass, 'py-2')}
+                    onChange={(event) => setSearch(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        if (shown[0]) choose(shown[0].value)
+                      }
+                    }}
+                  />
+                </div>
+              ) : null}
+              {searchable && shown.length === 0 ? <p className="px-3 py-2.5 text-sm text-slate-500">—</p> : null}
+              {shown.map((option) => {
                 const active = option.value === current
                 return (
                   <button

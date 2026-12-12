@@ -1917,6 +1917,8 @@ export const ar = {
     instructions: 'تعليمات',
     addMedication: 'إضافة دواء',
     removeMedication: 'حذف الدواء',
+    diagnosis: 'التشخيص',
+    searchPatient: 'ابحث عن المريض',
     notes: 'ملاحظات للمريض',
     active: 'سارية',
     cancelled: 'ملغاة',

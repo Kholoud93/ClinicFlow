@@ -19,6 +19,7 @@ export type Prescription = {
   reference: string
   date: string
   items: PrescriptionItem[]
+  diagnosis: string
   notes: string
   status: PrescriptionStatus
   cancelledAt: string | null
@@ -30,6 +31,7 @@ export type PrescriptionFormValues = {
   recordId: string
   date: string
   items: PrescriptionItem[]
+  diagnosis: string
   notes: string
 }
 
