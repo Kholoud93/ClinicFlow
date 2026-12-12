@@ -48,14 +48,14 @@ export function PadSheet({ background, layout, values, signature, id, className 
         {shortNotes ? <p dir="auto" className={field} style={lineStyle(layout.notes)}>{notes}</p> : null}
         <div className="absolute" style={{ left: `${layout.body.x}%`, top: `${layout.body.y}%`, width: `${layout.body.w}%`, minHeight: `${layout.body.h}%` }}>
           <p dir="ltr" className="text-[3.2cqw] font-semibold leading-none">℞</p>
-          <ol className="mt-[1.5cqw] space-y-[1.6cqw]">
+          <ol className="mt-[1.8cqw] space-y-[2cqw]">
             {values.items.map((item, index) => (
               <li key={`${item.drugName}-${index}`}>
-                <p dir="ltr" className="font-semibold">
+                <p dir="ltr" className="text-[2.3cqw] font-semibold">
                   {index + 1}. {[item.drugName, item.strength, item.form].filter(Boolean).join(' ')}
                 </p>
-                <p dir="auto" className="text-[1.7cqw]">{[item.dose, item.frequency, item.duration].filter(Boolean).join(' · ')}</p>
-                {item.instructions ? <p dir="auto" className="text-[1.7cqw]">{item.instructions}</p> : null}
+                <p dir="auto" className="text-[2cqw]">{[item.dose, item.frequency, item.duration].filter(Boolean).join(' · ')}</p>
+                {item.instructions ? <p dir="auto" className="text-[2cqw]">{item.instructions}</p> : null}
               </li>
             ))}
           </ol>
