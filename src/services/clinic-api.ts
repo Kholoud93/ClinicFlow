@@ -25,7 +25,7 @@ import type { ClinicProfileValues, ClinicReminders } from '../types/clinic.types
 import type { DoctorFormValues, WorkingHours } from '../types/doctor.types.ts'
 import type { DashboardSummary, ReportRange, ReportSummary } from '../types/dashboard.types.ts'
 import type { PatientFormValues, PatientImportResult, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
-import type { ClinicDrug, ClinicDrugValues, PadLayout, PrescriptionFormValues, PrescriptionPad } from '../types/prescription.types.ts'
+import type { ClinicDrug, ClinicDrugValues, PrescriptionFormValues, PrescriptionPad } from '../types/prescription.types.ts'
 import type { EnrollmentFormValues, PackageFormValues } from '../types/package.types.ts'
 import type { AuditFilters } from '../types/audit.types.ts'
 import type { MeasureFormValues, MeasureId, PublicMeasureRequest } from '../types/measure.types.ts'
@@ -588,10 +588,6 @@ export const clinicApi = {
 
   async removePadBackground() {
     return unwrapData(await api.delete<ApiEnvelope<PrescriptionPad>>('/prescription-pad/background'))
-  },
-
-  async savePadLayout(layout: PadLayout) {
-    return unwrapData(await api.put<ApiEnvelope<PrescriptionPad>>('/prescription-pad/layout', { layout }))
   },
 
   async saveSignature(image: string) {
