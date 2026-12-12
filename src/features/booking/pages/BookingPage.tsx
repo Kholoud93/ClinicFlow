@@ -61,6 +61,11 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const [patient, setPatient] = useState<BookingPatientValues | null>(null)
   const data = query.data
 
+  // If the clinic site will not show (an error, a missing clinic), clear the logo loading screen now.
+  useEffect(() => {
+    if (query.isError || (query.isSuccess && !query.data)) window.dispatchEvent(new Event('hamza-ready'))
+  }, [query.isError, query.isSuccess, query.data])
+
   // A clinician can be booked online for a specialty only when they offer an
   // active service in it; the service sets the visit length and price.
   const bookable = useMemo(() => {
@@ -90,10 +95,11 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const service = sessionOptions.find((item) => item.id === chosenServiceId) ?? sessionOptions[0]
   const serviceId = service?.id
 
-  useEffect(() => {
-    if (!data || !service || clinicBrand(data.clinic) !== 'gold' || service.specialtyId === specialtyId) return
+  // A gold clinic books any of the clinician's services, so the specialty follows the chosen one.
+  // Adjusted while rendering, as React recommends, rather than in an effect.
+  if (data && service && clinicBrand(data.clinic) === 'gold' && service.specialtyId !== specialtyId) {
     setSpecialtyId(service.specialtyId)
-  }, [data, service, specialtyId])
+  }
 
   const days = useMemo(() => {
     if (!doctor) {

@@ -65,7 +65,7 @@ export function PadSheet({ background, layout, values, signature, id, className 
           <img
             src={signature}
             alt=""
-            className="absolute h-auto select-none"
+            className="absolute h-auto select-none mix-blend-multiply"
             draggable={false}
             style={{ left: `${layout.signature.x}%`, top: `${layout.signature.y}%`, width: `${layout.signature.w}%` }}
           />

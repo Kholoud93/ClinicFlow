@@ -1870,15 +1870,6 @@ export const en = {
     removed: 'Removed.',
     badImage: 'Could not read this image.',
     noBackground: 'No pad sheet yet.',
-    sample: {
-      name: 'Ahmed Mohamed Ali',
-      diagnosis: 'Generalized anxiety disorder',
-      notes: 'Follow up in two weeks',
-      dose: 'One tablet',
-      frequency: 'Once daily after breakfast',
-      night: 'Once at bedtime',
-      duration: 'One month',
-    },
   },
   prescriptions: {
     allergyWarning: 'Warning: the patient is allergic to {{allergy}}',
