@@ -22,6 +22,8 @@ import { UserPhoto } from '../users/user-photo.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { parseImageDataUrl } from '../../utils/image-upload.js'
 import { User } from '../users/user.model.js'
+import { hashAccessToken } from '../../middleware/authenticate.js'
+import { RevokedSession } from './revoked-session.model.js'
 
 async function membershipsForUser(userId) {
   const memberships = await Membership.find({
@@ -390,4 +392,19 @@ export async function changePassword(user, { currentPassword, newPassword }) {
   await account.save()
   // Older tokens stop working after a password change, so hand back a new one.
   return { token: signAccessToken({ sub: account._id.toString() }) }
+}
+
+/** "Log out": this sign-in's token is refused from now until it would have expired. */
+export async function endSession(session) {
+  if (!session || session.expiresAt <= new Date()) return
+  await RevokedSession.updateOne(
+    { tokenHash: hashAccessToken(session.token) },
+    { $setOnInsert: { expiresAt: session.expiresAt } },
+    { upsert: true },
+  )
+}
+
+/** "Log out of all devices": every token issued until now is refused, this one included. */
+export async function endAllSessions(user) {
+  await User.updateOne({ _id: user._id }, { $set: { sessionsRevokedAt: new Date() } })
 }

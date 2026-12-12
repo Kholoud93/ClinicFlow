@@ -2342,6 +2342,8 @@ export const ar = {
     confirmPassword: 'تأكيد كلمة المرور الجديدة',
     passwordChanged: 'تم تغيير كلمة المرور. استخدم كلمة المرور الجديدة في الدخول القادم.',
     wrongPassword: 'كلمة المرور الحالية غير صحيحة.',
+    logoutEverywhere: 'تسجيل الخروج من كل الأجهزة',
+    logoutEverywhereMessage: 'هيتم تسجيل خروجك من كل الأجهزة، والجهاز ده كمان.',
     timezone: 'المنطقة الزمنية',
     name: 'اسم العيادة',
     yourName: 'اسمك',

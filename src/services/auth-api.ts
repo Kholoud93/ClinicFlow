@@ -23,6 +23,16 @@ export const authApi = {
     await api.delete('/auth/me/photo')
   },
 
+  /** Ends this sign-in on the server, so its token stops working even if a copy was kept. */
+  async logout(token: string) {
+    await api.post('/auth/logout', null, { headers: { Authorization: `Bearer ${token}` } })
+  },
+
+  /** Ends every sign-in of this account, on every device, this one included. */
+  async logoutEverywhere() {
+    await api.post('/auth/logout-all')
+  },
+
   async changePassword(currentPassword: string, newPassword: string): Promise<string> {
     const response = await api.post<{ data: { token: string } }>('/auth/change-password', { currentPassword, newPassword })
     return response.data.data.token

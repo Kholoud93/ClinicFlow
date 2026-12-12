@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Camera, Trash2 } from 'lucide-react'
+import { Camera, LogOut, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { Button } from '../../../components/ui/Button.tsx'
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
@@ -35,8 +36,10 @@ type PasswordValues = z.infer<typeof passwordSchema>
 
 export function ProfileSettings() {
   const { t } = useTranslation()
-  const { session, updateSession } = useAuth()
+  const { session, updateSession, logout } = useAuth()
   const [passwordError, setPasswordError] = useState('')
+  const [confirmEndAll, setConfirmEndAll] = useState(false)
+  const [endingAll, setEndingAll] = useState(false)
   const [photoBusy, setPhotoBusy] = useState(false)
   const photoInput = useRef<HTMLInputElement>(null)
   const profileForm = useForm<ProfileValues>({
@@ -103,6 +106,18 @@ export function ProfileSettings() {
     }
   }
 
+  async function logoutEverywhere() {
+    setConfirmEndAll(false)
+    setEndingAll(true)
+    try {
+      await authApi.logoutEverywhere()
+      logout()
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('common.errorTitle')))
+      setEndingAll(false)
+    }
+  }
+
   return (
     <section className={cn(cardClass, 'p-5')}>
       <h2 className="text-base font-semibold">{t('settings.account')}</h2>
@@ -163,6 +178,20 @@ export function ProfileSettings() {
         {passwordError ? <p className="text-sm text-rose-600">{passwordError}</p> : null}
         <Button type="submit" disabled={passwordForm.formState.isSubmitting}>{t('settings.changePassword')}</Button>
       </form>
+
+      <Button variant="secondary" className="mt-8" disabled={endingAll} onClick={() => setConfirmEndAll(true)}>
+        <LogOut className="h-4 w-4" aria-hidden />
+        {t('settings.logoutEverywhere')}
+      </Button>
+      <ConfirmDialog
+        open={confirmEndAll}
+        title={t('settings.logoutEverywhere')}
+        message={t('settings.logoutEverywhereMessage')}
+        confirmLabel={t('settings.logoutEverywhere')}
+        cancelLabel={t('common.cancel')}
+        onCancel={() => setConfirmEndAll(false)}
+        onConfirm={() => void logoutEverywhere()}
+      />
     </section>
   )
 }

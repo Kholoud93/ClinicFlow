@@ -27,8 +27,14 @@ export async function selectClinic(req, res) {
   return sendSuccess(res, { message: 'Active clinic selected', data })
 }
 
-export async function logout(_req, res) {
-  return sendSuccess(res, { message: 'Logged out. Discard the access token on the client.' })
+export async function logout(req, res) {
+  await authService.endSession(req.accessSession)
+  return sendSuccess(res, { message: 'Logged out' })
+}
+
+export async function logoutEverywhere(req, res) {
+  await authService.endAllSessions(req.user)
+  return sendSuccess(res, { message: 'Logged out of all devices' })
 }
 
 export async function forgotPassword(req, res) {

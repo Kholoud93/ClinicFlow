@@ -20,6 +20,8 @@ const userSchema = new mongoose.Schema(
     passwordResetExpiresAt: { type: Date, default: null, select: false },
     // Tokens issued before this time are rejected (sign out everywhere).
     passwordChangedAt: { type: Date, default: null },
+    // "Log out of all devices": tokens issued up to this time are rejected.
+    sessionsRevokedAt: { type: Date, default: null },
     // Two-step verification with an authenticator app. Secrets are encrypted
     // and recovery codes hashed; none of it is ever returned by the API.
     twoFactor: {

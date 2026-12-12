@@ -75,6 +75,8 @@ test('the public demo: built by the platform, one-click sign-ins, read-only wher
   assert.equal((await request('/auth/change-password', { method: 'POST', ...owner, body: { currentPassword: password, newPassword: 'something-else-1' } })).status, 403)
   assert.equal((await request('/auth/me', { method: 'PATCH', ...owner, body: { fullName: 'Taken over' } })).status, 403)
   assert.equal((await request('/auth/two-factor/setup', { method: 'POST', ...owner })).status, 403)
+  // One visitor can't sign every other visitor out of the shared account.
+  assert.equal((await request('/auth/logout-all', { method: 'POST', ...owner })).status, 403)
   // One visitor's phone must not get the notices of everyone else using the demo.
   assert.equal((await request('/push/subscriptions', { method: 'POST', ...owner, body: { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { p256dh: 'a', auth: 'b' } } })).status, 403)
   assert.equal((await request('/clinics/current', { method: 'PATCH', ...owner, body: { name: 'Mine now' } })).status, 403)
