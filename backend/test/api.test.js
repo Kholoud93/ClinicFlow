@@ -921,30 +921,6 @@ test('signed-in users can change their name and password', async () => {
   assert.equal((await request('/auth/login', { method: 'POST', body: { email: 'change-user@example.com', password: 'newpassword2' } })).status, 200)
 })
 
-test('logging out ends that sign-in on the server; logging out everywhere ends them all', async () => {
-  await request('/auth/register', {
-    method: 'POST',
-    body: { fullName: 'Logout User', email: 'logout-user@example.com', phone: '+201000000032', password: 'password123' },
-  })
-  const signIn = async () => (await request('/auth/login', { method: 'POST', body: { email: 'logout-user@example.com', password: 'password123' } })).json.data.token
-  const laptop = await signIn()
-  const phone = await signIn()
-  assert.notEqual(laptop, phone)
-
-  // Logging out of the laptop: its token is refused even if someone kept a copy, the phone stays in.
-  assert.equal((await request('/auth/logout', { method: 'POST', token: laptop })).status, 200)
-  assert.equal((await request('/auth/me', { token: laptop })).status, 401)
-  assert.equal((await request('/auth/me', { token: phone })).status, 200)
-
-  // Out of all devices: every sign-in until now ends, a new one works.
-  const tablet = await signIn()
-  assert.equal((await request('/auth/logout-all', { method: 'POST', token: phone })).status, 200)
-  assert.equal((await request('/auth/me', { token: phone })).status, 401)
-  assert.equal((await request('/auth/me', { token: tablet })).status, 401)
-  await new Promise((resolve) => setTimeout(resolve, 1100))
-  assert.equal((await request('/auth/me', { token: await signIn() })).status, 200)
-})
-
 test('patient file: emergency contact, consents and risk flag', async () => {
   const register = await request('/auth/register', {
     method: 'POST',

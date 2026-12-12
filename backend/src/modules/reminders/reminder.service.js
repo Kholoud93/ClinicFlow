@@ -126,7 +126,7 @@ async function deliverOnce(appointment, clinic) {
   const claimed = await Appointment.findOneAndUpdate(
     { _id: appointment._id, reminderSentAt: null, status: { $in: OPEN_STATUSES } },
     { $set: { reminderSentAt: sentAt } },
-    { new: true },
+    { returnDocument: 'after' },
   )
   if (!claimed) {
     return false
