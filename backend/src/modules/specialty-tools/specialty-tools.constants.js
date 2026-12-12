@@ -1,9 +1,9 @@
 // Extra tools a clinic can switch on for its specialty.
-export const SPECIALTY_TOOLS = ['dental', 'photos', 'growth', 'vitals', 'heart', 'neuro', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio']
+export const SPECIALTY_TOOLS = ['dental', 'photos', 'growth', 'vitals', 'heart', 'neuro', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio', 'nutrition']
 
 // Tools whose records are kept as tool entries (one shape per tool and kind).
 // Growth keeps its measurements in their own collection; its vaccinations are tool entries.
-export const ENTRY_TOOLS = ['growth', 'vitals', 'heart', 'neuro', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio']
+export const ENTRY_TOOLS = ['growth', 'vitals', 'heart', 'neuro', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio', 'nutrition']
 
 // What a tooth needs or has had. A tooth with no entry is healthy.
 export const TOOTH_STATUSES = ['caries', 'filled', 'crown', 'root-canal', 'implant', 'bridge', 'missing', 'extract']

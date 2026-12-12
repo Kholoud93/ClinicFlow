@@ -178,6 +178,15 @@ const physioSession = z.object({
   notes: text(),
 }).superRefine(anyOf(['painScore', 'rangeDeg', 'exercises', 'notes'], 'Enter the pain score, the range or a note'))
 
+const nutritionVisit = z.object({
+  goal: z.enum(['', 'lose', 'maintain', 'gain']).optional().default(''),
+  calories: int(400, 6000),
+  proteinG: int(0, 400),
+  fatPercent: num(3, 70),
+  meals: text(2000),
+  notes: text(),
+}).superRefine(anyOf(['goal', 'calories', 'proteinG', 'fatPercent', 'meals', 'notes'], 'Enter the calories, the body fat or the meal plan'))
+
 const ecg = z.object({
   rhythm: z.enum(['', 'sinus', 'af', 'flutter', 'svt', 'bradycardia', 'other']).optional().default(''),
   rate: int(20, 300),
@@ -259,6 +268,7 @@ export const TOOL_KINDS = {
   eye: { exam: eyeExam },
   laser: { session: laserSession },
   physio: { session: physioSession },
+  nutrition: { visit: nutritionVisit },
 }
 
 /** Kinds that belong to another entry of the same tool (a pregnancy's visits). */

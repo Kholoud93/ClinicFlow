@@ -496,6 +496,9 @@ export async function createDemo({ variant = 'default', api, email = 'demo@eyadi
   for (const [offset, painScore, rangeDeg] of [[-20, 7, 85], [-13, 5, 100], [-6, 3, 115]]) {
     await entry(patients[8], 'physio', 'session', day(offset), { painScore, joint: 'الركبة اليمنى', movement: 'ثني', rangeDeg, exercises: 'تمارين تقوية العضلة الأمامية 3 مرات يومياً، وكمادات تلج بعد التمرين.' })
   }
+  for (const [offset, calories, fatPercent] of [[-28, 1800, 38], [-7, 1600, 35]]) {
+    await entry(patients[3], 'nutrition', 'visit', day(offset), { goal: 'lose', calories, proteinG: 90, fatPercent, meals: 'فطار: زبادي وخيار. غدا: فراخ مشوية وسلطة. عشا: عيش بلدي وبيض.' })
+  }
   for (const [offset, rate, qtc, rhythm, finding] of [[-60, 110, 448, 'af', 'رجفان أذيني مع سرعة مرتفعة.'], [-10, 74, 420, 'sinus', 'نظم جيبي، مفيش تغيرات إقفارية.']]) {
     await entry(patients[4], 'heart', 'ecg', day(offset), { rhythm, rate, qtcMs: qtc, st: 'normal', finding })
   }

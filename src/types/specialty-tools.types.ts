@@ -1,5 +1,5 @@
 /** Extra tools a clinic can switch on for its specialty. */
-export const specialtyTools = ['dental', 'photos', 'growth', 'vitals', 'heart', 'neuro', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio'] as const
+export const specialtyTools = ['dental', 'photos', 'growth', 'vitals', 'heart', 'neuro', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio', 'nutrition'] as const
 export type SpecialtyTool = (typeof specialtyTools)[number]
 
 export const toothStatuses = ['caries', 'filled', 'crown', 'root-canal', 'implant', 'bridge', 'missing', 'extract'] as const
@@ -70,7 +70,7 @@ export type GrowthFormValues = {
 }
 
 /** Tools whose records are generic entries: one shape per tool and kind. */
-export type EntryTool = 'growth' | 'vitals' | 'heart' | 'neuro' | 'pregnancy' | 'surgery' | 'body' | 'eye' | 'laser' | 'physio'
+export type EntryTool = 'growth' | 'vitals' | 'heart' | 'neuro' | 'pregnancy' | 'surgery' | 'body' | 'eye' | 'laser' | 'physio' | 'nutrition'
 
 export type ToolEntry<T = Record<string, unknown>> = {
   id: string
@@ -230,6 +230,17 @@ export type PhysioSession = {
   movement: string
   rangeDeg: number | null
   exercises: string
+  notes: string
+}
+
+export const nutritionGoals = ['lose', 'maintain', 'gain'] as const
+
+export type NutritionVisit = {
+  goal: '' | (typeof nutritionGoals)[number]
+  calories: number | null
+  proteinG: number | null
+  fatPercent: number | null
+  meals: string
   notes: string
 }
 
