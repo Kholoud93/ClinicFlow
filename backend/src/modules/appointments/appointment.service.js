@@ -203,6 +203,7 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
   // Under the clinician's booking lock, so two bookings can't both find the slot free.
   return withDoctorLock(clinicId, doctor._id, async () => {
     const session = await mongoose.startSession()
+    let appointment
     try {
       session.startTransaction()
       await assertNoOverlap({
@@ -212,25 +213,25 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
         endAt,
         session,
       })
-      const [appointment] = await Appointment.create([payload], { session })
+      ;[appointment] = await Appointment.create([payload], { session })
       await session.commitTransaction()
-      return finishPastVisit(clinicId, appointment)
     } catch (error) {
-      await session.abortTransaction()
-      if (error.message?.includes('Transaction numbers are only allowed') || error.codeName === 'IllegalOperation') {
-        await assertNoOverlap({
-          clinicId,
-          doctorId: doctor._id,
-          startAt,
-          endAt,
-        })
-        const appointment = await Appointment.create(payload)
-        return finishPastVisit(clinicId, appointment)
+      if (session.inTransaction()) await session.abortTransaction()
+      if (!(error.message?.includes('Transaction numbers are only allowed') || error.codeName === 'IllegalOperation')) {
+        throw error
       }
-      throw error
+      await assertNoOverlap({
+        clinicId,
+        doctorId: doctor._id,
+        startAt,
+        endAt,
+      })
+      appointment = await Appointment.create(payload)
     } finally {
       session.endSession()
     }
+    // After the booking is saved, so a package error reaches the user as itself.
+    return finishPastVisit(clinicId, appointment)
   })
 }
 

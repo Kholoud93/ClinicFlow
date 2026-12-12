@@ -6,11 +6,13 @@ import { Clinic } from '../clinics/clinic.model.js'
 import { Contract } from '../contracts/contract.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
+import { MeasureRequest, MeasureResponse } from '../measures/measure.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { PatientPackage } from '../packages/package.model.js'
 import { PatientFile } from '../patient-files/patient-file.model.js'
 import { CreditEntry } from '../payments/credit.model.js'
 import { Prescription } from '../prescriptions/prescription.model.js'
+import { ClinicalPhoto, DentalTooth, GrowthMeasurement, ToolEntry } from '../specialty-tools/specialty-tools.model.js'
 import { TreatmentPlan } from '../treatment-plans/treatment-plan.model.js'
 import { normalizeImportRow } from './patient-import.js'
 import { Patient, RISK_FLAG_LEVELS } from './patient.model.js'
@@ -480,10 +482,18 @@ export async function deletePatient(clinicId, patientId) {
     PatientPackage.countDocuments(filter),
     CreditEntry.countDocuments(filter),
     PatientFile.countDocuments(filter),
+    // Clinical data kept outside the record: questionnaires and specialty tools.
+    MeasureResponse.countDocuments(filter),
+    DentalTooth.countDocuments(filter),
+    ClinicalPhoto.countDocuments(filter),
+    GrowthMeasurement.countDocuments(filter),
+    ToolEntry.countDocuments(filter),
   ])
   if (counts.some((count) => count > 0)) {
     throw new ApiError(409, 'Patient has related records')
   }
+  // Questionnaire links hold nothing yet (no answers, checked above): they go with the patient.
+  await MeasureRequest.deleteMany(filter)
   await patient.deleteOne()
   return { id: patientId }
 }

@@ -345,6 +345,7 @@ export async function resetPassword({ token, password }) {
   user.passwordChangedAt = new Date()
   user.endAllSessions()
   await user.save()
+  await PushSubscription.deleteMany({ userId: user._id })
 }
 
 export async function updateProfile(user, input) {
@@ -393,6 +394,8 @@ export async function changePassword(user, { currentPassword, newPassword }) {
   account.passwordChangedAt = new Date()
   account.endAllSessions()
   await account.save()
+  // The signed-out devices stop getting notices too (this one subscribes again itself).
+  await PushSubscription.deleteMany({ userId: account._id })
   // Older tokens stop working after a password change, so hand back a new one.
   return { token: signAccessToken(account) }
 }

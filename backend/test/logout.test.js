@@ -69,11 +69,14 @@ test('logging out ends that sign-in on the server; logging out everywhere ends t
   const again = await signIn()
   assert.equal((await request('/auth/me', { token: again })).status, 200)
 
-  // A password change ends the other sign-ins at once, even one made the same second.
+  // A password change ends the other sign-ins at once, even one made the same second,
+  // and their devices stop getting notices.
   const other = await signIn()
+  assert.equal((await request('/push/subscriptions', { method: 'POST', token: other, body: device('other') })).status, 200)
   const changed = await request('/auth/change-password', { method: 'POST', token: again, body: { currentPassword: 'password123', newPassword: 'newpassword4' } })
   assert.equal(changed.status, 200)
   assert.equal((await request('/auth/me', { token: other })).status, 401)
   assert.equal((await request('/auth/me', { token: again })).status, 401)
   assert.equal((await request('/auth/me', { token: changed.json.data.token })).status, 200)
+  assert.deepEqual(await devices(), [])
 })

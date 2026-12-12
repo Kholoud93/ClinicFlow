@@ -7,6 +7,7 @@ import { Clinic, SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
 import { Membership } from '../memberships/membership.model.js'
 import { Patient } from '../patients/patient.model.js'
+import { PushSubscription } from '../push/push.model.js'
 import { User } from '../users/user.model.js'
 import { ClinicLogo } from './clinic-logo.model.js'
 import { parseImageDataUrl } from '../../utils/image-upload.js'
@@ -405,6 +406,7 @@ export async function resetOwnerPassword(actor, clinicId, password) {
   user.passwordChangedAt = new Date()
   user.endAllSessions()
   await user.save()
+  await PushSubscription.deleteMany({ userId: user._id })
   await logPlatform(actor, 'owner.password', clinic, user.email)
   return { email: user.email }
 }

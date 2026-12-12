@@ -58,6 +58,8 @@ test('the clinic prints on its own pad, each prescriber signs with their own sig
   assert.equal(typeof saved.json.data.background, 'number')
   const background = await fetch(`${baseUrl}/prescription-pad/background`, { headers: { Authorization: `Bearer ${owner.token}`, 'X-Clinic-Id': owner.clinicId } })
   assert.deepEqual([background.status, background.headers.get('content-type')], [200, 'image/png'])
+  // Never kept by the browser: a new pad shows at once, and each read is checked.
+  assert.equal(background.headers.get('cache-control'), 'no-store')
 
   // Moving where things are written.
   const layout = { ...empty.layout, body: { x: 30, y: 40, w: 60, h: 45 } }

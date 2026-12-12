@@ -121,10 +121,11 @@ async function deliver(appointment, clinic) {
  * server instances, or a run that overlaps the next) never remind twice.
  * If sending fails, the mark is taken back and the next run tries again.
  */
-async function deliverOnce(appointment, clinic) {
+async function deliverOnce(appointment, clinic, window) {
   const sentAt = new Date()
+  // Still in the reminder window: a visit moved later meanwhile waits for its own turn.
   const claimed = await Appointment.findOneAndUpdate(
-    { _id: appointment._id, reminderSentAt: null, status: { $in: OPEN_STATUSES } },
+    { _id: appointment._id, reminderSentAt: null, status: { $in: OPEN_STATUSES }, startAt: window },
     { $set: { reminderSentAt: sentAt } },
     { returnDocument: 'after' },
   )
@@ -152,12 +153,36 @@ export async function sendReminder(clinic, appointmentId) {
   if (!OPEN_STATUSES.includes(appointment.status)) {
     throw new ApiError(409, 'Only upcoming appointments can be reminded')
   }
-  if (!(await deliver(appointment, clinic))) {
+  // Reception may send again later, but not twice at once, nor alongside the scheduler:
+  // the mark is taken first, and a reminder sent in the last minute counts as this one.
+  const previous = appointment.reminderSentAt
+  const sentAt = new Date()
+  const claimed = await Appointment.findOneAndUpdate(
+    {
+      _id: appointment._id,
+      status: { $in: OPEN_STATUSES },
+      $or: [{ reminderSentAt: null }, { reminderSentAt: { $lt: new Date(sentAt.getTime() - 60_000) } }],
+    },
+    { $set: { reminderSentAt: sentAt } },
+    { returnDocument: 'after' },
+  )
+  if (!claimed) {
+    const current = await Appointment.findById(appointment._id)
+    if (current?.reminderSentAt) return current.toSafeObject()
+    throw new ApiError(409, 'Only upcoming appointments can be reminded')
+  }
+  let delivered = false
+  try {
+    delivered = await deliver(claimed, clinic)
+  } finally {
+    if (!delivered) {
+      await Appointment.updateOne({ _id: claimed._id, reminderSentAt: sentAt }, { $set: { reminderSentAt: previous } })
+    }
+  }
+  if (!delivered) {
     throw new ApiError(400, 'This patient has no email address')
   }
-  appointment.reminderSentAt = new Date()
-  await appointment.save()
-  return appointment.toSafeObject()
+  return claimed.toSafeObject()
 }
 
 /** Emails every patient whose appointment starts within their clinic's reminder window. */
@@ -170,15 +195,16 @@ export async function sendDueReminders(at = new Date()) {
   for (const clinic of clinics) {
     const now = clinicNow(clinic.timezone, at)
     const until = new Date(now.getTime() + (clinic.reminders?.hoursBefore ?? 24) * 3_600_000)
+    const window = { $gt: now, $lte: until }
     const due = await Appointment.find({
       clinicId: clinic._id,
       status: { $in: OPEN_STATUSES },
       reminderSentAt: null,
-      startAt: { $gt: now, $lte: until },
+      startAt: window,
     })
     for (const appointment of due) {
       try {
-        if (await deliverOnce(appointment, clinic)) sent += 1
+        if (await deliverOnce(appointment, clinic, window)) sent += 1
       } catch (error) {
         console.error(`[reminders] could not remind appointment ${appointment._id}: ${error.message}`)
       }

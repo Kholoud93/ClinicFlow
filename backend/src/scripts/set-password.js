@@ -4,6 +4,7 @@
 import mongoose from 'mongoose'
 import { connectDatabase } from '../config/database.js'
 import { env } from '../config/env.js'
+import { PushSubscription } from '../modules/push/push.model.js'
 import { User } from '../modules/users/user.model.js'
 import { hashPassword } from '../utils/password.js'
 
@@ -36,6 +37,7 @@ try {
     user.passwordChangedAt = new Date()
     user.endAllSessions()
     await user.save()
+    await PushSubscription.deleteMany({ userId: user._id })
     console.log(`Password updated for ${email}.`)
   }
 } finally {
