@@ -1149,6 +1149,26 @@ test('sessions: recurring series, online visits, session invoices and reminders'
   await sendDueReminders(new Date('2027-01-03T13:00:00Z'))
   assert.equal((await Appointment.findById(first.id)).reminderSentAt.getTime(), reminded.reminderSentAt.getTime())
 
+  // Two runs at once (say, two server instances) still remind only once.
+  await Appointment.updateOne({ _id: first.id }, { reminderSentAt: null })
+  const logInfo = console.info
+  let reminderMails = 0
+  console.info = (message, ...rest) => {
+    if (String(message).includes('Appointment reminder')) reminderMails += 1
+    else logInfo(message, ...rest)
+  }
+  try {
+    const runs = await Promise.all([
+      sendDueReminders(new Date('2027-01-03T12:00:00Z')),
+      sendDueReminders(new Date('2027-01-03T12:00:00Z')),
+    ])
+    assert.equal(runs[0] + runs[1], 1)
+  } finally {
+    console.info = logInfo
+  }
+  assert.equal(reminderMails, 1)
+  assert.ok((await Appointment.findById(first.id)).reminderSentAt)
+
   const noEmail = await request(`/appointments/${blocker.json.data.id}/remind`, { method: 'POST', ...as })
   assert.equal(noEmail.status, 400)
   const manual = await request(`/appointments/${second.id}/remind`, { method: 'POST', ...as })
