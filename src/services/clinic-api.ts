@@ -578,8 +578,9 @@ export const clinicApi = {
   },
 
   /** A pad image (background or a doctor's signature), fetched with the member's token. */
-  async padImage(path: string) {
-    const { data } = await api.get<Blob>(`/prescription-pad/${path}`, { responseType: 'blob' })
+  /** `version` is in the address so a copy an older app version let the browser keep is never used. */
+  async padImage(path: string, version: number) {
+    const { data } = await api.get<Blob>(`/prescription-pad/${path}`, { params: { v: version }, responseType: 'blob' })
     return data
   },
 

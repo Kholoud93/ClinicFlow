@@ -458,7 +458,7 @@ export function usePadImage(path: string, version: number | null | undefined) {
   // The object URL lives in the cache with the image, so every sheet showing it shares one.
   const image = useQuery({
     queryKey: ['prescription-pad', 'image', path, version],
-    queryFn: async () => URL.createObjectURL(await clinicApi.padImage(path)),
+    queryFn: async () => URL.createObjectURL(await clinicApi.padImage(path, version ?? 0)),
     enabled: Boolean(version),
     staleTime: Infinity,
     gcTime: Infinity,

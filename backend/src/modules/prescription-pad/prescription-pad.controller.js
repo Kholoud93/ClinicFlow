@@ -4,7 +4,9 @@ import * as pad from './prescription-pad.service.js'
 function sendImage(res, found) {
   res.set({
     'Content-Type': found.contentType,
-    'Cache-Control': 'private, max-age=31536000, immutable',
+    // Never kept by the browser: a new pad must show at once, the address is the same
+    // for every clinic, and a signature must be checked against whoever asks each time.
+    'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
   })
   return res.send(found.data)

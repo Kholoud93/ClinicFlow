@@ -267,13 +267,17 @@ export async function retakePulses(clinicId, draws = []) {
 }
 
 export async function restoreEnrollment(clinicId, enrollmentId) {
-  const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
-  if (!enrollment || enrollment.status === ENROLLMENT_STATUS.CANCELLED || enrollment.sessionsUsed <= 0) {
-    return enrollment ? enrollment.toSafeObject() : null
+  // One atomic step, so a session drawn by another visit at the same moment isn't overwritten.
+  const enrollment = await PatientPackage.findOneAndUpdate(
+    { _id: enrollmentId, clinicId, status: { $ne: ENROLLMENT_STATUS.CANCELLED }, sessionsUsed: { $gt: 0 } },
+    { $inc: { sessionsUsed: -1 } },
+    { returnDocument: 'after' },
+  )
+  if (!enrollment) {
+    const unchanged = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
+    return unchanged ? unchanged.toSafeObject() : null
   }
-  enrollment.sessionsUsed -= 1
-  refreshStatus(enrollment, await clinicDate(clinicId))
-  await enrollment.save()
+  if (refreshStatus(enrollment, await clinicDate(clinicId))) await enrollment.save()
   return enrollment.toSafeObject()
 }
 

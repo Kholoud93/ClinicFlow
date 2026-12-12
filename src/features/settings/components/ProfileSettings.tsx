@@ -10,6 +10,7 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
+import { enablePush, pushSubscription } from '../../../lib/pwa.ts'
 import { authApi } from '../../../services/auth-api.ts'
 import { useAuth } from '../../auth/use-auth.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -35,7 +36,7 @@ type ProfileValues = z.infer<typeof profileSchema>
 type PasswordValues = z.infer<typeof passwordSchema>
 
 export function ProfileSettings() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { session, updateSession, logoutLocally } = useAuth()
   const [passwordError, setPasswordError] = useState('')
   const [confirmEndAll, setConfirmEndAll] = useState(false)
@@ -98,6 +99,8 @@ export function ProfileSettings() {
     try {
       const token = await authApi.changePassword(values.currentPassword, values.newPassword)
       updateSession({ token })
+      // The server dropped every device's notices with the other sign-ins; this one keeps them.
+      if (await pushSubscription()) void enablePush(i18n.language).catch(() => undefined)
       passwordForm.reset()
       toast.success(t('settings.passwordChanged'))
     } catch (error) {
