@@ -132,60 +132,110 @@ function CardRail({ children }: { children: ReactNode }) {
   useEffect(() => {
     const node = ref.current
     if (!node || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    let paused = false
-    let resumeTimer = 0
-    let lastPos = -1
-    const place = () => {
-      const rtl = getComputedStyle(node).direction === 'rtl'
-      const max = Math.max(0, node.scrollWidth - node.clientWidth)
-      const pos = Math.min(max, Math.max(0, rtl ? -node.scrollLeft : node.scrollLeft))
-      return { rtl, max, pos }
+    const rtl = getComputedStyle(node).direction === 'rtl'
+    let mode: 'normal' | 'negative' | 'reverse' | '' = ''
+    const measure = () => Math.max(0, node.scrollWidth - node.clientWidth)
+    const detect = () => {
+      if (mode) return true
+      const max = measure()
+      if (max <= 8) return false
+      if (!rtl) {
+        mode = 'normal'
+        return true
+      }
+      const initial = node.scrollLeft
+      node.scrollLeft = initial === 0 ? 1 : initial - 1
+      const after = node.scrollLeft
+      node.scrollLeft = initial
+      if (after < 0 || (initial === 0 && after === 0)) mode = 'negative'
+      else if (initial > 0) mode = 'reverse'
+      else mode = 'normal'
+      return true
     }
-    const go = (pos: number, rtl: boolean) => {
-      node.scrollTo({ left: rtl ? -pos : pos, behavior: 'smooth' })
+    const read = () => {
+      const max = measure()
+      const raw = node.scrollLeft
+      const pos = mode === 'negative' ? -raw : mode === 'reverse' ? max - raw : raw
+      return { max, pos: Math.min(max, Math.max(0, pos)) }
+    }
+    const write = (pos: number) => {
+      const max = measure()
+      const next = Math.min(max, Math.max(0, pos))
+      node.scrollLeft = mode === 'negative' ? -next : mode === 'reverse' ? max - next : next
+    }
+    let paused = false
+    let gliding = false
+    let resumeTimer = 0
+    let frame = 0
+    const glide = (target: number) => {
+      const from = read().pos
+      const start = performance.now()
+      gliding = true
+      node.style.scrollSnapType = 'none'
+      const run = (now: number) => {
+        if (paused) {
+          gliding = false
+          node.style.scrollSnapType = ''
+          return
+        }
+        const t = Math.min(1, (now - start) / 700)
+        const eased = 1 - (1 - t) ** 3
+        write(from + (target - from) * eased)
+        if (t < 1) frame = requestAnimationFrame(run)
+        else {
+          gliding = false
+          node.style.scrollSnapType = ''
+        }
+      }
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(run)
     }
     const step = () => {
-      if (paused) return
+      if (paused || gliding || !detect()) return
       const card = node.querySelector<HTMLElement>(':scope > *')
       const amount = (card?.offsetWidth ?? 280) + 16
-      const { rtl, max, pos } = place()
+      const { max, pos } = read()
       if (max <= 8) return
-      if (lastPos >= 0 && Math.abs(pos - lastPos) > 2) {
-        lastPos = pos
-        return
-      }
-      lastPos = pos
-      if (pos >= max - 8) go(0, rtl)
-      else go(Math.min(pos + amount, max), rtl)
+      glide(pos >= max - 8 ? 0 : Math.min(pos + amount, max))
     }
     const timer = window.setInterval(step, 3200)
     const hold = () => {
       paused = true
+      gliding = false
+      cancelAnimationFrame(frame)
+      node.style.scrollSnapType = ''
       window.clearTimeout(resumeTimer)
     }
     const release = () => {
       window.clearTimeout(resumeTimer)
       resumeTimer = window.setTimeout(() => { paused = false }, 6000)
     }
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches
     node.addEventListener('pointerdown', hold)
     node.addEventListener('pointerup', release)
     node.addEventListener('pointercancel', release)
     node.addEventListener('wheel', hold, { passive: true })
-    node.addEventListener('mouseenter', hold)
-    node.addEventListener('mouseleave', release)
+    if (finePointer) {
+      node.addEventListener('mouseenter', hold)
+      node.addEventListener('mouseleave', release)
+    }
     return () => {
       window.clearInterval(timer)
       window.clearTimeout(resumeTimer)
+      cancelAnimationFrame(frame)
+      node.style.scrollSnapType = ''
       node.removeEventListener('pointerdown', hold)
       node.removeEventListener('pointerup', release)
       node.removeEventListener('pointercancel', release)
       node.removeEventListener('wheel', hold)
-      node.removeEventListener('mouseenter', hold)
-      node.removeEventListener('mouseleave', release)
+      if (finePointer) {
+        node.removeEventListener('mouseenter', hold)
+        node.removeEventListener('mouseleave', release)
+      }
     }
   }, [])
   return (
-    <div ref={ref} className="mt-8 flex snap-x snap-proximity gap-4 overflow-x-auto pb-4 pe-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div ref={ref} className="mt-8 flex snap-x snap-proximity gap-4 overflow-x-auto py-3 pe-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {children}
     </div>
   )
@@ -197,6 +247,70 @@ function consultationFee(doctor: Doctor, services: ClinicService[]) {
   const inPerson = linked.filter((item) => item.mode === 'in-person')
   const pool = inPerson.length > 0 ? inPerson : linked
   return pool.reduce((lowest, item) => (item.price < lowest.price ? item : lowest))
+}
+
+type TeamProfileDetails = {
+  id: string
+  role: string
+  name: string
+  focusIntro: string
+  focus: string[]
+  experience: string[]
+  qualifications: string[]
+  courses: string[]
+}
+
+function TeamProfileCard({ profile, copy }: { profile: TeamProfileDetails; copy: (key: string) => string }) {
+  return (
+    <div className="mt-6 rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/85 p-6">
+      <p className="text-sm font-medium text-[#a67c12]">{profile.role}</p>
+      <h3 className="mt-1 text-2xl font-semibold text-[#1c1608]">{profile.name}</h3>
+      {profile.focus.length > 0 ? (
+        <div className="mt-4">
+          <p className="text-sm text-[#5c4a28]">{profile.focusIntro}</p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {profile.focus.map((item) => (
+              <li key={item} className="rounded-full bg-[#fbf6ea] px-3 py-1 text-xs font-medium text-[#8a6914] ring-1 ring-[#e6d7a8]">
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <div className="mt-6 grid gap-6">
+        {([
+          [copy('experienceTitle'), profile.experience],
+          [copy('qualificationsTitle'), profile.qualifications],
+          [copy('coursesTitle'), profile.courses],
+        ] as Array<[string, string[]]>).filter(([, items]) => items.length > 0).map(([title, items]) => (
+          <div key={title}>
+            <h4 className="text-sm font-semibold text-[#1c1608]">{title}</h4>
+            <ul className="mt-2 space-y-1.5">
+              {items.map((item) => (
+                <li key={item} className="flex gap-2 text-sm leading-relaxed text-[#5c4a28]">
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#e6b422]" aria-hidden />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        {(profileCertificates[profile.id] ?? []).length > 0 ? (
+          <div>
+            <h4 className="text-sm font-semibold text-[#1c1608]">{copy('certificatesTitle')}</h4>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {profileCertificates[profile.id].map((item) => (
+                <a key={item.src} href={item.src} target="_blank" rel="noreferrer" className="overflow-hidden rounded-2xl border border-[#e6d7a8] bg-[#fffdf8]">
+                  <img src={item.src} alt="" className="h-80 w-full object-contain object-top" />
+                  <span className="block px-3 py-2 text-xs font-medium text-[#5c4a28]">{copy(item.label)}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
 }
 
 export function HamzaClinicSite({
@@ -573,7 +687,8 @@ export function HamzaClinicSite({
             ) : (
               <>
                 {visibleProfiles.filter((profile) => profile.id === 'hamza').map((profile) => (
-                  <article key={profile.id} className="mx-auto mt-10 max-w-xl text-center">
+                  <div key={profile.id}>
+                  <article className="mx-auto mt-10 max-w-xl text-center">
                     <div className="card-float relative mx-auto aspect-[3/4] w-[min(88vw,24rem)] overflow-hidden rounded-[2.6rem] border-[3px] border-[#e6b422] bg-[#1c1608] shadow-[0_28px_60px_-30px_rgba(28,22,8,0.9)]">
                       <img src={profile.photo} alt="" className={`h-full w-full object-cover ${profile.frame}`} />
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1c1608] via-[#1c1608]/80 to-transparent px-5 pb-5 pt-20">
@@ -602,6 +717,8 @@ export function HamzaClinicSite({
                       <ChevronDown className={`h-4 w-4 transition duration-300 ${openProfile === profile.id ? 'rotate-180' : ''}`} aria-hidden />
                     </button>
                   </article>
+                  {openProfile === profile.id ? <TeamProfileCard profile={profile} copy={copy} /> : null}
+                  </div>
                 ))}
               {(visibleProfiles.some((profile) => profile.id !== 'hamza') || listedDoctors.length > 0) ? (
               <CardRail>
@@ -684,55 +801,8 @@ export function HamzaClinicSite({
               ) : null}
               </>
             )}
-            {visibleProfiles.filter((profile) => profile.id === openProfile).map((profile) => (
-              <div key={profile.id} className="mt-6 rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/85 p-6">
-                <p className="text-sm font-medium text-[#a67c12]">{profile.role}</p>
-                <h3 className="mt-1 text-2xl font-semibold text-[#1c1608]">{profile.name}</h3>
-                {profile.focus.length > 0 ? (
-                  <div className="mt-4">
-                    <p className="text-sm text-[#5c4a28]">{profile.focusIntro}</p>
-                    <ul className="mt-3 flex flex-wrap gap-2">
-                      {profile.focus.map((item) => (
-                        <li key={item} className="rounded-full bg-[#fbf6ea] px-3 py-1 text-xs font-medium text-[#8a6914] ring-1 ring-[#e6d7a8]">
-                          {item}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-                <div className="mt-6 grid gap-6">
-                  {([
-                    [copy('experienceTitle'), profile.experience],
-                    [copy('qualificationsTitle'), profile.qualifications],
-                    [copy('coursesTitle'), profile.courses],
-                  ] as Array<[string, string[]]>).filter(([, items]) => items.length > 0).map(([title, items]) => (
-                    <div key={title}>
-                      <h4 className="text-sm font-semibold text-[#1c1608]">{title}</h4>
-                      <ul className="mt-2 space-y-1.5">
-                        {items.map((item) => (
-                          <li key={item} className="flex gap-2 text-sm leading-relaxed text-[#5c4a28]">
-                            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#e6b422]" aria-hidden />
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                  {(profileCertificates[profile.id] ?? []).length > 0 ? (
-                    <div>
-                      <h4 className="text-sm font-semibold text-[#1c1608]">{copy('certificatesTitle')}</h4>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                        {profileCertificates[profile.id].map((item) => (
-                          <a key={item.src} href={item.src} target="_blank" rel="noreferrer" className="overflow-hidden rounded-2xl border border-[#e6d7a8] bg-[#fffdf8]">
-                            <img src={item.src} alt="" className="h-80 w-full object-contain object-top" />
-                            <span className="block px-3 py-2 text-xs font-medium text-[#5c4a28]">{copy(item.label)}</span>
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
+            {visibleProfiles.filter((profile) => profile.id === openProfile && profile.id !== 'hamza').map((profile) => (
+              <TeamProfileCard key={profile.id} profile={profile} copy={copy} />
             ))}
             {listedDoctors.filter((doctor) => doctor.id === openProfile).map((doctor) => {
               const fee = consultationFee(doctor, services)
