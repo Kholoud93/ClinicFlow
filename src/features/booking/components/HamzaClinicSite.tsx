@@ -71,6 +71,8 @@ function useHamzaDocument(name: string) {
   useEffect(() => {
     const previousTitle = document.title
     document.title = name
+    // The page is ready: the logo loading screen from index.html can fade out.
+    window.dispatchEvent(new Event('hamza-ready'))
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
     const previousHref = icon?.getAttribute('href')
     const previousType = icon?.getAttribute('type')

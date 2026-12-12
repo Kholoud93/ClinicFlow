@@ -15,6 +15,35 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=El+Messiri:wght@500;600;700&family=Figtree:wght@300;400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Manrope:wght@500;600;700;800&family=Readex+Pro:wght@300;400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
     <title>Eyadix</title>
+    <style>
+      /* The Hamza clinic site opens on its logo while the page loads. */
+      #hamza-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #fbf6ea;
+        transition: opacity 0.6s ease, visibility 0.6s ease;
+      }
+      #hamza-loader.done {
+        opacity: 0;
+        visibility: hidden;
+      }
+      #hamza-loader img {
+        width: min(34vw, 150px);
+        height: auto;
+        animation: hamza-loader-pulse 1.6s ease-in-out infinite;
+      }
+      @keyframes hamza-loader-pulse {
+        0%, 100% { transform: scale(0.9); opacity: 0.75; }
+        50% { transform: scale(1.04); opacity: 1; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #hamza-loader img { animation: none; }
+      }
+    </style>
     <script>
       try {
         var language = localStorage.getItem('clinicflow-language')
@@ -40,6 +69,29 @@
     </script>
   </head>
   <body>
+    <script>
+      // On the Hamza clinic's booking site, show its logo until the page is ready.
+      try {
+        if (/^\/book\/[^/]+/.test(location.pathname) && document.documentElement.dataset.brand === 'gold') {
+          var loader = document.createElement('div')
+          loader.id = 'hamza-loader'
+          loader.setAttribute('aria-hidden', 'true')
+          loader.innerHTML = '<img src="/brand/hamza-mark.png" alt="" />'
+          document.body.appendChild(loader)
+          var shownAt = Date.now()
+          var hideLoader = function () {
+            setTimeout(function () {
+              loader.classList.add('done')
+              setTimeout(function () { loader.remove() }, 700)
+            }, Math.max(0, 900 - (Date.now() - shownAt)))
+          }
+          window.addEventListener('hamza-ready', hideLoader, { once: true })
+          setTimeout(hideLoader, 12000)
+        }
+      } catch (error) {
+        void error
+      }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
