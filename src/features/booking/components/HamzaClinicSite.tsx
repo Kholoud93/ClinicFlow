@@ -523,19 +523,31 @@ export function HamzaClinicSite({
 
       <main>
         <section id="top" className="relative scroll-mt-24 overflow-hidden bg-[#1c1608] text-white">
-          <div className="float-slow pointer-events-none absolute -top-16 end-0 h-56 w-56 rounded-full bg-[#e6b422]/20 blur-2xl" aria-hidden />
-          <div className="float-delayed pointer-events-none absolute bottom-0 start-10 h-40 w-40 rounded-full bg-[#e6b422]/10 blur-2xl" aria-hidden />
-          <div className="page-enter relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:py-20 lg:grid-cols-[1.15fr_0.85fr]">
-            <div>
-              <p className="text-sm font-semibold tracking-wide text-[#e6b422]">{copy('eyebrow')}</p>
-              <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-tight sm:text-5xl">
-                {copy('heroLead')} <span className="text-[#e6b422]">{clinic.name}</span>{' '}
-                {copy('heroOnline')} {copy('heroNow')}
+          {/* The doctor sits on the photo's left; the words go on the quiet wall to its right. */}
+          <div className="relative lg:absolute lg:inset-0">
+            <img
+              src="/brand/hamza-hero.jpg"
+              alt=""
+              fetchPriority="high"
+              className="aspect-[4/3] w-full object-cover object-[22%_center] sm:aspect-[16/9] lg:aspect-auto lg:h-full lg:object-[center_30%]"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#1c1608] via-[#1c1608]/10 via-35% to-transparent lg:bg-gradient-to-l lg:from-[#1c1608]/95 lg:from-25% lg:via-[#1c1608]/70 lg:via-45% lg:to-transparent lg:to-70%" aria-hidden />
+          </div>
+          <div className="page-enter relative z-10 mx-auto flex max-w-6xl px-4 pb-24 pt-2 sm:pb-28 lg:min-h-[40rem] lg:items-center lg:py-28">
+            <div className="max-w-xl lg:ml-auto lg:max-w-[30rem]">
+              <p className="flex items-center gap-3 text-sm font-semibold tracking-wide text-[#e6b422]">
+                <span className="h-px w-10 bg-[#e6b422]" aria-hidden />
+                {copy('eyebrow')}
+              </p>
+              <h1 className="mt-5 text-4xl font-semibold leading-[1.25] sm:text-5xl">
+                {copy('heroLead')}
+                <span className="mt-1 block text-[#e6b422]">{clinic.name}</span>
+                <span className="mt-1 block text-white/90">{copy('heroOnline')} {copy('heroNow')}</span>
               </h1>
-              <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/75">
+              <p className="mt-6 text-base leading-loose text-white/75">
                 {description || copy('heroBody')}
               </p>
-              <div className="mt-7 flex flex-wrap gap-3">
+              <div className="mt-8 flex flex-wrap gap-3">
                 <a href="#team" className="rounded-full bg-[#e6b422] px-5 py-2.5 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]">
                   {copy('bookNow')}
                 </a>
@@ -549,10 +561,13 @@ export function HamzaClinicSite({
                 </a>
               </div>
             </div>
-            <div>
-              <img src="/brand/hamza-logo.png" alt="" className="float-slow mx-auto mb-6 h-36 w-auto sm:h-44" />
-              <form onSubmit={search} className="rounded-[1.75rem] bg-[#fbf6ea] p-4 text-[#1c1608] shadow-[0_20px_50px_-28px_rgba(230,180,34,0.7)]">
-                <label className="flex items-center gap-2 px-2 py-2">
+          </div>
+        </section>
+
+        {/* Search: a bar resting on the photo's lower edge. */}
+        <div className="relative z-20 mx-auto -mt-14 max-w-4xl px-4">
+              <form onSubmit={search} className="rounded-[1.75rem] bg-[#fbf6ea] p-3 text-[#1c1608] shadow-[0_24px_60px_-30px_rgba(28,22,8,0.8)] ring-1 ring-[#e6d7a8] sm:flex sm:items-center sm:gap-2 sm:rounded-full">
+                <label className="flex items-center gap-2 px-3 py-2 sm:flex-1">
                   <Search className="h-4 w-4 shrink-0 text-[#a67c12]" aria-hidden />
                   <input
                     value={query}
@@ -561,14 +576,14 @@ export function HamzaClinicSite({
                     className="w-full bg-transparent text-sm text-[#1c1608] outline-none placeholder:text-[#8a7350]"
                   />
                 </label>
-                <div ref={specialtyMenu} className="border-t border-[#f3e6c0]">
+                <div ref={specialtyMenu} className="relative border-t border-[#f3e6c0] sm:w-60 sm:border-s sm:border-t-0">
                   <button
                     type="button"
                     aria-label={copy('searchSpecialty')}
                     aria-expanded={specialtyOpen}
                     aria-haspopup="listbox"
                     onClick={() => setSpecialtyOpen((open) => !open)}
-                    className="flex w-full items-center gap-2 px-2 py-2 text-start"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-start"
                   >
                     <Stethoscope className="h-4 w-4 shrink-0 text-[#a67c12]" aria-hidden />
                     <span className="min-w-0 flex-1 truncate text-sm text-[#1c1608]">
@@ -577,7 +592,7 @@ export function HamzaClinicSite({
                     <ChevronDown className={`h-4 w-4 shrink-0 text-[#a67c12] transition ${specialtyOpen ? 'rotate-180' : ''}`} aria-hidden />
                   </button>
                   {specialtyOpen ? (
-                    <ul role="listbox" aria-label={copy('searchSpecialty')} className="mb-1 overflow-hidden rounded-2xl border border-[#e6d7a8] bg-[#fffdf8]">
+                    <ul role="listbox" aria-label={copy('searchSpecialty')} className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-[#e6d7a8] bg-[#fffdf8] shadow-lg">
                       {specialtyChoices.map((item) => (
                         <li key={item.id || 'all'}>
                           <button
@@ -599,14 +614,12 @@ export function HamzaClinicSite({
                     </ul>
                   ) : null}
                 </div>
-                <button type="submit" className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#1c1608] py-3 text-sm font-semibold text-[#f8e7a8] transition hover:bg-[#3a2c12]">
+                <button type="submit" className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#1c1608] py-3 text-sm font-semibold text-[#f8e7a8] transition hover:bg-[#3a2c12] sm:mt-0 sm:w-auto sm:px-7">
                   <Search className="h-4 w-4" aria-hidden />
                   {copy('search')}
                 </button>
               </form>
-            </div>
-          </div>
-        </section>
+        </div>
 
         {clinic.type === 'mental-health' ? (
           <section className="mx-auto max-w-6xl px-4 py-6">
