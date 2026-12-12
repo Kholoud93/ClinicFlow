@@ -43,7 +43,7 @@ test('in a general clinic, doctors (and an owner who sees patients) write prescr
   })).json.data.clinic.id
   const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'الباطنة', department: 'general' } })).json.data.id
   const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'محمد', lastName: 'علي', phone: '+201000000702', dateOfBirth: '1980-01-01', gender: 'male' } })).json.data.id
-  const rx = { patientId, date: '2026-12-07', items: [{ drugName: 'Amlodipine', strength: '5 mg', form: 'أقراص', dose: 'قرص', frequency: 'مرة يوميًا', duration: 'شهر' }], notes: 'قياس الضغط يوميًا' }
+  const rx = { patientId, date: '2026-12-07', items: [{ drugName: 'Amlodipine', strength: '5 mg', form: 'أقراص', dose: 'قرص', frequency: 'مرة يوميًا', duration: 'شهر' }], diagnosis: 'Essential hypertension', notes: 'قياس الضغط يوميًا' }
 
   // The owner has no clinician profile yet: no prescribing.
   assert.equal((await request('/prescriptions', { method: 'POST', ...owner, body: rx })).status, 403)
@@ -51,6 +51,7 @@ test('in a general clinic, doctors (and an owner who sees patients) write prescr
   const byOwner = await request('/prescriptions', { method: 'POST', ...owner, body: rx })
   assert.equal(byOwner.status, 201)
   assert.match(byOwner.json.data.reference, /^RX-/)
+  assert.equal(byOwner.json.data.diagnosis, 'Essential hypertension')
 
   const member = async (role, email, phone, withProfile) => {
     assert.equal((await request('/staff', { method: 'POST', ...owner, body: { fullName: `Rx ${role}`, email, phone, role, status: 'active', password: 'password123' } })).status, 201)

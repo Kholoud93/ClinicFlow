@@ -61,6 +61,7 @@ export async function createPrescription(clinicId, user, input, scope = null) {
     reference: prescriptionReference(),
     date: input.date,
     items: input.items,
+    diagnosis: input.diagnosis || '',
     notes: input.notes || '',
     createdBy: user._id,
   })

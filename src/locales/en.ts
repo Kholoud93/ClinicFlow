@@ -1911,6 +1911,8 @@ export const en = {
     instructions: 'Instructions',
     addMedication: 'Add medication',
     removeMedication: 'Remove medication',
+    diagnosis: 'Diagnosis',
+    searchPatient: 'Search for a patient',
     notes: 'Notes for the patient',
     active: 'Active',
     cancelled: 'Cancelled',
