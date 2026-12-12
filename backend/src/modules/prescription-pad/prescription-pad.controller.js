@@ -19,7 +19,7 @@ export async function background(req, res) {
 }
 
 export async function signature(req, res) {
-  return sendImage(res, await pad.image(req.clinicId, 'signature', req.params.doctorId))
+  return sendImage(res, await pad.signatureImage(req.clinicId, req.membership, req.user, req.params.doctorId))
 }
 
 export async function setBackground(req, res) {
