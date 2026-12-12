@@ -1,0 +1,985 @@
+import { Brain, CalendarCheck, ChevronDown, Heart, HeartHandshake, Mail, MapPin, Menu, Phone, Search, ShieldCheck, Stethoscope, Users, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { BrandMark } from '../../../components/brand/BrandMark.tsx'
+import { LanguageSwitcher } from '../../../components/shared/LanguageSwitcher.tsx'
+import { LegalLinks } from '../../legal/LegalPage.tsx'
+import type { ClinicService, Specialty } from '../../../types/catalog.types.ts'
+import type { Clinic } from '../../../types/clinic.types.ts'
+import type { Doctor } from '../../../types/doctor.types.ts'
+import { contentText } from '../../../utils/content.ts'
+import { formatMoney } from '../../../utils/formatDate.ts'
+import { fullName } from '../../../utils/people.ts'
+
+type HamzaClinicSiteProps = {
+  clinic: Clinic
+  specialties: Specialty[]
+  doctors: Doctor[]
+  services: ClinicService[]
+  onBook: () => void
+  onSpecialty: (specialtyId: string) => void
+  onDoctor: (doctorId: string, specialtyId: string) => void
+}
+
+const careItems = [
+  { key: 'careGeneral', icon: Stethoscope },
+  { key: 'careAddiction', icon: ShieldCheck },
+  { key: 'careMood', icon: Brain },
+  { key: 'careChild', icon: Users },
+  { key: 'careTrauma', icon: Heart },
+  { key: 'careFamily', icon: HeartHandshake },
+] as const
+
+const whyItems = [
+  { key: 'whyFollow', icon: ShieldCheck },
+  { key: 'whyCare', icon: HeartHandshake },
+  { key: 'whyEasy', icon: CalendarCheck },
+] as const
+
+const steps = ['stepChoose', 'stepTime', 'stepVisit'] as const
+const faqs = ['faqBook', 'faqCancel', 'faqOther', 'faqPrivacy', 'faqVisit'] as const
+
+const clinicLine = '01553558202'
+const clinicPlace = '١٦ شارع الإسكندر الأكبر، الأزاريطة، الإسكندرية'
+const mapPin = '31.2038041,29.9051446'
+const mapEmbed = `https://maps.google.com/maps?q=${mapPin}&hl=ar&z=19&output=embed`
+const mapHref = `https://www.google.com/maps/search/?api=1&query=${mapPin}`
+
+const profileCertificates: Record<string, readonly { src: string; label: string }[]> = {
+  sara: [
+    { src: '/team/sara-yosry-master.jpg', label: 'masterCertificate' },
+    { src: '/team/sara-yosry-bachelor.jpg', label: 'bachelorCertificate' },
+  ],
+}
+
+const teamProfiles = [
+  { id: 'hamza', photo: '/team/mohamed-hamza.jpg', frame: 'object-[center_18%]', match: /حمزة|حمزه|hamza/i },
+  { id: 'aya', photo: '/team/aya-elargawy.jpg', frame: 'object-[center_22%]', match: /عرجاو|ارجاو|عرجا|ارجا|argaw|ergaw|elargaw|elergaw/i },
+  { id: 'sara', photo: '/team/sara-yosry.jpg', frame: 'object-top', match: /يسري|yosry|yousry|yosri|yousri/i },
+  { id: 'abdelrahman', photo: '/team/abdelrahman-alawy.jpg', frame: 'object-top', match: /علوي|alawy|elwy|allawy|elawi/i },
+  { id: 'radwa', photo: '/team/radwa-sameh.jpg', frame: 'object-top', match: /رضو|radwa|sameh|samah/i },
+] as const
+
+function doctorName(doctor: Pick<Doctor, 'firstName' | 'lastName' | 'bio'>) {
+  return `${doctor.firstName} ${doctor.lastName} ${doctor.bio ?? ''}`
+}
+
+const railCard = 'card-float w-[min(86vw,26rem)] shrink-0 snap-start'
+
+function useHamzaDocument(name: string) {
+  useEffect(() => {
+    const previousTitle = document.title
+    document.title = name
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    const previousHref = icon?.getAttribute('href')
+    const previousType = icon?.getAttribute('type')
+    if (icon) {
+      icon.type = 'image/png'
+      icon.href = '/brand/hamza-mark.png'
+    }
+    return () => {
+      document.title = previousTitle
+      if (icon) {
+        if (previousType) icon.type = previousType
+        if (previousHref) icon.href = previousHref
+      }
+    }
+  }, [name])
+}
+
+function GoldRule() {
+  return (
+    <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2" aria-hidden>
+      <span className="h-px flex-1 bg-[#e6d7a8]" />
+      <span className="h-2.5 w-2.5 rounded-[4px] border border-[#c49216] shadow-[0_0_0_3px_rgba(230,180,34,0.28)]" />
+      <span className="h-px flex-1 bg-[#e6d7a8]" />
+    </div>
+  )
+}
+
+export function HamzaFlowHeader({ clinicName, onHome }: { clinicName: string; onHome: () => void }) {
+  const { t } = useTranslation()
+  useHamzaDocument(clinicName)
+  return (
+    <header className="sticky top-0 z-30 border-b border-[#f3e6c0] bg-[#fbf6ea]/90 backdrop-blur">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+        <button type="button" onClick={onHome} className="flex min-w-0 items-center gap-3 text-start">
+          <img src="/brand/hamza-mark.png" alt="" className="h-16 w-16 shrink-0 object-contain" />
+          <span className="hamza-name truncate text-xl font-semibold text-[#1c1608] sm:text-2xl">{clinicName}</span>
+        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <LanguageSwitcher className="h-9 px-2 [&_span]:hidden sm:[&_span]:inline" />
+          <button type="button" onClick={onHome} className="rounded-full border border-[#e6d7a8] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:border-[#e6b422]">
+            {t('common.back')}
+          </button>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+function WhatsAppIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <path fill="currentColor" d="M12.04 2C6.58 2 2.15 6.4 2.15 11.83c0 1.74.46 3.44 1.34 4.94L2 22l5.39-1.4a10.1 10.1 0 0 0 4.65 1.12h.01c5.46 0 9.89-4.4 9.89-9.83C21.94 6.4 17.5 2 12.04 2zm5.76 13.85c-.24.68-1.4 1.3-1.94 1.38-.5.08-1.12.11-1.81-.11-.42-.14-.95-.31-1.64-.6-2.88-1.24-4.76-4.14-4.9-4.33-.14-.19-1.16-1.54-1.16-2.94s.73-2.08 1-2.37c.24-.27.64-.39.86-.39.1 0 .2 0 .28.01.24.01.36-.04.55.42.24.58.82 2 .89 2.14.07.15.12.32.02.51-.1.19-.14.31-.28.48-.14.17-.29.37-.42.5-.14.13-.28.28-.12.54.16.26.7 1.15 1.5 1.86 1.03.92 1.9 1.2 2.16 1.34.26.13.42.11.57-.07.16-.18.66-.77.84-1.03.18-.26.35-.22.58-.13.24.08 1.5.71 1.76.84.26.13.43.19.49.3.07.1.07.62-.17 1.3z" />
+    </svg>
+  )
+}
+
+function CardRail({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const node = ref.current
+    if (!node || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const rtl = getComputedStyle(node).direction === 'rtl'
+    let mode: 'normal' | 'negative' | 'reverse' | '' = ''
+    const measure = () => Math.max(0, node.scrollWidth - node.clientWidth)
+    const detect = () => {
+      if (mode) return true
+      const max = measure()
+      if (max <= 8) return false
+      if (!rtl) {
+        mode = 'normal'
+        return true
+      }
+      const initial = node.scrollLeft
+      node.scrollLeft = initial === 0 ? 1 : initial - 1
+      const after = node.scrollLeft
+      node.scrollLeft = initial
+      if (after < 0 || (initial === 0 && after === 0)) mode = 'negative'
+      else if (initial > 0) mode = 'reverse'
+      else mode = 'normal'
+      return true
+    }
+    const read = () => {
+      const max = measure()
+      const raw = node.scrollLeft
+      const pos = mode === 'negative' ? -raw : mode === 'reverse' ? max - raw : raw
+      return { max, pos: Math.min(max, Math.max(0, pos)) }
+    }
+    const write = (pos: number) => {
+      const max = measure()
+      const next = Math.min(max, Math.max(0, pos))
+      node.scrollLeft = mode === 'negative' ? -next : mode === 'reverse' ? max - next : next
+    }
+    let paused = false
+    let gliding = false
+    let resumeTimer = 0
+    let frame = 0
+    const glide = (target: number) => {
+      const from = read().pos
+      const start = performance.now()
+      gliding = true
+      node.style.scrollSnapType = 'none'
+      const run = (now: number) => {
+        if (paused) {
+          gliding = false
+          node.style.scrollSnapType = ''
+          return
+        }
+        const t = Math.min(1, (now - start) / 700)
+        const eased = 1 - (1 - t) ** 3
+        write(from + (target - from) * eased)
+        if (t < 1) frame = requestAnimationFrame(run)
+        else {
+          gliding = false
+          node.style.scrollSnapType = ''
+        }
+      }
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(run)
+    }
+    const step = () => {
+      if (paused || gliding || !detect()) return
+      const card = node.querySelector<HTMLElement>(':scope > *')
+      const amount = (card?.offsetWidth ?? 280) + 16
+      const { max, pos } = read()
+      if (max <= 8) return
+      glide(pos >= max - 8 ? 0 : Math.min(pos + amount, max))
+    }
+    const timer = window.setInterval(step, 3200)
+    const hold = () => {
+      paused = true
+      gliding = false
+      cancelAnimationFrame(frame)
+      node.style.scrollSnapType = ''
+      window.clearTimeout(resumeTimer)
+    }
+    const release = () => {
+      window.clearTimeout(resumeTimer)
+      resumeTimer = window.setTimeout(() => { paused = false }, 6000)
+    }
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    node.addEventListener('pointerdown', hold)
+    node.addEventListener('pointerup', release)
+    node.addEventListener('pointercancel', release)
+    node.addEventListener('wheel', hold, { passive: true })
+    if (finePointer) {
+      node.addEventListener('mouseenter', hold)
+      node.addEventListener('mouseleave', release)
+    }
+    return () => {
+      window.clearInterval(timer)
+      window.clearTimeout(resumeTimer)
+      cancelAnimationFrame(frame)
+      node.style.scrollSnapType = ''
+      node.removeEventListener('pointerdown', hold)
+      node.removeEventListener('pointerup', release)
+      node.removeEventListener('pointercancel', release)
+      node.removeEventListener('wheel', hold)
+      if (finePointer) {
+        node.removeEventListener('mouseenter', hold)
+        node.removeEventListener('mouseleave', release)
+      }
+    }
+  }, [])
+  return (
+    <div ref={ref} className="mt-8 flex snap-x snap-proximity gap-4 overflow-x-auto py-3 pe-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {children}
+    </div>
+  )
+}
+
+function consultationFee(doctor: Doctor, services: ClinicService[]) {
+  const linked = services.filter((item) => item.active && doctor.serviceIds.includes(item.id))
+  if (linked.length === 0) return null
+  const inPerson = linked.filter((item) => item.mode === 'in-person')
+  const pool = inPerson.length > 0 ? inPerson : linked
+  return pool.reduce((lowest, item) => (item.price < lowest.price ? item : lowest))
+}
+
+type TeamProfileDetails = {
+  id: string
+  role: string
+  name: string
+  focusIntro: string
+  focus: string[]
+  experience: string[]
+  qualifications: string[]
+  courses: string[]
+}
+
+function TeamProfileCard({ profile, copy }: { profile: TeamProfileDetails; copy: (key: string) => string }) {
+  return (
+    <div className="mt-6 rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/85 p-6">
+      <p className="text-sm font-medium text-[#a67c12]">{profile.role}</p>
+      <h3 className="mt-1 text-2xl font-semibold text-[#1c1608]">{profile.name}</h3>
+      {profile.focus.length > 0 ? (
+        <div className="mt-4">
+          <p className="text-sm text-[#5c4a28]">{profile.focusIntro}</p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {profile.focus.map((item) => (
+              <li key={item} className="rounded-full bg-[#fbf6ea] px-3 py-1 text-xs font-medium text-[#8a6914] ring-1 ring-[#e6d7a8]">
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <div className="mt-6 grid gap-6">
+        {([
+          [copy('experienceTitle'), profile.experience],
+          [copy('qualificationsTitle'), profile.qualifications],
+          [copy('coursesTitle'), profile.courses],
+        ] as Array<[string, string[]]>).filter(([, items]) => items.length > 0).map(([title, items]) => (
+          <div key={title}>
+            <h4 className="text-sm font-semibold text-[#1c1608]">{title}</h4>
+            <ul className="mt-2 space-y-1.5">
+              {items.map((item) => (
+                <li key={item} className="flex gap-2 text-sm leading-relaxed text-[#5c4a28]">
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#e6b422]" aria-hidden />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        {(profileCertificates[profile.id] ?? []).length > 0 ? (
+          <div>
+            <h4 className="text-sm font-semibold text-[#1c1608]">{copy('certificatesTitle')}</h4>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {profileCertificates[profile.id].map((item) => (
+                <a key={item.src} href={item.src} target="_blank" rel="noreferrer" className="overflow-hidden rounded-2xl border border-[#e6d7a8] bg-[#fffdf8]">
+                  <img src={item.src} alt="" className="h-80 w-full object-contain object-top" />
+                  <span className="block px-3 py-2 text-xs font-medium text-[#5c4a28]">{copy(item.label)}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function HamzaClinicSite({
+  clinic,
+  specialties,
+  doctors,
+  services,
+  onBook,
+  onDoctor,
+}: HamzaClinicSiteProps) {
+  const { t, i18n } = useTranslation()
+  const copy = (key: string, options: Record<string, unknown> = {}) => t(`booking.hamza.${key}`, options)
+  const whatsappHref = `https://wa.me/201553558202?text=${encodeURIComponent(copy('whatsappMessage'))}`
+  useHamzaDocument(clinic.name)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [section, setSection] = useState('#top')
+  const [openProfile, setOpenProfile] = useState('')
+  const [query, setQuery] = useState('')
+  const [specialtyId, setSpecialtyId] = useState('')
+  const [specialtyOpen, setSpecialtyOpen] = useState(false)
+  const [applied, setApplied] = useState({ query: '', specialtyId: '' })
+  const specialtyMenu = useRef<HTMLDivElement>(null)
+
+  const activeSpecialties = specialties.filter((item) => item.active)
+  const activeDoctors = doctors.filter((item) => item.status === 'active')
+
+  useEffect(() => {
+    const ids = ['top', 'care', 'specialties', 'team', 'about', 'contact']
+    const nodes = ids.map((id) => document.getElementById(id)).filter((node): node is HTMLElement => Boolean(node))
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+      const current = visible[0]
+      if (current) setSection(`#${current.target.id}`)
+    }, { rootMargin: '-80px 0px -55% 0px', threshold: [0.1, 0.25] })
+    nodes.forEach((node) => observer.observe(node))
+    return () => observer.disconnect()
+  }, [activeSpecialties.length])
+  const description = contentText(t, clinic.descriptionKey, clinic.description).trim()
+
+  const visibleDoctors = useMemo(() => {
+    const needle = applied.query.trim().toLowerCase()
+    return activeDoctors.filter((doctor) => {
+      const matchesSpecialty = !applied.specialtyId
+        || doctor.specialtyId === applied.specialtyId
+        || doctor.specialtyIds.includes(applied.specialtyId)
+      if (!matchesSpecialty) return false
+      if (!needle) return true
+      const names = activeSpecialties
+        .filter((item) => item.id === doctor.specialtyId || doctor.specialtyIds.includes(item.id))
+        .map((item) => contentText(t, item.nameKey, item.name).toLowerCase())
+      return fullName(doctor).toLowerCase().includes(needle) || names.some((name) => name.includes(needle))
+    })
+  }, [activeDoctors, activeSpecialties, applied, t])
+
+  function specialtyName(id: string) {
+    const specialty = activeSpecialties.find((item) => item.id === id)
+    return specialty ? contentText(t, specialty.nameKey, specialty.name) : ''
+  }
+
+  function openDoctor(doctor: Doctor) {
+    const ids = [...new Set([doctor.specialtyId, ...doctor.specialtyIds].filter(Boolean))]
+    const offers = (id: string) => services.some((item) => item.active && item.specialtyId === id && doctor.serviceIds.includes(item.id))
+    const chosen = applied.specialtyId && ids.includes(applied.specialtyId) && offers(applied.specialtyId)
+      ? applied.specialtyId
+      : ids.find(offers) || ids[0] || ''
+    if (!chosen) {
+      onBook()
+      return
+    }
+    onDoctor(doctor.id, chosen)
+  }
+
+  function search(event: FormEvent) {
+    event.preventDefault()
+    setApplied({ query, specialtyId })
+    setMenuOpen(false)
+    setSpecialtyOpen(false)
+    document.getElementById('team')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  useEffect(() => {
+    if (!specialtyOpen) return
+    const close = (event: PointerEvent) => {
+      if (!specialtyMenu.current?.contains(event.target as Node)) setSpecialtyOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [specialtyOpen])
+
+  function clearSearch() {
+    setQuery('')
+    setSpecialtyId('')
+    setApplied({ query: '', specialtyId: '' })
+  }
+
+  const links = [
+    { href: '#top', label: copy('navHome') },
+    { href: '#care', label: copy('navCare') },
+    { href: '#team', label: copy('navTeam') },
+    { href: '#about', label: copy('navAbout') },
+    { href: '#specialties', label: copy('navSpecialties') },
+    { href: '#contact', label: copy('navContact') },
+  ]
+
+  const filtered = Boolean(applied.query.trim() || applied.specialtyId)
+  const textList = (key: string) => {
+    const value = t(`booking.hamza.${key}`, { returnObjects: true })
+    return Array.isArray(value) ? value.map(String) : []
+  }
+  const needle = applied.query.trim().toLowerCase()
+  const profiles = teamProfiles.map((profile) => {
+    const field = (name: string) => copy(`profiles.${profile.id}.${name}`)
+    const experience = textList(`profiles.${profile.id}.experience`)
+    const qualifications = textList(`profiles.${profile.id}.qualifications`)
+    const courses = textList(`profiles.${profile.id}.courses`)
+    const focus = textList(`profiles.${profile.id}.focus`)
+    const doctor = activeDoctors.find((item) => profile.match.test(doctorName(item)))
+    const profileText = [field('name'), field('search'), field('role'), field('focusIntro'), ...experience, ...qualifications, ...courses, ...focus].join(' ').toLowerCase()
+    const matchesSpecialty = !applied.specialtyId
+      || Boolean(doctor && (doctor.specialtyId === applied.specialtyId || doctor.specialtyIds.includes(applied.specialtyId)))
+    return {
+      ...profile,
+      name: field('name'),
+      role: field('role'),
+      focusIntro: field('focusIntro'),
+      experience,
+      qualifications,
+      courses,
+      focus,
+      doctor,
+      visible: (!needle || profileText.includes(needle)) && matchesSpecialty,
+    }
+  })
+  const visibleProfiles = profiles.filter((profile) => profile.visible)
+  const listedDoctors = visibleDoctors.filter((doctor) => !teamProfiles.some((profile) => profile.match.test(doctorName(doctor))))
+  const specialtyChoices = [
+    { id: '', name: copy('searchAll') },
+    ...activeSpecialties.map((item) => ({ id: item.id, name: contentText(t, item.nameKey, item.name) })),
+  ]
+
+  return (
+    <div className="hamza-site min-h-screen scroll-smooth pb-24 text-[#1c1608] lg:pb-0" style={{ colorScheme: 'light' }}>
+      <header className="sticky top-0 z-30 border-b border-[#f3e6c0] bg-[#fbf6ea]/90 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2">
+          <a href="#top" className="flex min-w-0 items-center gap-2">
+            <img src="/brand/hamza-mark.png" alt="" className="h-11 w-11 shrink-0 object-contain" />
+            <span className="hamza-name truncate text-base font-semibold text-[#1c1608]">
+              {clinic.name}
+              <span className="pulse-dot ms-2 inline-block h-2 w-2 rounded-full bg-[#e6b422] align-middle" aria-hidden />
+            </span>
+          </a>
+          <nav className="hidden items-center gap-3 whitespace-nowrap lg:flex" aria-label={copy('menu')}>
+            {links.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className={section === link.href
+                  ? 'relative text-xs font-semibold text-[#a67c12] after:absolute after:inset-x-0 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-[#e6b422]'
+                  : 'text-xs font-medium text-[#5c4a28] transition hover:text-[#a67c12]'}
+                aria-current={section === link.href ? 'true' : undefined}
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <LanguageSwitcher className="h-8 px-2 text-xs [&_span]:hidden sm:[&_span]:inline" />
+            <a href="#team" className="hidden rounded-full bg-[#e6b422] px-3 py-1.5 text-xs font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e] sm:inline-flex">
+              {copy('bookNow')}
+            </a>
+            <Link to="/login" className="hidden whitespace-nowrap rounded-full border border-[#e6d7a8] px-3 py-1.5 text-xs font-medium text-[#1c1608] transition hover:border-[#e6b422] lg:inline-flex">
+              {copy('login')}
+            </Link>
+            <button
+              type="button"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#e6d7a8] text-[#1c1608] lg:hidden"
+              aria-expanded={menuOpen}
+              aria-label={copy('menu')}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+        {menuOpen ? (
+          <div className="border-t border-[#f3e6c0] px-4 py-3 lg:hidden">
+            {links.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className={section === link.href
+                  ? 'block border-s-2 border-[#e6b422] py-2 ps-3 text-sm font-semibold text-[#a67c12]'
+                  : 'block py-2 text-sm font-medium text-[#3d3118]'}
+                aria-current={section === link.href ? 'true' : undefined}
+                onClick={() => setMenuOpen(false)}
+              >
+                {link.label}
+              </a>
+            ))}
+            <a href="#team" className="mt-2 inline-flex rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608]" onClick={() => setMenuOpen(false)}>
+              {copy('bookNow')}
+            </a>
+          </div>
+        ) : null}
+      </header>
+
+      <main>
+        <section id="top" className="relative scroll-mt-24 overflow-hidden bg-[#1c1608] text-white">
+          <div className="float-slow pointer-events-none absolute -top-16 end-0 h-56 w-56 rounded-full bg-[#e6b422]/20 blur-2xl" aria-hidden />
+          <div className="float-delayed pointer-events-none absolute bottom-0 start-10 h-40 w-40 rounded-full bg-[#e6b422]/10 blur-2xl" aria-hidden />
+          <div className="page-enter relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:py-20 lg:grid-cols-[1.15fr_0.85fr]">
+            <div>
+              <p className="text-sm font-semibold tracking-wide text-[#e6b422]">{copy('eyebrow')}</p>
+              <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-tight sm:text-5xl">
+                {copy('heroLead')} <span className="text-[#e6b422]">{clinic.name}</span>{' '}
+                {copy('heroOnline')} {copy('heroNow')}
+              </h1>
+              <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/75">
+                {description || copy('heroBody')}
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <a href="#team" className="rounded-full bg-[#e6b422] px-5 py-2.5 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]">
+                  {copy('bookNow')}
+                </a>
+                <a href={`tel:${clinicLine}`} className="inline-flex items-center gap-2 rounded-full border border-[#e6b422]/50 px-5 py-2.5 text-sm font-semibold text-[#f8e7a8] transition hover:border-[#e6b422]">
+                  <Phone className="h-4 w-4" aria-hidden />
+                  {copy('callClinic')}
+                </a>
+                <a href={whatsappHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-[#e6b422]/50 px-5 py-2.5 text-sm font-semibold text-[#f8e7a8] transition hover:border-[#e6b422]">
+                  <WhatsAppIcon className="h-4 w-4" />
+                  {copy('whatsapp')}
+                </a>
+              </div>
+            </div>
+            <div>
+              <img src="/brand/hamza-logo.png" alt="" className="float-slow mx-auto mb-6 h-36 w-auto sm:h-44" />
+              <form onSubmit={search} className="rounded-[1.75rem] bg-[#fbf6ea] p-4 text-[#1c1608] shadow-[0_20px_50px_-28px_rgba(230,180,34,0.7)]">
+                <label className="flex items-center gap-2 px-2 py-2">
+                  <Search className="h-4 w-4 shrink-0 text-[#a67c12]" aria-hidden />
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={copy('searchPlaceholder')}
+                    className="w-full bg-transparent text-sm text-[#1c1608] outline-none placeholder:text-[#8a7350]"
+                  />
+                </label>
+                <div ref={specialtyMenu} className="border-t border-[#f3e6c0]">
+                  <button
+                    type="button"
+                    aria-label={copy('searchSpecialty')}
+                    aria-expanded={specialtyOpen}
+                    aria-haspopup="listbox"
+                    onClick={() => setSpecialtyOpen((open) => !open)}
+                    className="flex w-full items-center gap-2 px-2 py-2 text-start"
+                  >
+                    <Stethoscope className="h-4 w-4 shrink-0 text-[#a67c12]" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate text-sm text-[#1c1608]">
+                      {specialtyChoices.find((item) => item.id === specialtyId)?.name}
+                    </span>
+                    <ChevronDown className={`h-4 w-4 shrink-0 text-[#a67c12] transition ${specialtyOpen ? 'rotate-180' : ''}`} aria-hidden />
+                  </button>
+                  {specialtyOpen ? (
+                    <ul role="listbox" aria-label={copy('searchSpecialty')} className="mb-1 overflow-hidden rounded-2xl border border-[#e6d7a8] bg-[#fffdf8]">
+                      {specialtyChoices.map((item) => (
+                        <li key={item.id || 'all'}>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={item.id === specialtyId}
+                            onClick={() => {
+                              setSpecialtyId(item.id)
+                              setSpecialtyOpen(false)
+                            }}
+                            className={item.id === specialtyId
+                              ? 'block w-full bg-[#e6b422] px-3 py-2 text-start text-sm font-semibold text-[#1c1608]'
+                              : 'block w-full px-3 py-2 text-start text-sm text-[#1c1608] hover:bg-[#fbf6ea]'}
+                          >
+                            {item.name}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+                <button type="submit" className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#1c1608] py-3 text-sm font-semibold text-[#f8e7a8] transition hover:bg-[#3a2c12]">
+                  <Search className="h-4 w-4" aria-hidden />
+                  {copy('search')}
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        {clinic.type === 'mental-health' ? (
+          <section className="mx-auto max-w-6xl px-4 py-6">
+            <div className="rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/70 px-4 py-3 text-sm text-[#3d3118]">
+              <p className="font-semibold">{t('booking.mentalHealth.crisis.title')}</p>
+              <p className="mt-1 leading-relaxed">{t('booking.mentalHealth.crisis.body')}</p>
+              {clinicLine ? (
+                <a href={`tel:${clinicLine}`} className="mt-2 inline-flex items-center gap-1.5 font-medium text-[#8a6914] underline-offset-2 hover:underline">
+                  <Phone className="h-4 w-4" aria-hidden />
+                  {t('booking.mentalHealth.crisis.callClinic')} <span dir="ltr">{clinicLine}</span>
+                </a>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        <GoldRule />
+        <section id="care" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-14">
+          <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('careTitle')}</h2>
+          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#5c4a28]">{copy('careLead')}</p>
+          <CardRail>
+            {careItems.map((item) => {
+              const Icon = item.icon
+              return (
+                <article key={item.key} className={`${railCard} relative overflow-hidden rounded-[1.75rem] bg-[#fffdf8]/75 p-5 pt-6 shadow-[0_18px_40px_-30px_rgba(166,124,18,0.85)]`}>
+                  <span className="absolute start-6 top-0 h-1 w-12 rounded-b-md bg-[#e6b422]" aria-hidden />
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#fbf6ea] text-[#a67c12]">
+                    <Icon className="h-5 w-5" aria-hidden />
+                  </span>
+                  <h3 className="mt-4 font-semibold text-[#1c1608]">{copy(`${item.key}Title`)}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#5c4a28]">{copy(`${item.key}Body`)}</p>
+                </article>
+              )
+            })}
+          </CardRail>
+        </section>
+
+        <GoldRule />
+        <section id="specialties" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-16">
+          <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('specialtiesTitle')}</h2>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5c4a28]">{copy('expertiseLead')}</p>
+          <article className="mt-8 rounded-[1.75rem] bg-[#1c1608] px-6 py-6 text-white">
+            <p className="text-sm font-medium text-[#e6b422]">{copy('profiles.hamza.role')}</p>
+            <h3 className="mt-1 text-2xl font-semibold">{copy('profiles.hamza.name')}</h3>
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {textList('profiles.hamza.focus').map((item) => (
+                <li key={item} className="rounded-full border border-[#e6b422]/35 px-3 py-1 text-sm text-[#f8e7a8]">{item}</li>
+              ))}
+            </ul>
+          </article>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {teamProfiles.filter((profile) => profile.id !== 'hamza').map((profile) => (
+              <article key={profile.id} className="rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/85 p-5">
+                <p className="text-sm font-medium text-[#a67c12]">{copy(`profiles.${profile.id}.role`)}</p>
+                <h3 className="mt-1 text-xl font-semibold text-[#1c1608]">{copy(`profiles.${profile.id}.name`)}</h3>
+                <ul className="mt-4 flex flex-wrap gap-2">
+                  {textList(`profiles.${profile.id}.focus`).map((item) => (
+                    <li key={item} className="rounded-full bg-[#fbf6ea] px-3 py-1 text-sm text-[#3d3118] ring-1 ring-[#e6d7a8]">{item}</li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <GoldRule />
+        <section id="team" className="scroll-mt-24">
+          <div className="mx-auto max-w-6xl px-4 py-14">
+            <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('teamTitle')}</h2>
+            <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#5c4a28]">{copy('teamLead')}</p>
+            {visibleProfiles.length === 0 && listedDoctors.length === 0 ? (
+              <div className="mt-6 rounded-[1.75rem] bg-[#fffdf8]/80 px-6 py-10 text-center">
+                <p className="text-sm text-[#5c4a28]">{copy('noResults')}</p>
+                {filtered ? (
+                  <button type="button" className="mt-4 text-sm font-semibold text-[#a67c12] hover:underline" onClick={clearSearch}>
+                    {copy('clearSearch')}
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                {visibleProfiles.filter((profile) => profile.id === 'hamza').map((profile) => (
+                  <div key={profile.id}>
+                  <article className="mx-auto mt-10 max-w-xl text-center">
+                    <div className="card-float relative mx-auto aspect-[3/4] w-[min(88vw,24rem)] overflow-hidden rounded-[2.6rem] border-[3px] border-[#e6b422] bg-[#1c1608] shadow-[0_28px_60px_-30px_rgba(28,22,8,0.9)]">
+                      <img src={profile.photo} alt="" className={`h-full w-full object-cover ${profile.frame}`} />
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1c1608] via-[#1c1608]/80 to-transparent px-5 pb-5 pt-20">
+                        <p className="text-sm font-medium text-[#e6b422]">{profile.role}</p>
+                        <h3 className="mt-1 text-3xl font-semibold text-white">{profile.name}</h3>
+                      </div>
+                    </div>
+                    <div className="mx-auto mt-4 max-w-md space-y-2 text-sm leading-relaxed text-[#5c4a28]">
+                      {profile.qualifications[0] ? <p>{profile.qualifications[0]}</p> : null}
+                      {profile.experience[0] ? <p>{profile.experience[0]}</p> : null}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => profile.doctor && openDoctor(profile.doctor)}
+                      className="mx-auto mt-4 rounded-full bg-[#e6b422] px-5 py-2.5 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]"
+                    >
+                      {copy('book')}
+                    </button>
+                    <button
+                      type="button"
+                      aria-expanded={openProfile === profile.id}
+                      onClick={() => setOpenProfile(openProfile === profile.id ? '' : profile.id)}
+                      className="mx-auto mt-3 flex items-center gap-2 text-sm font-semibold text-[#a67c12]"
+                    >
+                      {copy('showProfile')}
+                      <ChevronDown className={`h-4 w-4 transition duration-300 ${openProfile === profile.id ? 'rotate-180' : ''}`} aria-hidden />
+                    </button>
+                  </article>
+                  {openProfile === profile.id ? <TeamProfileCard profile={profile} copy={copy} /> : null}
+                  </div>
+                ))}
+              {(visibleProfiles.some((profile) => profile.id !== 'hamza') || listedDoctors.length > 0) ? (
+              <CardRail>
+                {visibleProfiles.filter((profile) => profile.id !== 'hamza').map((profile) => (
+                  <article key={profile.id} className="card-float w-[min(78vw,19rem)] shrink-0 snap-start">
+                    <div className="relative aspect-[3/4] overflow-hidden rounded-[2.4rem] border-[3px] border-[#e6b422] bg-[#1c1608] shadow-[0_22px_50px_-28px_rgba(28,22,8,0.85)]">
+                      <img src={profile.photo} alt="" className={`h-full w-full object-cover ${profile.frame}`} />
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1c1608] via-[#1c1608]/80 to-transparent px-4 pb-4 pt-16">
+                        <p className="text-xs font-medium text-[#e6b422]">{profile.role}</p>
+                        <h3 className="mt-1 text-xl font-semibold text-white">{profile.name}</h3>
+                      </div>
+                    </div>
+                    <div className="mt-3 space-y-1 text-sm leading-relaxed text-[#5c4a28]">
+                      {profile.qualifications[0] ? <p className="line-clamp-2">{profile.qualifications[0]}</p> : null}
+                      {profile.experience[0] ? <p className="line-clamp-2">{profile.experience[0]}</p> : null}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => profile.doctor && openDoctor(profile.doctor)}
+                      className="mt-3 rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]"
+                    >
+                      {copy('book')}
+                    </button>
+                    <button
+                      type="button"
+                      aria-expanded={openProfile === profile.id}
+                      onClick={() => setOpenProfile(openProfile === profile.id ? '' : profile.id)}
+                      className="mt-3 flex w-full items-center justify-between text-sm font-semibold text-[#a67c12]"
+                    >
+                      {copy('showProfile')}
+                      <ChevronDown className={`h-4 w-4 transition duration-300 ${openProfile === profile.id ? 'rotate-180' : ''}`} aria-hidden />
+                    </button>
+                  </article>
+                ))}
+                {listedDoctors.map((doctor) => {
+                  const label = specialtyName(doctor.specialtyId)
+                  const bio = contentText(t, doctor.bioKey, doctor.bio).trim()
+                  const fee = consultationFee(doctor, services)
+                  const hasProfile = Boolean(bio || fee || doctor.yearsExperience > 0)
+                  return (
+                    <article key={doctor.id} className="card-float w-[min(78vw,19rem)] shrink-0 snap-start">
+                      <div className="relative aspect-[3/4] overflow-hidden rounded-[2.4rem] border-[3px] border-[#e6b422] bg-[#1c1608] shadow-[0_22px_50px_-28px_rgba(28,22,8,0.85)]">
+                        {doctor.photo ? (
+                          <img src={doctor.photo} alt="" className="h-full w-full object-cover object-top" />
+                        ) : (
+                          <span className="flex h-full items-center justify-center text-5xl font-semibold text-[#e6b422]">
+                            {doctor.firstName.slice(0, 1)}
+                            {doctor.lastName.slice(0, 1)}
+                          </span>
+                        )}
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1c1608] via-[#1c1608]/80 to-transparent px-4 pb-4 pt-16">
+                          {label ? <p className="text-xs font-medium text-[#e6b422]">{label}</p> : null}
+                          <h3 className="mt-1 text-xl font-semibold text-white">{fullName(doctor)}</h3>
+                        </div>
+                      </div>
+                      {bio ? <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-[#5c4a28]">{bio}</p> : null}
+                      {fee ? <p className="mt-2 text-sm font-semibold text-[#1c1608]">{formatMoney(fee.price, i18n.language, fee.currency)}</p> : null}
+                      <button
+                        type="button"
+                        onClick={() => openDoctor(doctor)}
+                        className="mt-3 rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]"
+                      >
+                        {copy('book')}
+                      </button>
+                      {hasProfile ? (
+                        <button
+                          type="button"
+                          aria-expanded={openProfile === doctor.id}
+                          onClick={() => setOpenProfile(openProfile === doctor.id ? '' : doctor.id)}
+                          className="mt-3 flex w-full items-center justify-between text-sm font-semibold text-[#a67c12]"
+                        >
+                          {copy('showProfile')}
+                          <ChevronDown className={`h-4 w-4 transition duration-300 ${openProfile === doctor.id ? 'rotate-180' : ''}`} aria-hidden />
+                        </button>
+                      ) : null}
+                    </article>
+                  )
+                })}
+              </CardRail>
+              ) : null}
+              </>
+            )}
+            {visibleProfiles.filter((profile) => profile.id === openProfile && profile.id !== 'hamza').map((profile) => (
+              <TeamProfileCard key={profile.id} profile={profile} copy={copy} />
+            ))}
+            {listedDoctors.filter((doctor) => doctor.id === openProfile).map((doctor) => {
+              const fee = consultationFee(doctor, services)
+              const bio = contentText(t, doctor.bioKey, doctor.bio).trim()
+              return (
+                <div key={doctor.id} className="mt-6 rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/85 p-6">
+                  <h3 className="text-2xl font-semibold text-[#1c1608]">{fullName(doctor)}</h3>
+                  {doctor.yearsExperience > 0 ? (
+                    <p className="mt-1 text-sm text-[#8a7350]">{t('booking.experience', { count: doctor.yearsExperience })}</p>
+                  ) : null}
+                  {bio ? <p className="mt-3 text-sm leading-relaxed text-[#5c4a28]">{bio}</p> : null}
+                  {fee ? (
+                    <p className="mt-4 text-xl font-semibold text-[#1c1608]">{formatMoney(fee.price, i18n.language, fee.currency)}</p>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+
+        <GoldRule />
+        <section id="about" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-16">
+          <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('aboutTitle')}</h2>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5c4a28]">{copy('aboutLead')}</p>
+          <div className="mt-10 border-t border-[#e6d7a8]">
+            {(['vision', 'purpose', 'visit'] as const).map((item, index) => (
+              <article key={item} className="hamza-about grid gap-3 border-b border-[#e6d7a8] py-8 sm:grid-cols-[5rem_1fr] sm:gap-8">
+                <span className="hamza-about-num text-4xl font-semibold text-[#e6b422]">0{index + 1}</span>
+                <div>
+                  <h3 className="text-2xl font-semibold text-[#1c1608]">{copy(`${item}Title`)}</h3>
+                  <p className="mt-3 max-w-2xl text-base leading-relaxed text-[#5c4a28]">{copy(`${item}Body`)}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <GoldRule />
+        <section className="mx-auto max-w-6xl px-4 py-16">
+          <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('whyTitle')}</h2>
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            {whyItems.map((item, index) => {
+              const Icon = item.icon
+              const tone = [
+                'bg-[#fffdf8] text-[#1c1608] ring-1 ring-[#e6d7a8]',
+                'bg-[#e6b422] text-[#1c1608]',
+                'bg-[#1c1608] text-white',
+              ][index]
+              const iconTone = [
+                'bg-[#fbf6ea] text-[#a67c12]',
+                'bg-[#1c1608]/10 text-[#1c1608]',
+                'bg-white/10 text-[#e6b422]',
+              ][index]
+              const bodyTone = ['text-[#5c4a28]', 'text-[#1c1608]/80', 'text-white/75'][index]
+              return (
+                <article key={item.key} className={`tilt-card rounded-[1.75rem] p-6 ${tone}`}>
+                  <span className={`flex h-12 w-12 items-center justify-center rounded-full ${iconTone}`}>
+                    <Icon className="h-5 w-5" aria-hidden />
+                  </span>
+                  <h3 className="mt-5 text-xl font-semibold">{copy(`${item.key}Title`)}</h3>
+                  <p className={`mt-3 text-sm leading-relaxed ${bodyTone}`}>{copy(`${item.key}Body`)}</p>
+                </article>
+              )
+            })}
+          </div>
+        </section>
+
+        <GoldRule />
+        <section className="mx-auto max-w-6xl px-4 py-16">
+          <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('stepsTitle')}</h2>
+          <ol className="mt-10 grid gap-8 md:grid-cols-3">
+            {steps.map((step, index) => (
+              <li key={step} className="relative">
+                <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#e6b422] bg-[#fbf6ea] text-lg font-semibold text-[#8a6914]">
+                  {index + 1}
+                </span>
+                {index < steps.length - 1 ? (
+                  <span className="absolute top-6 z-0 hidden h-px bg-[#e6d7a8] md:block start-12 end-0" aria-hidden />
+                ) : null}
+                <h3 className="mt-4 text-lg font-semibold text-[#1c1608]">{copy(`${step}Title`)}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#5c4a28]">{copy(`${step}Body`)}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <GoldRule />
+        <section className="mx-auto max-w-6xl px-4 py-14">
+          <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('faqTitle')}</h2>
+          <div className="mt-8 divide-y divide-[#f3e6c0] overflow-hidden rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/80">
+            {faqs.map((item) => (
+              <details key={item} className="group px-5 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium text-[#1c1608] [&::-webkit-details-marker]:hidden">
+                  {copy(`${item}Q`)}
+                  <ChevronDown className="h-4 w-4 shrink-0 text-[#a67c12] transition duration-300 group-open:rotate-180" aria-hidden />
+                </summary>
+                <p className="mt-2 text-sm leading-relaxed text-[#5c4a28]">{copy(`${item}A`)}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+        <GoldRule />
+      </main>
+
+      <footer id="contact" className="scroll-mt-24 bg-[#1c1608] text-white">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2">
+          <div>
+            <h2 className="text-lg font-semibold">{copy('contactTitle')}</h2>
+            <ul className="mt-4 space-y-3 text-sm text-white/80">
+              <li className="flex items-start gap-2">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                <span>{clinicPlace}</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Phone className="h-4 w-4 shrink-0" aria-hidden />
+                <a href={`tel:${clinicLine}`} dir="ltr" className="hover:underline">{clinicLine}</a>
+              </li>
+              {clinic.email ? (
+                <li className="flex items-center gap-2">
+                  <Mail className="h-4 w-4 shrink-0" aria-hidden />
+                  <a href={`mailto:${clinic.email}`} className="break-all hover:underline">{clinic.email}</a>
+                </li>
+              ) : null}
+            </ul>
+          </div>
+          <div className="sm:text-end">
+            <img src="/brand/hamza-logo.png" alt="" className="h-40 w-auto sm:ms-auto" />
+            <p className="mt-4 text-lg font-semibold">{clinic.name}</p>
+            <LegalLinks className="mt-4 text-sm text-white/70" />
+          </div>
+        </div>
+        <div className="mx-auto max-w-6xl px-4 pb-10">
+          <iframe
+            title={copy('mapTitle')}
+            src={mapEmbed}
+            className="h-72 w-full rounded-3xl border-0"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+          <a href={mapHref} target="_blank" rel="noreferrer" className="mt-3 inline-flex text-sm font-medium text-[#e6b422] hover:underline">
+            {copy('openMap')}
+          </a>
+        </div>
+        <div className="border-t border-white/10">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4">
+            <div className="flex items-center gap-3">
+              <img src="/brand/hamza-mark.png" alt="" className="h-12 w-12 object-contain" />
+              <p className="text-xs text-white/60">{copy('rights', { year: new Date().getFullYear(), clinic: clinic.name })}</p>
+            </div>
+            <Link to="/" className="flex items-center gap-2 text-sm font-semibold text-white">
+              <BrandMark tone="light" className="h-8 w-8" />
+              {t('appName')}
+            </Link>
+          </div>
+        </div>
+      </footer>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e6d7a8] bg-[#fbf6ea]/95 px-3 py-2 backdrop-blur lg:hidden">
+        <div className="mx-auto grid max-w-lg grid-cols-3 gap-2">
+          <a href={`tel:${clinicLine}`} className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#1c1608] px-3 py-2.5 text-sm font-semibold text-[#f8e7a8]">
+            <Phone className="h-4 w-4" aria-hidden />
+            {copy('callClinic')}
+          </a>
+          <a href={whatsappHref} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#e6b422] px-3 py-2.5 text-sm font-semibold text-[#1c1608]">
+            <WhatsAppIcon className="h-4 w-4" />
+            {copy('whatsapp')}
+          </a>
+          <a href="#contact" className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#e6d7a8] px-3 py-2.5 text-sm font-semibold text-[#1c1608]">
+            <MapPin className="h-4 w-4" aria-hidden />
+            {copy('mapShort')}
+          </a>
+        </div>
+      </div>
+      <a href={whatsappHref} target="_blank" rel="noreferrer" className="fixed bottom-6 end-6 z-40 hidden h-14 w-14 items-center justify-center rounded-full bg-[#e6b422] text-[#1c1608] shadow-lg transition hover:-translate-y-0.5 lg:flex">
+        <WhatsAppIcon className="h-7 w-7" />
+        <span className="sr-only">{copy('whatsapp')}</span>
+      </a>
+    </div>
+  )
+}

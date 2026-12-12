@@ -1,6 +1,7 @@
 import { ApiError } from '../../utils/api-error.js'
 import { canReadPatient } from '../clinical-access/clinical-access.js'
 import { Patient } from '../patients/patient.model.js'
+import { PREGNANCY_MILESTONES } from './specialty-tools.constants.js'
 import { ToolEntry } from './specialty-tools.model.js'
 import { CHILD_KINDS, TOOL_KINDS } from './tool-entry.schemas.js'
 
@@ -98,9 +99,38 @@ function addDays(dayString, days) {
   return date.toISOString().slice(0, 10)
 }
 
+const inRange = (date, from, to) => Boolean(date) && date >= from && date <= to
+
+/** What one entry asks the desk to remind the patient about in [from, to]: zero or more items. */
+function itemsOf(entry, from, to, today) {
+  const { data } = entry
+  if (entry.kind === 'cast') return [{ type: 'cast', date: data.removeOn, label: data.area }]
+  if (entry.kind === 'operation') {
+    return data.status === 'done'
+      ? [{ type: 'stitches', date: data.stitchesOn, label: data.name }]
+      : [{ type: 'surgery', date: entry.takenOn, label: data.name, time: data.time || '', hospital: data.hospital || '' }]
+  }
+  if (entry.kind === 'contraception') return [{ type: 'contraception', date: data.changeOn, label: data.method }]
+  if (entry.kind === 'pap') return [{ type: 'pap', date: data.nextOn, label: '' }]
+  if (entry.kind === 'pregnancy') {
+    const rhNegative = data.bloodGroup?.endsWith('-')
+    const items = PREGNANCY_MILESTONES
+      .filter((item) => (!item.rhNegativeOnly || rhNegative) && !data.doneMilestones?.includes(item.key))
+      .map((item) => ({ type: 'milestone', date: addDays(data.lmp, item.from * 7), label: item.key }))
+      // A check whose window opens this week, or opened last week and is still not done.
+      .filter((item) => inRange(item.date, from, to))
+    const edd = addDays(data.lmp, 280)
+    if (inRange(edd, from, to) || (edd < from && today <= addDays(data.lmp, 294))) items.push({ type: 'edd', date: edd, label: '' })
+    return items
+  }
+  return []
+}
+
 /**
  * What the front desk should call patients about this week: casts to take off,
- * stitches to remove and operations coming up (and any of them a week overdue).
+ * stitches to remove, operations coming up, and for obstetrics and gynecology the
+ * pregnancy checks whose week has come, due dates, IUDs and implants to change and
+ * Pap smears to repeat (and any of them a week overdue).
  * Only for tools the clinic uses; a clinician sees their own patients only.
  */
 export async function dueItems(ctx, tools, today) {
@@ -114,35 +144,49 @@ export async function dueItems(ctx, tools, today) {
     or.push({ tool: 'surgery', kind: 'operation', 'data.status': 'planned', takenOn: { $gte: today, $lte: to } })
     or.push({ tool: 'surgery', kind: 'operation', 'data.status': 'done', 'data.stitchesRemoved': false, 'data.stitchesOn': { $gte: from, $lte: to } })
   }
+  if (tools.includes('pregnancy')) {
+    or.push({ tool: 'pregnancy', kind: 'contraception', 'data.removedOn': '', 'data.changeOn': { $gte: from, $lte: to } })
+    or.push({ tool: 'pregnancy', kind: 'pap', 'data.nextOn': { $gte: from, $lte: to } })
+    // Ongoing pregnancies up to two weeks past the due date.
+    or.push({ tool: 'pregnancy', kind: 'pregnancy', 'data.status': 'ongoing', 'data.lmp': { $gte: addDays(today, -294), $lte: today } })
+  }
   if (!or.length) return []
 
-  const entries = await ToolEntry.find({ clinicId: ctx.clinicId, $or: or }).limit(200)
-  const visible = entries.filter((entry) => !ctx.scope || canReadPatient(ctx.scope, entry.patientId))
+  const entries = await ToolEntry.find({ clinicId: ctx.clinicId, $or: or }).limit(300)
+  let visible = entries.filter((entry) => !ctx.scope || canReadPatient(ctx.scope, entry.patientId))
+
+  // A Pap smear done since replaces the date the older one set.
+  const papPatients = visible.filter((entry) => entry.kind === 'pap').map((entry) => entry.patientId)
+  if (papPatients.length) {
+    const latest = new Map()
+    const paps = await ToolEntry.find({ clinicId: ctx.clinicId, tool: 'pregnancy', kind: 'pap', patientId: { $in: papPatients } }).select('patientId takenOn')
+    paps.forEach((pap) => {
+      const key = pap.patientId.toString()
+      if (!latest.has(key) || pap.takenOn > latest.get(key)) latest.set(key, pap.takenOn)
+    })
+    visible = visible.filter((entry) => entry.kind !== 'pap' || entry.takenOn >= latest.get(entry.patientId.toString()))
+  }
+
   const patients = await Patient.find({ clinicId: ctx.clinicId, _id: { $in: visible.map((entry) => entry.patientId) } })
     .select('firstName lastName phone fileNumber')
   const byId = new Map(patients.map((patient) => [patient._id.toString(), patient]))
 
   return visible
-    .map((entry) => {
+    .flatMap((entry) => {
       const patient = byId.get(entry.patientId.toString())
-      if (!patient) return null
-      const type = entry.kind === 'cast' ? 'cast' : entry.data.status === 'done' ? 'stitches' : 'surgery'
-      const date = type === 'cast' ? entry.data.removeOn : type === 'stitches' ? entry.data.stitchesOn : entry.takenOn
-      return {
+      if (!patient) return []
+      return itemsOf(entry, from, to, today).map((item) => ({
         id: entry._id.toString(),
-        type,
-        date,
-        label: type === 'cast' ? entry.data.area : entry.data.name,
-        time: type === 'surgery' ? entry.data.time || '' : '',
-        hospital: type === 'surgery' ? entry.data.hospital || '' : '',
+        time: '',
+        hospital: '',
+        ...item,
         patient: {
           id: patient._id.toString(),
           name: `${patient.firstName} ${patient.lastName}`.trim(),
           phone: patient.phone,
           fileNumber: patient.fileNumber ?? null,
         },
-      }
+      }))
     })
-    .filter(Boolean)
     .sort((a, b) => a.date.localeCompare(b.date))
 }

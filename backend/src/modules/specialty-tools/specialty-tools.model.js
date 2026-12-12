@@ -84,7 +84,7 @@ growthSchema.index({ clinicId: 1, patientId: 1, takenOn: 1 })
 
 export const GrowthMeasurement = mongoose.model('GrowthMeasurement', growthSchema)
 
-// One record of the newer tools (vitals, pregnancy, surgery, body map, eye, laser, physio).
+// One record of the newer tools (vitals, heart, neuro, pregnancy, surgery, body map, eye, laser, physio).
 // `data` holds the tool's own fields, checked against tool-entry.schemas.js on every write.
 const toolEntrySchema = new mongoose.Schema(
   {

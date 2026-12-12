@@ -1,5 +1,5 @@
 /** Extra tools a clinic can switch on for its specialty. */
-export const specialtyTools = ['dental', 'photos', 'growth', 'vitals', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio'] as const
+export const specialtyTools = ['dental', 'photos', 'growth', 'vitals', 'heart', 'neuro', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio', 'nutrition'] as const
 export type SpecialtyTool = (typeof specialtyTools)[number]
 
 export const toothStatuses = ['caries', 'filled', 'crown', 'root-canal', 'implant', 'bridge', 'missing', 'extract'] as const
@@ -70,7 +70,7 @@ export type GrowthFormValues = {
 }
 
 /** Tools whose records are generic entries: one shape per tool and kind. */
-export type EntryTool = 'vitals' | 'pregnancy' | 'surgery' | 'body' | 'eye' | 'laser' | 'physio'
+export type EntryTool = 'growth' | 'vitals' | 'heart' | 'neuro' | 'pregnancy' | 'surgery' | 'body' | 'eye' | 'laser' | 'physio' | 'nutrition'
 
 export type ToolEntry<T = Record<string, unknown>> = {
   id: string
@@ -109,6 +109,13 @@ export type VitalsReading = {
   weightKg: number | null
   heightCm: number | null
   waistCm: number | null
+  creatinine: number | null
+  urea: number | null
+  uricAcid: number | null
+  alt: number | null
+  ast: number | null
+  tsh: number | null
+  hemoglobin: number | null
   notes: string
 }
 
@@ -133,8 +140,43 @@ export type PregnancyVisit = {
   fetalHeartRate: number | null
   fundalHeightCm: number | null
   efwGrams: number | null
+  bpdMm?: number | null
+  hcMm?: number | null
+  acMm?: number | null
+  flMm?: number | null
+  afiCm?: number | null
   presentation: '' | 'cephalic' | 'breech' | 'transverse'
   ultrasound: string
+  notes: string
+}
+
+/** Gynecology outside pregnancy (pregnancy tool): the menstrual cycle at a visit. */
+export type GynCycle = {
+  lmp: string
+  cycleDays: number | null
+  periodDays: number | null
+  pattern: '' | 'regular' | 'irregular' | 'amenorrhea' | 'menopause'
+  flow: '' | 'light' | 'normal' | 'heavy'
+  painful: boolean
+  notes: string
+}
+
+export const contraceptionMethods = ['iud-copper', 'iud-hormonal', 'implant', 'injection', 'pills', 'other'] as const
+export type ContraceptionMethod = (typeof contraceptionMethods)[number]
+
+/** A contraception method started on takenOn, with the date it should be changed or renewed. */
+export type Contraception = {
+  method: ContraceptionMethod
+  changeOn: string
+  removedOn: string
+  notes: string
+}
+
+/** A Pap smear done on takenOn, its result and when to repeat it. */
+export type PapSmear = {
+  result: '' | 'normal' | 'ascus' | 'lsil' | 'hsil' | 'other'
+  hpv: '' | 'negative' | 'positive'
+  nextOn: string
   notes: string
 }
 
@@ -191,13 +233,107 @@ export type PhysioSession = {
   notes: string
 }
 
+export const nutritionGoals = ['lose', 'maintain', 'gain'] as const
+
+export type NutritionVisit = {
+  goal: '' | (typeof nutritionGoals)[number]
+  calories: number | null
+  proteinG: number | null
+  fatPercent: number | null
+  meals: string
+  notes: string
+}
+
+export const heartRhythms = ['sinus', 'af', 'flutter', 'svt', 'bradycardia', 'other'] as const
+export const stChanges = ['normal', 'elevation', 'depression'] as const
+export const wallMotions = ['normal', 'hypokinesia', 'akinesia'] as const
+export const effusions = ['none', 'small', 'moderate', 'large'] as const
+
+export type Ecg = {
+  rhythm: '' | (typeof heartRhythms)[number]
+  rate: number | null
+  prMs: number | null
+  qrsMs: number | null
+  qtcMs: number | null
+  st: '' | (typeof stChanges)[number]
+  finding: string
+  notes: string
+}
+
+export type Echo = {
+  ef: number | null
+  lvidd: number | null
+  la: number | null
+  pasp: number | null
+  wall: '' | (typeof wallMotions)[number]
+  valves: string
+  effusion: '' | (typeof effusions)[number]
+  notes: string
+}
+
+export const consciousnessLevels = ['alert', 'drowsy', 'stupor', 'coma'] as const
+export const pupilFindings = ['equal', 'unequal', 'fixed'] as const
+export const sensationFindings = ['normal', 'reduced', 'absent'] as const
+export const gaitFindings = ['normal', 'ataxic', 'hemiparetic', 'unable'] as const
+export const seizureTypes = ['focal', 'generalized', 'absence', 'unknown'] as const
+export const headacheQualities = ['throbbing', 'pressure', 'stabbing'] as const
+export const strokeSides = ['left', 'right', 'bilateral'] as const
+export const eegResults = ['normal', 'slow', 'epileptiform'] as const
+
+export type NeuroExam = {
+  consciousness: '' | (typeof consciousnessLevels)[number]
+  gcs: number | null
+  pupils: '' | (typeof pupilFindings)[number]
+  powerRight: number | null
+  powerLeft: number | null
+  sensation: '' | (typeof sensationFindings)[number]
+  gait: '' | (typeof gaitFindings)[number]
+  cranial: string
+  notes: string
+}
+
+export type Seizure = {
+  type: (typeof seizureTypes)[number]
+  durationMin: number | null
+  notes: string
+}
+
+export type Headache = {
+  score: number | null
+  site: string
+  quality: '' | (typeof headacheQualities)[number]
+  aura: boolean
+  notes: string
+}
+
+export type StrokeScore = {
+  nihss: number
+  side: '' | (typeof strokeSides)[number]
+  thrombolysis: boolean
+  notes: string
+}
+
+export type Eeg = {
+  result: '' | (typeof eegResults)[number]
+  finding: string
+  notes: string
+}
+
 /** Something the front desk should call a patient about this week. */
 export type ToolDueItem = {
   id: string
-  type: 'cast' | 'stitches' | 'surgery'
+  type: 'cast' | 'stitches' | 'surgery' | 'milestone' | 'edd' | 'contraception' | 'pap'
   date: string
   label: string
   time: string
   hospital: string
   patient: { id: string; name: string; phone: string; fileNumber: number | null }
+}
+
+/** A vaccine dose given to a child (growth tool): a schedule code, or an extra vaccine's name. */
+export type VaccineDose = {
+  vaccine: string
+  extra: boolean
+  batch: string
+  notes: string
 }

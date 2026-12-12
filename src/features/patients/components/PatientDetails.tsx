@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { SessionPanel } from '../../session/SessionPanel.tsx'
 import { useTranslation } from 'react-i18next'
@@ -33,6 +34,7 @@ import { ClinicalPhotosCard } from '../../specialty-tools/components/ClinicalPho
 import { PatientFilesCard } from '../../patient-files/components/PatientFilesCard.tsx'
 import { DentalChartCard } from '../../specialty-tools/components/DentalChartCard.tsx'
 import { GrowthCard } from '../../specialty-tools/components/GrowthCard.tsx'
+import { VaccinesCard } from '../../specialty-tools/components/VaccinesCard.tsx'
 import { EntryToolCards } from '../../specialty-tools/components/entries/EntryToolCards.tsx'
 import { useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
 import { SummaryGrid } from './PatientSummary.tsx'
@@ -131,6 +133,12 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           {t('patients.incompleteNotice')}
         </p>
       ) : null}
+      {patient.allergies ? (
+        <p role="alert" className="flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
+          <TriangleAlert className="size-4 shrink-0" aria-hidden />
+          {t('patients.allergiesAlert', { list: patient.allergies })}
+        </p>
+      ) : null}
       <SpecialDiscountPanel patient={patient} canEdit={role === 'owner'} />
       {mentalHealthCare ? <RiskFlagPanel patient={patient} canEdit={canEditRisk} /> : null}
       {clinical ? <PatientFollowUpCard patientId={patient.id} records={records} appointments={appointments} doctors={doctors} /> : null}
@@ -171,6 +179,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
       {/* Specialty tools hold clinical data: the same people who read the notes. */}
       {dental && (oversight || onCareTeam) ? <DentalChartCard patientId={patient.id} /> : null}
       {growth && (oversight || onCareTeam) ? <GrowthCard patientId={patient.id} /> : null}
+      {growth && (oversight || onCareTeam) ? <VaccinesCard patientId={patient.id} /> : null}
       {photos && (oversight || onCareTeam) ? <ClinicalPhotosCard patientId={patient.id} /> : null}
       {oversight || onCareTeam ? <EntryToolCards patientId={patient.id} patientName={fullName(patient)} /> : null}
       {oversight || onCareTeam ? <PatientFilesCard patientId={patient.id} /> : null}

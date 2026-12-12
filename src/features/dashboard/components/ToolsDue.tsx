@@ -11,8 +11,9 @@ import { daysBetween } from '../../specialty-tools/components/entries/entry-util
 import { whatsappLink } from '../../../utils/whatsapp.ts'
 
 /**
- * Casts to take off, stitches to remove and operations coming up this week,
- * so the desk can call the patient ahead of time.
+ * Casts to take off, stitches to remove, operations coming up, and pregnancy checks,
+ * due dates, IUDs to change and Pap smears to repeat this week, so the desk can call
+ * the patient ahead of time.
  */
 export function ToolsDue() {
   const { t, i18n } = useTranslation()
@@ -20,7 +21,8 @@ export function ToolsDue() {
   const clinic = useCurrentClinic().data
   const body = useSpecialtyTool('body')
   const surgery = useSpecialtyTool('surgery')
-  const shown = Boolean(role) && role !== 'accountant' && (body || surgery)
+  const pregnancy = useSpecialtyTool('pregnancy')
+  const shown = Boolean(role) && role !== 'accountant' && (body || surgery || pregnancy)
   const query = useToolsDue(shown)
   const today = isoDate(useNow())
   if (!shown) return null
@@ -43,17 +45,18 @@ export function ToolsDue() {
           {items.map((item) => {
             const days = daysBetween(today, item.date)
             const firstName = item.patient.name.split(' ')[0] ?? item.patient.name
+            const what = item.type === 'milestone' ? t(`tools.pregnancy.milestone.${item.label}`) : item.type === 'contraception' ? t(`tools.gyn.method.${item.label}`) : item.label
             const link = whatsappLink(item.patient.phone, t(`tools.due.message.${item.type}`, {
-              name: firstName, what: item.label, date: formatDate(item.date, lang), time: item.time, hospital: item.hospital, clinic: clinic?.name ?? '', phone: clinic?.phone ?? '',
+              name: firstName, what, date: formatDate(item.date, lang), time: item.time, hospital: item.hospital, clinic: clinic?.name ?? '', phone: clinic?.phone ?? '',
             }))
             return (
-              <li key={`${item.type}-${item.id}`} className="flex items-start justify-between gap-3 py-3">
+              <li key={`${item.type}-${item.id}-${item.label}`} className="flex items-start justify-between gap-3 py-3">
                 <span className="min-w-0">
                   <Link to={`/app/patients/${item.patient.id}`} className="block truncate text-sm font-medium text-slate-900 hover:underline dark:text-slate-50">
                     {item.patient.name}
                   </Link>
                   <span className="block text-xs text-slate-500">
-                    {t(`tools.due.type.${item.type}`)}: {item.label}
+                    {t(`tools.due.type.${item.type}`)}{what ? `: ${what}` : ''}
                     {item.time ? <> · <bdi dir="ltr">{item.time}</bdi></> : null}
                     {item.hospital ? ` · ${item.hospital}` : ''}
                   </span>

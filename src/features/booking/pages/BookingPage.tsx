@@ -1,9 +1,10 @@
 import { LegalLinks } from '../../legal/LegalPage.tsx'
 import { useClinicBrand } from '../../../hooks/use-clinic-brand.ts'
 import { useClinicLook } from '../../../hooks/use-clinic-look.ts'
+import { clinicBrand } from '../../../utils/clinic-brand.ts'
 import { clinicLook } from '../../../utils/clinic-look.ts'
 import { addDays, getDay, parseISO } from 'date-fns'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
@@ -19,6 +20,7 @@ import { BookingProgress } from '../components/BookingProgress.tsx'
 import { BookingSummary } from '../components/BookingSummary.tsx'
 import { ClinicHeader } from '../components/ClinicHeader.tsx'
 import { ClinicHero } from '../components/ClinicHero.tsx'
+import { HamzaClinicSite, HamzaFlowHeader } from '../components/HamzaClinicSite.tsx'
 import { DepartmentIcon } from '../components/DepartmentIcon.tsx'
 import { MentalHealthLanding } from '../components/MentalHealthLanding.tsx'
 import { DateSelector } from '../components/DateSelector.tsx'
@@ -79,13 +81,19 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
     if (!data || !doctor) {
       return []
     }
+    const allServices = clinicBrand(data.clinic) === 'gold'
     return data.services
-      .filter((item) => item.active && item.specialtyId === specialtyId && doctor.serviceIds.includes(item.id))
+      .filter((item) => item.active && doctor.serviceIds.includes(item.id) && (allServices || item.specialtyId === specialtyId))
       .sort((a, b) => (a.mode === b.mode ? a.price - b.price : a.mode === 'in-person' ? -1 : 1))
   }, [data, doctor, specialtyId])
   const [chosenServiceId, setChosenServiceId] = useState('')
   const service = sessionOptions.find((item) => item.id === chosenServiceId) ?? sessionOptions[0]
   const serviceId = service?.id
+
+  useEffect(() => {
+    if (!data || !service || clinicBrand(data.clinic) !== 'gold' || service.specialtyId === specialtyId) return
+    setSpecialtyId(service.specialtyId)
+  }, [data, service, specialtyId])
 
   const days = useMemo(() => {
     if (!doctor) {
@@ -147,12 +155,15 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   }
 
   function startDoctor(nextDoctorId: string, nextSpecialtyId: string) {
+    const nextDoctor = data?.doctors.find((item) => item.id === nextDoctorId)
+    setDepartment(nextDoctor?.department ?? '')
     setSpecialtyId(nextSpecialtyId)
     setDoctorId(nextDoctorId)
     setChosenServiceId('')
     setDate('')
     setTime('')
     setStep('schedule')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   function submit(values: BookingPatientValues) {
@@ -184,10 +195,30 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
     )
   }
 
+  const isGoldClinic = Boolean(data && data.clinic.status !== 'suspended' && clinicBrand(data.clinic) === 'gold')
+
+  if (isGoldClinic && data && step === 'landing') {
+    return (
+      <HamzaClinicSite
+        clinic={data.clinic}
+        specialties={data.specialties}
+        doctors={data.doctors}
+        services={data.services}
+        onBook={startBooking}
+        onSpecialty={startSpecialty}
+        onDoctor={startDoctor}
+      />
+    )
+  }
+
   return (
-    <div className="app-canvas min-h-screen text-slate-900 dark:text-slate-100">
-      <ClinicHeader clinicName={data?.clinic.name} logo={data?.clinic.logo} />
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+    <div className={isGoldClinic ? 'hamza-site min-h-screen text-[#1c1608]' : 'app-canvas min-h-screen text-slate-900 dark:text-slate-100'} style={isGoldClinic ? { colorScheme: 'light' } : undefined}>
+      {isGoldClinic && data ? (
+        <HamzaFlowHeader clinicName={data.clinic.name} onHome={() => setStep('landing')} />
+      ) : (
+        <ClinicHeader clinicName={data?.clinic.name} logo={data?.clinic.logo} />
+      )}
+      <main className={isGoldClinic ? 'hamza-flow mx-auto max-w-5xl px-4 py-8 sm:px-6' : 'mx-auto max-w-5xl px-4 py-8 sm:px-6'}>
         <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>
           {!data ? (
             <EmptyState title={t('booking.clinicNotFound')} description={t('booking.clinicNotFoundDescription')} />
@@ -326,7 +357,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                       )
                     ) : null}
                     <div className="flex justify-between gap-2">
-                      <Button variant="secondary" onClick={() => setStep('doctor')}>{t('common.back')}</Button>
+                      <Button variant="secondary" onClick={() => setStep(clinicBrand(data.clinic) === 'gold' ? 'landing' : 'doctor')}>{t('common.back')}</Button>
                       <Button disabled={!date || !time} onClick={() => setStep('details')}>{t('booking.continue')}</Button>
                     </div>
                   </div>
@@ -392,7 +423,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
           )}
         </QueryState>
       </main>
-      <LegalLinks className="pb-8 text-center text-xs text-slate-500" />
+      <LegalLinks className={isGoldClinic ? 'pb-8 text-center text-xs text-[#8a7350]' : 'pb-8 text-center text-xs text-slate-500'} />
     </div>
   )
 }

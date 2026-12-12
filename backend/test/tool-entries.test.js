@@ -35,7 +35,7 @@ test.after(async () => {
   await mongoose.disconnect()
 })
 
-test('specialty tool records: vitals, pregnancy, surgery, body map and casts, eye, laser, physio', async () => {
+test('specialty tool records: vitals, pregnancy, surgery, body map and casts, eye, laser, physio, vaccinations', async () => {
   const register = await request('/auth/register', {
     method: 'POST',
     body: { fullName: 'Entries Owner', email: 'entries-owner@example.com', phone: '+201000000800', password: 'password123' },
@@ -60,16 +60,26 @@ test('specialty tool records: vitals, pregnancy, surgery, body map and casts, ey
     ...owner,
     body: { firstName: 'Salma', lastName: 'Test', phone: '+201000000805', dateOfBirth: '1990-01-10', gender: 'female' },
   })).json.data.id
+  // Drug allergies are kept on the patient file.
+  const allergic = await request(`/patients/${patientId}`, { method: 'PATCH', ...owner, body: { allergies: 'Penicillin، سلفا' } })
+  assert.equal(allergic.status, 200)
+  assert.equal(allergic.json.data.allergies, 'Penicillin، سلفا')
+
   const add = (body, who = owner) => request('/specialty-tools/entries', { method: 'POST', ...who, body: { patientId, takenOn: '2026-11-01', ...body } })
 
   // Off until switched on.
   assert.equal((await add({ tool: 'vitals', kind: 'reading', data: { systolic: 120 } })).status, 403)
-  const on = await request('/clinics/current', { method: 'PATCH', ...owner, body: { specialtyTools: ['vitals', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio'] } })
+  const on = await request('/clinics/current', { method: 'PATCH', ...owner, body: { specialtyTools: ['vitals', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio', 'heart', 'neuro', 'nutrition'] } })
   assert.equal(on.status, 200)
 
   // ---- Vitals ----
   assert.equal((await add({ tool: 'vitals', kind: 'reading', data: {} })).status, 400)
   assert.equal((await add({ tool: 'vitals', kind: 'reading', data: { systolic: 400 } })).status, 400)
+  const labs = await add({ tool: 'vitals', kind: 'reading', data: { creatinine: 1.6, alt: 55, tsh: 2.1, hemoglobin: 12.4 } })
+  assert.equal(labs.status, 201)
+  assert.equal(labs.json.data.data.creatinine, 1.6)
+  assert.equal((await add({ tool: 'vitals', kind: 'reading', data: { creatinine: 40 } })).status, 400)
+  assert.equal((await request(`/specialty-tools/entries/${labs.json.data.id}`, { method: 'DELETE', ...owner })).status, 200)
   assert.equal((await add({ tool: 'vitals', kind: 'nonsense', data: { systolic: 120 } })).status, 400)
   const reading = await add({ tool: 'vitals', kind: 'reading', data: { systolic: 150, diastolic: 95, sugarFasting: 130, extra: 'dropped' } })
   assert.equal(reading.status, 201)
@@ -125,6 +135,39 @@ test('specialty tool records: vitals, pregnancy, surgery, body map and casts, ey
   await request(`/specialty-tools/entries/${doneOp.json.data.id}`, { method: 'PATCH', ...owner, body: { data: { ...doneOp.json.data.data, stitchesRemoved: true } } })
   assert.deepEqual((await request('/specialty-tools/due', desk)).json.data.map((item) => item.type), ['surgery'])
 
+  // ---- Obstetrics and gynecology: biometry, the cycle, contraception, Pap smears and the desk's reminders ----
+  const ntLmp = addDays(today, 3 - 77) // the NT scan window (week 11) opens in 3 days
+  const ob = await add({ tool: 'pregnancy', kind: 'pregnancy', takenOn: ntLmp, data: { lmp: ntLmp, bloodGroup: 'A+', doneMilestones: ['dating'] } })
+  assert.equal(ob.status, 201)
+  const scan = await add({ tool: 'pregnancy', kind: 'visit', parentId: ob.json.data.id, data: { bpdMm: 76, hcMm: 280, acMm: 260, flMm: 57, afiCm: 14 } })
+  assert.equal(scan.status, 201)
+  assert.equal(scan.json.data.data.acMm, 260)
+  assert.equal((await add({ tool: 'pregnancy', kind: 'visit', parentId: ob.json.data.id, data: { flMm: 200 } })).status, 400)
+  const eddLmp = addDays(today, 2 - 280) // due in 2 days
+  assert.equal((await add({ tool: 'pregnancy', kind: 'pregnancy', takenOn: eddLmp, data: { lmp: eddLmp } })).status, 201)
+  const cycle = await add({ tool: 'pregnancy', kind: 'cycle', data: { cycleDays: 28, periodDays: 5, pattern: 'regular', flow: 'heavy', painful: true } })
+  assert.equal(cycle.status, 201)
+  assert.equal(cycle.json.data.data.lmp, '')
+  assert.equal((await add({ tool: 'pregnancy', kind: 'cycle', data: { pattern: 'sometimes' } })).status, 400)
+  assert.equal((await add({ tool: 'pregnancy', kind: 'contraception', data: { method: 'ring' } })).status, 400)
+  const iud = await add({ tool: 'pregnancy', kind: 'contraception', takenOn: addDays(today, -3650), data: { method: 'iud-copper', changeOn: addDays(today, 5) } })
+  assert.equal(iud.status, 201)
+  assert.equal(iud.json.data.data.removedOn, '')
+  assert.equal((await add({ tool: 'pregnancy', kind: 'pap', takenOn: addDays(today, -1100), data: { result: 'normal', nextOn: addDays(today, -4) } })).status, 201)
+  assert.equal((await add({ tool: 'pregnancy', kind: 'pap', data: { result: 'bad' } })).status, 400)
+
+  const obDue = await request('/specialty-tools/due', desk)
+  assert.deepEqual(obDue.json.data.map((item) => item.type).sort(), ['contraception', 'edd', 'milestone', 'pap', 'surgery'])
+  assert.equal(obDue.json.data.find((item) => item.type === 'milestone').label, 'nt')
+  assert.equal(obDue.json.data.find((item) => item.type === 'contraception').label, 'iud-copper')
+  assert.equal(obDue.json.data[0].type, 'pap')
+  // A newer smear replaces the old date; a removed IUD and a done check need no reminder.
+  assert.equal((await add({ tool: 'pregnancy', kind: 'pap', takenOn: today, data: { result: 'normal', hpv: 'negative', nextOn: addDays(today, 1095) } })).status, 201)
+  await request(`/specialty-tools/entries/${iud.json.data.id}`, { method: 'PATCH', ...owner, body: { data: { ...iud.json.data.data, removedOn: today } } })
+  await request(`/specialty-tools/entries/${ob.json.data.id}`, { method: 'PATCH', ...owner, body: { data: { ...ob.json.data.data, doneMilestones: ['dating', 'nt'] } } })
+  assert.deepEqual((await request('/specialty-tools/due', desk)).json.data.map((item) => item.type).sort(), ['edd', 'surgery'])
+  assert.equal((await request('/specialty-tools/due', doctor)).json.data.length, 0)
+
   // ---- Eye, laser, physio ----
   assert.equal((await add({ tool: 'eye', kind: 'exam', data: {} })).status, 400)
   const exam = await add({ tool: 'eye', kind: 'exam', data: { vaRight: '6/9', iopRight: 24, right: { sph: -1.25, cyl: -0.5, axis: 180 }, pd: 62 } })
@@ -136,11 +179,65 @@ test('specialty tool records: vitals, pregnancy, surgery, body map and casts, ey
   assert.equal((await add({ tool: 'physio', kind: 'session', data: { painScore: 11 } })).status, 400)
   assert.equal((await add({ tool: 'physio', kind: 'session', data: { painScore: 6, joint: 'Knee', movement: 'Flexion', rangeDeg: 95 } })).status, 201)
 
+  assert.equal((await add({ tool: 'nutrition', kind: 'visit', data: {} })).status, 400)
+  assert.equal((await add({ tool: 'nutrition', kind: 'visit', data: { calories: 200 } })).status, 400)
+  assert.equal((await add({ tool: 'nutrition', kind: 'visit', data: { fatPercent: 80 } })).status, 400)
+  const diet = await add({ tool: 'nutrition', kind: 'visit', data: { goal: 'lose', calories: 1600, proteinG: 90, fatPercent: 34.5, meals: 'Breakfast yogurt' } })
+  assert.equal(diet.status, 201)
+  assert.equal(diet.json.data.data.goal, 'lose')
+  assert.equal(diet.json.data.data.calories, 1600)
+  assert.equal(diet.json.data.data.fatPercent, 34.5)
+
+  // ---- Heart: ECG and echo ----
+  assert.equal((await add({ tool: 'heart', kind: 'ecg', data: {} })).status, 400)
+  assert.equal((await add({ tool: 'heart', kind: 'ecg', data: { rate: 400 } })).status, 400)
+  const ecg = await add({ tool: 'heart', kind: 'ecg', data: { rhythm: 'sinus', rate: 72, qtcMs: 430, st: 'normal', finding: 'No ischemic changes' } })
+  assert.equal(ecg.status, 201)
+  assert.equal(ecg.json.data.data.rhythm, 'sinus')
+  assert.equal(ecg.json.data.data.rate, 72)
+  assert.equal((await add({ tool: 'heart', kind: 'echo', data: { ef: 90 } })).status, 400)
+  const echo = await add({ tool: 'heart', kind: 'echo', data: { ef: 55, lvidd: 48, wall: 'normal', effusion: 'none', valves: 'Mild MR' } })
+  assert.equal(echo.status, 201)
+  assert.equal(echo.json.data.data.ef, 55)
+
+  // ---- Neurology ----
+  assert.equal((await add({ tool: 'neuro', kind: 'exam', data: {} })).status, 400)
+  assert.equal((await add({ tool: 'neuro', kind: 'exam', data: { gcs: 2 } })).status, 400)
+  const neuroExam = await add({ tool: 'neuro', kind: 'exam', data: { consciousness: 'alert', gcs: 15, powerRight: 5, powerLeft: 4, gait: 'normal' } })
+  assert.equal(neuroExam.status, 201)
+  assert.equal(neuroExam.json.data.data.gcs, 15)
+  assert.equal((await add({ tool: 'neuro', kind: 'seizure', data: {} })).status, 400)
+  assert.equal((await add({ tool: 'neuro', kind: 'seizure', data: { type: 'focal', durationMin: 2 } })).status, 201)
+  assert.equal((await add({ tool: 'neuro', kind: 'headache', data: { score: 11 } })).status, 400)
+  const headache = await add({ tool: 'neuro', kind: 'headache', data: { score: 6, quality: 'throbbing', aura: true, site: 'Left' } })
+  assert.equal(headache.status, 201)
+  assert.equal(headache.json.data.data.aura, true)
+  assert.equal((await add({ tool: 'neuro', kind: 'stroke', data: {} })).status, 400)
+  assert.equal((await add({ tool: 'neuro', kind: 'stroke', data: { nihss: 4, side: 'left' } })).status, 201)
+  assert.equal((await add({ tool: 'neuro', kind: 'stroke', data: { nihss: 50 } })).status, 400)
+  assert.equal((await add({ tool: 'neuro', kind: 'eeg', data: {} })).status, 400)
+  assert.equal((await add({ tool: 'neuro', kind: 'eeg', data: { result: 'normal' } })).status, 201)
+
+  // ---- Vaccinations (part of the growth tool) ----
+  assert.equal((await add({ tool: 'growth', kind: 'vaccine', data: { vaccine: 'bcg' } })).status, 403)
+  await request('/clinics/current', { method: 'PATCH', ...owner, body: { specialtyTools: ['vitals', 'pregnancy', 'surgery', 'body', 'eye', 'laser', 'physio', 'growth'] } })
+  assert.equal((await add({ tool: 'growth', kind: 'vaccine', data: {} })).status, 400)
+  const dose = await add({ tool: 'growth', kind: 'vaccine', data: { vaccine: 'penta1', batch: 'B-12' } })
+  assert.equal(dose.status, 201)
+  assert.deepEqual(dose.json.data.data, { vaccine: 'penta1', extra: false, batch: 'B-12', notes: '' })
+  assert.equal((await add({ tool: 'growth', kind: 'vaccine', data: { vaccine: 'Rotavirus', extra: true } })).status, 201)
+  const doses = await request(`/specialty-tools/entries?tool=growth&patientId=${patientId}`, owner)
+  assert.deepEqual(doses.json.data.map((item) => item.data.vaccine), ['penta1', 'Rotavirus'])
+
   // Each tool lists only its own records, oldest first; switching a tool off hides it.
   const bodyList = await request(`/specialty-tools/entries?tool=body&patientId=${patientId}`, owner)
   assert.deepEqual(bodyList.json.data.map((item) => item.kind).sort(), ['cast', 'cast', 'mark'])
   await request('/clinics/current', { method: 'PATCH', ...owner, body: { specialtyTools: ['vitals'] } })
   assert.equal((await request(`/specialty-tools/entries?tool=eye&patientId=${patientId}`, owner)).status, 403)
+  assert.equal((await request(`/specialty-tools/entries?tool=heart&patientId=${patientId}`, owner)).status, 403)
+  assert.equal((await request(`/specialty-tools/entries?tool=neuro&patientId=${patientId}`, owner)).status, 403)
+  assert.equal((await request(`/specialty-tools/entries?tool=nutrition&patientId=${patientId}`, owner)).status, 403)
+  assert.equal((await request(`/specialty-tools/entries?tool=growth&patientId=${patientId}`, owner)).status, 403)
   assert.equal((await request(`/specialty-tools/entries/${exam.json.data.id}`, { method: 'DELETE', ...owner })).status, 403)
   assert.equal((await request('/specialty-tools/due', desk)).json.data.length, 0)
 

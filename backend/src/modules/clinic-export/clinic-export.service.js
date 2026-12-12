@@ -73,6 +73,7 @@ const TOOL_NAMES = {
   eye: 'فحص النظر',
   laser: 'إعدادات جلسات الليزر',
   physio: 'العلاج الطبيعي',
+  nutrition: 'التغذية',
 }
 
 /** A tool record's own fields as "key: value" pairs, skipping the empty ones. */

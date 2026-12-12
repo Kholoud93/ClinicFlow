@@ -14,7 +14,7 @@ function anyOf(keys, message) {
   }
 }
 
-const VITAL_KEYS = ['systolic', 'diastolic', 'pulse', 'sugarFasting', 'sugarRandom', 'hba1c', 'cholesterol', 'ldl', 'hdl', 'triglycerides', 'weightKg', 'heightCm', 'waistCm']
+const VITAL_KEYS = ['systolic', 'diastolic', 'pulse', 'sugarFasting', 'sugarRandom', 'hba1c', 'cholesterol', 'ldl', 'hdl', 'triglycerides', 'weightKg', 'heightCm', 'waistCm', 'creatinine', 'urea', 'uricAcid', 'alt', 'ast', 'tsh', 'hemoglobin']
 
 const vitalsReading = z.object({
   systolic: int(50, 260),
@@ -30,6 +30,13 @@ const vitalsReading = z.object({
   weightKg: num(1, 350),
   heightCm: num(30, 250),
   waistCm: num(30, 250),
+  creatinine: num(0.1, 20),
+  urea: num(1, 400),
+  uricAcid: num(0.5, 20),
+  alt: num(1, 5000),
+  ast: num(1, 5000),
+  tsh: num(0.001, 100),
+  hemoglobin: num(2, 25),
   notes: text(),
 }).superRefine(anyOf(VITAL_KEYS, 'Enter at least one reading'))
 
@@ -54,8 +61,41 @@ const pregnancyVisit = z.object({
   fetalHeartRate: int(60, 220),
   fundalHeightCm: num(5, 50),
   efwGrams: int(50, 6000),
+  // Ultrasound biometry: biparietal diameter, head and abdominal circumference, femur length (mm), amniotic fluid index (cm).
+  bpdMm: num(10, 120),
+  hcMm: num(50, 400),
+  acMm: num(40, 450),
+  flMm: num(5, 90),
+  afiCm: num(0, 40),
   presentation: z.enum(['', 'cephalic', 'breech', 'transverse']).optional().default(''),
   ultrasound: text(1000),
+  notes: text(),
+})
+
+// Gynecology outside pregnancy: the cycle, contraception and the Pap smear.
+const cycle = z.object({
+  lmp: day.or(z.literal('')).optional().default(''),
+  cycleDays: int(10, 120),
+  periodDays: int(1, 20),
+  pattern: z.enum(['', 'regular', 'irregular', 'amenorrhea', 'menopause']).optional().default(''),
+  flow: z.enum(['', 'light', 'normal', 'heavy']).optional().default(''),
+  painful: z.boolean().optional().default(false),
+  notes: text(),
+})
+
+const CONTRACEPTION_METHODS = ['iud-copper', 'iud-hormonal', 'implant', 'injection', 'pills', 'other']
+
+const contraception = z.object({
+  method: z.enum(CONTRACEPTION_METHODS),
+  changeOn: day.or(z.literal('')).optional().default(''),
+  removedOn: day.or(z.literal('')).optional().default(''),
+  notes: text(),
+})
+
+const pap = z.object({
+  result: z.enum(['', 'normal', 'ascus', 'lsil', 'hsil', 'other']).optional().default(''),
+  hpv: z.enum(['', 'negative', 'positive']).optional().default(''),
+  nextOn: day.or(z.literal('')).optional().default(''),
   notes: text(),
 })
 
@@ -138,15 +178,97 @@ const physioSession = z.object({
   notes: text(),
 }).superRefine(anyOf(['painScore', 'rangeDeg', 'exercises', 'notes'], 'Enter the pain score, the range or a note'))
 
+const nutritionVisit = z.object({
+  goal: z.enum(['', 'lose', 'maintain', 'gain']).optional().default(''),
+  calories: int(400, 6000),
+  proteinG: int(0, 400),
+  fatPercent: num(3, 70),
+  meals: text(2000),
+  notes: text(),
+}).superRefine(anyOf(['goal', 'calories', 'proteinG', 'fatPercent', 'meals', 'notes'], 'Enter the calories, the body fat or the meal plan'))
+
+const ecg = z.object({
+  rhythm: z.enum(['', 'sinus', 'af', 'flutter', 'svt', 'bradycardia', 'other']).optional().default(''),
+  rate: int(20, 300),
+  prMs: int(40, 400),
+  qrsMs: int(40, 250),
+  qtcMs: int(250, 700),
+  st: z.enum(['', 'normal', 'elevation', 'depression']).optional().default(''),
+  finding: text(),
+  notes: text(),
+}).superRefine(anyOf(['rhythm', 'rate', 'prMs', 'qrsMs', 'qtcMs', 'st', 'finding'], 'Enter at least one finding'))
+
+const echo = z.object({
+  ef: int(5, 80),
+  lvidd: int(20, 90),
+  la: int(15, 80),
+  pasp: int(10, 150),
+  wall: z.enum(['', 'normal', 'hypokinesia', 'akinesia']).optional().default(''),
+  valves: text(),
+  effusion: z.enum(['', 'none', 'small', 'moderate', 'large']).optional().default(''),
+  notes: text(),
+}).superRefine(anyOf(['ef', 'lvidd', 'la', 'pasp', 'wall', 'valves', 'effusion', 'notes'], 'Enter at least one finding'))
+
+const neuroExam = z.object({
+  consciousness: z.enum(['', 'alert', 'drowsy', 'stupor', 'coma']).optional().default(''),
+  gcs: int(3, 15),
+  pupils: z.enum(['', 'equal', 'unequal', 'fixed']).optional().default(''),
+  powerRight: int(0, 5),
+  powerLeft: int(0, 5),
+  sensation: z.enum(['', 'normal', 'reduced', 'absent']).optional().default(''),
+  gait: z.enum(['', 'normal', 'ataxic', 'hemiparetic', 'unable']).optional().default(''),
+  cranial: text(),
+  notes: text(),
+}).superRefine(anyOf(['consciousness', 'gcs', 'pupils', 'powerRight', 'powerLeft', 'sensation', 'gait', 'cranial', 'notes'], 'Enter at least one finding'))
+
+const seizure = z.object({
+  type: z.enum(['focal', 'generalized', 'absence', 'unknown']),
+  durationMin: int(0, 240),
+  notes: text(),
+})
+
+const headache = z.object({
+  score: int(0, 10),
+  site: text(80),
+  quality: z.enum(['', 'throbbing', 'pressure', 'stabbing']).optional().default(''),
+  aura: z.boolean().optional().default(false),
+  notes: text(),
+}).superRefine(anyOf(['score', 'site', 'notes'], 'Enter the severity or a note'))
+
+const stroke = z.object({
+  nihss: z.number().int().min(0).max(42),
+  side: z.enum(['', 'left', 'right', 'bilateral']).optional().default(''),
+  thrombolysis: z.boolean().optional().default(false),
+  notes: text(),
+})
+
+const eeg = z.object({
+  result: z.enum(['', 'normal', 'slow', 'epileptiform']).optional().default(''),
+  finding: text(),
+  notes: text(),
+}).superRefine(anyOf(['result', 'finding', 'notes'], 'Enter the result or a finding'))
+
+// A vaccine dose given to a child: a code from the schedule (e.g. 'penta1') or the name of an extra vaccine.
+const vaccine = z.object({
+  vaccine: z.string().trim().min(1).max(60),
+  extra: z.boolean().optional().default(false),
+  batch: text(40),
+  notes: text(),
+})
+
 /** The shape of each tool's records, by tool and kind. */
 export const TOOL_KINDS = {
+  growth: { vaccine },
   vitals: { reading: vitalsReading },
-  pregnancy: { pregnancy, visit: pregnancyVisit },
+  heart: { ecg, echo },
+  neuro: { exam: neuroExam, seizure, headache, stroke, eeg },
+  pregnancy: { pregnancy, visit: pregnancyVisit, cycle, contraception, pap },
   surgery: { operation: surgery },
   body: { mark: bodyMark, cast },
   eye: { exam: eyeExam },
   laser: { session: laserSession },
   physio: { session: physioSession },
+  nutrition: { visit: nutritionVisit },
 }
 
 /** Kinds that belong to another entry of the same tool (a pregnancy's visits). */

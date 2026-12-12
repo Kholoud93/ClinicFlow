@@ -15,6 +15,8 @@ import { cn } from '../../../../utils/cn.ts'
 import { formatDate, isoDate, todayIso } from '../../../../utils/formatDate.ts'
 import { Check, DateInput, EmptyNote, EntryActions, FormFooter, NumberFields, ToolSection } from './shared.tsx'
 import { addDays, daysBetween, toNumber, toText } from './entry-utils.ts'
+import { FetalGrowthChart, type FetalPoint } from './FetalGrowthChart.tsx'
+import { fetalPercentile, fetalSize, formatFetalPercentile, hadlockEfw } from '../../fetal-growth.ts'
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
 
@@ -109,19 +111,36 @@ const VISIT_NUMBERS = [
   { key: 'efwGrams', unit: 'g', step: '1', min: 50, max: 6000 },
 ] as const
 
+/** Ultrasound biometry: millimetres, and the amniotic fluid index in centimetres. */
+const BIOMETRY = [
+  { key: 'bpdMm', unit: 'mm', step: '0.1', min: 10, max: 120 },
+  { key: 'hcMm', unit: 'mm', step: '0.1', min: 50, max: 400 },
+  { key: 'acMm', unit: 'mm', step: '0.1', min: 40, max: 450 },
+  { key: 'flMm', unit: 'mm', step: '0.1', min: 5, max: 90 },
+  { key: 'afiCm', unit: 'cm', step: '0.1', min: 0, max: 40 },
+] as const
+
+const VISIT_KEYS = [...VISIT_NUMBERS, ...BIOMETRY]
+
+/** The visit's fetal weight: as entered, or worked out from HC, AC and FL. */
+function visitEfw(data: PregnancyVisit) {
+  return data.efwGrams ?? hadlockEfw(data.hcMm, data.acMm, data.flMm)
+}
+
 function VisitForm({ pregnancy, entry, onDone }: { pregnancy: ToolEntry<Pregnancy>; entry?: ToolEntry<PregnancyVisit>; onDone: () => void }) {
   const { t } = useTranslation()
   const save = useSaveToolEntry()
   const [takenOn, setTakenOn] = useState(entry?.takenOn ?? todayIso())
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(VISIT_NUMBERS.map(({ key }) => [key, toText(entry?.data[key])])))
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(VISIT_KEYS.map(({ key }) => [key, toText(entry?.data[key])])))
   const [presentation, setPresentation] = useState<PregnancyVisit['presentation']>(entry?.data.presentation ?? '')
   const [ultrasound, setUltrasound] = useState(entry?.data.ultrasound ?? '')
   const [notes, setNotes] = useState(entry?.data.notes ?? '')
+  const computedEfw = hadlockEfw(toNumber(values.hcMm), toNumber(values.acMm), toNumber(values.flMm))
   const presentationOptions: Options = (['', 'cephalic', 'breech', 'transverse'] as const).map((value) => ({ value, label: t(`tools.pregnancy.presentation.${value || 'none'}`) }))
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const data = { ...Object.fromEntries(VISIT_NUMBERS.map(({ key }) => [key, toNumber(values[key])])), presentation, ultrasound, notes }
+    const data = { ...Object.fromEntries(VISIT_KEYS.map(({ key }) => [key, toNumber(values[key])])), presentation, ultrasound, notes }
     save.mutate(
       { id: entry?.id, tool: 'pregnancy', kind: 'visit', parentId: pregnancy.id, patientId: pregnancy.patientId, takenOn, data },
       {
@@ -142,6 +161,25 @@ function VisitForm({ pregnancy, entry, onDone }: { pregnancy: ToolEntry<Pregnanc
         values={values}
         onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
       />
+      <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+        <legend className="px-1 text-sm font-semibold">{t('tools.pregnancy.biometry')}</legend>
+        <NumberFields
+          columns={4}
+          specs={BIOMETRY.map((spec) => ({ ...spec, label: t(`tools.pregnancy.visit.${spec.key}`) }))}
+          values={values}
+          onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
+        />
+        {computedEfw != null ? (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <span>{t('tools.pregnancy.computedEfw', { grams: computedEfw })}</span>
+            {toNumber(values.efwGrams) !== computedEfw ? (
+              <Button type="button" variant="secondary" size="sm" onClick={() => setValues((current) => ({ ...current, efwGrams: String(computedEfw) }))}>
+                {t('tools.pregnancy.useEfw')}
+              </Button>
+            ) : null}
+          </p>
+        ) : null}
+      </fieldset>
       <Select label={t('tools.pregnancy.presentationLabel')} options={presentationOptions} value={presentation} onChange={(event) => setPresentation(event.target.value as PregnancyVisit['presentation'])} />
       <Textarea label={t('tools.pregnancy.visit.ultrasound')} rows={3} maxLength={1000} value={ultrasound} onChange={(event) => setUltrasound(event.target.value)} />
       <Input label={t('common.notes')} maxLength={500} value={notes} onChange={(event) => setNotes(event.target.value)} />
@@ -158,6 +196,12 @@ function PregnancyPanel({ pregnancy, visits, onEdit }: { pregnancy: ToolEntry<Pr
   const { data } = pregnancy
   const ongoing = data.status === 'ongoing'
   const age = gestation(data.lmp, data.status === 'ongoing' || !data.outcomeOn ? today : data.outcomeOn)
+  const fetalPoints: FetalPoint[] = visits.flatMap((item) => {
+    const grams = visitEfw(item.data)
+    if (grams == null) return []
+    const week = gestation(data.lmp, item.takenOn)
+    return [{ id: item.id, weeks: week.weeks + week.days / 7, grams, label: t('tools.pregnancy.weekShort', { week: `${week.weeks}+${week.days}` }) }]
+  })
   const rhNegative = data.bloodGroup.endsWith('-')
   const milestones = MILESTONES.filter((item) => !item.rhNegativeOnly || rhNegative)
   const history = (['gravida', 'para', 'abortions', 'cesareans'] as const)
@@ -221,9 +265,16 @@ function PregnancyPanel({ pregnancy, visits, onEdit }: { pregnancy: ToolEntry<Pr
         </div>
       ) : null}
 
+      {fetalPoints.length ? (
+        <div>
+          <h3 className="mb-2 text-sm font-semibold">{t('tools.pregnancy.fetalGrowth')}</h3>
+          <FetalGrowthChart points={fetalPoints} />
+        </div>
+      ) : null}
+
       {visits.length ? (
         <div className="relative overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm [&_td]:px-1.5 [&_th]:px-1.5">
             <thead className="text-xs text-slate-500">
               <tr>
                 <th className="py-2 text-start font-medium">{t('tools.takenOn')}</th>
@@ -232,6 +283,7 @@ function PregnancyPanel({ pregnancy, visits, onEdit }: { pregnancy: ToolEntry<Pr
                 <th className="py-2 text-start font-medium">{t('tools.pregnancy.bp')}</th>
                 <th className="py-2 text-start font-medium">{t('tools.pregnancy.visit.fetalHeartRate')}</th>
                 <th className="py-2 text-start font-medium">{t('tools.pregnancy.visit.fundalHeightCm')}</th>
+                <th className="py-2 text-start font-medium">{t('tools.pregnancy.efwShort')}</th>
                 <th className="py-2 text-start font-medium">{t('tools.pregnancy.visit.ultrasound')}</th>
                 <th><span className="sr-only">{t('common.actions')}</span></th>
               </tr>
@@ -240,6 +292,10 @@ function PregnancyPanel({ pregnancy, visits, onEdit }: { pregnancy: ToolEntry<Pr
               {[...visits].reverse().map((item) => {
                 const week = gestation(data.lmp, item.takenOn)
                 const highBp = (item.data.systolic ?? 0) >= 140 || (item.data.diastolic ?? 0) >= 90
+                const efw = visitEfw(item.data)
+                const percentile = efw != null ? fetalPercentile(week.weeks + week.days / 7, efw) : null
+                const size = fetalSize(percentile)
+                const biometry = BIOMETRY.filter(({ key }) => item.data[key] != null).map(({ key, unit }) => `${t(`tools.pregnancy.short.${key}`)} ${item.data[key]} ${unit}`)
                 return (
                   <tr key={item.id} className="border-t border-slate-100 align-top dark:border-slate-800">
                     <td className="py-2 whitespace-nowrap">{formatDate(item.takenOn, lang)}</td>
@@ -250,8 +306,22 @@ function PregnancyPanel({ pregnancy, visits, onEdit }: { pregnancy: ToolEntry<Pr
                     </td>
                     <td className="py-2 tabular-nums">{item.data.fetalHeartRate ?? '—'}</td>
                     <td className="py-2 tabular-nums">{item.data.fundalHeightCm ?? '—'}</td>
+                    <td className="py-2 tabular-nums whitespace-nowrap">
+                      {efw != null ? (
+                        <>
+                          {efw} {t('tools.pregnancy.grams')}
+                          {percentile != null ? (
+                            <span className={cn('block text-xs', size === 'normal' ? 'text-slate-500' : 'font-semibold text-rose-700 dark:text-rose-300')}>
+                              {t('tools.growth.percentile', { value: formatFetalPercentile(percentile) })}{size !== 'normal' ? ` · ${t(`tools.pregnancy.size.${size}`)}` : ''}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : '—'}
+                    </td>
                     <td className="py-2 text-slate-600 dark:text-slate-300">
-                      {[item.data.presentation && t(`tools.pregnancy.presentation.${item.data.presentation}`), item.data.efwGrams != null && `${item.data.efwGrams} g`, item.data.ultrasound, item.data.notes].filter(Boolean).join(' · ') || '—'}
+                      {[item.data.presentation && t(`tools.pregnancy.presentation.${item.data.presentation}`), item.data.ultrasound, item.data.notes].filter(Boolean).join(' · ')}
+                      {biometry.length ? <bdi dir="ltr" className="block min-w-40 text-xs text-slate-500 tabular-nums">{biometry.join(' · ')}</bdi> : null}
+                      {!(item.data.presentation || biometry.length || item.data.ultrasound || item.data.notes) ? '—' : null}
                     </td>
                     <td className="py-2 text-end"><EntryActions id={item.id} onEdit={() => setVisit(item)} confirmText={t('tools.deleteConfirm')} /></td>
                   </tr>
