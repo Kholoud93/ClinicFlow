@@ -14,8 +14,8 @@ import {
 } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { clinicApi } from '../../../services/clinic-api.ts'
-import { formatDate } from '../../../utils/formatDate.ts'
 import { imageDataUrl } from '../../../utils/image.ts'
+import { stampDataUrl } from '../../../utils/stamp-image.ts'
 import { PadSheet } from './PadSheet.tsx'
 
 /** A file button: picks one image and hands it over. */
@@ -62,24 +62,16 @@ export function PadSettings() {
     }
   }
 
-  async function upload(file: File, maxSide: number, save: (image: string) => void) {
+  async function upload(file: File, read: (file: File) => Promise<string>, save: (image: string) => void) {
     try {
-      save(await imageDataUrl(file, maxSide))
+      save(await read(file))
     } catch {
       toast.error(t('pad.badImage'))
     }
   }
 
-  const sample = {
-    name: t('pad.sample.name'),
-    date: formatDate(new Date().toISOString().slice(0, 10), 'en'),
-    diagnosis: t('pad.sample.diagnosis'),
-    notes: t('pad.sample.notes'),
-    items: [
-      { drugName: 'Sertraline', strength: '50 mg', form: 'Tablet', dose: t('pad.sample.dose'), frequency: t('pad.sample.frequency'), duration: t('pad.sample.duration'), instructions: '' },
-      { drugName: 'Clonazepam', strength: '0.5 mg', form: 'Tablet', dose: t('pad.sample.dose'), frequency: t('pad.sample.night'), duration: t('pad.sample.duration'), instructions: '' },
-    ],
-  }
+  // The preview shows the sheet as uploaded, with only the signature on it.
+  const blank = { name: '', date: '', diagnosis: '', notes: '', items: [] }
 
   return (
     <QueryState isLoading={pad.isLoading} isError={pad.isError} onRetry={() => void pad.refetch()}>
@@ -90,7 +82,7 @@ export function PadSettings() {
               <ImagePicker
                 label={pad.data?.background ? t('pad.changeBackground') : t('pad.uploadBackground')}
                 disabled={busy}
-                onPick={(file) => void upload(file, 1800, (image) => saveBackground.mutate(image, report(t('pad.saved'))))}
+                onPick={(file) => void upload(file, (picked) => imageDataUrl(picked, 1800), (image) => saveBackground.mutate(image, report(t('pad.saved'))))}
               />
               {pad.data?.background ? (
                 <Button variant="secondary" disabled={busy} onClick={() => removeBackground.mutate(undefined, report(t('pad.removed')))}>
@@ -105,7 +97,7 @@ export function PadSettings() {
               <ImagePicker
                 label={signature ? t('pad.changeSignature') : t('pad.uploadSignature')}
                 disabled={busy}
-                onPick={(file) => void upload(file, 800, (image) => saveSignature.mutate(image, report(t('pad.saved'))))}
+                onPick={(file) => void upload(file, (picked) => stampDataUrl(picked, 800), (image) => saveSignature.mutate(image, report(t('pad.saved'))))}
               />
               {signature ? (
                 <Button variant="secondary" disabled={busy} onClick={() => removeSignature.mutate(undefined, report(t('pad.removed')))}>
@@ -118,7 +110,7 @@ export function PadSettings() {
         </div>
 
         {background && pad.data ? (
-          <PadSheet background={background} layout={pad.data.layout} values={sample} signature={signature || undefined} />
+          <PadSheet background={background} layout={pad.data.layout} values={blank} signature={signature || undefined} />
         ) : (
           <div className="mx-auto flex aspect-[210/297] w-full max-w-3xl items-center justify-center rounded-xl border-2 border-dashed border-slate-300 text-sm text-slate-500 dark:border-slate-700">
             {pad.data?.background ? t('common.loading') : t('pad.noBackground')}
