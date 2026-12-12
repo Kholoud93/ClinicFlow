@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { queryClient } from '../../lib/query-client.ts'
 import type { SessionUser } from '../../types/common.types.ts'
-import { disablePush } from '../../lib/pwa.ts'
+import { dropPushLocally, pushSubscription } from '../../lib/pwa.ts'
 import { authApi } from '../../services/auth-api.ts'
 import { AuthContext, type AuthContextValue } from './auth-state.ts'
 
@@ -62,11 +62,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout: () => {
         const token = session?.token
         persist(null)
-        // A shared front-desk computer must stop showing this member's notices,
-        // then the sign-in itself ends on the server.
-        void disablePush(token).finally(() => {
-          if (token) authApi.logout(token).catch(() => undefined)
-        })
+        // One request ends the sign-in on the server and, with this device's push
+        // address, its notices (a shared front-desk computer must stop showing them).
+        void (async () => {
+          const subscription = await pushSubscription()
+          if (token) await authApi.logout(token, subscription?.endpoint).catch(() => undefined)
+          await dropPushLocally(subscription)
+        })()
+      },
+      logoutLocally: () => {
+        persist(null)
+        void pushSubscription().then(dropPushLocally)
       },
     }
   }, [session])

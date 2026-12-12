@@ -36,14 +36,22 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
     throw new ApiError(401, 'Session expired, please sign in again')
   }
 
-  // A password change or reset signs the user out of every existing session.
-  if (user.passwordChangedAt && payload.iat * 1000 < user.passwordChangedAt.getTime() - 1000) {
+  // A password change or "Log out of all devices" raises the account's session
+  // number, which ends every sign-in made before it, whatever the clock says.
+  if ((payload.sv ?? 0) !== (user.sessionVersion ?? 0)) {
     throw new ApiError(401, 'Session expired, please sign in again')
   }
 
-  // So does "Log out of all devices", this one included.
-  if (user.sessionsRevokedAt && payload.iat * 1000 <= user.sessionsRevokedAt.getTime()) {
-    throw new ApiError(401, 'Session expired, please sign in again')
+  // Sign-ins from before tokens carried the number: judged by the old times.
+  // (They all expire within the token lifetime, after which this does nothing.)
+  if (payload.sv === undefined) {
+    const issuedAt = payload.iat * 1000
+    if (
+      (user.passwordChangedAt && issuedAt < user.passwordChangedAt.getTime() - 1000)
+      || (user.sessionsRevokedAt && issuedAt <= user.sessionsRevokedAt.getTime())
+    ) {
+      throw new ApiError(401, 'Session expired, please sign in again')
+    }
   }
 
   req.user = user

@@ -18,9 +18,12 @@ const userSchema = new mongoose.Schema(
     // Only a SHA-256 hash of the emailed reset token is stored.
     passwordResetTokenHash: { type: String, default: null, select: false },
     passwordResetExpiresAt: { type: Date, default: null, select: false },
-    // Tokens issued before this time are rejected (sign out everywhere).
     passwordChangedAt: { type: Date, default: null },
-    // "Log out of all devices": tokens issued up to this time are rejected.
+    // Every sign-in carries this number; raising it (a password change or
+    // "Log out of all devices") ends every sign-in made before.
+    sessionVersion: { type: Number, default: 0 },
+    // Before sign-ins carried the number, these times ended older sign-ins.
+    // Only tokens issued before that are checked against them (they expire within days).
     sessionsRevokedAt: { type: Date, default: null },
     // Two-step verification with an authenticator app. Secrets are encrypted
     // and recovery codes hashed; none of it is ever returned by the API.
@@ -49,6 +52,11 @@ userSchema.methods.toSafeObject = function toSafeObject() {
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   }
+}
+
+/** Ends every sign-in made so far, on every device. Call before saving. */
+userSchema.methods.endAllSessions = function endAllSessions() {
+  this.sessionVersion = (this.sessionVersion ?? 0) + 1
 }
 
 export const User = mongoose.model('User', userSchema)

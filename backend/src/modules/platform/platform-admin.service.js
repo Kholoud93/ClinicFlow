@@ -403,6 +403,7 @@ export async function resetOwnerPassword(actor, clinicId, password) {
   }
   user.passwordHash = await hashPassword(password)
   user.passwordChangedAt = new Date()
+  user.endAllSessions()
   await user.save()
   await logPlatform(actor, 'owner.password', clinic, user.email)
   return { email: user.email }

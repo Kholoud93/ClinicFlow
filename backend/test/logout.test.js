@@ -8,6 +8,7 @@ const { default: mongoose } = await import('mongoose')
 const { createApp } = await import('../src/app.js')
 const { connectDatabase } = await import('../src/config/database.js')
 const { env } = await import('../src/config/env.js')
+const { PushSubscription } = await import('../src/modules/push/push.model.js')
 
 let server
 let baseUrl
@@ -43,16 +44,36 @@ test('logging out ends that sign-in on the server; logging out everywhere ends t
   const phone = await signIn()
   assert.notEqual(laptop, phone)
 
-  // Logging out of the laptop: its token is refused even if someone kept a copy, the phone stays in.
-  assert.equal((await request('/auth/logout', { method: 'POST', token: laptop })).status, 200)
+  // Each device gets notices.
+  const device = (name) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${name}`, keys: { p256dh: 'a', auth: 'b' } })
+  const devices = async () => (await PushSubscription.find().lean()).map((item) => item.endpoint.split('/').pop()).sort()
+  for (const [token, name] of [[laptop, 'laptop'], [phone, 'phone']]) {
+    assert.equal((await request('/push/subscriptions', { method: 'POST', token, body: device(name) })).status, 200)
+  }
+
+  // Logging out of the laptop: its token is refused even if someone kept a copy,
+  // it stops getting notices, and the phone stays in.
+  assert.equal((await request('/auth/logout', { method: 'POST', token: laptop, body: { endpoint: device('laptop').endpoint } })).status, 200)
   assert.equal((await request('/auth/me', { token: laptop })).status, 401)
   assert.equal((await request('/auth/me', { token: phone })).status, 200)
+  assert.deepEqual(await devices(), ['phone'])
 
-  // Out of all devices: every sign-in until now ends, a new one works.
+  // Out of all devices: every sign-in until now ends and no device gets notices;
+  // signing in again right away works.
   const tablet = await signIn()
+  assert.equal((await request('/push/subscriptions', { method: 'POST', token: tablet, body: device('tablet') })).status, 200)
   assert.equal((await request('/auth/logout-all', { method: 'POST', token: phone })).status, 200)
   assert.equal((await request('/auth/me', { token: phone })).status, 401)
   assert.equal((await request('/auth/me', { token: tablet })).status, 401)
-  await new Promise((resolve) => setTimeout(resolve, 1100))
-  assert.equal((await request('/auth/me', { token: await signIn() })).status, 200)
+  assert.deepEqual(await devices(), [])
+  const again = await signIn()
+  assert.equal((await request('/auth/me', { token: again })).status, 200)
+
+  // A password change ends the other sign-ins at once, even one made the same second.
+  const other = await signIn()
+  const changed = await request('/auth/change-password', { method: 'POST', token: again, body: { currentPassword: 'password123', newPassword: 'newpassword4' } })
+  assert.equal(changed.status, 200)
+  assert.equal((await request('/auth/me', { token: other })).status, 401)
+  assert.equal((await request('/auth/me', { token: again })).status, 401)
+  assert.equal((await request('/auth/me', { token: changed.json.data.token })).status, 200)
 })

@@ -23,6 +23,7 @@ import { Doctor } from '../doctors/doctor.model.js'
 import { parseImageDataUrl } from '../../utils/image-upload.js'
 import { User } from '../users/user.model.js'
 import { hashAccessToken } from '../../middleware/authenticate.js'
+import { PushSubscription } from '../push/push.model.js'
 import { RevokedSession } from './revoked-session.model.js'
 
 async function membershipsForUser(userId) {
@@ -65,7 +66,7 @@ export async function registerUser(input) {
     accountStatus: ACCOUNT_STATUS.ACTIVE,
   })
 
-  const token = signAccessToken({ sub: user._id.toString() })
+  const token = signAccessToken(user)
   return {
     token,
     user: user.toSafeObject(),
@@ -98,7 +99,7 @@ export async function loginUser(input) {
 
 async function sessionFor(user) {
   return {
-    token: signAccessToken({ sub: user._id.toString() }),
+    token: signAccessToken(user),
     user: user.toSafeObject(),
     memberships: await membershipsForUser(user._id),
     invitations: await listInvitations(user),
@@ -342,6 +343,7 @@ export async function resetPassword({ token, password }) {
   user.passwordResetTokenHash = null
   user.passwordResetExpiresAt = null
   user.passwordChangedAt = new Date()
+  user.endAllSessions()
   await user.save()
 }
 
@@ -389,13 +391,18 @@ export async function changePassword(user, { currentPassword, newPassword }) {
   }
   account.passwordHash = await hashPassword(newPassword)
   account.passwordChangedAt = new Date()
+  account.endAllSessions()
   await account.save()
   // Older tokens stop working after a password change, so hand back a new one.
-  return { token: signAccessToken({ sub: account._id.toString() }) }
+  return { token: signAccessToken(account) }
 }
 
-/** "Log out": this sign-in's token is refused from now until it would have expired. */
-export async function endSession(session) {
+/**
+ * "Log out": this sign-in's token is refused from now until it would have expired,
+ * and this device (its push address, when the app sends it) stops getting notices.
+ */
+export async function endSession(user, session, pushEndpoint) {
+  if (pushEndpoint) await PushSubscription.deleteOne({ endpoint: pushEndpoint, userId: user._id })
   if (!session || session.expiresAt <= new Date()) return
   await RevokedSession.updateOne(
     { tokenHash: hashAccessToken(session.token) },
@@ -404,7 +411,8 @@ export async function endSession(session) {
   )
 }
 
-/** "Log out of all devices": every token issued until now is refused, this one included. */
+/** "Log out of all devices": every sign-in so far ends, this one included, and no device gets notices. */
 export async function endAllSessions(user) {
-  await User.updateOne({ _id: user._id }, { $set: { sessionsRevokedAt: new Date() } })
+  await User.updateOne({ _id: user._id }, { $inc: { sessionVersion: 1 } })
+  await PushSubscription.deleteMany({ userId: user._id })
 }

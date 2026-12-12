@@ -34,6 +34,7 @@ try {
   } else {
     user.passwordHash = await hashPassword(password)
     user.passwordChangedAt = new Date()
+    user.endAllSessions()
     await user.save()
     console.log(`Password updated for ${email}.`)
   }

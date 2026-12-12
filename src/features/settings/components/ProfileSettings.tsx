@@ -36,7 +36,7 @@ type PasswordValues = z.infer<typeof passwordSchema>
 
 export function ProfileSettings() {
   const { t } = useTranslation()
-  const { session, updateSession, logout } = useAuth()
+  const { session, updateSession, logoutLocally } = useAuth()
   const [passwordError, setPasswordError] = useState('')
   const [confirmEndAll, setConfirmEndAll] = useState(false)
   const [endingAll, setEndingAll] = useState(false)
@@ -111,7 +111,7 @@ export function ProfileSettings() {
     setEndingAll(true)
     try {
       await authApi.logoutEverywhere()
-      logout()
+      logoutLocally()
     } catch (error) {
       toast.error(getApiErrorMessage(error, t('common.errorTitle')))
       setEndingAll(false)
