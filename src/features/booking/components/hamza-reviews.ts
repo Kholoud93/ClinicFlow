@@ -181,3 +181,27 @@ export const hamzaReviews: HamzaReview[] = [
     text: 'من أفضل وأمهر أطباء الطب النفسي بالإسكندرية زوق وأدب وأحترام أخلاق عالية وتقدير ومستمع جيد ومتبني جيد للحالة ولا يهوي العلاجات الكثيرة وقادر علي تشخيص الحالة بدقة وأتقان وتحديد ومعرفة العلاج المناسب للحالة ودكتور ذكي يشعر بالحالة ولا يحجر علي المريض في عرض شكوته وتوضيح علته بجد بجد بجد بجد دكتور بروفشنل وأنصح به الجميع بدون تردد فهي شهادة حق أمام الله',
   },
 ]
+
+const vezeetaIds = [
+  'roheya',
+  'visitor-19',
+  'visitor-16',
+  'youssef',
+  'serag',
+  'visitor-sep',
+  'gehan',
+  'amira',
+  'nada',
+  'visitor-aug',
+  'solafa',
+  'sara-m',
+  'menna',
+  'ali',
+  'visitor-jun',
+  'esraa',
+  'abdo',
+  'nehal',
+]
+
+export const vezeetaReviews = hamzaReviews.filter((review) => vezeetaIds.includes(review.id))
+export const googleReviews = hamzaReviews.filter((review) => !vezeetaIds.includes(review.id))

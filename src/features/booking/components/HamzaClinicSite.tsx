@@ -1,5 +1,5 @@
-import { Brain, CalendarCheck, ChevronDown, Heart, HeartHandshake, Mail, MapPin, Menu, Phone, Search, ShieldCheck, Star, Stethoscope, Users, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Brain, CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Heart, HeartHandshake, Mail, MapPin, Menu, Phone, Search, ShieldCheck, Star, Stethoscope, Users, X } from 'lucide-react'
+import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { BrandMark } from '../../../components/brand/BrandMark.tsx'
@@ -9,9 +9,8 @@ import type { ClinicService, Specialty } from '../../../types/catalog.types.ts'
 import type { Clinic } from '../../../types/clinic.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
-import { formatDate, formatMoney } from '../../../utils/formatDate.ts'
-import { fullName } from '../../../utils/people.ts'
-import { hamzaReviews } from './hamza-reviews.ts'
+import { formatDate } from '../../../utils/formatDate.ts'
+import { googleReviews, vezeetaReviews, type HamzaReview } from './hamza-reviews.ts'
 
 type HamzaClinicSiteProps = {
   clinic: Clinic
@@ -68,26 +67,131 @@ function doctorName(doctor: Pick<Doctor, 'firstName' | 'lastName' | 'bio'>) {
 
 const railCard = 'card-float w-[min(86vw,26rem)] shrink-0 snap-start'
 const reviewStars = [0, 1, 2, 3, 4]
+const reviewFrame = 'rounded-[2.6rem] border-[3px] border-[#e6b422] shadow-[0_28px_60px_-30px_rgba(28,22,8,0.9)]'
 
-function ReviewCard({ name, date, text, overall }: { name: string; date: string; text: string; overall: string }) {
+function ReviewStars() {
   return (
-    <article dir="rtl" className="flex min-h-[17rem] w-[min(85vw,28rem)] shrink-0 snap-start flex-col self-start bg-white px-7 py-8 shadow-[0_10px_28px_-20px_rgba(28,22,8,0.55)] sm:px-9">
+    <span className="flex gap-0.5 text-[#f5c518]" aria-hidden>
+      {reviewStars.map((star) => (
+        <Star key={star} className="h-5 w-5 fill-current" strokeWidth={1.25} />
+      ))}
+    </span>
+  )
+}
+
+function ReviewQuote({ text }: { text: string }) {
+  return (
+    <p dir="auto" className="min-h-0 flex-1 overflow-y-auto py-5 text-center text-[17px] leading-8 text-[#6d6d6d] [scrollbar-width:thin] before:content-['“']">
+      {`${text}\u2060\u201D`}
+    </p>
+  )
+}
+
+function VezeetaReview({ review, overall, language }: { review: HamzaReview; overall: string; language: string }) {
+  return (
+    <>
       <div className="flex items-center justify-start gap-2">
-        <span className="flex gap-0.5 text-[#f5c518]" aria-hidden>
-          {reviewStars.map((star) => (
-            <Star key={star} className="h-[18px] w-[18px] fill-current" strokeWidth={1.25} />
-          ))}
-        </span>
+        <ReviewStars />
         <span className="text-[15px] font-medium text-[#5f5f5f]">{overall}</span>
       </div>
-      <p dir="auto" className="mt-6 flex-1 text-center text-[17px] leading-8 text-[#6d6d6d] before:content-['“']">
-        {`${text}\u2060\u201D`}
+      <ReviewQuote text={review.text} />
+      <p className="flex items-baseline justify-start gap-2 text-[15px] text-[#6d6d6d]">
+        <span className="font-bold text-[#3a3a3a]">{review.name}</span>
+        <span>{formatDate(review.date, language)}</span>
       </p>
-      <p className="mt-6 flex items-baseline justify-start gap-2 text-[15px] text-[#6d6d6d]">
-        <span className="font-bold text-[#3a3a3a]">{name}</span>
-        <span>{date}</span>
-      </p>
-    </article>
+    </>
+  )
+}
+
+function GoogleReview({ review, language }: { review: HamzaReview; language: string }) {
+  return (
+    <>
+      <div className="flex items-center justify-start gap-3">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1c1608] text-lg font-semibold text-[#e6b422]">
+          {review.name.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-[16px] font-bold text-[#3a3a3a]">{review.name}</p>
+          <p className="text-[14px] text-[#8a8a8a]">{formatDate(review.date, language)}</p>
+        </div>
+      </div>
+      <div className="mt-4 flex justify-start">
+        <ReviewStars />
+      </div>
+      <ReviewQuote text={review.text} />
+    </>
+  )
+}
+
+function ReviewCarousel({
+  reviews,
+  renderReview,
+  previousLabel,
+  nextLabel,
+}: {
+  reviews: HamzaReview[]
+  renderReview: (review: HamzaReview) => ReactNode
+  previousLabel: string
+  nextLabel: string
+}) {
+  const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const count = reviews.length
+  const review = reviews[index]
+
+  useEffect(() => {
+    if (paused || count < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => {
+      setIndex((current) => (current + 1) % count)
+    }, 4800)
+    return () => window.clearInterval(timer)
+  }, [paused, count, index])
+
+  if (!review) return null
+
+  function step(delta: number) {
+    setIndex((current) => (current + delta + count) % count)
+  }
+
+  function release(event: FocusEvent<HTMLDivElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false)
+  }
+
+  return (
+    <div
+      className="relative mx-auto mt-6 max-w-3xl px-14 sm:px-16"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={release}
+    >
+      <button
+        type="button"
+        aria-label={previousLabel}
+        onClick={() => step(-1)}
+        className={`absolute left-0 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center bg-[#fffdf8] text-[#1c1608] transition hover:bg-[#e6b422] ${reviewFrame}`}
+      >
+        <ChevronLeft className="h-5 w-5" />
+      </button>
+      <div className="card-float">
+        <article
+          key={review.id}
+          dir="rtl"
+          aria-live="polite"
+          className={`fade-in flex h-96 flex-col overflow-hidden bg-white px-6 py-7 sm:h-[26rem] sm:px-10 sm:py-8 ${reviewFrame}`}
+        >
+          {renderReview(review)}
+        </article>
+      </div>
+      <button
+        type="button"
+        aria-label={nextLabel}
+        onClick={() => step(1)}
+        className={`absolute right-0 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center bg-[#fffdf8] text-[#1c1608] transition hover:bg-[#e6b422] ${reviewFrame}`}
+      >
+        <ChevronRight className="h-5 w-5" />
+      </button>
+    </div>
   )
 }
 
@@ -267,14 +371,6 @@ function CardRail({ children }: { children: ReactNode }) {
   )
 }
 
-function consultationFee(doctor: Doctor, services: ClinicService[]) {
-  const linked = services.filter((item) => item.active && doctor.serviceIds.includes(item.id))
-  if (linked.length === 0) return null
-  const inPerson = linked.filter((item) => item.mode === 'in-person')
-  const pool = inPerson.length > 0 ? inPerson : linked
-  return pool.reduce((lowest, item) => (item.price < lowest.price ? item : lowest))
-}
-
 type TeamProfileDetails = {
   id: string
   role: string
@@ -378,26 +474,6 @@ export function HamzaClinicSite({
   }, [activeSpecialties.length])
   const description = contentText(t, clinic.descriptionKey, clinic.description).trim()
 
-  const visibleDoctors = useMemo(() => {
-    const needle = applied.query.trim().toLowerCase()
-    return activeDoctors.filter((doctor) => {
-      const matchesSpecialty = !applied.specialtyId
-        || doctor.specialtyId === applied.specialtyId
-        || doctor.specialtyIds.includes(applied.specialtyId)
-      if (!matchesSpecialty) return false
-      if (!needle) return true
-      const names = activeSpecialties
-        .filter((item) => item.id === doctor.specialtyId || doctor.specialtyIds.includes(item.id))
-        .map((item) => contentText(t, item.nameKey, item.name).toLowerCase())
-      return fullName(doctor).toLowerCase().includes(needle) || names.some((name) => name.includes(needle))
-    })
-  }, [activeDoctors, activeSpecialties, applied, t])
-
-  function specialtyName(id: string) {
-    const specialty = activeSpecialties.find((item) => item.id === id)
-    return specialty ? contentText(t, specialty.nameKey, specialty.name) : ''
-  }
-
   function openDoctor(doctor: Doctor) {
     const ids = [...new Set([doctor.specialtyId, ...doctor.specialtyIds].filter(Boolean))]
     const offers = (id: string) => services.some((item) => item.active && item.specialtyId === id && doctor.serviceIds.includes(item.id))
@@ -474,7 +550,6 @@ export function HamzaClinicSite({
     }
   })
   const visibleProfiles = profiles.filter((profile) => profile.visible)
-  const listedDoctors = visibleDoctors.filter((doctor) => !teamProfiles.some((profile) => profile.match.test(doctorName(doctor))))
   const specialtyChoices = [
     { id: '', name: copy('searchAll') },
     ...activeSpecialties.map((item) => ({ id: item.id, name: contentText(t, item.nameKey, item.name) })),
@@ -715,7 +790,7 @@ export function HamzaClinicSite({
           <div className="mx-auto max-w-6xl px-4 py-14">
             <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('teamTitle')}</h2>
             <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#5c4a28]">{copy('teamLead')}</p>
-            {visibleProfiles.length === 0 && listedDoctors.length === 0 ? (
+            {visibleProfiles.length === 0 ? (
               <div className="mt-6 rounded-[1.75rem] bg-[#fffdf8]/80 px-6 py-10 text-center">
                 <p className="text-sm text-[#5c4a28]">{copy('noResults')}</p>
                 {filtered ? (
@@ -760,7 +835,7 @@ export function HamzaClinicSite({
                   {openProfile === profile.id ? <TeamProfileCard profile={profile} copy={copy} /> : null}
                   </div>
                 ))}
-              {(visibleProfiles.some((profile) => profile.id !== 'hamza') || listedDoctors.length > 0) ? (
+              {visibleProfiles.some((profile) => profile.id !== 'hamza') ? (
               <CardRail>
                 {visibleProfiles.filter((profile) => profile.id !== 'hamza').map((profile) => (
                   <article key={profile.id} className="card-float w-[min(78vw,19rem)] shrink-0 snap-start">
@@ -793,50 +868,6 @@ export function HamzaClinicSite({
                     </button>
                   </article>
                 ))}
-                {listedDoctors.map((doctor) => {
-                  const label = specialtyName(doctor.specialtyId)
-                  const bio = contentText(t, doctor.bioKey, doctor.bio).trim()
-                  const fee = consultationFee(doctor, services)
-                  const hasProfile = Boolean(bio || fee || doctor.yearsExperience > 0)
-                  return (
-                    <article key={doctor.id} className="card-float w-[min(78vw,19rem)] shrink-0 snap-start">
-                      <div className="relative aspect-[3/4] overflow-hidden rounded-[2.4rem] border-[3px] border-[#e6b422] bg-[#1c1608] shadow-[0_22px_50px_-28px_rgba(28,22,8,0.85)]">
-                        {doctor.photo ? (
-                          <img src={doctor.photo} alt="" className="h-full w-full object-cover object-top" />
-                        ) : (
-                          <span className="flex h-full items-center justify-center text-5xl font-semibold text-[#e6b422]">
-                            {doctor.firstName.slice(0, 1)}
-                            {doctor.lastName.slice(0, 1)}
-                          </span>
-                        )}
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1c1608] via-[#1c1608]/80 to-transparent px-4 pb-4 pt-16">
-                          {label ? <p className="text-xs font-medium text-[#e6b422]">{label}</p> : null}
-                          <h3 className="mt-1 text-xl font-semibold text-white">{fullName(doctor)}</h3>
-                        </div>
-                      </div>
-                      {bio ? <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-[#5c4a28]">{bio}</p> : null}
-                      {fee ? <p className="mt-2 text-sm font-semibold text-[#1c1608]">{formatMoney(fee.price, i18n.language, fee.currency)}</p> : null}
-                      <button
-                        type="button"
-                        onClick={() => openDoctor(doctor)}
-                        className="mt-3 rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]"
-                      >
-                        {copy('book')}
-                      </button>
-                      {hasProfile ? (
-                        <button
-                          type="button"
-                          aria-expanded={openProfile === doctor.id}
-                          onClick={() => setOpenProfile(openProfile === doctor.id ? '' : doctor.id)}
-                          className="mt-3 flex w-full items-center justify-between text-sm font-semibold text-[#a67c12]"
-                        >
-                          {copy('showProfile')}
-                          <ChevronDown className={`h-4 w-4 transition duration-300 ${openProfile === doctor.id ? 'rotate-180' : ''}`} aria-hidden />
-                        </button>
-                      ) : null}
-                    </article>
-                  )
-                })}
               </CardRail>
               ) : null}
               </>
@@ -844,22 +875,6 @@ export function HamzaClinicSite({
             {visibleProfiles.filter((profile) => profile.id === openProfile && profile.id !== 'hamza').map((profile) => (
               <TeamProfileCard key={profile.id} profile={profile} copy={copy} />
             ))}
-            {listedDoctors.filter((doctor) => doctor.id === openProfile).map((doctor) => {
-              const fee = consultationFee(doctor, services)
-              const bio = contentText(t, doctor.bioKey, doctor.bio).trim()
-              return (
-                <div key={doctor.id} className="mt-6 rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/85 p-6">
-                  <h3 className="text-2xl font-semibold text-[#1c1608]">{fullName(doctor)}</h3>
-                  {doctor.yearsExperience > 0 ? (
-                    <p className="mt-1 text-sm text-[#8a7350]">{t('booking.experience', { count: doctor.yearsExperience })}</p>
-                  ) : null}
-                  {bio ? <p className="mt-3 text-sm leading-relaxed text-[#5c4a28]">{bio}</p> : null}
-                  {fee ? (
-                    <p className="mt-4 text-xl font-semibold text-[#1c1608]">{formatMoney(fee.price, i18n.language, fee.currency)}</p>
-                  ) : null}
-                </div>
-              )
-            })}
           </div>
         </section>
 
@@ -867,6 +882,16 @@ export function HamzaClinicSite({
         <section id="about" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-16">
           <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('aboutTitle')}</h2>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5c4a28]">{copy('aboutLead')}</p>
+          <video
+            controls
+            playsInline
+            preload="metadata"
+            poster="/brand/hamza-clinic-poster.jpg"
+            aria-label={copy('videoLabel')}
+            className="mx-auto mt-8 aspect-video w-full max-w-4xl rounded-[2.6rem] border-[3px] border-[#e6b422] bg-[#1c1608] object-cover shadow-[0_28px_60px_-30px_rgba(28,22,8,0.9)]"
+          >
+            <source src="/brand/hamza-clinic.mp4" type="video/mp4" />
+          </video>
           <div className="mt-10 border-t border-[#e6d7a8]">
             {(['vision', 'purpose', 'visit'] as const).map((item, index) => (
               <article key={item} className="hamza-about grid gap-3 border-b border-[#e6d7a8] py-8 sm:grid-cols-[5rem_1fr] sm:gap-8">
@@ -884,17 +909,20 @@ export function HamzaClinicSite({
         <section id="reviews" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-14">
           <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('reviewsTitle')}</h2>
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#5c4a28]">{copy('reviewsLead')}</p>
-          <CardRail>
-            {hamzaReviews.map((review) => (
-              <ReviewCard
-                key={review.id}
-                name={review.name}
-                date={formatDate(review.date, i18n.language)}
-                text={review.text}
-                overall={copy('reviewsOverall')}
-              />
-            ))}
-          </CardRail>
+          <h3 className="pt-10 text-center text-xl font-semibold text-[#a67c12]">{copy('reviewsVezeeta')}</h3>
+          <ReviewCarousel
+            reviews={vezeetaReviews}
+            renderReview={(review) => <VezeetaReview review={review} overall={copy('reviewsOverall')} language={i18n.language} />}
+            previousLabel={copy('reviewsPrev')}
+            nextLabel={copy('reviewsNext')}
+          />
+          <h3 className="pt-16 text-center text-xl font-semibold text-[#a67c12]">{copy('reviewsGoogle')}</h3>
+          <ReviewCarousel
+            reviews={googleReviews}
+            renderReview={(review) => <GoogleReview review={review} language={i18n.language} />}
+            previousLabel={copy('reviewsPrev')}
+            nextLabel={copy('reviewsNext')}
+          />
         </section>
 
         <GoldRule />
