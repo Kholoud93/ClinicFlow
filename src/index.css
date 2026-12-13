@@ -1529,10 +1529,10 @@ html.dark[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button:hover:no
 /* The Hamza site and its booking pages read a little larger than the app: text only, spacing unchanged. */
 .hamza-site,
 .hamza-flow {
-  --text-xs: 0.8125rem;
-  --text-sm: 0.9375rem;
-  --text-base: 1.0625rem;
-  --text-lg: 1.1875rem;
+  --text-xs: 0.875rem;
+  --text-sm: 1rem;
+  --text-base: 1.125rem;
+  --text-lg: 1.25rem;
   --text-xl: 1.375rem;
   --text-2xl: 1.625rem;
   --text-3xl: 2rem;
@@ -1542,12 +1542,13 @@ html.dark[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button:hover:no
 
 /* Headings (and the clinic name) step up once more on top of the larger text. */
 :is(.hamza-site, .hamza-flow) :is(h1, h2, h3, h4, .hamza-name) {
-  --text-base: 1.125rem;
-  --text-lg: 1.3125rem;
+  --text-base: 1.1875rem;
+  --text-lg: 1.375rem;
   --text-xl: 1.5625rem;
   --text-2xl: 1.875rem;
   --text-3xl: 2.375rem;
-  --text-4xl: 2.875rem;
+  /* Shrinks with the screen on small phones, so the clinic name stays on one line. */
+  --text-4xl: clamp(2.25rem, 12vw, 2.875rem);
   --text-5xl: 3.75rem;
 }
 

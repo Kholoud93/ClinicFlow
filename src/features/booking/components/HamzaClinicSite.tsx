@@ -81,7 +81,7 @@ function ReviewStars() {
 
 function ReviewQuote({ text }: { text: string }) {
   return (
-    <p dir="auto" className="min-h-0 flex-1 overflow-y-auto py-5 text-center text-[18px] leading-8 text-[#6d6d6d] [scrollbar-width:thin] before:content-['“']">
+    <p dir="auto" className="min-h-0 flex-1 overflow-y-auto py-5 text-center text-[19px] leading-8 text-[#6d6d6d] [scrollbar-width:thin] before:content-['“']">
       {`${text}\u2060\u201D`}
     </p>
   )
@@ -92,10 +92,10 @@ function VezeetaReview({ review, overall, language }: { review: HamzaReview; ove
     <>
       <div className="flex items-center justify-start gap-2">
         <ReviewStars />
-        <span className="text-[16px] font-medium text-[#5f5f5f]">{overall}</span>
+        <span className="text-[17px] font-medium text-[#5f5f5f]">{overall}</span>
       </div>
       <ReviewQuote text={review.text} />
-      <p className="flex items-baseline justify-start gap-2 text-[16px] text-[#6d6d6d]">
+      <p className="flex items-baseline justify-start gap-2 text-[17px] text-[#6d6d6d]">
         <span className="font-bold text-[#3a3a3a]">{review.name}</span>
         <span>{formatDate(review.date, language)}</span>
       </p>
@@ -114,19 +114,19 @@ function GoogleReview({ review, language, countLabel, editedLabel }: { review: H
           {review.name.slice(0, 1).toUpperCase()}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-[18px] font-medium text-[#202124]">{review.name}</p>
-          <p className="text-[15px] text-[#70757a]">{countLabel}</p>
+          <p className="truncate text-[19px] font-medium text-[#202124]">{review.name}</p>
+          <p className="text-[16px] text-[#70757a]">{countLabel}</p>
         </div>
       </div>
       <div className="mt-4 flex items-center justify-start gap-3">
         <ReviewStars />
-        <span className="text-[15px] text-[#70757a]">{`${editedLabel} ${formatAgo(review.date, language)}`.trim()}</span>
+        <span className="text-[16px] text-[#70757a]">{`${editedLabel} ${formatAgo(review.date, language)}`.trim()}</span>
       </div>
-      <p dir="auto" className="min-h-0 flex-1 overflow-y-auto py-4 text-start text-[18px] leading-8 text-[#202124] [scrollbar-width:thin]">
+      <p dir="auto" className="min-h-0 flex-1 overflow-y-auto py-4 text-start text-[19px] leading-8 text-[#202124] [scrollbar-width:thin]">
         {review.text}
       </p>
       {review.likes ? (
-        <p className="flex items-center justify-start gap-2 text-[16px] text-[#202124]">
+        <p className="flex items-center justify-start gap-2 text-[17px] text-[#202124]">
           <Heart className="h-6 w-6 fill-[#ea4335] text-[#ea4335]" aria-hidden />
           {review.likes}
         </p>
