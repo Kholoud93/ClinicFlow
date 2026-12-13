@@ -203,7 +203,8 @@ export async function listRecords(ctx, query) {
   // Search by the patient: every word in their name, or their phone or file number.
   const search = String(query.search ?? '').trim()
   if (search) {
-    const patients = await Patient.find(patientSearch(ctx.clinicId, search)).select('_id').limit(5000).lean()
+    // Ids only, so even a one-letter search over a very large clinic keeps every match.
+    const patients = await Patient.find(patientSearch(ctx.clinicId, search)).select('_id').limit(200000).lean()
     filter.$and = [{ patientId: { $in: patients.map((item) => item._id) } }]
   }
 

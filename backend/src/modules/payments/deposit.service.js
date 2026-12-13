@@ -71,27 +71,30 @@ export async function setAppointmentDeposit(clinicId, appointmentId, input, toda
     if (await depositUsed(clinicId, appointment._id)) {
       throw new ApiError(409, 'The deposit is already paid into this visit\'s invoice')
     }
-    const entry = await CreditEntry.findOne({ clinicId, appointmentId: appointment._id, kind: 'deposit' })
-    const amount = round(input.amount)
-    if (amount <= 0) {
-      if (entry) {
-        // The money must still be in the balance to take the deposit off.
-        await assertBalanceCovers(clinicId, appointment.patientId, entry.amount)
-        await entry.deleteOne()
-      }
-      appointment.deposit = null
-    } else if (entry) {
-      if (amount < entry.amount) {
-        await assertBalanceCovers(clinicId, appointment.patientId, entry.amount - amount)
-      }
-      entry.amount = amount
-      entry.method = input.method
-      await entry.save()
-      appointment.deposit = { amount, method: input.method, paidOn: entry.date }
-    } else {
-      await CreditEntry.create({ clinicId, patientId: appointment.patientId, kind: 'deposit', amount, method: input.method, date: today, notes: '', appointmentId: appointment._id })
-      appointment.deposit = { amount, method: input.method, paidOn: today }
+    // What the visit's deposit holds now, by payment method.
+    const entries = await CreditEntry.find({ clinicId, appointmentId: appointment._id })
+    const held = {}
+    for (const item of entries) held[item.method] = round((held[item.method] ?? 0) + (item.kind === 'deposit' ? item.amount : -item.amount))
+    const heldTotal = round(Object.values(held).reduce((sum, value) => sum + value, 0))
+    const amount = Math.max(0, round(input.amount))
+    if (amount < heldTotal) {
+      // The money must still be in the balance to take (part of) the deposit off.
+      await assertBalanceCovers(clinicId, appointment.patientId, round(heldTotal - amount))
     }
+    // A change is recorded as new money in or out today, never by editing or deleting
+    // what was taken, so every shift's drawer keeps matching the cash it saw.
+    const wanted = amount > 0 ? { [input.method]: amount } : {}
+    const moves = []
+    for (const method of new Set([...Object.keys(held), ...Object.keys(wanted)])) {
+      const change = round((wanted[method] ?? 0) - (held[method] ?? 0))
+      if (change !== 0) moves.push({ kind: change > 0 ? 'deposit' : 'withdraw', amount: Math.abs(change), method })
+    }
+    moves.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'withdraw' ? -1 : 1))
+    for (const move of moves) {
+      await CreditEntry.create({ clinicId, patientId: appointment.patientId, ...move, date: today, notes: '', appointmentId: appointment._id })
+    }
+    const first = entries.find((item) => item.kind === 'deposit')
+    appointment.deposit = amount > 0 ? { amount, method: input.method, paidOn: first?.date ?? today } : null
     await appointment.save()
     // Already billed: the deposit goes onto the open invoice now.
     const [invoice] = await liveInvoices(clinicId, appointment._id)
