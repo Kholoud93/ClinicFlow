@@ -737,6 +737,23 @@ export function HamzaClinicSite({
         ) : null}
 
         <GoldRule />
+        <section id="tour" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-14">
+          <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('videoLabel')}</h2>
+          <video
+            autoPlay
+            muted
+            controls
+            playsInline
+            preload="metadata"
+            poster="/brand/hamza-clinic-poster.jpg"
+            aria-label={copy('videoLabel')}
+            className="mx-auto mt-8 aspect-video w-full max-w-4xl rounded-[2.6rem] border-[3px] border-[#e6b422] bg-[#1c1608] object-cover shadow-[0_28px_60px_-30px_rgba(28,22,8,0.9)]"
+          >
+            <source src="/brand/hamza-clinic.mp4" type="video/mp4" />
+          </video>
+        </section>
+
+        <GoldRule />
         <section id="care" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-14">
           <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('careTitle')}</h2>
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#5c4a28]">{copy('careLead')}</p>
@@ -882,18 +899,6 @@ export function HamzaClinicSite({
         <section id="about" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-16">
           <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('aboutTitle')}</h2>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5c4a28]">{copy('aboutLead')}</p>
-          <video
-            autoPlay
-            muted
-            controls
-            playsInline
-            preload="metadata"
-            poster="/brand/hamza-clinic-poster.jpg"
-            aria-label={copy('videoLabel')}
-            className="mx-auto mt-8 aspect-video w-full max-w-4xl rounded-[2.6rem] border-[3px] border-[#e6b422] bg-[#1c1608] object-cover shadow-[0_28px_60px_-30px_rgba(28,22,8,0.9)]"
-          >
-            <source src="/brand/hamza-clinic.mp4" type="video/mp4" />
-          </video>
           <div className="mt-10 border-t border-[#e6d7a8]">
             {(['vision', 'purpose', 'visit'] as const).map((item, index) => (
               <article key={item} className="hamza-about grid gap-3 border-b border-[#e6d7a8] py-8 sm:grid-cols-[5rem_1fr] sm:gap-8">
