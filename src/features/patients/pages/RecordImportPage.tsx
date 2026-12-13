@@ -35,13 +35,48 @@ const LOOKUP = new Map<string, Field>(
   (Object.entries(ALIASES) as [Field, string[]][]).flatMap(([field, names]) => names.map((name) => [headerKey(name), field] as const)),
 )
 
+/**
+ * Words a header contains, for names spelled another way ("التفاصيل", "رقم التليفون", "Mobile No.").
+ * Checked in this order, so "رقم ملف المريض" is a file number and "تم الإنشاء بواسطة" an author.
+ */
+const KEYWORDS: [Field, string[]][] = [
+  ['fileNumber', ['رقمملف', 'رقمالملف', 'ملفرقم', 'fileno', 'filenumber', 'filenum', 'mrn', 'كودالمريض', 'رقمالمريض', 'patientid', 'patientno', 'file']],
+  ['phone', ['هاتف', 'تليفون', 'تلفون', 'موبايل', 'جوال', 'محمول', 'phone', 'mobile', 'tel']],
+  ['author', ['بواسطه', 'createdby', 'author', 'كاتب']],
+  ['date', ['تاريخ', 'date', 'انشاء', 'created', 'وقت']],
+  // Before the clinician words: "ملاحظات الطبيب" is the note itself.
+  ['text', ['تفاصيل', 'ملاحظ', 'note', 'detail', 'محتوي', 'وصف', 'text']],
+  ['author', ['doctor', 'طبيب', 'دكتور', 'clinician', 'معالج']],
+  ['patientName', ['اسمالمريض', 'المريض', 'patient', 'الاسم', 'name']],
+].map(([field, words]) => [field as Field, (words as string[]).map(headerKey)])
+
+function fieldFor(header: string): Field | null {
+  const key = headerKey(header)
+  // A birth date is not when the note was written.
+  if (!key || key.includes('ميلاد') || key.includes('birth')) return null
+  return LOOKUP.get(key) ?? KEYWORDS.find(([, words]) => words.some((word) => key.includes(word)))?.[0] ?? null
+}
+
 const BATCH = 250
 const MAX_ROWS = 20_000
 const SHOWN_ISSUES = 300
+const HEADER_ROWS = 30
+
+/** The file's own column names (its fullest early row), to show when none of them fit. */
+function headerGuess(table: string[][]) {
+  const early = table.slice(0, HEADER_ROWS)
+  const fullest = early.reduce<string[]>((best, row) => (row.filter(Boolean).length > best.filter(Boolean).length ? row : best), [])
+  return fullest.filter(Boolean).slice(0, 15).join('، ')
+}
 
 function parseTable(table: string[][]) {
-  for (let index = 0; index < Math.min(table.length, 10); index += 1) {
-    const fields = table[index].map((header) => LOOKUP.get(headerKey(header)) ?? null)
+  for (let index = 0; index < Math.min(table.length, HEADER_ROWS); index += 1) {
+    const fields: (Field | null)[] = []
+    for (const header of table[index]) {
+      const field = fieldFor(header)
+      // Each part from its first column only.
+      fields.push(field && !fields.includes(field) ? field : null)
+    }
     if (!fields.includes('text') || !(fields.includes('fileNumber') || fields.includes('phone'))) continue
     const rows: RecordImportRow[] = []
     table.slice(index + 1).forEach((cells, offset) => {
@@ -124,8 +159,9 @@ export function RecordImportPage() {
     setDone(null)
     setAuthors([])
     try {
-      const parsed = parseTable(await readSpreadsheet(file))
-      if (!parsed) return setFileError(t('recordImport.noHeaders'))
+      const table = await readSpreadsheet(file)
+      const parsed = parseTable(table)
+      if (!parsed) return setFileError(t('recordImport.noHeaders', { columns: headerGuess(table) }))
       if (parsed.length === 0) return setFileError(t('patients.import.fileErrors.empty'))
       if (parsed.length > MAX_ROWS) return setFileError(t('patients.import.tooMany', { count: parsed.length, max: MAX_ROWS }))
       setFileName(file.name)
