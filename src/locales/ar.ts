@@ -3030,6 +3030,12 @@ export const ar = {
       reviewsOverall: 'التقييم العام',
       reviewsVezeeta: 'من فيزيتا',
       reviewsGoogle: 'من جوجل',
+      reviewsCount_one: 'تقييم واحد',
+      reviewsCount_two: 'تقييمان',
+      reviewsCount_few: '{{count}} تقييمات',
+      reviewsCount_many: '{{count}} تقييمًا',
+      reviewsCount_other: '{{count}} تقييم',
+      reviewsEdited: 'معدّل',
       reviewsPrev: 'الرأي السابق',
       reviewsNext: 'الرأي التالي',
       visionTitle: 'رؤيتنا',
@@ -3125,7 +3131,7 @@ export const ar = {
         },
         aya: {
           name: 'آية العرجاوي',
-          search: 'آية العرجاوي ايه aya el argawy',
+          search: 'آية العرجاوي ايه aya ergawi aya el argawy',
           role: 'أخصائية نفسية',
           experience: [
             'أخصائية نفسية، منتجع الإسكندرية للطب النفسي وعلاج الإدمان',
@@ -3156,7 +3162,7 @@ export const ar = {
         },
         sara: {
           name: 'سارة يسري',
-          search: 'سارة يسري sara yosry sarah yousri',
+          search: 'سارة يسري sara yousry sara yosry sarah yousri',
           role: 'أخصائية نفسية إكلينيكية',
           experience: [
             'أكثر من ١١ سنة خبرة عملية في العيادات والمستشفيات الخاصة',
@@ -3185,7 +3191,7 @@ export const ar = {
         },
         abdelrahman: {
           name: 'عبدالرحمن علوي',
-          search: 'عبدالرحمن علوي عبد الرحمن abdelrahman alawy elwy allawy',
+          search: 'عبدالرحمن علوي عبد الرحمن abdelrahman olwy abdelrahman alawy elwy allawy',
           role: 'أخصائي نفسي إكلينيكي',
           experience: [
             'العلاج المعرفي السلوكي (CBT)',

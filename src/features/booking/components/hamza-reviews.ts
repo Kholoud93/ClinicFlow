@@ -3,6 +3,10 @@ export type HamzaReview = {
   name: string
   date: string
   text: string
+  reviews?: number
+  likes?: number
+  edited?: boolean
+  color?: string
 }
 
 export const hamzaReviews: HamzaReview[] = [
@@ -10,48 +14,70 @@ export const hamzaReviews: HamzaReview[] = [
     id: 'sara-salem',
     name: 'Sara Salem',
     date: '2026-12-09',
+    reviews: 4,
+    color: '#c2185b',
     text: 'دكتور محترم جداا، بيتفهم المريض، وبيقرأ شكوته ما بين السطور، اعطاني حافز رائع للمضي قدما وتفهم مشكلتي وكتبلي على حل دوائي ليساعدني على التعافي السريع بجانب الجلسات. شكرا من القلب وربنا يفتح عليه من علمه وينور بصيرته دايما لما فيه الخير لمرضاه.',
   },
   {
     id: 'maha',
     name: 'maha eldesoky',
     date: '2026-09-13',
+    reviews: 1,
+    edited: true,
+    color: '#8d6e63',
     text: 'اشطر دكتور نفسي اخلاق عاليه واحترام لأبعد حد سعر كشفه مقارنة ب انه استشاري اول يعتبر قليل اوي ومستغربة انه مش بيطلب اكتر ودا بيدل علي كرم اخلاقه وانه عمره ما كان مادي، ربنا يكرمه ويوفقه',
   },
   {
     id: 'jannah',
     name: 'Jannah tamer Mohammed',
     date: '2026-07-13',
+    reviews: 1,
+    color: '#ef6c00',
     text: 'دكتور محمد حمزه من احسن الدكاترة النفسيين بالإسكندرية دكتور ممتاز و مستمع جيد محترف و خلوق ويتابع الحاله بدقه و يهتم بالتفاصيل يمنح المريض الثقه بالنفس واسلوبه هادئ و مطمئن لذلك تكون الجلسة مريحة خالية من اي توتر والعيادة هادئة و مريحة نفسيا كما انه يكتب الادويه في اضيق الحدود كما تحتاج الحاله بالظبط بيكتب الادويه الامنه و فى نفس الوقت ذات تأثير ايجابى فى تحسن حالتي مكنتش متخيلة ان التحسن هيكون بالسرعه دى بجد له منى كل الشكر و التقدير و انصح به بشده',
   },
   {
     id: 'infrxted',
     name: 'Infrxted .X',
     date: '2026-07-13',
+    reviews: 3,
+    likes: 2,
+    color: '#37474f',
     text: 'BEST PSYCHIATRIST IN ALEXANDRIA., i love him so much, the word love is an understatement, this person saved my life, i genuinely love him more than any of my friends, rabena yekremo',
   },
   {
     id: 'fatma',
     name: 'Fatma Fathy',
     date: '2026-06-13',
+    reviews: 11,
+    likes: 3,
+    color: '#689f38',
     text: 'مستمع جيد وفاهم كويس الحالة والعيادة مريحه',
   },
   {
     id: 'slambo',
     name: 'Slambo',
     date: '2026-06-13',
+    reviews: 3,
+    likes: 5,
+    color: '#212121',
     text: 'من أجمل الخطوات اللي عملتها في حياتي وأنصح اي حد يجي بدون تردد دكتور محمد مستمع ممتاز وبديلك وقتك كله واستاذة رضوى شاطرة اوي والجلسات معاها جميلة جدا الاستقبال كمان محترمين وناس زي القمر العيادة تحفة جدا ومواصل معاهم للنهاردة',
   },
   {
     id: 'mirna',
     name: 'Mirna Khaled',
     date: '2026-06-13',
+    reviews: 4,
+    likes: 1,
+    color: '#33691e',
     text: 'I highly recommend this doctor. He is professional, knowledgeable, and genuinely cares about his patients. Thanks to his support and treatment, I have seen a significant improvement in my condition and feel much better. He always listens carefully and takes the time to explain everything clearly. I am very grateful for his help and would not hesitate to recommend him to others.',
   },
   {
     id: 'sif',
     name: 'sif elkateb',
     date: '2026-05-13',
+    reviews: 1,
+    likes: 2,
+    color: '#5f6368',
     text: 'Very positive experience with dr mohamed. He\'s a great listener, thoughtful, and made me feel comfortable and understood throughout the sessions',
   },
   {
@@ -76,6 +102,9 @@ export const hamzaReviews: HamzaReview[] = [
     id: 'yehia',
     name: 'يحيي احمد محمد',
     date: '2025-12-13',
+    reviews: 1,
+    likes: 6,
+    color: '#8b1e2d',
     text: 'من الأطباء المحترمين جدا ومستمع جيد للمريض',
   },
   {
@@ -172,12 +201,16 @@ export const hamzaReviews: HamzaReview[] = [
     id: 'emad',
     name: 'Emad',
     date: '2025-05-06',
+    color: '#5e35b1',
     text: 'A great listener, non-judgemental even with what would be considered taboos. Doesn\'t impose his beliefs on you no matter what. Remember though he\'s a psychiatrist, medication will probably be his first line of treatment. Overall as a psychiatrist he is more than great!',
   },
   {
     id: 'karim',
     name: 'karim abd-elmonaem',
     date: '2023-12-13',
+    reviews: 11,
+    likes: 22,
+    color: '#3e2723',
     text: 'من أفضل وأمهر أطباء الطب النفسي بالإسكندرية زوق وأدب وأحترام أخلاق عالية وتقدير ومستمع جيد ومتبني جيد للحالة ولا يهوي العلاجات الكثيرة وقادر علي تشخيص الحالة بدقة وأتقان وتحديد ومعرفة العلاج المناسب للحالة ودكتور ذكي يشعر بالحالة ولا يحجر علي المريض في عرض شكوته وتوضيح علته بجد بجد بجد بجد دكتور بروفشنل وأنصح به الجميع بدون تردد فهي شهادة حق أمام الله',
   },
 ]

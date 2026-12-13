@@ -9,7 +9,7 @@ import type { ClinicService, Specialty } from '../../../types/catalog.types.ts'
 import type { Clinic } from '../../../types/clinic.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
-import { formatDate } from '../../../utils/formatDate.ts'
+import { formatAgo, formatDate } from '../../../utils/formatDate.ts'
 import { googleReviews, vezeetaReviews, type HamzaReview } from './hamza-reviews.ts'
 
 type HamzaClinicSiteProps = {
@@ -42,9 +42,9 @@ const faqs = ['faqBook', 'faqCancel', 'faqOther', 'faqPrivacy', 'faqVisit'] as c
 
 const clinicLine = '01553558202'
 const clinicPlace = '١٦ شارع الإسكندر الأكبر، الأزاريطة، الإسكندرية'
-const mapPin = '31.2038041,29.9051446'
+const mapPin = '31.2045592,29.9066677'
 const mapEmbed = `https://maps.google.com/maps?q=${mapPin}&hl=ar&z=19&output=embed`
-const mapHref = `https://www.google.com/maps/search/?api=1&query=${mapPin}`
+const mapHref = 'https://www.google.com/maps/place/%D8%B9%D9%8A%D8%A7%D8%AF%D8%A9+%D8%AF%D9%83%D8%AA%D9%88%D8%B1+%D9%85%D8%AD%D9%85%D8%AF+%D8%AD%D9%85%D8%B2%D8%A9+-+%D8%A7%D8%B3%D8%AA%D8%B4%D8%A7%D8%B1%D9%8A+%D8%A7%D9%84%D8%B7%D8%A8+%D8%A7%D9%84%D9%86%D9%81%D8%B3%D9%8A+%D9%88%D8%B9%D9%84%D8%A7%D8%AC+%D8%A7%D9%84%D8%A7%D8%AF%D9%85%D8%A7%D9%86%E2%80%AD/@31.2045592,29.9040928,17z/data=!3m1!4b1!4m6!3m5!1s0x14f5c36d6fcb41b5:0x551bd4cf512aee43!8m2!3d31.2045592!4d29.9066677!16s%2Fg%2F11kc2sjcfb'
 
 const profileCertificates: Record<string, readonly { src: string; label: string }[]> = {
   sara: [
@@ -57,7 +57,7 @@ const teamProfiles = [
   { id: 'hamza', photo: '/team/mohamed-hamza.jpg', frame: 'object-[center_18%]', match: /حمزة|حمزه|hamza/i },
   { id: 'aya', photo: '/team/aya-elargawy.jpg', frame: 'object-[center_22%]', match: /عرجاو|ارجاو|عرجا|ارجا|argaw|ergaw|elargaw|elergaw/i },
   { id: 'sara', photo: '/team/sara-yosry.jpg', frame: 'object-top', match: /يسري|yosry|yousry|yosri|yousri/i },
-  { id: 'abdelrahman', photo: '/team/abdelrahman-alawy.jpg', frame: 'object-top', match: /علوي|alawy|elwy|allawy|elawi/i },
+  { id: 'abdelrahman', photo: '/team/abdelrahman-alawy.jpg', frame: 'object-top', match: /علوي|alawy|olwy|elwy|allawy|elawi/i },
   { id: 'radwa', photo: '/team/radwa-sameh.jpg', frame: 'object-top', match: /رضو|radwa|sameh|samah/i },
 ] as const
 
@@ -103,22 +103,34 @@ function VezeetaReview({ review, overall, language }: { review: HamzaReview; ove
   )
 }
 
-function GoogleReview({ review, language }: { review: HamzaReview; language: string }) {
+function GoogleReview({ review, language, countLabel, editedLabel }: { review: HamzaReview; language: string; countLabel: string; editedLabel: string }) {
   return (
     <>
       <div className="flex items-center justify-start gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1c1608] text-lg font-semibold text-[#e6b422]">
+        <span
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#5f6368] text-2xl text-white"
+          style={{ backgroundColor: review.color }}
+        >
           {review.name.slice(0, 1).toUpperCase()}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-[16px] font-bold text-[#3a3a3a]">{review.name}</p>
-          <p className="text-[14px] text-[#8a8a8a]">{formatDate(review.date, language)}</p>
+          <p className="truncate text-[17px] font-medium text-[#202124]">{review.name}</p>
+          <p className="text-[14px] text-[#70757a]">{countLabel}</p>
         </div>
       </div>
-      <div className="mt-4 flex justify-start">
+      <div className="mt-4 flex items-center justify-start gap-3">
         <ReviewStars />
+        <span className="text-[14px] text-[#70757a]">{`${editedLabel} ${formatAgo(review.date, language)}`.trim()}</span>
       </div>
-      <ReviewQuote text={review.text} />
+      <p dir="auto" className="min-h-0 flex-1 overflow-y-auto py-4 text-start text-[17px] leading-8 text-[#202124] [scrollbar-width:thin]">
+        {review.text}
+      </p>
+      {review.likes ? (
+        <p className="flex items-center justify-start gap-2 text-[15px] text-[#202124]">
+          <Heart className="h-6 w-6 fill-[#ea4335] text-[#ea4335]" aria-hidden />
+          {review.likes}
+        </p>
+      ) : null}
     </>
   )
 }
@@ -926,7 +938,14 @@ export function HamzaClinicSite({
           <h3 className="pt-16 text-center text-xl font-semibold text-[#a67c12]">{copy('reviewsGoogle')}</h3>
           <ReviewCarousel
             reviews={googleReviews}
-            renderReview={(review) => <GoogleReview review={review} language={i18n.language} />}
+            renderReview={(review) => (
+              <GoogleReview
+                review={review}
+                language={i18n.language}
+                countLabel={review.reviews ? copy('reviewsCount', { count: review.reviews }) : ''}
+                editedLabel={review.edited ? copy('reviewsEdited') : ''}
+              />
+            )}
             previousLabel={copy('reviewsPrev')}
             nextLabel={copy('reviewsNext')}
           />

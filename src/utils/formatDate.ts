@@ -1,4 +1,4 @@
-import { format } from 'date-fns'
+import { format, formatDistanceToNowStrict } from 'date-fns'
 import { ar, enUS } from 'date-fns/locale'
 
 export function parseDateOnly(value: string): Date {
@@ -35,6 +35,15 @@ export function formatDate(value: string, language = 'en'): string {
   }
 
   return format(date, 'd MMM yyyy', { locale: dateLocale(language) })
+}
+
+export function formatAgo(value: string, language = 'en'): string {
+  const date = parseDateOnly(value)
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
+
+  return formatDistanceToNowStrict(date, { addSuffix: true, locale: dateLocale(language) })
 }
 
 export function formatDay(value: string, language = 'en'): string {
