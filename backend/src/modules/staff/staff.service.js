@@ -135,6 +135,14 @@ export async function updateStaff(clinicId, membershipId, input, actorUserId = n
     }
   }
 
+  // Every check runs before anything is saved, so a refused edit changes nothing.
+  if (input.role) {
+    await assertClinicStaffRole(clinicId, input.role)
+    if (membership.role === CLINIC_ROLE.OWNER && input.role !== CLINIC_ROLE.OWNER) {
+      throw new ApiError(400, 'Cannot change the clinic owner role')
+    }
+  }
+
   if (input.fullName) {
     user.fullName = input.fullName
   }
@@ -144,10 +152,6 @@ export async function updateStaff(clinicId, membershipId, input, actorUserId = n
   await user.save()
 
   if (input.role) {
-    await assertClinicStaffRole(clinicId, input.role)
-    if (membership.role === CLINIC_ROLE.OWNER && input.role !== CLINIC_ROLE.OWNER) {
-      throw new ApiError(400, 'Cannot change the clinic owner role')
-    }
     if (input.role !== CLINIC_ROLE.OWNER) {
       membership.role = input.role
     }

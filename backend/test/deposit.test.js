@@ -71,6 +71,10 @@ test('a deposit taken at booking sits in the balance, then pays part of the visi
   assert.equal(changed.status, 200)
   assert.deepEqual([changed.json.data.deposit.amount, changed.json.data.deposit.method], [150, 'instapay'])
   assert.equal((await balance()).balance, 150)
+  // The change is new money in and out, so the drawer of the day sees it: the 100 by wallet
+  // goes back and 150 by InstaPay comes in; the first entry stays as it was.
+  const moves = (await balance()).history.filter((item) => item.appointmentId === appointmentId)
+  assert.deepEqual(moves.map((item) => [item.kind, item.amount, item.method]).sort(), [['deposit', 100, 'wallet'], ['deposit', 150, 'instapay'], ['withdraw', 100, 'wallet']].sort())
 
   // The visit's invoice starts with the deposit paid.
   const invoice = (await request('/invoices', {

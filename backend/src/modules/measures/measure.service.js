@@ -1,4 +1,6 @@
 import crypto from 'node:crypto'
+import mongoose from 'mongoose'
+import { Appointment } from '../appointments/appointment.model.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicToday } from '../../utils/clinic-time.js'
 import { canReadPatient, scopeFilter } from '../clinical-access/clinical-access.js'
@@ -53,6 +55,10 @@ async function saveResponse(clinicId, fields, byName) {
 export async function recordResponse(ctx, input) {
   assertAnswers(input.measure, input.answers)
   const patient = await readablePatient(ctx, input.patientId)
+  // A questionnaire is linked only to a visit of this patient at this clinic.
+  if (input.appointmentId && !(mongoose.isValidObjectId(input.appointmentId) && await Appointment.exists({ _id: input.appointmentId, clinicId: ctx.clinicId, patientId: patient._id }))) {
+    throw new ApiError(400, 'This visit is not one of this patient\'s')
+  }
   const response = await saveResponse(
     ctx.clinicId,
     {
