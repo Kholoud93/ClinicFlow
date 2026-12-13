@@ -1,6 +1,6 @@
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
-import { escapeRegExp } from '../../utils/regexp.js'
+import { escapeRegExp, looseNameRegExp } from '../../utils/regexp.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { runOnVisit } from '../appointments/appointment.service.js'
 import { Doctor } from '../doctors/doctor.model.js'
@@ -224,7 +224,7 @@ export async function listRecords(ctx, query) {
 function patientSearch(clinicId, search) {
   const words = search.split(/\s+/).filter(Boolean).slice(0, 5)
   const digits = search.replace(/\D/g, '')
-  const byName = { $and: words.map((word) => ({ $or: [{ firstName: new RegExp(escapeRegExp(word), 'i') }, { lastName: new RegExp(escapeRegExp(word), 'i') }] })) }
+  const byName = { $and: words.map((word) => ({ $or: [{ firstName: looseNameRegExp(word) }, { lastName: looseNameRegExp(word) }] })) }
   const or = [byName]
   if (digits.length >= 4) or.push({ phoneDigits: new RegExp(escapeRegExp(digits)) })
   if (digits && digits === search.replace(/^#/, '')) or.push({ fileNumber: Number(digits) })

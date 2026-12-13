@@ -1,5 +1,5 @@
 import { ApiError } from '../../utils/api-error.js'
-import { escapeRegExp } from '../../utils/regexp.js'
+import { escapeRegExp, looseNameRegExp } from '../../utils/regexp.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Clinic } from '../clinics/clinic.model.js'
@@ -88,12 +88,21 @@ async function patientContract(clinicId, contractId) {
   return contract
 }
 
+const SAME_PERSON = 'A patient with this name and phone already exists in this clinic'
+
+// Relatives often share one phone, so a file is a duplicate only when the name matches too.
+async function assertNewPerson(clinicId, phoneDigits, firstName, lastName, exceptId = null) {
+  const key = nameWords(`${firstName} ${lastName}`).join(' ')
+  const filter = { clinicId, phoneDigits, ...(exceptId ? { _id: { $ne: exceptId } } : {}) }
+  const samePhone = await Patient.find(filter, 'firstName lastName').lean()
+  if (samePhone.some((item) => nameWords(`${item.firstName} ${item.lastName}`).join(' ') === key)) {
+    throw new ApiError(409, SAME_PERSON)
+  }
+}
+
 export async function createPatient(clinicId, input, view = {}, createdBy = null) {
   const phoneDigits = digits(input.phone)
-  const existing = await Patient.findOne({ clinicId, phoneDigits })
-  if (existing) {
-    throw new ApiError(409, 'A patient with this phone already exists in this clinic')
-  }
+  await assertNewPerson(clinicId, phoneDigits, input.firstName, input.lastName)
   await assertDoctor(clinicId, input.primaryDoctorId)
   await assertDoctor(clinicId, input.primaryTherapistId)
   const contract = await patientContract(clinicId, input.contractId)
@@ -274,8 +283,8 @@ export async function listPatients(clinicId, query, view = {}, onlyIds = null) {
     const search = escapeRegExp(query.search.trim())
     const searchDigits = digits(query.search)
     filter.$or = [
-      { firstName: new RegExp(search, 'i') },
-      { lastName: new RegExp(search, 'i') },
+      { firstName: looseNameRegExp(query.search.trim()) },
+      { lastName: looseNameRegExp(query.search.trim()) },
       { email: new RegExp(search, 'i') },
       { phone: new RegExp(search, 'i') },
       ...(searchDigits ? [{ phoneDigits: searchDigits }] : []),
@@ -310,16 +319,17 @@ export async function getPatient(clinicId, patientId, view = {}) {
 export async function updatePatient(clinicId, patientId, input, view = {}) {
   const patient = await findPatient(clinicId, patientId)
 
+  if (input.phone || input.firstName !== undefined || input.lastName !== undefined) {
+    await assertNewPerson(
+      clinicId,
+      input.phone ? digits(input.phone) : patient.phoneDigits,
+      input.firstName ?? patient.firstName,
+      input.lastName ?? patient.lastName,
+      patient._id,
+    )
+  }
   if (input.phone) {
     const phoneDigits = digits(input.phone)
-    const duplicate = await Patient.findOne({
-      clinicId,
-      phoneDigits,
-      _id: { $ne: patientId },
-    })
-    if (duplicate) {
-      throw new ApiError(409, 'A patient with this phone already exists in this clinic')
-    }
     patient.phone = input.phone
     patient.phoneDigits = phoneDigits
   }
@@ -536,9 +546,12 @@ function sameName(a, b) {
 export async function findOrCreateOnlinePatient(clinicId, input) {
   const phoneDigits = digits(input.phone)
   const samePhone = await Patient.find({ clinicId, phoneDigits })
-  const match = samePhone.find((item) => sameName(item.firstName, input.firstName))
-  if (match) {
-    return match
+  const fullKey = nameWords(`${input.firstName} ${input.lastName ?? ''}`).join(' ')
+  const byFullName = samePhone.filter((item) => nameWords(`${item.firstName} ${item.lastName}`).join(' ') === fullKey)
+  const byFirstName = samePhone.filter((item) => sameName(item.firstName, input.firstName))
+  const matches = byFullName.length ? byFullName : byFirstName
+  if (matches.length === 1) {
+    return matches[0]
   }
 
   const patient = await Patient.create({

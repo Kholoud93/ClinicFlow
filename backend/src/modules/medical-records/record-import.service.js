@@ -108,8 +108,12 @@ export async function importRecords(req, { rows, authors = [], dryRun = false })
       entry.count += 1
       authorCounts.set(item.author, entry)
     }
+    // A row with only a phone that several visible patients share can't be placed on one file.
+    const sharedPhone = !patient && !item.fileNumber && nameWords(item.patientName).length === 0 &&
+      (patientsByPhone.get(item.phone.replace(/\D/g, '')) ?? []).filter((one) => visible(one)).length > 1
     let status = 'ready'
     if (!item.text) status = 'empty'
+    else if (sharedPhone) status = 'shared-phone'
     else if (!patient) status = 'no-patient'
     else if (!doctor) status = 'no-author'
     else if (!oversight && doctor._id.toString() !== me._id.toString()) status = 'not-yours'

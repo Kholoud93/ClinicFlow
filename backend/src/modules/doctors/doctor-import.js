@@ -11,7 +11,8 @@ export const DOCTOR_IMPORT_FIELDS = ['fullName', 'firstName', 'lastName', 'speci
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // "د. أحمد", "دكتورة سارة", "Dr. Ahmed": the title is not part of the name.
-const TITLE = /^(?:(?:ال)?دكتور[هة]?|د\s*[./]|dr\.?|doctor|prof\.?|أ\s*[./]|أستاذ[هة]?)\s*/i
+// A title counts only as a whole word, so "Drew" or "Doctorow" keep their names.
+const TITLE = /^(?:(?:(?:ال)?دكتور[هة]?|أستاذ[هة]?|dr|doctor|prof)(?:\.\s*|\s+|$)|(?:د|أ)\s*[./]\s*)/i
 
 function clean(value, max) {
   return String(value ?? '')
@@ -21,7 +22,7 @@ function clean(value, max) {
     .slice(0, max)
 }
 
-function names(row) {
+export function names(row) {
   let first = clean(row.firstName, 80).replace(TITLE, '')
   let last = clean(row.lastName, 80)
   if (!first && !last) {

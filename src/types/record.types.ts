@@ -165,7 +165,7 @@ export type RecordImportAuthor = { name: string; doctorId: string | null }
 
 export type RecordImportRowResult = {
   line: number
-  status: 'ready' | 'created' | 'duplicate' | 'empty' | 'no-patient' | 'no-author' | 'not-yours'
+  status: 'ready' | 'created' | 'duplicate' | 'empty' | 'no-patient' | 'shared-phone' | 'no-author' | 'not-yours'
   patientName: string
   fileNumber: number | null
   date: string

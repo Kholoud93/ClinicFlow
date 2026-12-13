@@ -297,7 +297,7 @@ export function RecordImportPage() {
             </div>
             <div className={`${cardClass} p-4`}>
               <p className="text-sm text-slate-500">{t('recordImport.status.no-patient')}</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{count('no-patient')}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">{count('no-patient') + count('shared-phone')}</p>
             </div>
             <div className={`${cardClass} p-4`}>
               <p className="text-sm text-slate-500">{t('recordImport.otherSkipped')}</p>

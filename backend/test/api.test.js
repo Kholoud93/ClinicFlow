@@ -143,6 +143,24 @@ test('auth, clinic context, and tenant isolation', async () => {
   })
   assert.equal(patientA.status, 201)
 
+  // One phone can hold a family; only the same name on it is a duplicate.
+  const samePerson = { firstName: 'amina', lastName: 'hassan', phone: '+966 55 111 1111', gender: 'female' }
+  assert.equal((await request('/patients', { method: 'POST', token: tokenA, clinicId: clinicAId, body: samePerson })).status, 409)
+  const sibling = await request('/patients', {
+    method: 'POST',
+    token: tokenA,
+    clinicId: clinicAId,
+    body: { firstName: 'هبة', lastName: 'حسن', phone: '+966551111111', gender: 'female' },
+  })
+  assert.equal(sibling.status, 201)
+  const renamed = await request(`/patients/${sibling.json.data.id}`, { method: 'PATCH', token: tokenA, clinicId: clinicAId, body: { firstName: 'Amina', lastName: 'Hassan' } })
+  assert.equal(renamed.status, 409)
+  const samePhoneEdit = await request(`/patients/${sibling.json.data.id}`, { method: 'PATCH', token: tokenA, clinicId: clinicAId, body: { phone: '+966551111111' } })
+  assert.equal(samePhoneEdit.status, 200)
+  // Searching "هبه" finds "هبة".
+  const found = await request(`/patients?search=${encodeURIComponent('هبه')}`, { token: tokenA, clinicId: clinicAId })
+  assert.deepEqual(found.json.data.map((item) => item.id), [sibling.json.data.id])
+
   const leak = await request('/patients', {
     token: tokenB,
     clinicId: clinicAId,
