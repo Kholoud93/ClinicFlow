@@ -9,6 +9,7 @@ export const serverErrorsAr: Record<string, string> = {
   'A follow-up needs a visit the patient attended or is booked for': 'المتابعة لازم تكون على زيارة المريض حضرها أو محجوز فيها.',
   'A new visit can only be booked, confirmed or marked arrived': 'الزيارة الجديدة ممكن تتحجز أو تتأكد أو تتعلّم إن المريض وصل بس.',
   'A note cannot be moved to another clinician': 'الكشف مينفعش يتنقل لدكتور تاني.',
+  'An issued invoice cannot go back to draft': 'الفاتورة اللي اتصدرت مينفعش ترجع مسودة.',
   'A patient with this name and phone already exists in this clinic': 'فيه مريض متسجّل بنفس الاسم ورقم التليفون ده. دوّر عليه في قايمة المرضى بدل ما تضيفه تاني.',
   'A platform admin password cannot be reset from here': 'باسورد أدمن المنصة مينفعش يتغير من هنا.',
   'A refund cannot be refunded': 'المرتجع مينفعش يترجع تاني.',

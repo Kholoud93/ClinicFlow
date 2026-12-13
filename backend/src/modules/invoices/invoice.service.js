@@ -23,7 +23,15 @@ async function nextInvoiceNumber(clinicId, date) {
     { $sort: { sequence: -1 } },
     { $limit: 1 },
   ])
-  const next = last ? Number(last.sequence) + 1 : 1
+  const highest = last ? Number(last.sequence) : 0
+  // A counter remembers every number handed out, so deleting the newest invoice
+  // never gives its (maybe printed) number to the next one. Atomic, so two desks never share one.
+  const counter = await mongoose.connection.collection('invoicecounters').findOneAndUpdate(
+    { clinicId: new mongoose.Types.ObjectId(String(clinicId)), prefix },
+    [{ $set: { seq: { $add: [{ $max: [{ $ifNull: ['$seq', 0] }, highest] }, 1] } } }],
+    { upsert: true, returnDocument: 'after' },
+  )
+  const next = counter?.seq ?? highest + 1
   return `${prefix}${String(next).padStart(4, '0')}`
 }
 
@@ -223,7 +231,9 @@ export async function listUnbilled(clinicId) {
     },
     { $match: { invoices: { $size: 0 } } },
     { $sort: { startAt: -1 } },
-    { $limit: 500 },
+    // High enough that no clinic loses an old unbilled session; only the fields the list uses.
+    { $limit: 5000 },
+    { $project: { patientId: 1, doctorId: 1, serviceId: 1, date: 1, startTime: 1, mode: 1, payer: 1, contractId: 1, pulses: 1, pulseDraws: 1 } },
   ])
   if (open.length === 0) return []
 
@@ -290,7 +300,14 @@ export async function updateInvoice(clinicId, invoiceId, input, { canDiscount = 
   if (input.status === INVOICE_STATUS.VOID) {
     throw new ApiError(400, 'Cancel an invoice with a reason instead')
   }
-  if (input.status !== undefined) invoice.status = input.status
+  // The request can only issue a draft. Open, partly paid and paid follow the payments,
+  // and an issued invoice never goes back to being a draft.
+  if (input.status === INVOICE_STATUS.DRAFT && invoice.status !== INVOICE_STATUS.DRAFT) {
+    throw new ApiError(409, 'An issued invoice cannot go back to draft')
+  }
+  if (input.status !== undefined && input.status !== INVOICE_STATUS.DRAFT && invoice.status === INVOICE_STATUS.DRAFT) {
+    invoice.status = INVOICE_STATUS.OPEN
+  }
   if (input.dueOn !== undefined) invoice.dueOn = input.dueOn
   if (canDiscount) {
     if (input.items !== undefined) invoice.items = input.items

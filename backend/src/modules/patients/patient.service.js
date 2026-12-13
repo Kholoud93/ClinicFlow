@@ -567,5 +567,7 @@ export async function findOrCreateOnlinePatient(clinicId, input) {
     status: 'active',
     notes: samePhone.length ? 'حجز أونلاين: رقم الهاتف مسجَّل لمريض آخر باسم مختلف. راجِع الملفين وادمجهما إن كانا للشخص نفسه.' : '',
   })
+  // Lets the booking remove this file again if the visit itself is refused.
+  patient.$locals.justCreated = true
   return patient
 }

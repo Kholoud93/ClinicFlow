@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { APPOINTMENT_STATUS } from '../../constants/roles.js'
+import { APPOINTMENT_STATUS, INVOICE_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicNow, clinicToday } from '../../utils/clinic-time.js'
 import { appointmentIdFromToken } from '../../utils/visit-token.js'
@@ -108,7 +108,8 @@ export async function getVisit(token) {
     else if (appointment.status === ARRIVED) queue = { ahead: 0, waitMinutes: 0, inSession: false }
   }
 
-  const invoices = await Invoice.find({ clinicId: clinic._id, appointmentId: appointment._id, voidedAt: null })
+  // Only issued bills: a draft is still being prepared by the clinic.
+  const invoices = await Invoice.find({ clinicId: clinic._id, appointmentId: appointment._id, voidedAt: null, status: { $ne: INVOICE_STATUS.DRAFT } })
   const bills = await Promise.all(invoices.map(async (invoice) => {
     // The patient sees their own share; a contract's part is settled with the clinic separately.
     const total = Math.round((invoiceTotals(invoice).total - (invoice.contractShare ?? 0)) * 100) / 100
