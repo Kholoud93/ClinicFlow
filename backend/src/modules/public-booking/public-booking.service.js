@@ -5,6 +5,7 @@ import { createAppointment, getAvailability, getBookingByReference } from '../ap
 import { Clinic } from '../clinics/clinic.model.js'
 import { getPublicClinicBySlug } from '../clinics/clinic.service.js'
 import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
+import { Patient } from '../patients/patient.model.js'
 import { findOrCreateOnlinePatient } from '../patients/patient.service.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
@@ -68,27 +69,49 @@ export async function createPublicBooking(slug, input) {
     gender: input.gender,
   })
 
-  const appointment = await createAppointment(
-    clinic._id,
-    {
-      patientId: patient._id.toString(),
-      doctorId: input.doctorId,
-      specialtyId: input.specialtyId,
-      serviceId: input.serviceId,
-      date: input.date,
-      startTime: input.startTime,
-      notes: input.reason || '',
-      status: APPOINTMENT_STATUS.PENDING,
-    },
-    {
-      createdBy: null,
-      source: BOOKING_SOURCE.ONLINE,
-    },
-  )
+  let appointment
+  try {
+    appointment = await createAppointment(
+      clinic._id,
+      {
+        patientId: patient._id.toString(),
+        doctorId: input.doctorId,
+        specialtyId: input.specialtyId,
+        serviceId: input.serviceId,
+        date: input.date,
+        startTime: input.startTime,
+        notes: input.reason || '',
+        status: APPOINTMENT_STATUS.PENDING,
+      },
+      {
+        createdBy: null,
+        source: BOOKING_SOURCE.ONLINE,
+      },
+    )
+  } catch (error) {
+    // A refused booking (slot just taken, outside hours) leaves no new file behind.
+    if (patient.$locals.justCreated) await Patient.deleteOne({ _id: patient._id, clinicId: clinic._id })
+    throw error
+  }
 
   return {
     reference: appointment.bookingReference,
-    appointment,
+    // The visitor may have typed the phone and name of a patient already on file:
+    // never hand back that file's id or its visit page link (it shows and edits the file's details).
+    appointment: {
+      id: appointment.id,
+      clinicId: appointment.clinicId,
+      doctorId: appointment.doctorId,
+      specialtyId: appointment.specialtyId,
+      serviceId: appointment.serviceId,
+      date: appointment.date,
+      startTime: appointment.startTime,
+      endTime: appointment.endTime,
+      status: appointment.status,
+      source: appointment.source,
+      mode: appointment.mode,
+      bookingReference: appointment.bookingReference,
+    },
     clinic: clinic.toPublicObject(),
     // Only what the visitor typed: never details from a file already on record.
     patient: {

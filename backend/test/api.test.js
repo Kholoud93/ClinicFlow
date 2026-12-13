@@ -498,6 +498,9 @@ test('public booking creates pending online appointment', async () => {
   assert.equal(booking.json.data.appointment.status, 'pending')
   assert.equal(booking.json.data.appointment.mode, 'in-person')
   assert.ok(booking.json.data.reference)
+  // A visitor never gets the patient file's id or its visit page link.
+  assert.equal(booking.json.data.appointment.visitToken, undefined)
+  assert.equal(booking.json.data.appointment.patientId, undefined)
 
   // Booking an online service makes an online appointment.
   const online = await Service.create({
@@ -530,6 +533,25 @@ test('public booking creates pending online appointment', async () => {
   })
   assert.equal(onlineBooking.status, 201)
   assert.equal(onlineBooking.json.data.appointment.mode, 'online')
+
+  // A refused booking (the slot is taken) leaves no new patient file behind.
+  const taken = await request(`/public/clinics/${clinic.slug}/bookings`, {
+    method: 'POST',
+    body: {
+      specialtyId: specialty._id.toString(),
+      doctorId: doctor._id.toString(),
+      serviceId: service._id.toString(),
+      date: '2030-11-26',
+      startTime: '11:00',
+      firstName: 'Nour',
+      lastName: 'Adel',
+      phone: '+966557777777',
+      dateOfBirth: '1995-05-05',
+      gender: 'female',
+    },
+  })
+  assert.equal(taken.status, 409)
+  assert.equal(await Patient.countDocuments({ clinicId: clinic._id, phoneDigits: '966557777777' }), 0)
 })
 
 test('psychiatric notes and prescriptions are limited to psychiatrists', async () => {
@@ -1650,6 +1672,10 @@ test('deletes: role limits, history checks and audit', async () => {
   assert.equal((await request(`/payments/${payment.id}`, { method: 'DELETE', ...owner })).status, 200)
   assert.equal((await request(`/invoices/${invoice.id}`, owner)).json.data.status, 'open')
   assert.equal((await request(`/invoices/${invoice.id}`, { method: 'DELETE', ...owner })).status, 200)
+  // The deleted invoice's number is never given out again.
+  const after = (await request('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: appointment.id } })).json.data
+  assert.notEqual(after.number, invoice.number)
+  assert.equal((await request(`/invoices/${after.id}`, { method: 'DELETE', ...owner })).status, 200)
   assert.equal((await request(`/appointments/${appointment.id}`, { method: 'DELETE', ...owner })).status, 200)
 
   // The owner cannot be removed; other staff can.

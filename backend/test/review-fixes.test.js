@@ -176,6 +176,12 @@ test('third review: clinician bookings, races on slots and invoices, refunds and
   assert.equal(edited.status, 200)
   assert.equal(edited.json.data.status, 'draft')
   assert.equal((await request('/payments', { method: 'POST', ...owner, body: { invoiceId: draft.json.data.id, amount: 50, method: 'cash', paidOn: today } })).status, 409)
+  // Issuing it opens it; an issued invoice never goes back to draft.
+  const issued = await request(`/invoices/${draft.json.data.id}`, { method: 'PATCH', ...owner, body: { status: 'open' } })
+  assert.equal(issued.json.data.status, 'open')
+  assert.equal((await request(`/invoices/${draft.json.data.id}`, { method: 'PATCH', ...owner, body: { status: 'draft' } })).status, 409)
+  const stillOpen = await request(`/invoices/${draft.json.data.id}`, { method: 'PATCH', ...owner, body: { status: 'paid' } })
+  assert.equal(stillOpen.json.data.status, 'open')
 })
 
 test('fourth review: invitations, imports, new-visit status, billed visits and drawer closing', async () => {

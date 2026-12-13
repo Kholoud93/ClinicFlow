@@ -74,9 +74,18 @@ export async function registerUser(input) {
   }
 }
 
+let missingHash = null
+/** A hash made once with the same cost as real ones, checked when no account has the email. */
+function missingAccountHash() {
+  missingHash ??= hashPassword(crypto.randomBytes(16).toString('hex'))
+  return missingHash
+}
+
 export async function loginUser(input) {
   const user = await User.findOne({ email: input.email.toLowerCase() }).select('+passwordHash')
   if (!user) {
+    // Same work as a wrong password, so the response time doesn't tell which emails have accounts.
+    await comparePassword(input.password, await missingAccountHash())
     throw new ApiError(401, 'Invalid email or password')
   }
 
