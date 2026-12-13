@@ -67,6 +67,7 @@ export const listRecordsSchema = z.object({
     limit: z.string().optional(),
     patientId: z.string().optional(),
     doctorId: z.string().optional(),
+    search: z.string().max(100).optional(),
     type: z.enum(Object.values(RECORD_TYPE)).optional(),
     status: z.enum(Object.values(RECORD_STATUS)).optional(),
   }),

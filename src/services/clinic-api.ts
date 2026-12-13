@@ -426,8 +426,23 @@ export const clinicApi = {
     return mapStaff(raw)
   },
 
-  async records() {
-    return listResource('/medical-records', mapRecord)
+  /** One patient's notes, or one clinician's (newest first). */
+  async records(params: { patientId?: string; doctorId?: string }) {
+    return listResource('/medical-records', mapRecord, params)
+  },
+
+  /** A page of the clinic's notes, newest first, optionally only those of patients matching `search`. */
+  async recordsPage(page: number, search: string, limit = 25) {
+    const { data } = await api.get<ApiEnvelope<Record<string, unknown>[]>>('/medical-records', {
+      params: { page, limit, ...(search.trim() ? { search: search.trim() } : {}) },
+    })
+    return { items: (data.data ?? []).map(mapRecord), pages: data.meta?.totalPages ?? 1, total: data.meta?.total ?? 0 }
+  },
+
+  /** A clinician's latest notes (one request), for suggestions learned from their own writing. */
+  async recentRecords(doctorId: string) {
+    const { data } = await api.get<ApiEnvelope<Record<string, unknown>[]>>('/medical-records', { params: { doctorId, page: 1, limit: 100 } })
+    return (data.data ?? []).map(mapRecord)
   },
 
   async record(id: string) {

@@ -14,7 +14,7 @@ import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { DepositLine } from '../components/DepositCard.tsx'
-import { useAppointment, useAppointmentStatus, useCanDelete, useAppointments, useCancelAppointment, useCurrentClinic, useDoctors, useCan, useIsClinicalRole, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useServices } from '../../../hooks/use-clinic.ts'
+import { useAppointment, useAppointmentStatus, useCanDelete, useAppointments, useCancelAppointment, useCurrentClinic, useDoctors, useCan, useIsClinicalRole, useMyClinicianProfile, usePackages, usePatientPackages, usePatientRecords, usePatients, useServices } from '../../../hooks/use-clinic.ts'
 import { useContracts } from '../../../hooks/use-contracts.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
@@ -57,7 +57,7 @@ export function AppointmentDetailsPage() {
   const patients = usePatients()
   const doctors = useDoctors()
   const services = useServices()
-  const records = useRecords()
+  const records = usePatientRecords(appointment.data?.patientId)
   const packages = usePackages()
   const contracts = useContracts()
   const updateStatus = useAppointmentStatus()

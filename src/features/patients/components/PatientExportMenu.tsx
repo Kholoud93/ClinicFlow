@@ -35,7 +35,7 @@ export function PatientExportMenu({ patients, label }: { patients: Patient[]; la
     try {
       const ids = new Set(patients.map((patient) => patient.id))
       // Only notes the member may read come back from the server.
-      const records = (await clinicApi.records()).filter((record) => ids.has(record.patientId))
+      const records = (await clinicApi.records({})).filter((record) => ids.has(record.patientId))
       if (records.length === 0) {
         toast.info(t('patients.export.noRecords'))
         return

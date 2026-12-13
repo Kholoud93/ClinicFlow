@@ -8,7 +8,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
-import { useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecords, useSaveRecord } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useMyClinicianProfile, usePackages, usePatientPackages, usePatients, useRecentRecords, useSaveRecord } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import {
   emptyMentalStatus,
@@ -107,8 +107,8 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
   const doctorId = useWatch({ control: form.control, name: 'doctorId' })
   const patientId = useWatch({ control: form.control, name: 'patientId' })
   const diagnosisText = useWatch({ control: form.control, name: 'diagnosis' }) ?? ''
-  // The free assistant: suggestions learned from this doctor's own earlier notes.
-  const pastRecords = useRecords()
+  // The free assistant: suggestions learned from this doctor's latest notes.
+  const pastRecords = useRecentRecords(doctorId)
   const learned = useMemo(
     () => learnFromNotes(
       (pastRecords.data ?? []).filter((item) => item.id !== record?.id),

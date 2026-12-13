@@ -313,6 +313,7 @@ export function mapRecord(raw: Record<string, unknown>): MedicalRecord {
     id: String(raw.id),
     clinicId: String(raw.clinicId),
     patientId: String(raw.patientId),
+    patientName: String(raw.patientName ?? ''),
     doctorId: String(raw.doctorId),
     appointmentId: raw.appointmentId ? String(raw.appointmentId) : null,
     type,
