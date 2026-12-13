@@ -3084,7 +3084,7 @@ export const en = {
       faqVisitQ: 'What do I need for a first visit?',
       faqVisitA: 'Come at the booked time, with whatever helps you explain what you are going through. If you take medication, tell the doctor its name. If you are booking for a child or an adolescent, a parent or guardian should come.',
       contactTitle: 'Contact us',
-      rights: '© {{year}} {{clinic}}. All rights reserved',
+      rights: '© {{year}} {{brand}}. All rights reserved',
       certificatesTitle: 'Certificates',
       masterCertificate: 'Master’s certificate, Alexandria University',
       bachelorCertificate: 'Bachelor’s certificate, Faculty of Arts, Alexandria University',
