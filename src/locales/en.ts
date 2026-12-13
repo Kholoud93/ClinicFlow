@@ -1284,7 +1284,7 @@ export const en = {
     how2: 'Choose a CSV or Excel file. You will see a preview before anything is saved.',
     how3: 'Match each author name in the file to one of the clinic\'s clinicians, then confirm.',
     privacy: 'The file is read on your device and notes are only sent when you confirm. Notes are saved signed with their original date, and importing the same file again adds nothing.',
-    noHeaders: 'Could not find a notes column (details) and a file number or phone column in the first rows.',
+    noHeaders: 'Could not find a notes column (details) and a file number or phone column in the first rows. Columns in the file: {{columns}}',
     forbidden: 'Importing notes is for clinicians, owners and admins who have the import and export permission.',
     checking: 'Checking… {{done}} of {{total}}',
     importing: 'Importing… {{done}} of {{total}}',
