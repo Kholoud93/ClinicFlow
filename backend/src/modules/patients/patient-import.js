@@ -34,7 +34,8 @@ export const IMPORT_FIELDS = [
   'doctorName',
 ]
 
-export const MAX_IMPORT_ROWS = 2000
+// A whole patient list in one go, so duplicates are found across the entire file.
+export const MAX_IMPORT_ROWS = 10_000
 
 const ARABIC_DIGITS = /[٠-٩۰-۹]/g
 
