@@ -9,13 +9,14 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { buttonClassName, cardClass } from '../../../components/ui/styles.ts'
-import { useCanImportPatients, useDoctors, useIsClinicalRole, useMyClinicRole } from '../../../hooks/use-clinic.ts'
+import { useCanImportPatients, useCurrentClinic, useDoctors, useIsClinicalRole, useMyClinicRole } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { refreshClinicData } from '../../../lib/query-client.ts'
 import { clinicApi } from '../../../services/clinic-api.ts'
 import type { RecordImportAuthor, RecordImportResult, RecordImportRow } from '../../../types/record.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
+import { backupNoteRows, isBackupNotes } from '../utils/dentolize-backup.ts'
 import { downloadCsv, toCsv } from '../utils/export.ts'
 import { headerKey } from '../utils/import-columns.ts'
 import { readSpreadsheet, SpreadsheetError } from '../utils/spreadsheet.ts'
@@ -123,6 +124,7 @@ export function RecordImportPage() {
   const clinical = useIsClinicalRole()
   const allowed = canImport && clinical
   const doctors = useDoctors()
+  const clinic = useCurrentClinic()
   const input = useRef<HTMLInputElement>(null)
   const [fileName, setFileName] = useState('')
   const [rows, setRows] = useState<RecordImportRow[]>([])
@@ -152,19 +154,21 @@ export function RecordImportPage() {
     }
   }
 
-  async function onFile(file: File | undefined) {
-    if (!file) return
+  async function onFiles(files: File[]) {
+    if (files.length === 0) return
     setFileError('')
     setPreview(null)
     setDone(null)
     setAuthors([])
     try {
-      const table = await readSpreadsheet(file)
-      const parsed = parseTable(table)
-      if (!parsed) return setFileError(t('recordImport.noHeaders', { columns: headerGuess(table) }))
+      const tables = await Promise.all(files.map((file) => readSpreadsheet(file)))
+      // A Dentolize backup comes as several tables chosen together; any other export is one file.
+      const backup = tables.some(isBackupNotes)
+      const parsed = backup ? backupNoteRows(tables, clinic.data?.timezone || 'Africa/Cairo') : parseTable(tables[0])
+      if (!parsed) return setFileError(backup ? t('recordImport.needPatients') : t('recordImport.noHeaders', { columns: headerGuess(tables[0]) }))
       if (parsed.length === 0) return setFileError(t('patients.import.fileErrors.empty'))
       if (parsed.length > MAX_ROWS) return setFileError(t('patients.import.tooMany', { count: parsed.length, max: MAX_ROWS }))
-      setFileName(file.name)
+      setFileName(files.map((file) => file.name).join('، '))
       setRows(parsed)
       await check(parsed, [])
     } catch (error) {
@@ -231,9 +235,10 @@ export function RecordImportPage() {
               ref={input}
               type="file"
               accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              multiple
               className="sr-only"
               aria-label={t('patients.import.choose')}
-              onChange={(event) => void onFile(event.target.files?.[0])}
+              onChange={(event) => void onFiles([...(event.target.files ?? [])])}
             />
             {fileName ? (
               <span className="text-sm text-slate-500">

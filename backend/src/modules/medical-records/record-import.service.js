@@ -25,6 +25,18 @@ function parseTimestamp(value) {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
+/** A name with spelling variants folded, for telling apart patients who share a phone. */
+const nameKey = (value) =>
+  String(value ?? '')
+    .toLowerCase()
+    .replace(/[ً-ْـ]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[^\p{L}\s]/gu, '')
+    .split(/\s+/)
+    .filter(Boolean)
+
 const noteKey = (patientId, date, text) => `${patientId}|${date}|${text.replace(/\s+/g, ' ').trim()}`
 
 /**
@@ -71,7 +83,21 @@ export async function importRecords(req, { rows, authors = [], dryRun = false })
     Patient.find({ clinicId, phoneDigits: { $in: parsed.map((item) => item.phone.replace(/\D/g, '')).filter(Boolean) } }).select('phoneDigits firstName lastName fileNumber'),
   ])
   const patientByNumber = new Map(byNumber.map((item) => [item.fileNumber, item]))
-  const patientByPhone = new Map(byPhone.map((item) => [item.phoneDigits, item]))
+  const patientsByPhone = new Map()
+  for (const item of byPhone) patientsByPhone.set(item.phoneDigits, [...(patientsByPhone.get(item.phoneDigits) ?? []), item])
+  // Family members often share a phone: the row's patient name picks the right one
+  // (the whole name, else the first name), and a name matching none of them is no match.
+  const patientByPhone = (phone, patientName) => {
+    const list = patientsByPhone.get(phone.replace(/\D/g, '')) ?? []
+    const wanted = nameKey(patientName)
+    if (wanted.length === 0) return list.length === 1 ? list[0] : null
+    const names = list.map((item) => ({ item, words: nameKey(`${item.firstName} ${item.lastName}`) }))
+    return (
+      names.find(({ words }) => words.join(' ') === wanted.join(' '))?.item ??
+      names.find(({ words }) => words[0] === wanted[0])?.item ??
+      null
+    )
+  }
   const patientIds = [...new Set([...byNumber, ...byPhone].map((item) => item._id.toString()))]
   const existingNotes = await MedicalRecord.find({ clinicId, patientId: { $in: patientIds } }).select('patientId date notes')
   const seen = new Set(existingNotes.map((item) => noteKey(item.patientId.toString(), item.date, item.notes)))
@@ -82,7 +108,7 @@ export async function importRecords(req, { rows, authors = [], dryRun = false })
   const scope = oversight ? null : await clinicalScope(req)
   const visible = (patient) => (patient && (oversight || canReadPatient(scope, patient._id)) ? patient : null)
   const results = parsed.map((item) => {
-    const patient = visible((item.fileNumber && patientByNumber.get(item.fileNumber)) || patientByPhone.get(item.phone.replace(/\D/g, '')) || null)
+    const patient = visible((item.fileNumber && patientByNumber.get(item.fileNumber)) || patientByPhone(item.phone, item.patientName))
     const doctor = item.author ? authorDoctor(item.author) : null
     if (item.author) {
       const entry = authorCounts.get(item.author) ?? { name: item.author, doctorId: doctor?._id.toString() ?? null, count: 0 }

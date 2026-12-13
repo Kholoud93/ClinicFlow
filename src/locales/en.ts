@@ -1285,6 +1285,7 @@ export const en = {
     how3: 'Match each author name in the file to one of the clinic\'s clinicians, then confirm.',
     privacy: 'The file is read on your device and notes are only sent when you confirm. Notes are saved signed with their original date, and importing the same file again adds nothing.',
     noHeaders: 'Could not find a notes column (details) and a file number or phone column in the first rows. Columns in the file: {{columns}}',
+    needPatients: 'This is the notes table of a Dentolize backup, where patients are only codes. Choose patients.csv with it (and users.csv, medicalItems.csv and medicalGroups.csv if you have them) in one go.',
     forbidden: 'Importing notes is for clinicians, owners and admins who have the import and export permission.',
     checking: 'Checking… {{done}} of {{total}}',
     importing: 'Importing… {{done}} of {{total}}',
