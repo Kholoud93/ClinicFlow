@@ -49,8 +49,8 @@ test('a whole patient list of a few thousand comes in one go', async () => {
     phone: `01${String(100000000 + index).padStart(9, '0')}`,
     notes: 'x'.repeat(400),
   }))
-  // The last one repeats the first one's phone: found as a duplicate across the whole file.
-  rows.push({ line: 3002, fullName: 'Patient Again', phone: rows[0].phone })
+  // The last one repeats the first one: found as a duplicate across the whole file.
+  rows.push({ line: 3002, fullName: 'patient number 1', phone: rows[0].phone })
   assert.ok(JSON.stringify({ rows }).length > 1024 * 1024)
 
   const preview = await request('/patients/import', { method: 'POST', ...owner, body: { rows, dryRun: true } })

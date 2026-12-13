@@ -56,3 +56,13 @@ test('a note matched by a shared phone goes to the patient it names, or to no on
   // Her sister shares the phone but was never added here: her note is not put in Mona's file.
   assert.deepEqual(preview.json.data.rows.map((item) => item.status), ['ready', 'ready', 'no-patient', 'ready', 'ready'])
 })
+
+test('a clinician entered in Arabic is found by the English name on their login', async () => {
+  const { matchDoctorByName } = await import('../src/modules/patients/patient.service.js')
+  const hamza = { _id: new mongoose.Types.ObjectId(), firstName: 'محمد', lastName: 'حمزه' }
+  const aya = { _id: new mongoose.Types.ObjectId(), firstName: 'aya', lastName: 'el ergawii' }
+  const accounts = new Map([[hamza._id.toString(), 'Mohammed Hamza']])
+  assert.equal(matchDoctorByName([hamza, aya], 'Dr Mohamed Hamza', accounts), hamza)
+  assert.equal(matchDoctorByName([hamza, aya], 'Dr Mohamed Hamza'), null)
+  assert.equal(matchDoctorByName([hamza, aya], 'Psy Aya', accounts), aya)
+})

@@ -174,6 +174,19 @@ const NATIONALITIES = {
 const YES = ['true', 'yes', '1', 'نعم', 'معطل', 'مؤرشف', 'archived', 'inactive', 'disabled']
 
 /** "#500", "500" or "ملف 500" -> 500; anything else -> null. */
+/** A person's name as words, with spelling variants folded: "أحمد  علي" and "احمد على" match. */
+export function nameWords(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/[ً-ْـ]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[^\p{L}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+}
+
 export function normalizeFileNumber(value) {
   const raw = latinDigits(value).trim()
   const match = raw.match(/^(?:#|no\.?|ملف)?\s*(\d{1,9})(?:\.0+)?$/i)

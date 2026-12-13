@@ -3,8 +3,9 @@ import { ApiError } from '../../utils/api-error.js'
 import { OVERSIGHT_ROLES, canReadPatient, clinicalScope } from '../clinical-access/clinical-access.js'
 import { findClinicianForUser } from '../doctors/doctor.service.js'
 import { Doctor } from '../doctors/doctor.model.js'
-import { latinDigits, normalizeDate, normalizeFileNumber, normalizePhone } from '../patients/patient-import.js'
+import { latinDigits, nameWords, normalizeDate, normalizeFileNumber, normalizePhone } from '../patients/patient-import.js'
 import { matchDoctorByName } from '../patients/patient.service.js'
+import { User } from '../users/user.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { MedicalRecord, RECORD_STATUS, RECORD_TYPE } from './medical-record.model.js'
 
@@ -25,18 +26,6 @@ function parseTimestamp(value) {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-/** A name with spelling variants folded, for telling apart patients who share a phone. */
-const nameKey = (value) =>
-  String(value ?? '')
-    .toLowerCase()
-    .replace(/[ً-ْـ]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .replace(/[^\p{L}\s]/gu, '')
-    .split(/\s+/)
-    .filter(Boolean)
-
 const noteKey = (patientId, date, text) => `${patientId}|${date}|${text.replace(/\s+/g, ' ').trim()}`
 
 /**
@@ -54,12 +43,16 @@ export async function importRecords(req, { rows, authors = [], dryRun = false })
   if (!oversight && !me) throw new ApiError(403, 'Only clinicians can import notes')
 
   const doctors = await Doctor.find({ clinicId }).select('firstName lastName department userId')
+  // The name on each clinician's login, e.g. "Mohammed Hamza" for a doctor entered as "محمد حمزه".
+  const accounts = await User.find({ _id: { $in: doctors.map((doctor) => doctor.userId).filter(Boolean) } }).select('fullName').lean()
+  const accountName = new Map(accounts.map((user) => [user._id.toString(), user.fullName]))
+  const accountNames = new Map(doctors.filter((doctor) => doctor.userId).map((doctor) => [doctor._id.toString(), accountName.get(doctor.userId.toString())]))
   const doctorById = new Map(doctors.map((doctor) => [doctor._id.toString(), doctor]))
   const chosen = new Map(authors.map((item) => [item.name.trim(), item.doctorId || null]))
   const authorDoctor = (name) => {
     const key = name.trim()
     if (chosen.has(key)) return chosen.get(key) ? doctorById.get(chosen.get(key)) ?? null : null
-    return matchDoctorByName(doctors, key)
+    return matchDoctorByName(doctors, key, accountNames)
   }
 
   const parsed = rows.map((row) => {
@@ -89,9 +82,9 @@ export async function importRecords(req, { rows, authors = [], dryRun = false })
   // (the whole name, else the first name), and a name matching none of them is no match.
   const patientByPhone = (phone, patientName) => {
     const list = patientsByPhone.get(phone.replace(/\D/g, '')) ?? []
-    const wanted = nameKey(patientName)
+    const wanted = nameWords(patientName)
     if (wanted.length === 0) return list.length === 1 ? list[0] : null
-    const names = list.map((item) => ({ item, words: nameKey(`${item.firstName} ${item.lastName}`) }))
+    const names = list.map((item) => ({ item, words: nameWords(`${item.firstName} ${item.lastName}`) }))
     return (
       names.find(({ words }) => words.join(' ') === wanted.join(' '))?.item ??
       names.find(({ words }) => words[0] === wanted[0])?.item ??

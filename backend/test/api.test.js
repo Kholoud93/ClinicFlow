@@ -1439,10 +1439,12 @@ test('patient import: preview, duplicates, incomplete files and owner-only acces
 
   const rows = [
     { line: 2, fullName: 'منى أحمد سالم', phone: '1022222222', dateOfBirth: '21/05/1990', gender: 'أنثى' },
-    { line: 3, firstName: 'Old', lastName: 'Again', phone: '+20 101 111 1111' },
+    { line: 3, firstName: 'old', lastName: 'Patient', phone: '+20 101 111 1111' },
     { line: 4, fullName: 'Hany Adel', phone: '01033333333' },
-    { line: 5, fullName: 'Hany Copy', phone: '01033333333' },
+    { line: 5, fullName: 'Hany  Adel', phone: '01033333333' },
     { line: 6, fullName: 'NoPhone Person', phone: '' },
+    // His sister shares the phone: a patient of her own.
+    { line: 7, fullName: 'Sara Adel', phone: '01033333333' },
   ]
 
   const forbidden = await request('/patients/import', { method: 'POST', ...desk, body: { rows, dryRun: true } })
@@ -1450,11 +1452,11 @@ test('patient import: preview, duplicates, incomplete files and owner-only acces
 
   const preview = await request('/patients/import', { method: 'POST', ...owner, body: { rows, dryRun: true } })
   assert.equal(preview.status, 200)
-  assert.equal(preview.json.data.ready, 2)
+  assert.equal(preview.json.data.ready, 3)
   assert.equal(preview.json.data.duplicates, 2)
   assert.equal(preview.json.data.invalid, 1)
-  assert.equal(preview.json.data.incomplete, 1)
-  assert.deepEqual(preview.json.data.rows.map((row) => row.status), ['ready', 'duplicate', 'ready', 'duplicate', 'invalid'])
+  assert.equal(preview.json.data.incomplete, 2)
+  assert.deepEqual(preview.json.data.rows.map((row) => row.status), ['ready', 'duplicate', 'ready', 'duplicate', 'invalid', 'ready'])
   assert.equal(preview.json.data.rows[1].duplicateOf, 'existing')
   assert.equal(preview.json.data.rows[3].duplicateOf, 'file')
   assert.deepEqual(preview.json.data.rows[4].errors, ['phone'])
@@ -1462,16 +1464,16 @@ test('patient import: preview, duplicates, incomplete files and owner-only acces
 
   const run = await request('/patients/import', { method: 'POST', ...owner, body: { rows } })
   assert.equal(run.status, 201)
-  assert.equal(run.json.data.created, 2)
+  assert.equal(run.json.data.created, 3)
 
   const patients = (await request('/patients?limit=50', owner)).json.data
-  assert.equal(patients.length, 3)
+  assert.equal(patients.length, 4)
   const mona = patients.find((item) => item.phone === '01022222222')
   assert.equal(mona.firstName, 'منى')
   assert.equal(mona.lastName, 'أحمد سالم')
   assert.equal(mona.dateOfBirth, '1990-05-21')
   assert.equal(mona.gender, 'female')
-  const hany = patients.find((item) => item.phone === '01033333333')
+  const hany = patients.find((item) => item.firstName === 'Hany')
   assert.equal(hany.dateOfBirth, '')
   assert.equal(hany.gender, '')
 
