@@ -34,19 +34,22 @@ function preview(exam: Examination) {
   return `${first.title}: ${body}`.replace(/\s+/g, ' ').slice(0, 220)
 }
 
+// The sheet is in English, read left to right; Arabic answers keep their own word order.
+const plain = '[unicode-bidi:plaintext]'
+
 function ExamBody({ exam }: { exam: Examination }) {
   return (
-    <div className="space-y-4">
+    <div dir="ltr" className="space-y-4 text-left">
       {exam.sections.map((section, index) => (
         <section key={`${section.title}-${index}`}>
-          <h4 dir="auto" className="text-sm font-semibold text-teal-800 dark:text-teal-300">{section.title}</h4>
-          {section.text ? <p dir="auto" className="mt-1 whitespace-pre-line text-sm text-slate-800 dark:text-slate-100">{section.text}</p> : null}
+          <h4 className={cn('text-sm font-semibold text-teal-800 dark:text-teal-300', plain)}>{section.title}</h4>
+          {section.text ? <p className={cn('mt-1 whitespace-pre-line text-sm text-slate-800 dark:text-slate-100', plain)}>{section.text}</p> : null}
           {section.fields.length ? (
-            <dl className="mt-1 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(8rem,auto)_1fr]">
+            <dl className="mt-1 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(9rem,max-content)_1fr]">
               {section.fields.map((field) => (
                 <div key={field.label} className="contents">
-                  <dt dir="auto" className="text-slate-500">{field.label}</dt>
-                  <dd dir="auto" className="whitespace-pre-line text-slate-800 dark:text-slate-100">{field.value}</dd>
+                  <dt className={cn('text-slate-500', plain)}>{field.label}</dt>
+                  <dd className={cn('whitespace-pre-line text-slate-800 dark:text-slate-100', plain)}>{field.value}</dd>
                 </div>
               ))}
             </dl>
@@ -86,17 +89,22 @@ function ExamForm({ patientId, exam, onDone }: { patientId: string; exam: Examin
         <span className="font-medium text-slate-700 dark:text-slate-200">{t('common.date')}</span>
         <DateField aria-label={t('common.date')} value={date} max={todayIso()} required onChange={(event) => setDate(event.target.value)} />
       </label>
-      {sheet.map((section, index) => (
-        <fieldset key={section.title} className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-          <legend dir="auto" className="px-1 text-sm font-semibold text-teal-800 dark:text-teal-300">{section.title}</legend>
-          {section.fields.length === 0 || section.text ? (
+      {sheet.map((section, index) =>
+        section.fields.length === 0 ? (
+          <div key={section.title} dir="ltr" className="text-left">
             <Textarea label={section.title} className="min-h-20" dir="auto" maxLength={20_000} value={section.text} onChange={(event) => setText(index, event.target.value)} />
+          </div>
+        ) : (
+        <fieldset key={section.title} dir="ltr" className="space-y-2 rounded-xl border border-slate-200 p-3 text-left dark:border-slate-700">
+          <legend className="px-1 text-sm font-semibold text-teal-800 dark:text-teal-300">{section.title}</legend>
+          {section.text ? (
+            <textarea aria-label={section.title} className={cn(controlClass, 'min-h-20 resize-y')} dir="auto" maxLength={20_000} value={section.text} onChange={(event) => setText(index, event.target.value)} />
           ) : null}
           {section.fields.length ? (
             <div className="grid gap-2 sm:grid-cols-2">
               {section.fields.map((field) => (
                 <label key={field.label} className="flex flex-col gap-1 text-sm">
-                  <span dir="auto" className="text-slate-600 dark:text-slate-300">{field.label}</span>
+                  <span className="text-slate-600 dark:text-slate-300">{field.label}</span>
                   <textarea
                     dir="auto"
                     rows={1}
@@ -110,8 +118,9 @@ function ExamForm({ patientId, exam, onDone }: { patientId: string; exam: Examin
             </div>
           ) : null}
         </fieldset>
-      ))}
-      <div className="sticky bottom-0 flex justify-end bg-white pt-2 dark:bg-slate-900">
+        ),
+      )}
+      <div className="sticky -bottom-5 -mx-5 -mb-5 flex justify-end border-t border-slate-200 bg-white px-5 py-3 dark:border-slate-700 dark:bg-slate-900">
         <Button type="submit" disabled={!written || save.isPending}>{save.isPending ? t('common.saving') : t('common.save')}</Button>
       </div>
     </form>
@@ -136,7 +145,7 @@ export function ExaminationsCard({ patientId, canChange }: ExaminationsCardProps
   const [deleting, setDeleting] = useState<Examination | null>(null)
   const [shownCount, setShownCount] = useState(PAGE)
 
-  const items = exams.data ?? []
+  const items = useMemo(() => exams.data ?? [], [exams.data])
   const list = useMemo(() => {
     const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
     const found = words.length ? items.filter((exam) => words.every((word) => haystack(exam).includes(word))) : items
@@ -189,7 +198,7 @@ export function ExaminationsCard({ patientId, canChange }: ExaminationsCardProps
                     {exam.authorName ? <bdi className="text-slate-500">{t('examinations.by', { name: exam.authorName })}</bdi> : null}
                     {exam.imported ? <Badge tone="info">{t('examinations.imported')}</Badge> : null}
                   </span>
-                  {!expanded ? <span dir="auto" className="mt-1 block truncate text-sm text-slate-600 dark:text-slate-300">{preview(exam)}</span> : null}
+                  {!expanded ? <span dir="ltr" className={cn('mt-1 block truncate text-left text-sm text-slate-600 dark:text-slate-300', plain)}>{preview(exam)}</span> : null}
                 </span>
                 <ChevronDown className={cn('mt-1 size-4 shrink-0 text-slate-400 transition-transform', expanded && 'rotate-180')} aria-hidden />
               </button>
