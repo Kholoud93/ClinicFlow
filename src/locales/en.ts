@@ -1296,7 +1296,6 @@ export const en = {
     authorsTitle: 'Who wrote the notes?',
     authorsHint: 'Each note is saved under one of the clinic\'s clinicians, and its type follows their department (psychiatric follow-up or therapy session). Names without a clinician are not imported.',
     authorFor: 'Clinician for {{name}}',
-    skipAuthor: 'Do not import their notes',
     patient: 'Patient',
     fileNumber: 'File number',
     author: 'Author',
