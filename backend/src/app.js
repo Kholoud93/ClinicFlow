@@ -26,7 +26,8 @@ export function createApp({ demoBuilder = false } = {}) {
   app.use(express.json({ limit: '1mb' }))
   app.use(rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 500,
+    // Counted per address, and a clinic's whole staff often shares one office connection.
+    max: 3000,
     standardHeaders: true,
     legacyHeaders: false,
     // Uptime monitors call the health check every few minutes.

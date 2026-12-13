@@ -110,6 +110,8 @@ const patientSchema = new mongoose.Schema(
 )
 
 patientSchema.index({ clinicId: 1, phoneDigits: 1 })
+// The patient list, newest first.
+patientSchema.index({ clinicId: 1, createdAt: -1 })
 patientSchema.index({ clinicId: 1, lastName: 1, firstName: 1 })
 patientSchema.index({ clinicId: 1, 'riskFlag.level': 1 })
 patientSchema.index({ clinicId: 1, fileNumber: 1 })
