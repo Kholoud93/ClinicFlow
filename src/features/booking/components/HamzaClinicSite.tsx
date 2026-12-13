@@ -883,6 +883,8 @@ export function HamzaClinicSite({
           <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('aboutTitle')}</h2>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5c4a28]">{copy('aboutLead')}</p>
           <video
+            autoPlay
+            muted
             controls
             playsInline
             preload="metadata"
