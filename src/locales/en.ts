@@ -3024,6 +3024,12 @@ export const en = {
       reviewsOverall: 'Overall rating',
       reviewsVezeeta: 'From Vezeeta',
       reviewsGoogle: 'From Google',
+      reviewsCount_one: '{{count}} review',
+      reviewsCount_two: '{{count}} reviews',
+      reviewsCount_few: '{{count}} reviews',
+      reviewsCount_many: '{{count}} reviews',
+      reviewsCount_other: '{{count}} reviews',
+      reviewsEdited: 'Edited',
       reviewsPrev: 'Previous review',
       reviewsNext: 'Next review',
       visionTitle: 'Our vision',
@@ -3090,7 +3096,7 @@ export const en = {
       focusTitle: 'Areas of interest',
       profiles: {
         hamza: {
-          name: 'Dr. Mohamed Hamza',
+          name: 'Dr. Mohammed Hamza',
           search: 'محمد حمزة محمد عبد السلام حمزة mohammed hamza mohamed hamza',
           role: 'Consultant psychiatrist',
           experience: [
@@ -3118,8 +3124,8 @@ export const en = {
           ],
         },
         aya: {
-          name: 'Aya El Argawy',
-          search: 'آية العرجاوي ايه aya el argawy',
+          name: 'Aya Ergawi',
+          search: 'آية العرجاوي ايه aya ergawi aya el argawy',
           role: 'Psychologist',
           experience: [
             'Psychologist, Alexandria Resort for Psychiatry and Addiction Treatment',
@@ -3149,8 +3155,8 @@ export const en = {
           ],
         },
         sara: {
-          name: 'Sara Yosry',
-          search: 'سارة يسري sara yosry sarah yousri',
+          name: 'Sara Yousry',
+          search: 'سارة يسري sara yousry sara yosry sarah yousri',
           role: 'Clinical psychologist',
           experience: [
             'More than 11 years of practice in private clinics and hospitals',
@@ -3178,8 +3184,8 @@ export const en = {
           ],
         },
         abdelrahman: {
-          name: 'Abdelrahman Alawy',
-          search: 'عبدالرحمن علوي عبد الرحمن abdelrahman alawy elwy allawy',
+          name: 'Abdelrahman Olwy',
+          search: 'عبدالرحمن علوي عبد الرحمن abdelrahman olwy abdelrahman alawy elwy allawy',
           role: 'Clinical psychologist',
           experience: [
             'Cognitive behavioral therapy (CBT)',
