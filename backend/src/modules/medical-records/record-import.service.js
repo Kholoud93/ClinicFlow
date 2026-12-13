@@ -35,7 +35,40 @@ const noteKey = (patientId, date, text) => `${patientId}|${date}|${text.replace(
  * mapping chosen on screen). Notes are saved signed, dated as in the old
  * system, and a note already imported is never added twice.
  */
-export async function importRecords(req, { rows, authors = [], dryRun = false }) {
+export function importRecords(req, input) {
+  return runImport(req, input, {
+    content: (row) => latinDigits(row.text ?? '').trim().slice(0, MAX_RECORD_TEXT),
+    isEmpty: (item) => !item.content,
+    async existingKeys(clinicId, patientIds) {
+      const existing = await MedicalRecord.find({ clinicId, patientId: { $in: patientIds } }).select('patientId date notes')
+      return existing.map((item) => noteKey(item.patientId.toString(), item.date, item.notes))
+    },
+    key: (item) => noteKey(item.patient._id.toString(), item.date, item.content),
+    insert: (clinicId, ready) =>
+      MedicalRecord.insertMany(
+        ready.map((item) => ({
+          clinicId,
+          patientId: item.patient._id,
+          doctorId: item.doctor._id,
+          type: TYPE_FOR_DEPARTMENT[item.doctor.department] ?? RECORD_TYPE.GENERAL,
+          date: item.date,
+          notes: item.content,
+          authorUserId: item.doctor.userId ?? null,
+          // Notes from the old system arrive finished: they can be added to, not rewritten.
+          status: RECORD_STATUS.SIGNED,
+          signedAt: item.createdAt ?? new Date(),
+          signedByUserId: item.doctor.userId ?? null,
+        })),
+        { ordered: true },
+      ),
+  })
+}
+
+/**
+ * Matches rows from another system to patients and clinicians, then saves the
+ * ready ones through the target (notes, examinations). A dry run only reports.
+ */
+export async function runImport(req, { rows, authors = [], dryRun = false }, target) {
   const clinicId = req.clinicId
   const today = new Date().toISOString().slice(0, 10)
   const oversight = OVERSIGHT_ROLES.includes(req.membership?.role)
@@ -56,7 +89,7 @@ export async function importRecords(req, { rows, authors = [], dryRun = false })
   }
 
   const parsed = rows.map((row) => {
-    const text = latinDigits(row.text ?? '').trim().slice(0, MAX_RECORD_TEXT)
+    const content = target.content(row)
     const createdAt = parseTimestamp(row.date ?? '')
     const date = createdAt ? createdAt.toISOString().slice(0, 10) : normalizeDate(row.date ?? '', today)
     return {
@@ -65,7 +98,8 @@ export async function importRecords(req, { rows, authors = [], dryRun = false })
       phone: normalizePhone(row.phone ?? ''),
       patientName: String(row.patientName ?? '').trim().slice(0, 160),
       author: String(row.author ?? '').trim().slice(0, 120),
-      text,
+      sourceId: String(row.sourceId ?? '').trim(),
+      content,
       date: date && date <= today ? date : today,
       createdAt,
     }
@@ -92,8 +126,7 @@ export async function importRecords(req, { rows, authors = [], dryRun = false })
     )
   }
   const patientIds = [...new Set([...byNumber, ...byPhone].map((item) => item._id.toString()))]
-  const existingNotes = await MedicalRecord.find({ clinicId, patientId: { $in: patientIds } }).select('patientId date notes')
-  const seen = new Set(existingNotes.map((item) => noteKey(item.patientId.toString(), item.date, item.notes)))
+  const seen = new Set(await target.existingKeys(clinicId, patientIds))
 
   const authorCounts = new Map()
   // A clinician imports only onto files of patients already on their care team,
@@ -112,13 +145,13 @@ export async function importRecords(req, { rows, authors = [], dryRun = false })
     const sharedPhone = !patient && !item.fileNumber && nameWords(item.patientName).length === 0 &&
       (patientsByPhone.get(item.phone.replace(/\D/g, '')) ?? []).filter((one) => visible(one)).length > 1
     let status = 'ready'
-    if (!item.text) status = 'empty'
+    if (target.isEmpty(item)) status = 'empty'
     else if (sharedPhone) status = 'shared-phone'
     else if (!patient) status = 'no-patient'
     else if (!doctor) status = 'no-author'
     else if (!oversight && doctor._id.toString() !== me._id.toString()) status = 'not-yours'
     else {
-      const key = noteKey(patient._id.toString(), item.date, item.text)
+      const key = target.key({ ...item, patient })
       if (seen.has(key)) status = 'duplicate'
       seen.add(key)
     }
@@ -127,22 +160,7 @@ export async function importRecords(req, { rows, authors = [], dryRun = false })
 
   const ready = results.filter((item) => item.status === 'ready')
   if (!dryRun && ready.length) {
-    await MedicalRecord.insertMany(
-      ready.map((item) => ({
-        clinicId,
-        patientId: item.patient._id,
-        doctorId: item.doctor._id,
-        type: TYPE_FOR_DEPARTMENT[item.doctor.department] ?? RECORD_TYPE.GENERAL,
-        date: item.date,
-        notes: item.text,
-        authorUserId: item.doctor.userId ?? null,
-        // Notes from the old system arrive finished: they can be added to, not rewritten.
-        status: RECORD_STATUS.SIGNED,
-        signedAt: item.createdAt ?? new Date(),
-        signedByUserId: item.doctor.userId ?? null,
-      })),
-      { ordered: true },
-    )
+    await target.insert(clinicId, ready)
     ready.forEach((item) => {
       item.status = 'created'
     })

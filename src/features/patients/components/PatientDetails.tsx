@@ -32,6 +32,7 @@ import { VisitTypeBadge } from '../../appointments/components/VisitTypeBadge.tsx
 import { SpecialDiscountPanel } from './SpecialDiscountPanel.tsx'
 import { ClinicalPhotosCard } from '../../specialty-tools/components/ClinicalPhotosCard.tsx'
 import { PatientFilesCard } from '../../patient-files/components/PatientFilesCard.tsx'
+import { ExaminationsCard } from '../../examinations/components/ExaminationsCard.tsx'
 import { DentalChartCard } from '../../specialty-tools/components/DentalChartCard.tsx'
 import { GrowthCard } from '../../specialty-tools/components/GrowthCard.tsx'
 import { VaccinesCard } from '../../specialty-tools/components/VaccinesCard.tsx'
@@ -176,6 +177,9 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
         )}
       </section>
       {mentalHealthCare && (oversight || onCareTeam) ? <OutcomeMeasuresCard patient={patient} /> : null}
+      {mentalHealthCare && (oversight || onCareTeam) ? (
+        <ExaminationsCard patientId={patient.id} canChange={(exam) => oversight || (Boolean(me.data) && exam.doctorId === me.data?.id)} />
+      ) : null}
       {/* Specialty tools hold clinical data: the same people who read the notes. */}
       {dental && (oversight || onCareTeam) ? <DentalChartCard patientId={patient.id} /> : null}
       {growth && (oversight || onCareTeam) ? <GrowthCard patientId={patient.id} /> : null}

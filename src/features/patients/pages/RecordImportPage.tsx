@@ -16,7 +16,9 @@ import { clinicApi } from '../../../services/clinic-api.ts'
 import type { RecordImportAuthor, RecordImportResult, RecordImportRow } from '../../../types/record.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
-import { backupNoteRows, isBackupNotes } from '../utils/dentolize-backup.ts'
+import { examinationsApi } from '../../../services/examinations-api.ts'
+import type { ExamImportRow } from '../../../types/examination.types.ts'
+import { backupExamRows, backupNoteRows, isBackupExams, isBackupNotes } from '../utils/dentolize-backup.ts'
 import { downloadCsv, toCsv } from '../utils/export.ts'
 import { headerKey } from '../utils/import-columns.ts'
 import { readSpreadsheet, SpreadsheetError } from '../utils/spreadsheet.ts'
@@ -59,6 +61,8 @@ function fieldFor(header: string): Field | null {
 }
 
 const BATCH = 250
+// An examination holds many sections: fewer at a time.
+const EXAM_BATCH = 100
 const MAX_ROWS = 20_000
 const SHOWN_ISSUES = 300
 const HEADER_ROWS = 30
@@ -93,12 +97,20 @@ function parseTable(table: string[][]) {
   return null
 }
 
+type ImportRows = { exams: false; list: RecordImportRow[] } | { exams: true; list: ExamImportRow[] }
+
+const sendBatch = (rows: ImportRows, start: number, authors: RecordImportAuthor[], dryRun: boolean) =>
+  rows.exams
+    ? examinationsApi.importRows(rows.list.slice(start, start + EXAM_BATCH), authors, dryRun)
+    : clinicApi.importRecords(rows.list.slice(start, start + BATCH), authors, dryRun)
+
 /** Sends the rows a batch at a time (notes can be long) and adds the answers up. */
-async function runInBatches(rows: RecordImportRow[], authors: RecordImportAuthor[], dryRun: boolean, onProgress: (done: number) => void) {
+async function runInBatches(rows: ImportRows, authors: RecordImportAuthor[], dryRun: boolean, onProgress: (done: number) => void) {
   const total: RecordImportResult = { dryRun, total: 0, ready: 0, created: 0, duplicates: 0, skipped: 0, authors: [], rows: [] }
   const authorCounts = new Map<string, RecordImportResult['authors'][number]>()
-  for (let start = 0; start < rows.length; start += BATCH) {
-    const part = await clinicApi.importRecords(rows.slice(start, start + BATCH), authors, dryRun)
+  const size = rows.exams ? EXAM_BATCH : BATCH
+  for (let start = 0; start < rows.list.length; start += size) {
+    const part = await sendBatch(rows, start, authors, dryRun)
     total.total += part.total
     total.ready += part.ready
     total.created += part.created
@@ -110,7 +122,7 @@ async function runInBatches(rows: RecordImportRow[], authors: RecordImportAuthor
       if (entry) entry.count += author.count
       else authorCounts.set(author.name, { ...author })
     }
-    onProgress(Math.min(start + BATCH, rows.length))
+    onProgress(Math.min(start + size, rows.list.length))
   }
   total.authors = [...authorCounts.values()].sort((a, b) => b.count - a.count)
   return total
@@ -127,7 +139,7 @@ export function RecordImportPage() {
   const clinic = useCurrentClinic()
   const input = useRef<HTMLInputElement>(null)
   const [fileName, setFileName] = useState('')
-  const [rows, setRows] = useState<RecordImportRow[]>([])
+  const [rows, setRows] = useState<ImportRows>({ exams: false, list: [] })
   const [fileError, setFileError] = useState('')
   const [authors, setAuthors] = useState<RecordImportAuthor[]>([])
   const [preview, setPreview] = useState<RecordImportResult | null>(null)
@@ -139,7 +151,7 @@ export function RecordImportPage() {
     return <EmptyState title={t('patients.import.forbiddenTitle')} description={t('recordImport.forbidden')} />
   }
 
-  async function check(list: RecordImportRow[], mapping: RecordImportAuthor[]) {
+  async function check(list: ImportRows, mapping: RecordImportAuthor[]) {
     setBusy('check')
     setProgress(0)
     try {
@@ -162,11 +174,14 @@ export function RecordImportPage() {
     try {
       const tables = await Promise.all(files.map((file) => readSpreadsheet(file)))
       // A Dentolize backup comes as several tables chosen together; any other export is one file.
-      const backup = tables.some(isBackupNotes)
-      const parsed = backup ? backupNoteRows(tables, clinic.data?.timezone || 'Africa/Cairo') : parseTable(tables[0])
-      if (!parsed) return setFileError(backup ? t('recordImport.needPatients') : t('recordImport.noHeaders', { columns: headerGuess(tables[0]) }))
-      if (parsed.length === 0) return setFileError(t('patients.import.fileErrors.empty'))
-      if (parsed.length > MAX_ROWS) return setFileError(t('patients.import.tooMany', { count: parsed.length, max: MAX_ROWS }))
+      const timeZone = clinic.data?.timezone || 'Africa/Cairo'
+      const exams = tables.some(isBackupExams)
+      const backup = exams || tables.some(isBackupNotes)
+      const list = exams ? backupExamRows(tables, timeZone) : backup ? backupNoteRows(tables, timeZone) : parseTable(tables[0])
+      if (!list) return setFileError(exams ? t('recordImport.needExamTables') : backup ? t('recordImport.needPatients') : t('recordImport.noHeaders', { columns: headerGuess(tables[0]) }))
+      if (list.length === 0) return setFileError(t('patients.import.fileErrors.empty'))
+      if (list.length > MAX_ROWS) return setFileError(t('patients.import.tooMany', { count: list.length, max: MAX_ROWS }))
+      const parsed = (exams ? { exams: true, list } : { exams: false, list }) as ImportRows
       setFileName(files.map((file) => file.name).join('، '))
       setRows(parsed)
       // Doctors already chosen for names (e.g. before choosing the files again) are kept.
@@ -191,7 +206,7 @@ export function RecordImportPage() {
       const result = await runInBatches(rows, authors, false, setProgress)
       setDone(result)
       await refreshClinicData()
-      toast.success(t('recordImport.doneToast', { count: result.created }))
+      toast.success(t(rows.exams ? 'recordImport.examDoneToast' : 'recordImport.doneToast', { count: result.created }))
     } catch (error) {
       toast.error(getApiErrorMessage(error, t('common.errorMessage')))
     } finally {
@@ -229,7 +244,7 @@ export function RecordImportPage() {
           </ol>
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => input.current?.click()} disabled={busy !== ''}>
-              {busy === 'check' ? t('recordImport.checking', { done: progress, total: rows.length }) : fileName ? t('patients.import.chooseAnother') : t('patients.import.choose')}
+              {busy === 'check' ? t('recordImport.checking', { done: progress, total: rows.list.length }) : fileName ? t('patients.import.chooseAnother') : t('patients.import.choose')}
             </Button>
             <input
               ref={input}
@@ -242,7 +257,7 @@ export function RecordImportPage() {
             />
             {fileName ? (
               <span className="text-sm text-slate-500">
-                <bdi>{fileName}</bdi> · {t('recordImport.rowCount', { count: rows.length })}
+                <bdi>{fileName}</bdi> · {t(rows.exams ? 'recordImport.examCount' : 'recordImport.rowCount', { count: rows.list.length })}
               </span>
             ) : null}
           </div>
@@ -282,8 +297,8 @@ export function RecordImportPage() {
         <section className="space-y-4">
           {done ? (
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
-              <h2 className="text-lg font-semibold">{t('recordImport.doneTitle', { count: done.created })}</h2>
-              <p className="mt-1 text-sm">{t('recordImport.doneHint')}</p>
+              <h2 className="text-lg font-semibold">{t(rows.exams ? 'recordImport.examDoneTitle' : 'recordImport.doneTitle', { count: done.created })}</h2>
+              <p className="mt-1 text-sm">{t(rows.exams ? 'recordImport.examDoneHint' : 'recordImport.doneHint')}</p>
             </div>
           ) : null}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -335,7 +350,7 @@ export function RecordImportPage() {
             ) : (
               <>
                 <Button onClick={() => void confirm()} disabled={busy !== '' || shown.ready === 0}>
-                  {busy === 'import' ? t('recordImport.importing', { done: progress, total: rows.length }) : t('recordImport.confirm', { count: shown.ready })}
+                  {busy === 'import' ? t('recordImport.importing', { done: progress, total: rows.list.length }) : t(rows.exams ? 'recordImport.examConfirm' : 'recordImport.confirm', { count: shown.ready })}
                 </Button>
                 {issues.length ? <Button variant="secondary" onClick={downloadSkipped}>{t('patients.import.downloadSkipped')}</Button> : null}
               </>

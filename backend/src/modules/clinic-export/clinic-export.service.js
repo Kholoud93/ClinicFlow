@@ -7,6 +7,7 @@ import { Expense } from '../finance/expense.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
 import { MeasureRequest, MeasureResponse } from '../measures/measure.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
+import { Examination } from '../examinations/examination.model.js'
 import { Membership } from '../memberships/membership.model.js'
 import { PatientPackage, SessionPackage } from '../packages/package.model.js'
 import { Contract } from '../contracts/contract.model.js'
@@ -112,7 +113,7 @@ export async function exportClinic(clinic, out) {
   const fileNumber = (id) => patientById.get(id?.toString())?.fileNumber ?? ''
   const doctorName = (id) => personName(doctorById.get(id?.toString()))
 
-  const [appointments, records, prescriptions, plans, invoices, payments, credits, expenses, closings, teeth, growth, measures, packages, enrollments, auditLogs, measureRequests, contracts, toolEntries] = await Promise.all([
+  const [appointments, records, prescriptions, plans, invoices, payments, credits, expenses, closings, teeth, growth, measures, packages, enrollments, auditLogs, measureRequests, contracts, toolEntries, examinations] = await Promise.all([
     Appointment.find(own).sort({ startAt: 1 }).lean(),
     MedicalRecord.find(own).sort({ date: 1, createdAt: 1 }).lean(),
     Prescription.find(own).sort({ date: 1, createdAt: 1 }).lean(),
@@ -131,6 +132,7 @@ export async function exportClinic(clinic, out) {
     MeasureRequest.find(own).select('-tokenHash').lean(),
     Contract.find(own).sort({ name: 1 }).lean(),
     ToolEntry.find(own).sort({ patientId: 1, tool: 1, takenOn: 1 }).lean(),
+    Examination.find(own).sort({ date: 1, createdAt: 1 }).lean(),
   ])
   const invoiceById = new Map(invoices.map((i) => [i._id.toString(), i]))
   const packageById = new Map(packages.map((p) => [p._id.toString(), p]))
@@ -152,6 +154,9 @@ export async function exportClinic(clinic, out) {
       appointments.map((a) => [a.date, a.startTime, a.endTime, fileNumber(a.patientId), patientName(a.patientId), doctorName(a.doctorId), serviceById.get(a.serviceId?.toString())?.name ?? '', tr(AR.appointment, a.status), a.source === 'online' ? 'حجز أونلاين' : 'الاستقبال', a.mode === 'online' ? 'أونلاين' : 'في العيادة', at(a.arrivedAt), at(a.startedAt), at(a.finishedAt), a.followUpOn ?? '', a.notes])],
     ['السجلات-الطبية', ['التاريخ', 'رقم الملف', 'المريض', 'الطبيب', 'النوع', 'الشكوى', 'التشخيص', 'كود التشخيص', 'العلاج', 'ملاحظات', 'ملاحظات خاصة بالمعالج', 'الضغط', 'النبض', 'الحرارة', 'الحالة', 'اتكتب'],
       records.map((r) => [r.date, fileNumber(r.patientId), patientName(r.patientId), doctorName(r.doctorId), r.type, r.reason, r.diagnosis, r.diagnosisCode, r.treatment, r.notes, r.privateNotes, r.bloodPressure, r.heartRate, r.temperature, r.status === 'signed' ? 'موقّع' : 'مسودة', at(r.createdAt)])],
+    ['الفحوصات', ['التاريخ', 'رقم الملف', 'المريض', 'الطبيب', 'الفحص'],
+      examinations.map((e) => [e.date, fileNumber(e.patientId), patientName(e.patientId), e.authorName || doctorName(e.doctorId),
+        (e.sections ?? []).map((s) => [s.title, s.text, ...(s.fields ?? []).map((f) => `${f.label}: ${f.value}`)].filter(Boolean).join('\n')).join('\n\n')])],
     ['الروشتات', ['التاريخ', 'الرقم', 'رقم الملف', 'المريض', 'الطبيب', 'الأدوية', 'ملاحظات', 'الحالة'],
       prescriptions.map((p) => [p.date, p.reference, fileNumber(p.patientId), patientName(p.patientId), doctorName(p.doctorId),
         (p.items ?? []).map((i) => [i.drugName, i.strength, i.form, i.dose, i.frequency, i.duration, i.instructions].filter(Boolean).join(' - ')).join(' | '), p.notes, tr(AR.prescription, p.status)])],
@@ -236,7 +241,7 @@ export async function exportClinic(clinic, out) {
     creditEntries: credits, expenses, cashClosings: closings, dentalChart: teeth, growthMeasurements: growth, measureResponses: measures,
     measureRequests, sessionPackages: packages, patientPackages: enrollments, doctors, services, specialties,
     staff: memberships.map((m) => ({ ...m, userId: m.userId ? { id: m.userId._id, fullName: m.userId.fullName, email: m.userId.email, phone: m.userId.phone } : null })),
-    auditLogs, patientFiles: fileList, contracts, toolEntries,
+    auditLogs, patientFiles: fileList, contracts, toolEntries, examinations,
   }
   for (const [name, value] of Object.entries(raw)) {
     await zip.add(`data/${name}.json`, JSON.stringify(value, null, 2))
