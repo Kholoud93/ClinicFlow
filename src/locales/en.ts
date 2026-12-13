@@ -1317,6 +1317,7 @@ export const en = {
       duplicate: 'Already here',
       empty: 'Empty',
       'no-patient': 'Patient not found',
+      'shared-phone': 'Phone shared by more than one patient: add the name',
       'no-author': 'Author has no clinician',
       'not-yours': 'Another clinician\'s note',
     },

@@ -46,6 +46,10 @@ export function RecordsPage() {
   const [editing, setEditing] = useState<MedicalRecord | null>(null)
   const remove = useRecordDelete()
   const items = records.data?.items ?? []
+  // A page left empty (its last note deleted, or fewer notes now) falls back to the last page that has notes.
+  const lastPage = Math.max(1, records.data?.pages ?? 1)
+  const emptied = !records.isPlaceholderData && records.data !== undefined && items.length === 0 && current > 1
+  if (emptied) setPage({ number: Math.min(current - 1, lastPage), search: settled })
   const actions = (record: MedicalRecord) => (
     <div className="flex items-center gap-2">
       <Link className="text-sm font-medium text-teal-700" to={`/app/records/${record.id}`}>{t('common.view')}</Link>

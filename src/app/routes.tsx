@@ -8,19 +8,26 @@ import { AuthLayout } from '../layouts/AuthLayout.tsx'
 import { DashboardLayout } from '../layouts/DashboardLayout.tsx'
 import type { SessionRole } from '../types/common.types.ts'
 import { Spinner } from '../components/ui/Spinner.tsx'
+import { PageErrorBoundary } from '../components/common/PageErrorBoundary.tsx'
 
 /** A page whose code is downloaded the first time it is opened, not with the rest of the app. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any page, whatever its props
 function page<M extends Record<K, ComponentType<any>>, K extends string>(load: () => Promise<M>, name: K) {
+  // Storage can be blocked (private windows, strict settings); the app must still load.
+  const stored = {
+    get: () => { try { return sessionStorage.getItem('chunk-reload') } catch { return '1' } },
+    set: () => { try { sessionStorage.setItem('chunk-reload', '1') } catch { /* no storage: no auto reload */ } },
+    clear: () => { try { sessionStorage.removeItem('chunk-reload') } catch { /* nothing stored */ } },
+  }
   return lazy(async () => {
     try {
       const module = await load()
-      sessionStorage.removeItem('chunk-reload')
+      stored.clear()
       return { default: module[name] }
     } catch (error) {
       // A tab opened before a new version went live asks for files that are gone: reload once.
-      if (!sessionStorage.getItem('chunk-reload')) {
-        sessionStorage.setItem('chunk-reload', '1')
+      if (!stored.get()) {
+        stored.set()
         window.location.reload()
         return new Promise<never>(() => {})
       }
@@ -108,6 +115,7 @@ function RequireAuth({ role }: { role: SessionRole }) {
 
 export function AppRoutes() {
   return (
+    <PageErrorBoundary>
     <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><Spinner /></div>}>
     <Routes>
       <Route path="/" element={<HomePage />} />
@@ -175,5 +183,6 @@ export function AppRoutes() {
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
     </Suspense>
+    </PageErrorBoundary>
   )
 }
