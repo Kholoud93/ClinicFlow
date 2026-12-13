@@ -21,6 +21,8 @@ export function createApp({ demoBuilder = false } = {}) {
     origin: env.clientOrigin,
     exposedHeaders: ['RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
   }))
+  // A clinic's whole patient list comes in one request; everything else stays small.
+  app.use('/api/v1/patients/import', express.json({ limit: '15mb' }))
   app.use(express.json({ limit: '1mb' }))
   app.use(rateLimit({
     windowMs: 15 * 60 * 1000,

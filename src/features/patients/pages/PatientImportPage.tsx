@@ -23,7 +23,7 @@ import { formatPhone } from '../../../utils/formatPhone.ts'
 import { buildImportRows, findHeaderRow, matchColumns, templateCsv, templateFields, type ColumnMatch } from '../utils/import-columns.ts'
 import { readSpreadsheet, SpreadsheetError } from '../utils/spreadsheet.ts'
 
-const MAX_ROWS = 2000
+const MAX_ROWS = 10_000
 const SHOWN_ISSUES = 300
 
 type Loaded = { fileName: string; columns: ColumnMatch[]; rows: PatientImportRow[] }
