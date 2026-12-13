@@ -23,6 +23,8 @@ export function createApp({ demoBuilder = false } = {}) {
   }))
   // A clinic's whole patient list comes in one request; everything else stays small.
   app.use('/api/v1/patients/import', express.json({ limit: '15mb' }))
+  // Notes and examinations from another system arrive a batch at a time, each can be long.
+  app.use(['/api/v1/medical-records/import', '/api/v1/examinations/import'], express.json({ limit: '15mb' }))
   app.use(express.json({ limit: '1mb' }))
   app.use(rateLimit({
     windowMs: 15 * 60 * 1000,

@@ -10,6 +10,7 @@ import { MeasureRequest, MeasureResponse } from '../measures/measure.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { PatientPackage } from '../packages/package.model.js'
 import { PatientFile } from '../patient-files/patient-file.model.js'
+import { Examination } from '../examinations/examination.model.js'
 import { CreditEntry } from '../payments/credit.model.js'
 import { Prescription } from '../prescriptions/prescription.model.js'
 import { ClinicalPhoto, DentalTooth, GrowthMeasurement, ToolEntry } from '../specialty-tools/specialty-tools.model.js'
@@ -509,6 +510,7 @@ export async function deletePatient(clinicId, patientId) {
     PatientPackage.countDocuments(filter),
     CreditEntry.countDocuments(filter),
     PatientFile.countDocuments(filter),
+    Examination.countDocuments(filter),
     // Clinical data kept outside the record: questionnaires and specialty tools.
     MeasureResponse.countDocuments(filter),
     DentalTooth.countDocuments(filter),
