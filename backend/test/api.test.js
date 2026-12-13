@@ -144,13 +144,13 @@ test('auth, clinic context, and tenant isolation', async () => {
   assert.equal(patientA.status, 201)
 
   // One phone can hold a family; only the same name on it is a duplicate.
-  const samePerson = { firstName: 'amina', lastName: 'hassan', phone: '+966 55 111 1111', gender: 'female' }
+  const samePerson = { firstName: 'amina', lastName: 'hassan', phone: '+966 55 111 1111', dateOfBirth: '1992-04-12', gender: 'female' }
   assert.equal((await request('/patients', { method: 'POST', token: tokenA, clinicId: clinicAId, body: samePerson })).status, 409)
   const sibling = await request('/patients', {
     method: 'POST',
     token: tokenA,
     clinicId: clinicAId,
-    body: { firstName: 'هبة', lastName: 'حسن', phone: '+966551111111', gender: 'female' },
+    body: { firstName: 'هبة', lastName: 'حسن', phone: '+966551111111', dateOfBirth: '2001-02-03', gender: 'female' },
   })
   assert.equal(sibling.status, 201)
   const renamed = await request(`/patients/${sibling.json.data.id}`, { method: 'PATCH', token: tokenA, clinicId: clinicAId, body: { firstName: 'Amina', lastName: 'Hassan' } })

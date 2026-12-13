@@ -4,7 +4,8 @@ export function escapeRegExp(value) {
 }
 
 const ARABIC_FORMS = ['اأإآ', 'يى', 'هة']
-const MARKS = '[\\u064B-\\u0652\\u0640]*'
+// The marks themselves, not \u escapes: MongoDB's regex engine doesn't read \u.
+const MARKS = `[${String.fromCharCode(0x064B)}-${String.fromCharCode(0x0652)}${String.fromCharCode(0x0640)}]*`
 
 /**
  * A search pattern for a typed name that also finds the other common spellings:
