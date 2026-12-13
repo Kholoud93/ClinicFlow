@@ -1540,6 +1540,17 @@ html.dark[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button:hover:no
   --text-5xl: 3.25rem;
 }
 
+/* Headings (and the clinic name) step up once more on top of the larger text. */
+:is(.hamza-site, .hamza-flow) :is(h1, h2, h3, h4, .hamza-name) {
+  --text-base: 1.125rem;
+  --text-lg: 1.3125rem;
+  --text-xl: 1.5625rem;
+  --text-2xl: 1.875rem;
+  --text-3xl: 2.375rem;
+  --text-4xl: 2.875rem;
+  --text-5xl: 3.75rem;
+}
+
 .hamza-name {
   font-family: "Amiri", "Tajawal", Georgia, serif;
   letter-spacing: 0.01em;
