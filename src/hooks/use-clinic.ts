@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { refreshClinicData } from '../lib/query-client.ts'
 import { clinicApi, portalApi, publicMeasureApi } from '../services/clinic-api.ts'
 import { platformApi } from '../services/platform-api.ts'
@@ -325,9 +325,35 @@ export function useIsClinicalRole() {
   return role ? clinicalRoles.includes(role) : false
 }
 
-export function useRecords() {
+/** One patient's notes. */
+export function usePatientRecords(patientId: string | undefined) {
   const clinical = useIsClinicalRole()
-  return useQuery({ queryKey: ['records'], queryFn: () => clinicApi.records(), enabled: clinical })
+  return useQuery({
+    queryKey: ['records', 'patient', patientId],
+    queryFn: () => clinicApi.records({ patientId }),
+    enabled: clinical && Boolean(patientId),
+  })
+}
+
+/** A page of the clinic's notes; the previous page stays on screen while the next one loads. */
+export function useRecordsPage(page: number, search: string) {
+  const clinical = useIsClinicalRole()
+  return useQuery({
+    queryKey: ['records', 'page', page, search],
+    queryFn: () => clinicApi.recordsPage(page, search),
+    enabled: clinical,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** A clinician's latest notes. */
+export function useRecentRecords(doctorId: string | undefined) {
+  const clinical = useIsClinicalRole()
+  return useQuery({
+    queryKey: ['records', 'doctor', doctorId],
+    queryFn: () => clinicApi.recentRecords(doctorId as string),
+    enabled: clinical && Boolean(doctorId),
+  })
 }
 
 export function useRecord(id: string, enabled = true) {

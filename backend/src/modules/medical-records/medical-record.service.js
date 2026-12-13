@@ -1,5 +1,6 @@
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { escapeRegExp } from '../../utils/regexp.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { runOnVisit } from '../appointments/appointment.service.js'
 import { Doctor } from '../doctors/doctor.model.js'
@@ -199,16 +200,35 @@ export async function listRecords(ctx, query) {
   if (!scopeFilter(ctx.scope, filter)) {
     return { items: [], meta: buildMeta({ page, limit, total: 0 }) }
   }
+  // Search by the patient: every word in their name, or their phone or file number.
+  const search = String(query.search ?? '').trim()
+  if (search) {
+    const patients = await Patient.find(patientSearch(ctx.clinicId, search)).select('_id').limit(5000).lean()
+    filter.$and = [{ patientId: { $in: patients.map((item) => item._id) } }]
+  }
 
   const [items, total] = await Promise.all([
     MedicalRecord.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(limit),
     MedicalRecord.countDocuments(filter),
   ])
+  // Each note carries its patient's name, so a page of notes needs no patient list.
+  const names = await Patient.find({ _id: { $in: [...new Set(items.map((item) => item.patientId.toString()))] } }).select('firstName lastName').lean()
+  const nameOf = new Map(names.map((item) => [item._id.toString(), `${item.firstName} ${item.lastName}`.trim()]))
 
   return {
-    items: items.map((item) => present(item, ctx)),
+    items: items.map((item) => ({ ...present(item, ctx), patientName: nameOf.get(item.patientId.toString()) ?? '' })),
     meta: buildMeta({ page, limit, total }),
   }
+}
+
+function patientSearch(clinicId, search) {
+  const words = search.split(/\s+/).filter(Boolean).slice(0, 5)
+  const digits = search.replace(/\D/g, '')
+  const byName = { $and: words.map((word) => ({ $or: [{ firstName: new RegExp(escapeRegExp(word), 'i') }, { lastName: new RegExp(escapeRegExp(word), 'i') }] })) }
+  const or = [byName]
+  if (digits.length >= 4) or.push({ phoneDigits: new RegExp(escapeRegExp(digits)) })
+  if (digits && digits === search.replace(/^#/, '')) or.push({ fileNumber: Number(digits) })
+  return { clinicId, $or: or }
 }
 
 export async function getRecord(ctx, recordId) {

@@ -77,6 +77,8 @@ export type MedicalRecord = {
   id: string
   clinicId: string
   patientId: string
+  /** Sent with the clinic's notes list, so a page of notes needs no patient list. */
+  patientName: string
   doctorId: string
   appointmentId: string | null
   type: RecordType

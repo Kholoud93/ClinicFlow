@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
-import { useAppointments, useClinicFeature, useDoctors, usePackages, usePatient, usePatientPackages, useRecords, useTreatmentPlans } from '../../../hooks/use-clinic.ts'
+import { useAppointments, useClinicFeature, useDoctors, usePackages, usePatient, usePatientPackages, usePatientRecords, useTreatmentPlans } from '../../../hooks/use-clinic.ts'
 import { PatientDetails } from '../components/PatientDetails.tsx'
 
 export function PatientDetailsPage() {
@@ -10,7 +10,7 @@ export function PatientDetailsPage() {
   const { patientId = '' } = useParams()
   const patient = usePatient(patientId)
   const appointments = useAppointments()
-  const records = useRecords()
+  const records = usePatientRecords(patientId)
   const doctors = useDoctors()
   const plans = useTreatmentPlans(patientId)
   const enrollments = usePatientPackages(patientId)

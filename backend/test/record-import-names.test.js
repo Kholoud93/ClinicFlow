@@ -55,6 +55,15 @@ test('a note matched by a shared phone goes to the patient it names, or to no on
   assert.equal(preview.status, 200)
   // Her sister shares the phone but was never added here: her note is not put in Mona's file.
   assert.deepEqual(preview.json.data.rows.map((item) => item.status), ['ready', 'ready', 'no-patient', 'ready', 'ready'])
+
+  // The notes page: a page at a time, searchable by the patient, each note with its patient's name.
+  await request('/medical-records/import', { method: 'POST', ...owner, body: { rows: [row(2, 'منى عادل'), row(3, 'منى عادل')] } })
+  const found = await request('/medical-records?page=1&limit=1&search=' + encodeURIComponent('منى'), owner)
+  assert.equal(found.status, 200)
+  assert.equal(found.json.data.length, 1)
+  assert.equal(found.json.meta.total, 2)
+  assert.equal(found.json.data[0].patientName, 'منى عادل')
+  assert.equal((await request('/medical-records?search=' + encodeURIComponent('سارة'), owner)).json.meta.total, 0)
 })
 
 test('a clinician entered in Arabic is found by the English name on their login', async () => {
