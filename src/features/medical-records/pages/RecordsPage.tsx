@@ -10,7 +10,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
-import { cardClass } from '../../../components/ui/styles.ts'
+import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { useDoctors, useMyClinicianProfile, useRecordsPage } from '../../../hooks/use-clinic.ts'
 import type { MedicalRecord } from '../../../types/record.types.ts'
@@ -31,11 +31,7 @@ function useSettled(value: string, delay = 350) {
   return settled
 }
 
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('') || '؟'
-}
-
-/** The clinic's notes, a page at a time from the server, each as a card. */
+/** The clinic's notes, a page at a time from the server. */
 export function RecordsPage() {
   const { t, i18n } = useTranslation()
   const [search, setSearch] = useState('')
@@ -50,6 +46,12 @@ export function RecordsPage() {
   const [editing, setEditing] = useState<MedicalRecord | null>(null)
   const remove = useRecordDelete()
   const items = records.data?.items ?? []
+  const actions = (record: MedicalRecord) => (
+    <div className="flex items-center gap-2">
+      <Link className="text-sm font-medium text-teal-700" to={`/app/records/${record.id}`}>{t('common.view')}</Link>
+      {me.data ? <RecordActions onEdit={() => setEditing(record)} onDelete={() => remove(`/medical-records/${record.id}`)} /> : null}
+    </div>
+  )
 
   return (
     <QueryState isLoading={records.isLoading || doctors.isLoading} isError={records.isError} onRetry={() => void records.refetch()}>
@@ -57,42 +59,46 @@ export function RecordsPage() {
       <div className="mb-3 max-w-md"><SearchInput label={t('records.search')} value={search} onChange={setSearch} /></div>
       <p className="mb-3 text-sm text-slate-500">{t('common.results', { count: records.data?.total ?? 0 })}</p>
       {items.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('records.empty')} /> : (
-        <>
-          <ul className={`grid gap-3 sm:grid-cols-2 xl:grid-cols-3 ${records.isPlaceholderData ? 'opacity-60' : ''}`}>
-            {items.map((record) => {
-              const name = record.patientName || '—'
-              const text = contentText(t, record.notesKey, record.notes) || contentText(t, record.diagnosisKey, record.diagnosis)
-              return (
-                <li key={record.id} className={`${cardClass} flex flex-col gap-3 p-4`}>
-                  <div className="flex items-start gap-3">
-                    <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-sm font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-200">
-                      {initials(name)}
+        <div className={records.isPlaceholderData ? 'opacity-60' : undefined}>
+          <DataTable>
+            <THead><tr><Th>{t('common.patient')}</Th><Th>{t('common.date')}</Th><Th>{t('records.noteType')}</Th><Th>{t('records.diagnosis')}</Th><Th>{t('records.risk')}</Th><Th>{t('records.clinician')}</Th><Th>{t('common.status')}</Th><Th>{t('common.actions')}</Th></tr></THead>
+            <tbody>
+              {items.map((record) => (
+                <tr key={record.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                  <Td className="font-medium text-slate-900 dark:text-slate-50">
+                    <Link to={`/app/patients/${record.patientId}`} className="hover:text-teal-700">{record.patientName || '—'}</Link>
+                  </Td>
+                  <Td>{formatDate(record.date, i18n.language)}</Td>
+                  <Td><Badge>{t(`records.types.${record.type}`)}</Badge></Td>
+                  <Td>{contentText(t, record.diagnosisKey, record.diagnosis) || '—'}{record.diagnosisCode ? <span className="ms-1 text-xs text-slate-500">({record.diagnosisCode})</span> : null}</Td>
+                  <Td>{record.type === 'general' ? '—' : <RiskBadge risk={record.risk} />}</Td>
+                  <Td>{findName(doctors.data, record.doctorId)}</Td>
+                  <Td><RecordStatusBadge status={record.status} /></Td>
+                  <Td>{actions(record)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+          <MobileCards>
+            {items.map((record) => (
+              <RecordCard
+                key={record.id}
+                title={record.patientName || '—'}
+                meta={
+                  <>
+                    <p>{formatDate(record.date, i18n.language)} · {findName(doctors.data, record.doctorId)}</p>
+                    <span className="flex flex-wrap gap-2">
+                      <Badge>{t(`records.types.${record.type}`)}</Badge>
+                      <RecordStatusBadge status={record.status} />
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <Link to={`/app/patients/${record.patientId}`} className="block truncate font-semibold text-slate-900 hover:text-teal-700 dark:text-slate-50">
-                        {name}
-                      </Link>
-                      <p className="text-sm text-slate-500 dark:text-slate-400">
-                        {formatDate(record.date, i18n.language)} · {findName(doctors.data, record.doctorId)}
-                      </p>
-                    </div>
-                    {me.data ? <RecordActions onEdit={() => setEditing(record)} onDelete={() => remove(`/medical-records/${record.id}`)} /> : null}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge>{t(`records.types.${record.type}`)}</Badge>
-                    <RecordStatusBadge status={record.status} />
-                    {record.type === 'general' ? null : <RiskBadge risk={record.risk} />}
-                  </div>
-                  {text ? <p className="line-clamp-3 text-sm whitespace-pre-line text-slate-600 dark:text-slate-300">{text}</p> : null}
-                  <Link to={`/app/records/${record.id}`} className="mt-auto text-sm font-medium text-teal-700 dark:text-teal-300">
-                    {t('common.view')}
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
+                  </>
+                }
+                action={actions(record)}
+              />
+            ))}
+          </MobileCards>
           <Pagination page={current} pages={records.data?.pages ?? 1} onPage={(number) => setPage({ number, search: settled })} />
-        </>
+        </div>
       )}
       <Modal wide open={creating || Boolean(editing)} title={editing ? t('records.edit') : t('records.add')} onClose={() => { setCreating(false); setEditing(null) }}>
         {creating || editing ? <RecordForm key={editing?.id ?? 'new'} record={editing ?? undefined} onDone={() => { setCreating(false); setEditing(null) }} /> : null}
