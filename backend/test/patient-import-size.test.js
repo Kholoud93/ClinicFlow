@@ -58,7 +58,7 @@ test('a whole patient list of a few thousand comes in one go', async () => {
   assert.deepEqual([preview.json.data.ready, preview.json.data.duplicates], [3000, 1])
 
   const imported = await request('/patients/import', { method: 'POST', ...owner, body: { rows } })
-  assert.equal(imported.status, 200)
+  assert.equal(imported.status, 201)
   assert.equal(imported.json.data.created, 3000)
   assert.equal((await request('/patients?limit=1', owner)).json.meta.total, 3000)
 })
