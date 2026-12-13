@@ -199,6 +199,19 @@ test('specialty tool records: vitals, pregnancy, surgery, body map and casts, ey
   const echo = await add({ tool: 'heart', kind: 'echo', data: { ef: 55, lvidd: 48, wall: 'normal', effusion: 'none', valves: 'Mild MR' } })
   assert.equal(echo.status, 201)
   assert.equal(echo.json.data.data.ef, 55)
+  // INR for patients on blood thinners, with the next test on the desk's list.
+  assert.equal((await add({ tool: 'heart', kind: 'inr', data: {} })).status, 400)
+  assert.equal((await add({ tool: 'heart', kind: 'inr', data: { inr: 20 } })).status, 400)
+  assert.equal((await add({ tool: 'heart', kind: 'inr', data: { inr: 2.4, targetLow: 3, targetHigh: 2 } })).status, 400)
+  const inr = await add({ tool: 'heart', kind: 'inr', takenOn: addDays(today, -25), data: { inr: 3.8, targetLow: 2.5, targetHigh: 3.5, drug: 'warfarin', weeklyDoseMg: 35, nextOn: addDays(today, 3) } })
+  assert.equal(inr.status, 201)
+  assert.deepEqual([inr.json.data.data.targetLow, inr.json.data.data.drug], [2.5, 'warfarin'])
+  const inrDueTypes = async () => (await request('/specialty-tools/due', desk)).json.data.filter((item) => item.type === 'inr')
+  assert.deepEqual((await inrDueTypes()).map((item) => item.date), [addDays(today, 3)])
+  // A newer reading replaces the older one's date.
+  const newer = await add({ tool: 'heart', kind: 'inr', takenOn: today, data: { inr: 2.1, nextOn: addDays(today, 28) } })
+  assert.equal(newer.json.data.data.targetHigh, 3)
+  assert.equal((await inrDueTypes()).length, 0)
 
   // ---- Neurology ----
   assert.equal((await add({ tool: 'neuro', kind: 'exam', data: {} })).status, 400)
