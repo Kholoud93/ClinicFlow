@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CurrentSessionBar } from '../features/session/CurrentSessionBar.tsx'
-import { Outlet, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
+import { PageOutlet } from './PageOutlet.tsx'
 import { EmptyState } from '../components/ui/EmptyState.tsx'
 import { useTranslation } from 'react-i18next'
 import { useCurrentClinic, useSpecialties } from '../hooks/use-clinic.ts'
@@ -53,7 +54,7 @@ export function DashboardLayout() {
           <CurrentSessionBar />
           <main id="main" className="px-4 py-6 sm:px-6 lg:px-8">
             <div key={location.pathname} className="page-enter mx-auto max-w-7xl">
-              {forbidden ? <EmptyState title={t('common.noAccessTitle')} description={t('common.noAccess')} /> : waiting ? null : <Outlet />}
+              {forbidden ? <EmptyState title={t('common.noAccessTitle')} description={t('common.noAccess')} /> : waiting ? null : <PageOutlet />}
             </div>
           </main>
         </div>

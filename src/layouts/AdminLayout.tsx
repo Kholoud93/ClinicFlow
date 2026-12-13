@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
+import { PageOutlet } from './PageOutlet.tsx'
 import { useTranslation } from 'react-i18next'
 import { Header } from './Header.tsx'
 import { MobileNavigation } from './MobileNavigation.tsx'
@@ -21,7 +22,7 @@ export function AdminLayout() {
           <Header onMenu={() => setOpen(true)} settingsTo="/admin" />
           <main id="main" className="px-4 py-6 sm:px-6 lg:px-8">
             <div key={location.pathname} className="page-enter mx-auto max-w-7xl">
-              <Outlet />
+              <PageOutlet />
             </div>
           </main>
         </div>

@@ -61,6 +61,8 @@ const invoiceSchema = new mongoose.Schema(
 
 invoiceSchema.index({ clinicId: 1, number: 1 }, { unique: true })
 invoiceSchema.index({ clinicId: 1, patientId: 1, issuedOn: -1 })
+// The invoices list, newest first.
+invoiceSchema.index({ clinicId: 1, issuedOn: -1, number: -1 })
 invoiceSchema.index({ clinicId: 1, appointmentId: 1 })
 invoiceSchema.index({ clinicId: 1, contractId: 1, issuedOn: -1 }, { partialFilterExpression: { contractId: { $type: 'objectId' } } })
 

@@ -64,7 +64,7 @@ export function getApiErrorMessage(error: unknown, fallback: string) {
 
 export async function fetchAllPages<T>(
   loader: (page: number, limit: number) => Promise<{ items: T[]; totalPages: number }>,
-  limit = 100,
+  limit = 500,
 ) {
   const first = await loader(1, limit)
   const pages = Math.max(1, first.totalPages)

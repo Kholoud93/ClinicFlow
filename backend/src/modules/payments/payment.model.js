@@ -21,6 +21,8 @@ const paymentSchema = new mongoose.Schema(
 )
 
 paymentSchema.index({ clinicId: 1, invoiceId: 1, paidOn: -1 })
+// The payments list, newest first.
+paymentSchema.index({ clinicId: 1, paidOn: -1, createdAt: -1 })
 
 paymentSchema.methods.toSafeObject = function toSafeObject() {
   return {

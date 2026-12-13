@@ -5,7 +5,8 @@ export const queryClient = new QueryClient({
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
-      staleTime: 30_000,
+      // Moving between pages reuses what was loaded in the last two minutes; saving refreshes it.
+      staleTime: 120_000,
     },
   },
 })
