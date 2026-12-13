@@ -1512,7 +1512,11 @@ html.dark[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button:hover:no
 }
 
 .hamza-site {
-  --font-heading: "El Messiri", "IBM Plex Sans Arabic", Georgia, serif;
+  /* Classic, calm type: Amiri for headings, Tajawal for text and buttons. */
+  --font-heading: "Amiri", "Tajawal", Georgia, serif;
+  --font-body: "Tajawal", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-button: "Tajawal", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-body);
   background-color: #fbf6ea;
   background-image:
     radial-gradient(circle at 0% 8%, rgba(230, 180, 34, 0.22), transparent 32%),
@@ -1523,7 +1527,7 @@ html.dark[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button:hover:no
 }
 
 .hamza-name {
-  font-family: "El Messiri", "IBM Plex Sans Arabic", Georgia, serif;
+  font-family: "Amiri", "Tajawal", Georgia, serif;
   letter-spacing: 0.01em;
 }
 
