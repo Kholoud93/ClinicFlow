@@ -269,10 +269,7 @@ export function RecordImportPage() {
                   value={author.doctorId ?? ''}
                   disabled={busy !== ''}
                   onChange={(event) => chooseDoctor(author.name, event.target.value)}
-                  options={[
-                    { value: '', label: t('recordImport.skipAuthor') },
-                    ...(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) })),
-                  ]}
+                  options={(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))}
                 />
               </li>
             ))}
