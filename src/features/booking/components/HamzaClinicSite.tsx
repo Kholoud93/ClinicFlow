@@ -1058,10 +1058,10 @@ export function HamzaClinicSite({
           </a>
         </div>
         <div className="border-t border-white/10">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 lg:pe-24">
             <div className="flex items-center gap-3">
               <img src="/brand/hamza-mark.png" alt="" className="h-12 w-12 object-contain" />
-              <p className="text-xs text-white/60">{copy('rights', { year: new Date().getFullYear(), clinic: clinic.name })}</p>
+              <p className="text-xs text-white/60">{copy('rights', { year: new Date().getFullYear(), brand: t('appName') })}</p>
             </div>
             <Link to="/" className="flex items-center gap-2 text-sm font-semibold text-white">
               <BrandMark tone="light" className="h-8 w-8" />
