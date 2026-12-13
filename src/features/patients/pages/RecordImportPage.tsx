@@ -145,8 +145,8 @@ export function RecordImportPage() {
     try {
       const result = await runInBatches(list, mapping, true, setProgress)
       setPreview(result)
-      // The first check fills the author list with the server's best guesses.
-      if (mapping.length === 0) setAuthors(result.authors.map(({ name, doctorId }) => ({ name, doctorId })))
+      // The server's guesses fill the author list; a doctor already chosen for a name stays.
+      setAuthors(result.authors.map(({ name, doctorId }) => mapping.find((item) => item.name === name) ?? { name, doctorId }))
     } catch (error) {
       toast.error(getApiErrorMessage(error, t('common.errorMessage')))
     } finally {
@@ -159,7 +159,6 @@ export function RecordImportPage() {
     setFileError('')
     setPreview(null)
     setDone(null)
-    setAuthors([])
     try {
       const tables = await Promise.all(files.map((file) => readSpreadsheet(file)))
       // A Dentolize backup comes as several tables chosen together; any other export is one file.
@@ -170,7 +169,8 @@ export function RecordImportPage() {
       if (parsed.length > MAX_ROWS) return setFileError(t('patients.import.tooMany', { count: parsed.length, max: MAX_ROWS }))
       setFileName(files.map((file) => file.name).join('، '))
       setRows(parsed)
-      await check(parsed, [])
+      // Doctors already chosen for names (e.g. before choosing the files again) are kept.
+      await check(parsed, authors.filter((item) => item.doctorId))
     } catch (error) {
       setFileError(t(`patients.import.fileErrors.${error instanceof SpreadsheetError ? error.code : 'read'}`))
     } finally {
@@ -267,6 +267,7 @@ export function RecordImportPage() {
                   hideLabel
                   className="w-full sm:w-64"
                   value={author.doctorId ?? ''}
+                  error={author.doctorId ? undefined : t('recordImport.chooseDoctor')}
                   disabled={busy !== ''}
                   onChange={(event) => chooseDoctor(author.name, event.target.value)}
                   options={(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))}

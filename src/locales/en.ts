@@ -1296,6 +1296,7 @@ export const en = {
     authorsTitle: 'Who wrote the notes?',
     authorsHint: 'Each note is saved under one of the clinic\'s clinicians, and its type follows their department (psychiatric follow-up or therapy session). Names without a clinician are not imported.',
     authorFor: 'Clinician for {{name}}',
+    chooseDoctor: 'Choose the clinician',
     patient: 'Patient',
     fileNumber: 'File number',
     author: 'Author',
@@ -1467,7 +1468,7 @@ export const en = {
       rulesTitle: 'Rules',
       ruleRequired: 'Each patient needs a name and a phone number. The name can be one "full name" column.',
       ruleDate: 'Birth dates can be written 21/05/1990 (day first) or 1990-05-21. Arabic digits are fine.',
-      ruleDuplicates: 'A phone number already in the clinic, or repeated in the file, is skipped. Nobody is added twice.',
+      ruleDuplicates: 'A patient whose name and phone are already in the clinic, or earlier in the file, is skipped. Nobody is added twice. Another name on the same phone (a relative) is added as a patient of their own.',
       ruleIncomplete: 'Patients without a birth date or gender are still imported, marked "Incomplete" to finish later.',
       choose: 'Choose file',
       chooseAnother: 'Choose another file',
@@ -1504,8 +1505,8 @@ export const en = {
         phone: 'Phone number missing or not valid',
       },
       duplicate: {
-        existing: 'This phone number already belongs to a patient in the clinic',
-        file: 'This phone number appears earlier in the file',
+        existing: 'A patient with this name and phone is already in the clinic',
+        file: 'The same name and phone appear earlier in the file',
       },
       warnings: {
         email: 'Email not valid, left empty',

@@ -14,7 +14,7 @@ import { CreditEntry } from '../payments/credit.model.js'
 import { Prescription } from '../prescriptions/prescription.model.js'
 import { ClinicalPhoto, DentalTooth, GrowthMeasurement, ToolEntry } from '../specialty-tools/specialty-tools.model.js'
 import { TreatmentPlan } from '../treatment-plans/treatment-plan.model.js'
-import { normalizeImportRow } from './patient-import.js'
+import { nameWords, normalizeImportRow } from './patient-import.js'
 import { Patient, RISK_FLAG_LEVELS } from './patient.model.js'
 
 function digits(value) {
@@ -137,8 +137,9 @@ export async function createPatient(clinicId, input, view = {}, createdBy = null
 /**
  * Imports patients from another system's spreadsheet. With `dryRun` nothing
  * is saved: every row comes back with what would happen to it, so staff can
- * fix the file first. A phone number that already belongs to a patient in
- * this clinic (or appears earlier in the file) is skipped, never merged.
+ * fix the file first. A patient already in this clinic (or earlier in the
+ * file) with the same phone and name is skipped, never merged; someone else
+ * sharing that phone, like a relative, is a patient of their own.
  */
 const nameKey = (value) =>
   String(value ?? '')
@@ -147,15 +148,28 @@ const nameKey = (value) =>
     .replace(/[أإآ]/g, 'ا')
     .replace(/[^\p{L}]/gu, '')
 
-/** Finds the clinician a spreadsheet names ("Dr Mohamed Hamza", "Psy Aya"), or null. */
-export function matchDoctorByName(doctors, name) {
+// "Mohammed" and "Mohamed" are one name.
+const looseKey = (value) => nameKey(value).replace(/(\p{L})\1+/gu, '$1')
+
+/**
+ * Finds the clinician a spreadsheet names ("Dr Mohamed Hamza", "Psy Aya"), or null.
+ * `accountNames` (doctor id -> the name on their login) also counts, so a clinician
+ * entered in Arabic is found by the English name another system knew them by.
+ */
+export function matchDoctorByName(doctors, name, accountNames = new Map()) {
   const key = nameKey(name)
   if (!key) return null
   const full = doctors.find((doctor) => nameKey(`${doctor.firstName} ${doctor.lastName}`) === key)
   if (full) return full
   // A first name alone counts only when it points to one clinician.
   const byFirst = doctors.filter((doctor) => nameKey(doctor.firstName) === key)
-  return byFirst.length === 1 ? byFirst[0] : null
+  if (byFirst.length === 1) return byFirst[0]
+  const loose = looseKey(name)
+  const byAccount = doctors.filter((doctor) => {
+    const account = accountNames.get(doctor._id.toString())
+    return looseKey(`${doctor.firstName} ${doctor.lastName}`) === loose || (account && looseKey(account) === loose)
+  })
+  return byAccount.length === 1 ? byAccount[0] : null
 }
 
 export async function importPatients(clinicId, rows, { dryRun = false } = {}) {
@@ -164,11 +178,14 @@ export async function importPatients(clinicId, rows, { dryRun = false } = {}) {
   const phoneDigits = parsed.map((item) => item.value.phoneDigits).filter(Boolean)
   const fileNumbers = parsed.map((item) => item.value.fileNumber).filter(Boolean)
   const [existingPatients, numbered, doctors] = await Promise.all([
-    Patient.find({ clinicId, phoneDigits: { $in: phoneDigits } }, 'phoneDigits').lean(),
+    Patient.find({ clinicId, phoneDigits: { $in: phoneDigits } }, 'phoneDigits firstName lastName').lean(),
     Patient.find({ clinicId, fileNumber: { $in: fileNumbers } }, 'fileNumber').lean(),
     Doctor.find({ clinicId }).select('firstName lastName'),
   ])
-  const existing = new Set(existingPatients.map((item) => item.phoneDigits))
+  // A patient is the same one when both the phone and the name match: family members
+  // often share one phone, and each of them is a patient of their own.
+  const personKey = (item) => `${item.phoneDigits}|${nameWords(`${item.firstName} ${item.lastName}`).join(' ')}`
+  const existing = new Set(existingPatients.map(personKey))
   // A file number already used here is not reused: the patient gets a new one.
   const takenNumbers = new Set(numbered.map((item) => item.fileNumber))
   for (const item of parsed) {
@@ -190,14 +207,14 @@ export async function importPatients(clinicId, rows, { dryRun = false } = {}) {
     let duplicateOf = ''
     if (errors.length > 0) {
       status = 'invalid'
-    } else if (existing.has(value.phoneDigits)) {
+    } else if (existing.has(personKey(value))) {
       status = 'duplicate'
       duplicateOf = 'existing'
-    } else if (seen.has(value.phoneDigits)) {
+    } else if (seen.has(personKey(value))) {
       status = 'duplicate'
       duplicateOf = 'file'
     }
-    if (value.phoneDigits) seen.add(value.phoneDigits)
+    if (value.phoneDigits) seen.add(personKey(value))
     return { line, status, duplicateOf, errors, warnings, value }
   })
 
