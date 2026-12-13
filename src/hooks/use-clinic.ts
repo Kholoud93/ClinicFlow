@@ -8,7 +8,7 @@ import type { PaymentMethod as BillingPaymentMethod, EarningsMode, OnlineShare }
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
 import { clinicTypeProfile, type ClinicFeature } from '../types/clinic-type.ts'
 import type { ClinicProfileValues, ClinicReminders, ClinicStatus } from '../types/clinic.types.ts'
-import type { DoctorFormValues } from '../types/doctor.types.ts'
+import type { DoctorFormValues, DoctorImportRow } from '../types/doctor.types.ts'
 import type { WorkingHours } from '../types/doctor.types.ts'
 import type { ReportRange } from '../types/dashboard.types.ts'
 import type { PatientFormValues, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
@@ -220,6 +220,14 @@ export function useSaveDoctor() {
   return useMutation({
     mutationFn: ({ values, id }: { values: DoctorFormValues; id?: string }) => saved(() => clinicApi.saveDoctor(values, id)),
   })
+}
+
+export function useDoctorImportCheck() {
+  return useMutation({ mutationFn: (rows: DoctorImportRow[]) => clinicApi.importDoctors(rows, true) })
+}
+
+export function useImportDoctors() {
+  return useMutation({ mutationFn: (rows: DoctorImportRow[]) => saved(() => clinicApi.importDoctors(rows, false)) })
 }
 
 export function useSpecialties() {

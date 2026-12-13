@@ -44,3 +44,34 @@ export type DoctorFormValues = {
   serviceIds: string[]
   workingHours: WorkingHours[]
 }
+
+/** Columns a clinician spreadsheet may carry; the specialty column is matched to an id in the app. */
+export const doctorImportFields = ['fullName', 'firstName', 'lastName', 'specialty', 'email', 'phone', 'yearsExperience', 'bio'] as const
+
+export type DoctorImportField = (typeof doctorImportFields)[number]
+
+/** One row as sent to the API: raw text, with the specialty already resolved to an id. */
+export type DoctorImportRow = { line: number; specialtyId?: string } & Partial<Record<Exclude<DoctorImportField, 'specialty'>, string>>
+
+export type DoctorImportRowResult = {
+  line: number
+  status: 'ready' | 'created' | 'duplicate' | 'invalid'
+  duplicateOf: '' | 'existing' | 'file'
+  errors: ('name' | 'email' | 'phone' | 'specialty')[]
+  warnings: 'years'[]
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  specialtyId: string
+}
+
+export type DoctorImportResult = {
+  dryRun: boolean
+  total: number
+  ready: number
+  created: number
+  duplicates: number
+  invalid: number
+  rows: DoctorImportRowResult[]
+}

@@ -7,6 +7,7 @@ import * as doctorController from './doctor.controller.js'
 import {
   createDoctorSchema,
   doctorIdSchema,
+  importDoctorsSchema,
   listDoctorsSchema,
   updateDoctorSchema,
 } from './doctor.validation.js'
@@ -24,6 +25,13 @@ doctorRouter.post(
   requirePermission('catalog.edit'),
   validate(createDoctorSchema),
   asyncHandler(doctorController.create),
+)
+// A clinician list from another system, checked first (dryRun) and then added.
+doctorRouter.post(
+  '/import',
+  requirePermission('catalog.edit'),
+  validate(importDoctorsSchema),
+  asyncHandler(doctorController.importList),
 )
 doctorRouter.get(
   '/:doctorId',

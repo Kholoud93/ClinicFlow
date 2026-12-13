@@ -10,6 +10,7 @@ import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
+import { buttonClassName } from '../../../components/ui/styles.ts'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
@@ -45,7 +46,7 @@ export function DoctorsPage() {
 
   return (
     <QueryState isLoading={doctors.isLoading || specialties.isLoading || services.isLoading} isError={doctors.isError || specialties.isError || services.isError} onRetry={() => void doctors.refetch()}>
-      <PageHeader title={t(mentalHealth ? 'doctors.title' : 'doctors.generalTitle')} description={t(mentalHealth ? 'doctors.description' : 'doctors.generalDescription')} actions={<Button onClick={() => setCreating(true)}>{t('doctors.add')}</Button>} />
+      <PageHeader title={t(mentalHealth ? 'doctors.title' : 'doctors.generalTitle')} description={t(mentalHealth ? 'doctors.description' : 'doctors.generalDescription')} actions={<><Link to="/app/doctors/import" className={buttonClassName('secondary')}>{t('doctors.import.button')}</Link><Button onClick={() => setCreating(true)}>{t('doctors.add')}</Button></>} />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full max-w-md">
           <SearchInput label={t('doctors.search')} value={search} onChange={setSearch} />
