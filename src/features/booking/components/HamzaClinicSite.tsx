@@ -81,7 +81,7 @@ function ReviewStars() {
 
 function ReviewQuote({ text }: { text: string }) {
   return (
-    <p dir="auto" className="min-h-0 flex-1 overflow-y-auto py-5 text-center text-[17px] leading-8 text-[#6d6d6d] [scrollbar-width:thin] before:content-['“']">
+    <p dir="auto" className="min-h-0 flex-1 overflow-y-auto py-5 text-center text-[18px] leading-8 text-[#6d6d6d] [scrollbar-width:thin] before:content-['“']">
       {`${text}\u2060\u201D`}
     </p>
   )
@@ -92,10 +92,10 @@ function VezeetaReview({ review, overall, language }: { review: HamzaReview; ove
     <>
       <div className="flex items-center justify-start gap-2">
         <ReviewStars />
-        <span className="text-[15px] font-medium text-[#5f5f5f]">{overall}</span>
+        <span className="text-[16px] font-medium text-[#5f5f5f]">{overall}</span>
       </div>
       <ReviewQuote text={review.text} />
-      <p className="flex items-baseline justify-start gap-2 text-[15px] text-[#6d6d6d]">
+      <p className="flex items-baseline justify-start gap-2 text-[16px] text-[#6d6d6d]">
         <span className="font-bold text-[#3a3a3a]">{review.name}</span>
         <span>{formatDate(review.date, language)}</span>
       </p>
@@ -114,19 +114,19 @@ function GoogleReview({ review, language, countLabel, editedLabel }: { review: H
           {review.name.slice(0, 1).toUpperCase()}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-[17px] font-medium text-[#202124]">{review.name}</p>
-          <p className="text-[14px] text-[#70757a]">{countLabel}</p>
+          <p className="truncate text-[18px] font-medium text-[#202124]">{review.name}</p>
+          <p className="text-[15px] text-[#70757a]">{countLabel}</p>
         </div>
       </div>
       <div className="mt-4 flex items-center justify-start gap-3">
         <ReviewStars />
-        <span className="text-[14px] text-[#70757a]">{`${editedLabel} ${formatAgo(review.date, language)}`.trim()}</span>
+        <span className="text-[15px] text-[#70757a]">{`${editedLabel} ${formatAgo(review.date, language)}`.trim()}</span>
       </div>
-      <p dir="auto" className="min-h-0 flex-1 overflow-y-auto py-4 text-start text-[17px] leading-8 text-[#202124] [scrollbar-width:thin]">
+      <p dir="auto" className="min-h-0 flex-1 overflow-y-auto py-4 text-start text-[18px] leading-8 text-[#202124] [scrollbar-width:thin]">
         {review.text}
       </p>
       {review.likes ? (
-        <p className="flex items-center justify-start gap-2 text-[15px] text-[#202124]">
+        <p className="flex items-center justify-start gap-2 text-[16px] text-[#202124]">
           <Heart className="h-6 w-6 fill-[#ea4335] text-[#ea4335]" aria-hidden />
           {review.likes}
         </p>
@@ -1073,8 +1073,8 @@ export function HamzaClinicSite({
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e6d7a8] bg-[#fbf6ea]/95 px-3 py-2 backdrop-blur lg:hidden">
         <div className="mx-auto grid max-w-lg grid-cols-3 gap-2">
-          <a href={`tel:${clinicLine}`} className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#1c1608] px-3 py-2.5 text-sm font-semibold text-[#f8e7a8]">
-            <Phone className="h-4 w-4" aria-hidden />
+          <a href={`tel:${clinicLine}`} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#1c1608] px-2 py-2.5 text-sm font-semibold text-[#f8e7a8]">
+            <Phone className="hidden h-4 w-4 shrink-0 min-[380px]:block" aria-hidden />
             {copy('callClinic')}
           </a>
           <a href={whatsappHref} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#e6b422] px-3 py-2.5 text-sm font-semibold text-[#1c1608]">

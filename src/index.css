@@ -1526,6 +1526,20 @@ html.dark[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button:hover:no
   animation: canvas-drift 22s ease-in-out infinite;
 }
 
+/* The Hamza site and its booking pages read a little larger than the app: text only, spacing unchanged. */
+.hamza-site,
+.hamza-flow {
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.625rem;
+  --text-3xl: 2rem;
+  --text-4xl: 2.5rem;
+  --text-5xl: 3.25rem;
+}
+
 .hamza-name {
   font-family: "Amiri", "Tajawal", Georgia, serif;
   letter-spacing: 0.01em;
