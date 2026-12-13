@@ -1,4 +1,4 @@
-import { Brain, CalendarCheck, ChevronDown, Heart, HeartHandshake, Mail, MapPin, Menu, Phone, Search, ShieldCheck, Stethoscope, Users, X } from 'lucide-react'
+import { Brain, CalendarCheck, ChevronDown, Heart, HeartHandshake, Mail, MapPin, Menu, Phone, Search, ShieldCheck, Star, Stethoscope, Users, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -9,8 +9,9 @@ import type { ClinicService, Specialty } from '../../../types/catalog.types.ts'
 import type { Clinic } from '../../../types/clinic.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
-import { formatMoney } from '../../../utils/formatDate.ts'
+import { formatDate, formatMoney } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
+import { hamzaReviews } from './hamza-reviews.ts'
 
 type HamzaClinicSiteProps = {
   clinic: Clinic
@@ -66,6 +67,29 @@ function doctorName(doctor: Pick<Doctor, 'firstName' | 'lastName' | 'bio'>) {
 }
 
 const railCard = 'card-float w-[min(86vw,26rem)] shrink-0 snap-start'
+const reviewStars = [0, 1, 2, 3, 4]
+
+function ReviewCard({ name, date, text, overall }: { name: string; date: string; text: string; overall: string }) {
+  return (
+    <article dir="rtl" className="flex min-h-[17rem] w-[min(85vw,28rem)] shrink-0 snap-start flex-col self-start bg-white px-7 py-8 shadow-[0_10px_28px_-20px_rgba(28,22,8,0.55)] sm:px-9">
+      <div className="flex items-center justify-start gap-2">
+        <span className="flex gap-0.5 text-[#f5c518]" aria-hidden>
+          {reviewStars.map((star) => (
+            <Star key={star} className="h-[18px] w-[18px] fill-current" strokeWidth={1.25} />
+          ))}
+        </span>
+        <span className="text-[15px] font-medium text-[#5f5f5f]">{overall}</span>
+      </div>
+      <p dir="auto" className="mt-6 flex-1 text-center text-[17px] leading-8 text-[#6d6d6d] before:content-['“']">
+        {`${text}\u2060\u201D`}
+      </p>
+      <p className="mt-6 flex items-baseline justify-start gap-2 text-[15px] text-[#6d6d6d]">
+        <span className="font-bold text-[#3a3a3a]">{name}</span>
+        <span>{date}</span>
+      </p>
+    </article>
+  )
+}
 
 function useHamzaDocument(name: string) {
   useEffect(() => {
@@ -340,7 +364,7 @@ export function HamzaClinicSite({
   const activeDoctors = doctors.filter((item) => item.status === 'active')
 
   useEffect(() => {
-    const ids = ['top', 'care', 'specialties', 'team', 'about', 'contact']
+    const ids = ['top', 'care', 'specialties', 'team', 'about', 'reviews', 'contact']
     const nodes = ids.map((id) => document.getElementById(id)).filter((node): node is HTMLElement => Boolean(node))
     const observer = new IntersectionObserver((entries) => {
       const visible = entries
@@ -415,6 +439,7 @@ export function HamzaClinicSite({
     { href: '#care', label: copy('navCare') },
     { href: '#team', label: copy('navTeam') },
     { href: '#about', label: copy('navAbout') },
+    { href: '#reviews', label: copy('navReviews') },
     { href: '#specialties', label: copy('navSpecialties') },
     { href: '#contact', label: copy('navContact') },
   ]
@@ -853,6 +878,23 @@ export function HamzaClinicSite({
               </article>
             ))}
           </div>
+        </section>
+
+        <GoldRule />
+        <section id="reviews" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-14">
+          <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('reviewsTitle')}</h2>
+          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#5c4a28]">{copy('reviewsLead')}</p>
+          <CardRail>
+            {hamzaReviews.map((review) => (
+              <ReviewCard
+                key={review.id}
+                name={review.name}
+                date={formatDate(review.date, i18n.language)}
+                text={review.text}
+                overall={copy('reviewsOverall')}
+              />
+            ))}
+          </CardRail>
         </section>
 
         <GoldRule />
