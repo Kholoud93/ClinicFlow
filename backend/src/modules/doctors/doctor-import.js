@@ -59,7 +59,9 @@ export async function importDoctors(clinicId, rows, { dryRun = false } = {}) {
     let yearsExperience = 0
     const years = clean(row.yearsExperience, 10)
     if (years) {
-      const parsed = Number(years.replace(/[^\d.]/g, ''))
+      // "12 سنة" reads as 12; text with no number at all is not 0.
+      const digits = years.replace(/[^\d.]/g, '')
+      const parsed = digits ? Number(digits) : Number.NaN
       if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 80) yearsExperience = parsed
       else warnings.push('years')
     }
