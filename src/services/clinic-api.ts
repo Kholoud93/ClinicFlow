@@ -22,7 +22,7 @@ import type {
 } from '../types/billing.types.ts'
 import type { ServiceFormValues, SpecialtyFormValues } from '../types/catalog.types.ts'
 import type { ClinicProfileValues, ClinicReminders } from '../types/clinic.types.ts'
-import type { DoctorFormValues, WorkingHours } from '../types/doctor.types.ts'
+import type { DoctorFormValues, DoctorImportResult, DoctorImportRow, WorkingHours } from '../types/doctor.types.ts'
 import type { DashboardSummary, ReportRange, ReportSummary } from '../types/dashboard.types.ts'
 import type { PatientFormValues, PatientImportResult, PatientImportRow, RiskFlagLevel } from '../types/patient.types.ts'
 import type { ClinicDrug, ClinicDrugValues, PrescriptionFormValues, PrescriptionPad } from '../types/prescription.types.ts'
@@ -321,6 +321,10 @@ export const clinicApi = {
     } catch {
       return null
     }
+  },
+
+  async importDoctors(rows: DoctorImportRow[], dryRun: boolean) {
+    return unwrapData(await api.post<ApiEnvelope<DoctorImportResult>>('/doctors/import', { rows, dryRun }))
   },
 
   async saveDoctor(values: DoctorFormValues, id?: string) {

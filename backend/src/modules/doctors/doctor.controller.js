@@ -1,5 +1,12 @@
 import { sendSuccess } from '../../utils/response.js'
 import * as doctorService from './doctor.service.js'
+import { importDoctors } from './doctor-import.js'
+
+export async function importList(req, res) {
+  const dryRun = Boolean(req.body.dryRun)
+  const data = await importDoctors(req.clinicId, req.body.rows, { dryRun })
+  return sendSuccess(res, { status: dryRun ? 200 : 201, message: dryRun ? 'Import checked' : 'Clinicians imported', data })
+}
 
 export async function create(req, res) {
   const data = await doctorService.createDoctor(req.clinicId, req.body)

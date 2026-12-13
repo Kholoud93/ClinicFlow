@@ -26,6 +26,7 @@ import { PrescriptionsPage } from '../features/prescriptions/pages/Prescriptions
 import { NotFoundPage } from '../features/not-found/NotFoundPage.tsx'
 import { LegalPage } from '../features/legal/LegalPage.tsx'
 import { PatientDetailsPage } from '../features/patients/pages/PatientDetailsPage.tsx'
+import { DoctorImportPage } from '../features/doctors/pages/DoctorImportPage.tsx'
 import { PatientImportPage } from '../features/patients/pages/PatientImportPage.tsx'
 import { PatientsPage } from '../features/patients/pages/PatientsPage.tsx'
 import { RecordImportPage } from '../features/patients/pages/RecordImportPage.tsx'
@@ -106,6 +107,7 @@ export function AppRoutes() {
           <Route path="appointments" element={<AppointmentsPage />} />
           <Route path="appointments/:appointmentId" element={<AppointmentDetailsPage />} />
           <Route path="doctors" element={<DoctorsPage />} />
+          <Route path="doctors/import" element={<DoctorImportPage />} />
           <Route path="doctors/:doctorId" element={<DoctorDetailsPage />} />
           <Route path="specialties" element={<SpecialtiesPage />} />
           <Route path="services" element={<ServicesPage />} />

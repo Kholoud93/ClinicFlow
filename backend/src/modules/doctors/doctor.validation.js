@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { DEPARTMENTS } from '../../constants/roles.js'
+import { DOCTOR_IMPORT_FIELDS, MAX_DOCTOR_IMPORT_ROWS } from './doctor-import.js'
 
 const workingHour = z.object({
   day: z.number().int().min(0).max(6),
@@ -29,6 +30,24 @@ export const createDoctorSchema = z.object({
       path: ['specialtyIds'],
       message: 'Choose at least one specialty',
     }),
+})
+
+// Spreadsheet cells arrive as raw text; doctor-import.js reads and cleans them.
+const importCell = z.string().max(2000).optional()
+
+export const importDoctorsSchema = z.object({
+  body: z.object({
+    dryRun: z.boolean().optional(),
+    rows: z
+      .array(
+        z.object({
+          line: z.number().int().min(1),
+          ...Object.fromEntries(DOCTOR_IMPORT_FIELDS.map((field) => [field, importCell])),
+        }),
+      )
+      .min(1)
+      .max(MAX_DOCTOR_IMPORT_ROWS),
+  }),
 })
 
 export const updateDoctorSchema = z.object({
