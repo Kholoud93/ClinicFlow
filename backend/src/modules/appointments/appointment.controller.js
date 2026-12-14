@@ -9,6 +9,8 @@ import { setAppointmentDeposit } from '../payments/deposit.service.js'
 import { sendReminder } from '../reminders/reminder.service.js'
 import { Appointment } from './appointment.model.js'
 import * as appointmentService from './appointment.service.js'
+import { importAppointments } from './appointment-import.service.js'
+import { audit } from '../audit-logs/audit-log.service.js'
 
 /**
  * Clinicians see only their own appointments. Returns their
@@ -184,4 +186,11 @@ export async function whatsappReminded(req, res) {
 export async function deposit(req, res) {
   const data = await takeDeposit(req, req.params.appointmentId, req.body)
   return sendSuccess(res, { message: 'Deposit saved', data })
+}
+
+/** Brings upcoming bookings from another system into the schedule (a dry run only reports). */
+export async function importAll(req, res) {
+  const data = await importAppointments(req, req.body)
+  if (!req.body.dryRun && data.created > 0) await audit(req, 'appointment.import')
+  return sendSuccess(res, { status: req.body.dryRun ? 200 : 201, message: req.body.dryRun ? 'Import checked' : 'Appointments imported', data })
 }

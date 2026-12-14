@@ -137,3 +137,32 @@ export const daySchema = z.object({
     doctorId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
   }),
 })
+
+const importId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id')
+
+export const importAppointmentsSchema = z.object({
+  body: z.object({
+    dryRun: z.boolean().optional(),
+    doctors: z
+      .array(z.object({ name: z.string().max(120), doctorId: importId.nullable(), serviceId: importId.nullable().optional() }))
+      .max(100)
+      .optional(),
+    rows: z
+      .array(
+        z.object({
+          line: z.number().int().min(1),
+          sourceId: z.string().trim().max(80).optional(),
+          fileNumber: z.string().max(40).optional(),
+          phone: z.string().max(40).optional(),
+          patientName: z.string().max(200).optional(),
+          doctor: z.string().max(120).optional(),
+          date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+          minutes: z.number().int().min(0).max(1440).nullable().optional(),
+          status: z.enum([APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED]).optional(),
+        }),
+      )
+      .min(1)
+      .max(300),
+  }),
+})

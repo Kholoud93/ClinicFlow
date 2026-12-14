@@ -10,7 +10,7 @@ import { Menu, MenuItem } from '../../../components/ui/Menu.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
-import { useCan, useCanDelete, useCanImportPatients, usePatients } from '../../../hooks/use-clinic.ts'
+import { useCan, useCanDelete, useCanImportPatients, useMyClinicRole, usePatients } from '../../../hooks/use-clinic.ts'
 import type { Patient } from '../../../types/patient.types.ts'
 import { fullName } from '../../../utils/people.ts'
 import { PatientExportMenu } from '../components/PatientExportMenu.tsx'
@@ -22,6 +22,7 @@ export function PatientsPage() {
   const { t } = useTranslation()
   const query = usePatients()
   const canImport = useCanImportPatients()
+  const myRole = useMyClinicRole()
   const canEdit = useCan('patients.edit')
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
@@ -69,6 +70,9 @@ export function PatientsPage() {
               <Menu label={t('patients.import.open')} trigger={<Button variant="secondary">{t('patients.import.open')}</Button>}>
                 <MenuItem onSelect={() => navigate('/app/patients/import')}>{t('patients.import.patientsOption')}</MenuItem>
                 <MenuItem onSelect={() => navigate('/app/patients/import-records')}>{t('patients.import.recordsOption')}</MenuItem>
+                {myRole === 'owner' || myRole === 'admin' ? (
+                  <MenuItem onSelect={() => navigate('/app/patients/import-appointments')}>{t('patients.import.appointmentsOption')}</MenuItem>
+                ) : null}
               </Menu>
             ) : null}
             <PatientExportMenu
