@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { authenticate } from '../../middleware/authenticate.js'
-import { requireAreaAccess, requireClinicContext, requirePermission } from '../../middleware/clinic-context.js'
+import { requireAreaAccess, requireClinicContext, requireClinicRoles, requirePermission } from '../../middleware/clinic-context.js'
+import { CLINIC_ROLE } from '../../constants/roles.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as appointmentController from './appointment.controller.js'
@@ -13,6 +14,7 @@ import {
   daySchema,
   depositSchema,
   followUpSchema,
+  importAppointmentsSchema,
   listAppointmentsSchema,
   pulsesSchema,
   statusSchema,
@@ -29,6 +31,8 @@ appointmentRouter.get('/day', validate(daySchema), asyncHandler(appointmentContr
 appointmentRouter.get('/follow-ups', asyncHandler(appointmentController.followUps))
 appointmentRouter.get('/', validate(listAppointmentsSchema), asyncHandler(appointmentController.list))
 appointmentRouter.post('/', validate(createAppointmentSchema), asyncHandler(appointmentController.create))
+// Owner and admin only: it books for every clinician at once.
+appointmentRouter.post('/import', requireClinicRoles(CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN), requirePermission('patients.import'), validate(importAppointmentsSchema), asyncHandler(appointmentController.importAll))
 appointmentRouter.post('/series', validate(createSeriesSchema), asyncHandler(appointmentController.createSeries))
 appointmentRouter.get('/:appointmentId', validate(appointmentIdSchema), asyncHandler(appointmentController.getById))
 appointmentRouter.patch('/:appointmentId', validate(updateAppointmentSchema), asyncHandler(appointmentController.update))

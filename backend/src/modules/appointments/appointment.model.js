@@ -78,6 +78,8 @@ const appointmentSchema = new mongoose.Schema(
     approvalNumber: { type: String, default: '', trim: true },
     bookingReference: { type: String, required: true, unique: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    // The booking's id in the system it was imported from (e.g. "dentolize:123"), so it is never brought in twice.
+    sourceId: { type: String, default: undefined },
     // Held for a moment while the visit is being invoiced, so it is never billed twice.
     billingLockUntil: { type: Date, default: null, select: false },
     // Held for a moment while the visit is being changed (see withVisitLock).
@@ -94,6 +96,7 @@ appointmentSchema.index({ clinicId: 1, patientId: 1, createdAt: -1 })
 appointmentSchema.index({ clinicId: 1, createdAt: -1 })
 appointmentSchema.index({ clinicId: 1, status: 1, reminderSentAt: 1, startAt: 1 })
 appointmentSchema.index({ clinicId: 1, followUpOn: 1 }, { partialFilterExpression: { followUpOn: { $gt: '' } } })
+appointmentSchema.index({ clinicId: 1, sourceId: 1 }, { unique: true, partialFilterExpression: { sourceId: { $type: 'string' } } })
 
 appointmentSchema.methods.toSafeObject = function toSafeObject() {
   return {

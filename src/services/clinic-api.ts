@@ -31,6 +31,9 @@ import type { AuditFilters } from '../types/audit.types.ts'
 import type { MeasureFormValues, MeasureId, PublicMeasureRequest } from '../types/measure.types.ts'
 import {
   psychiatricRecordTypes,
+  type AppointmentImportDoctor,
+  type AppointmentImportResult,
+  type AppointmentImportRow,
   type MedicalRecordFormValues,
   type RecordImportAuthor,
   type RecordImportResult,
@@ -179,6 +182,10 @@ export const clinicApi = {
 
   async importRecords(rows: RecordImportRow[], authors: RecordImportAuthor[], dryRun: boolean) {
     return unwrapData(await api.post<ApiEnvelope<RecordImportResult>>('/medical-records/import', { rows, authors, dryRun }))
+  },
+
+  async importAppointments(rows: AppointmentImportRow[], doctors: AppointmentImportDoctor[], dryRun: boolean) {
+    return unwrapData(await api.post<ApiEnvelope<AppointmentImportResult>>('/appointments/import', { rows, doctors, dryRun }, { timeout: 120_000 }))
   },
 
   async importPatients(rows: PatientImportRow[], dryRun: boolean) {

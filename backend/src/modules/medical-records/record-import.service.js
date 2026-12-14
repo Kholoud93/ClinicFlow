@@ -65,17 +65,11 @@ export function importRecords(req, input) {
 }
 
 /**
- * Matches rows from another system to patients and clinicians, then saves the
- * ready ones through the target (notes, examinations). A dry run only reports.
+ * Finds the clinician an author or doctor name from another system stands for:
+ * the one chosen on screen for that name, else the closest name (or login name).
  */
-export async function runImport(req, { rows, authors = [], dryRun = false }, target) {
-  const clinicId = req.clinicId
-  const today = new Date().toISOString().slice(0, 10)
-  const oversight = OVERSIGHT_ROLES.includes(req.membership?.role)
-  const me = oversight ? null : await findClinicianForUser(clinicId, req.user)
-  if (!oversight && !me) throw new ApiError(403, 'Only clinicians can import notes')
-
-  const doctors = await Doctor.find({ clinicId }).select('firstName lastName department userId')
+export async function doctorMatcher(clinicId, authors = [], fields = '') {
+  const doctors = await Doctor.find({ clinicId }).select(`firstName lastName department userId ${fields}`)
   // The name on each clinician's login, e.g. "Mohammed Hamza" for a doctor entered as "محمد حمزه".
   const accounts = await User.find({ _id: { $in: doctors.map((doctor) => doctor.userId).filter(Boolean) } }).select('fullName').lean()
   const accountName = new Map(accounts.map((user) => [user._id.toString(), user.fullName]))
@@ -87,24 +81,14 @@ export async function runImport(req, { rows, authors = [], dryRun = false }, tar
     if (chosen.has(key)) return chosen.get(key) ? doctorById.get(chosen.get(key)) ?? null : null
     return matchDoctorByName(doctors, key, accountNames)
   }
+  return { doctors, authorDoctor }
+}
 
-  const parsed = rows.map((row) => {
-    const content = target.content(row)
-    const createdAt = parseTimestamp(row.date ?? '')
-    const date = createdAt ? createdAt.toISOString().slice(0, 10) : normalizeDate(row.date ?? '', today)
-    return {
-      line: row.line,
-      fileNumber: normalizeFileNumber(row.fileNumber ?? ''),
-      phone: normalizePhone(row.phone ?? ''),
-      patientName: String(row.patientName ?? '').trim().slice(0, 160),
-      author: String(row.author ?? '').trim().slice(0, 120),
-      sourceId: String(row.sourceId ?? '').trim(),
-      content,
-      date: date && date <= today ? date : today,
-      createdAt,
-    }
-  })
-
+/**
+ * Finds the clinic's patients that rows from another system name, by file
+ * number or by phone (with the row's name telling apart family members who share one).
+ */
+export async function patientMatcher(clinicId, parsed) {
   const [byNumber, byPhone] = await Promise.all([
     Patient.find({ clinicId, fileNumber: { $in: parsed.map((item) => item.fileNumber).filter(Boolean) } }).select('fileNumber firstName lastName'),
     Patient.find({ clinicId, phoneDigits: { $in: parsed.map((item) => item.phone.replace(/\D/g, '')).filter(Boolean) } }).select('phoneDigits firstName lastName fileNumber'),
@@ -126,6 +110,40 @@ export async function runImport(req, { rows, authors = [], dryRun = false }, tar
     )
   }
   const patientIds = [...new Set([...byNumber, ...byPhone].map((item) => item._id.toString()))]
+  return { patientByNumber, patientByPhone, patientsByPhone, patientIds }
+}
+
+/**
+ * Matches rows from another system to patients and clinicians, then saves the
+ * ready ones through the target (notes, examinations). A dry run only reports.
+ */
+export async function runImport(req, { rows, authors = [], dryRun = false }, target) {
+  const clinicId = req.clinicId
+  const today = new Date().toISOString().slice(0, 10)
+  const oversight = OVERSIGHT_ROLES.includes(req.membership?.role)
+  const me = oversight ? null : await findClinicianForUser(clinicId, req.user)
+  if (!oversight && !me) throw new ApiError(403, 'Only clinicians can import notes')
+
+  const { authorDoctor } = await doctorMatcher(clinicId, authors)
+
+  const parsed = rows.map((row) => {
+    const content = target.content(row)
+    const createdAt = parseTimestamp(row.date ?? '')
+    const date = createdAt ? createdAt.toISOString().slice(0, 10) : normalizeDate(row.date ?? '', today)
+    return {
+      line: row.line,
+      fileNumber: normalizeFileNumber(row.fileNumber ?? ''),
+      phone: normalizePhone(row.phone ?? ''),
+      patientName: String(row.patientName ?? '').trim().slice(0, 160),
+      author: String(row.author ?? '').trim().slice(0, 120),
+      sourceId: String(row.sourceId ?? '').trim(),
+      content,
+      date: date && date <= today ? date : today,
+      createdAt,
+    }
+  })
+
+  const { patientByNumber, patientByPhone, patientsByPhone, patientIds } = await patientMatcher(clinicId, parsed)
   const seen = new Set(await target.existingKeys(clinicId, patientIds))
 
   const authorCounts = new Map()

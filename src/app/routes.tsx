@@ -64,6 +64,7 @@ const DoctorImportPage = page(() => import('../features/doctors/pages/DoctorImpo
 const PatientImportPage = page(() => import('../features/patients/pages/PatientImportPage.tsx'), 'PatientImportPage')
 const PatientsPage = page(() => import('../features/patients/pages/PatientsPage.tsx'), 'PatientsPage')
 const RecordImportPage = page(() => import('../features/patients/pages/RecordImportPage.tsx'), 'RecordImportPage')
+const AppointmentImportPage = page(() => import('../features/patients/pages/AppointmentImportPage.tsx'), 'AppointmentImportPage')
 const AdminOverviewPage = page(() => import('../features/platform-admin/pages/AdminOverviewPage.tsx'), 'AdminOverviewPage')
 const ClinicDetailsPage = page(() => import('../features/platform-admin/pages/ClinicDetailsPage.tsx'), 'ClinicDetailsPage')
 const ClinicCreatePage = page(() => import('../features/platform-admin/pages/ClinicFormPage.tsx'), 'ClinicCreatePage')
@@ -136,6 +137,7 @@ export function AppRoutes() {
           <Route path="patients" element={<PatientsPage />} />
           <Route path="patients/import" element={<PatientImportPage />} />
           <Route path="patients/import-records" element={<RecordImportPage />} />
+          <Route path="patients/import-appointments" element={<AppointmentImportPage />} />
           <Route path="patients/:patientId" element={<PatientDetailsPage />} />
           <Route path="appointments" element={<AppointmentsPage />} />
           <Route path="appointments/:appointmentId" element={<AppointmentDetailsPage />} />

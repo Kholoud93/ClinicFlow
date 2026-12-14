@@ -182,3 +182,39 @@ export type RecordImportResult = {
   authors: Array<RecordImportAuthor & { count: number }>
   rows: RecordImportRowResult[]
 }
+
+/** An upcoming booking from another system (a Dentolize backup's appointments.csv). */
+export type AppointmentImportRow = {
+  line: number
+  sourceId?: string
+  fileNumber?: string
+  phone?: string
+  patientName?: string
+  doctor?: string
+  date: string
+  startTime: string
+  minutes?: number | null
+  status?: 'pending' | 'confirmed'
+}
+
+/** Which clinician and service a clinician name in the file is booked under. */
+export type AppointmentImportDoctor = { name: string; doctorId: string | null; serviceId?: string | null }
+
+export type AppointmentImportResult = {
+  dryRun: boolean
+  total: number
+  ready: number
+  created: number
+  duplicates: number
+  skipped: number
+  doctors: Array<AppointmentImportDoctor & { count: number }>
+  rows: Array<{
+    line: number
+    status: 'ready' | 'created' | 'duplicate' | 'past' | 'no-patient' | 'shared-phone' | 'no-doctor' | 'no-service' | 'conflict'
+    patientName: string
+    fileNumber: number | null
+    date: string
+    startTime: string
+    doctor: string
+  }>
+}
