@@ -119,7 +119,12 @@ export async function deleteService(clinicId, serviceId) {
     status: { $ne: 'cancelled' },
   })
   if (appointmentCount > 0) {
-    throw new ApiError(409, 'Service is used by active appointments')
+    // Its visits still point at it, so it is switched off instead of removed.
+    if (service.active) {
+      service.active = false
+      await service.save()
+    }
+    return { id: serviceId, deactivated: true }
   }
 
   await service.deleteOne()

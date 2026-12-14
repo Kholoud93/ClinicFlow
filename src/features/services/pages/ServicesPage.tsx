@@ -126,7 +126,7 @@ export function ServicesPage() {
   const [editing, setEditing] = useState<ClinicService | null>(null)
   const [creating, setCreating] = useState(false)
   const [importing, setImporting] = useState(false)
-  const remove = useRecordDelete()
+  const remove = useRecordDelete(undefined, t('services.deactivatedInstead'))
   const servicePrice = (item: ClinicService) => item.pricePerPulse > 0
     ? t('services.perPulse', { price: formatMoney(item.pricePerPulse, i18n.language) })
     : formatMoney(item.price, i18n.language, item.currency)

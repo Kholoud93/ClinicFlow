@@ -1846,6 +1846,7 @@ export const en = {
     search: 'Search specialties',
   },
   services: {
+    deactivatedInstead: 'This service has appointments, so it was switched off instead of deleted. It no longer shows for booking.',
     sessionFee: 'Session fee (optional)',
     pricePerPulse: 'Price per pulse',
     perPulse: '{{price}} / pulse',

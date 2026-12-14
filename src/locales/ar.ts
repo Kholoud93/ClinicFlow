@@ -1852,6 +1852,7 @@ export const ar = {
     search: 'ابحث في التخصصات',
   },
   services: {
+    deactivatedInstead: 'الخدمة دي عليها مواعيد، فاتوقفت بدل ما تتمسح ومش هتظهر في الحجز.',
     sessionFee: 'سعر الجلسة (اختياري)',
     pricePerPulse: 'سعر النبضة',
     perPulse: '{{price}} / نبضة',
