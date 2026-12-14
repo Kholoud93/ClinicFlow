@@ -48,6 +48,7 @@ export const AUDIT_ACTIONS = [
   'examination.update',
   'examination.delete',
   'examination.import',
+  'screening.list',
   'growth.list',
   'growth.create',
   'growth.delete',

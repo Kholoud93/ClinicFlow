@@ -1,5 +1,6 @@
 import { bookingApi } from '../../../services/clinic-api.ts'
 import type { BookingCatalog, BookingPatientValues } from '../types/booking.types.ts'
+import type { SiteScreeningInput } from '../../../types/screening.types.ts'
 
 export const bookingService = {
   load(slug: string): Promise<BookingCatalog | null> {
@@ -18,6 +19,7 @@ export const bookingService = {
     serviceId?: string
     date: string
     time: string
+    screening?: SiteScreeningInput | null
   } & BookingPatientValues) {
     const catalog = await bookingApi.load(input.slug)
     if (!catalog) {
@@ -48,6 +50,7 @@ export const bookingService = {
       gender: input.gender,
       dateOfBirth: input.dateOfBirth,
       reason: input.reason,
+      screening: input.screening,
     })
   },
 }

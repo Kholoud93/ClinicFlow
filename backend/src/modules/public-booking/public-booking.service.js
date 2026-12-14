@@ -9,6 +9,7 @@ import { Patient } from '../patients/patient.model.js'
 import { findOrCreateOnlinePatient } from '../patients/patient.service.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
+import { saveBookingScreening } from '../screenings/screening.service.js'
 
 export async function getPublicClinic(slug) {
   const clinic = await getPublicClinicBySlug(slug)
@@ -92,6 +93,11 @@ export async function createPublicBooking(slug, input) {
     // A refused booking (slot just taken, outside hours) leaves no new file behind.
     if (patient.$locals.justCreated) await Patient.deleteOne({ _id: patient._id, clinicId: clinic._id })
     throw error
+  }
+
+  if (input.screening) {
+    // The booking stands even if the test can't be kept.
+    await saveBookingScreening(clinic, patient._id, appointment.id, input.screening).catch((error) => console.error(`[booking] could not keep the site test for ${appointment.id}: ${error.message}`))
   }
 
   return {

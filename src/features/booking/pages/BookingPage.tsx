@@ -31,6 +31,7 @@ import { SpecialtyCard } from '../components/SpecialtyCard.tsx'
 import { TimeSlotSelector } from '../components/TimeSlotSelector.tsx'
 import { WorkingHoursList } from '../components/WorkingHoursList.tsx'
 import { BookingClinicTypeProvider, useBookingCopy } from '../hooks/use-booking-copy.ts'
+import type { SiteScreeningInput } from '../../../types/screening.types.ts'
 import { useBookingPortal, useBookingSlots, useSubmitBooking } from '../hooks/use-booking-portal.ts'
 import type { Department } from '../../../types/department.types.ts'
 import type { Specialty } from '../../../types/catalog.types.ts'
@@ -92,6 +93,8 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
       .sort((a, b) => (a.mode === b.mode ? a.price - b.price : a.mode === 'in-person' ? -1 : 1))
   }, [data, doctor, specialtyId])
   const [chosenServiceId, setChosenServiceId] = useState('')
+  // A test from the clinic's site the visitor chose to send with this booking.
+  const [screening, setScreening] = useState<SiteScreeningInput | null>(null)
   const service = sessionOptions.find((item) => item.id === chosenServiceId) ?? sessionOptions[0]
   const serviceId = service?.id
 
@@ -186,9 +189,11 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
         date,
         time,
         ...values,
+        screening,
       },
       {
         onSuccess: (result) => {
+          setScreening(null)
           setPatient(values)
           setReference(result.reference || result.appointment.id)
           setStep('done')
@@ -211,6 +216,10 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
         doctors={data.doctors}
         services={data.services}
         onBook={startBooking}
+        onBookWithResult={(result) => {
+          setScreening(result)
+          startBooking()
+        }}
         onSpecialty={startSpecialty}
         onDoctor={startDoctor}
       />
@@ -394,6 +403,14 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                     <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">
                       {bt('patientDetails')}
                     </h1>
+                    {screening ? (
+                      <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-100 dark:ring-amber-900">
+                        <span>{t('booking.screeningAttached', { title: screening.title })}</span>
+                        <button type="button" className="shrink-0 font-semibold underline-offset-2 hover:underline" onClick={() => setScreening(null)}>
+                          {t('booking.screeningRemove')}
+                        </button>
+                      </div>
+                    ) : null}
                     <PatientInformationForm
                       pending={create.isPending}
                       onBack={() => setStep('schedule')}

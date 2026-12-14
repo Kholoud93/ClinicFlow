@@ -39,6 +39,7 @@ import {
   type RecordImportResult,
   type RecordImportRow,
 } from '../types/record.types.ts'
+import type { SiteScreening, SiteScreeningInput } from '../types/screening.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
 import type { CashClosing, DaySummary, FollowUpChange, FollowUpDue, OpenShift, PatientVisit, QueueScreen, VisitDetails } from '../types/front-desk.types.ts'
@@ -388,6 +389,10 @@ export const clinicApi = {
 
   async remove(path: string) {
     await api.delete(path)
+  },
+
+  async siteScreenings(patientId: string) {
+    return unwrapList(await api.get<ApiEnvelope<SiteScreening[]>>('/screenings', { params: { patientId } }))
   },
 
   async importServices(services: ServiceImportItem[], dryRun: boolean) {
@@ -915,6 +920,7 @@ export const bookingApi = {
     gender: 'female' | 'male'
     dateOfBirth: string
     reason: string
+    screening?: SiteScreeningInput | null
   }) {
     const raw = unwrapData(await api.post<ApiEnvelope<{
       reference: string
@@ -933,6 +939,7 @@ export const bookingApi = {
       gender: input.gender,
       dateOfBirth: input.dateOfBirth,
       reason: input.reason,
+      ...(input.screening ? { screening: input.screening } : {}),
     }))
     return {
       appointment: mapAppointment(raw.appointment),
