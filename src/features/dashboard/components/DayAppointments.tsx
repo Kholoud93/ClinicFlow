@@ -331,7 +331,7 @@ export function DayAppointments() {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-[auto_1fr]">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[auto_minmax(0,1fr)]">
         <div className="flex items-center gap-1">
           <Button variant="secondary" size="icon" aria-label={t('dayBoard.previousDay')} onClick={() => shift(-1)}>
             <ChevronRight className="h-4 w-4 ltr:-scale-x-100" />
@@ -405,7 +405,7 @@ export function DayAppointments() {
       ) : visible.length === 0 ? (
         <p className="py-6 text-center text-sm text-slate-500">{t('dayBoard.empty')}</p>
       ) : (
-        <ul className="mt-3 grid gap-3 lg:grid-cols-2">
+        <ul className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
           {visible.map((item) => (
             <AppointmentCard key={item.id} item={item} now={now} canEdit={canEdit} canFinish={canFinish} />
           ))}
