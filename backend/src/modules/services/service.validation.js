@@ -24,3 +24,23 @@ export const updateServiceSchema = z.object({
 export const serviceIdSchema = z.object({
   params: z.object({ serviceId: z.string().min(1) }),
 })
+
+export const importServicesSchema = z.object({
+  body: z.object({
+    dryRun: z.boolean().optional(),
+    services: z
+      .array(
+        z.object({
+          name: z.string().trim().min(2).max(120),
+          specialtyId: z.string().min(1),
+          durationMinutes: z.number().int().min(5).max(480),
+          price: z.number().min(0).max(1_000_000),
+          mode: z.enum(Object.values(APPOINTMENT_MODE)).optional(),
+          visitType: z.enum(['', ...VISIT_TYPES]).optional(),
+          doctorIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).max(100).optional(),
+        }),
+      )
+      .min(1)
+      .max(300),
+  }),
+})

@@ -24,6 +24,7 @@ import type { ClinicService, ServiceFormValues } from '../../../types/catalog.ty
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
+import { ServiceImportModal } from '../components/ServiceImportModal.tsx'
 
 const schema = z.object({
   specialtyId: z.string().min(1, 'required'),
@@ -124,6 +125,7 @@ export function ServicesPage() {
   const [department, setDepartment] = useState<DepartmentFilterValue>('all')
   const [editing, setEditing] = useState<ClinicService | null>(null)
   const [creating, setCreating] = useState(false)
+  const [importing, setImporting] = useState(false)
   const remove = useRecordDelete()
   const servicePrice = (item: ClinicService) => item.pricePerPulse > 0
     ? t('services.perPulse', { price: formatMoney(item.pricePerPulse, i18n.language) })
@@ -132,7 +134,7 @@ export function ServicesPage() {
 
   return (
     <QueryState isLoading={services.isLoading || specialties.isLoading} isError={services.isError} onRetry={() => void services.refetch()}>
-      <PageHeader title={t('services.title')} description={t('services.description')} actions={<Button onClick={() => setCreating(true)}>{t('services.add')}</Button>} />
+      <PageHeader title={t('services.title')} description={t('services.description')} actions={<><Button variant="secondary" onClick={() => setImporting(true)}>{t('serviceImport.open')}</Button><Button onClick={() => setCreating(true)}>{t('services.add')}</Button></>} />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full max-w-md"><SearchInput label={t('services.search')} value={search} onChange={setSearch} /></div>
         <DepartmentFilter value={department} onChange={setDepartment} />
@@ -177,6 +179,7 @@ export function ServicesPage() {
           </MobileCards>
         </>
       )}
+      <ServiceImportModal open={importing} onClose={() => setImporting(false)} />
       <Modal open={creating || Boolean(editing)} title={editing ? t('services.edit') : t('services.add')} onClose={() => { setCreating(false); setEditing(null) }}>
         {creating || editing ? <ServiceForm key={editing?.id ?? 'new'} service={editing ?? undefined} onDone={() => { setCreating(false); setEditing(null) }} /> : null}
       </Modal>

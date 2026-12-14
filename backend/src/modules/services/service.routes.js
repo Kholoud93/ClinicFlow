@@ -4,7 +4,7 @@ import { requireClinicContext, requirePermission } from '../../middleware/clinic
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as serviceController from './service.controller.js'
-import { createServiceSchema, serviceIdSchema, updateServiceSchema } from './service.validation.js'
+import { createServiceSchema, importServicesSchema, serviceIdSchema, updateServiceSchema } from './service.validation.js'
 
 export const serviceRouter = Router()
 
@@ -19,6 +19,12 @@ serviceRouter.post(
   requirePermission('catalog.edit'),
   validate(createServiceSchema),
   asyncHandler(serviceController.create),
+)
+serviceRouter.post(
+  '/import',
+  requirePermission('catalog.edit'),
+  validate(importServicesSchema),
+  asyncHandler(serviceController.importAll),
 )
 serviceRouter.patch(
   '/:serviceId',
