@@ -3,6 +3,15 @@ import { clinicBrand } from '../utils/clinic-brand.ts'
 
 const storageKey = 'clinicflow-brand'
 
+// The app installed while signed in to the clinic carries its own name and logo.
+function setInstallLinks(brand: string | null) {
+  const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
+  const touchIcon = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')
+  const site = window.location.pathname.startsWith('/book/')
+  manifest?.setAttribute('href', brand === 'gold' ? `/brand/hamza-${site ? 'site' : 'app'}.webmanifest` : '/manifest.webmanifest')
+  touchIcon?.setAttribute('href', brand === 'gold' ? '/brand/hamza-apple-touch-icon.png' : '/apple-touch-icon.png')
+}
+
 export function useClinicBrand(clinic?: { slug?: string; name?: string } | null) {
   const brand = clinicBrand(clinic)
   useEffect(() => {
@@ -11,9 +20,11 @@ export function useClinicBrand(clinic?: { slug?: string; name?: string } | null)
     if (brand) {
       root.dataset.brand = brand
       localStorage.setItem(storageKey, brand)
+      setInstallLinks(brand)
       return
     }
     delete root.dataset.brand
+    setInstallLinks(null)
     if (clinic) localStorage.removeItem(storageKey)
   }, [brand, clinic])
 }
