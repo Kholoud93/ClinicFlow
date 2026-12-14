@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { refreshClinicData } from '../../../lib/query-client.ts'
 import { bookingService } from '../services/booking-service.ts'
 import type { BookingPatientValues } from '../types/booking.types.ts'
+import type { SiteScreeningInput } from '../../../types/screening.types.ts'
 
 export function useBookingPortal(slug: string) {
   return useQuery({
@@ -29,6 +30,7 @@ export function useSubmitBooking() {
       serviceId?: string
       date: string
       time: string
+      screening?: SiteScreeningInput | null
     } & BookingPatientValues) => bookingService.create(input),
     onSuccess: () => refreshClinicData(),
   })

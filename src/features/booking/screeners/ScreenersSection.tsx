@@ -1,13 +1,15 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { ArrowLeft, ArrowRight, ClipboardList, Phone, X } from 'lucide-react'
 import { useState } from 'react'
-import { screeners, type Option, type Screener, type Text } from './screeners.ts'
+import type { SiteScreeningInput } from '../../../types/screening.types.ts'
+import { screeners, type Option, type Outcome, type Screener, type Text } from './screeners.ts'
 
 type Props = {
   copy: (key: string, options?: Record<string, unknown>) => string
   language: string
   whatsappHref: string
   onBook: () => void
+  onBookWithResult: (screening: SiteScreeningInput) => void
 }
 
 const levelTone = [
@@ -18,7 +20,7 @@ const levelTone = [
 ]
 
 /** Short self-tests on the clinic's site; answers never leave the visitor's browser. */
-export function ScreenersSection({ copy, language, whatsappHref, onBook }: Props) {
+export function ScreenersSection({ copy, language, whatsappHref, onBook, onBookWithResult }: Props) {
   const ar = language.startsWith('ar')
   const say = (text: Text) => (ar ? text.ar : text.en)
   const [active, setActive] = useState<Screener | null>(null)
@@ -49,18 +51,19 @@ export function ScreenersSection({ copy, language, whatsappHref, onBook }: Props
         ))}
       </div>
       {active ? (
-        <ScreenerDialog key={active.id} screener={active} ar={ar} copy={copy} whatsappHref={whatsappHref} onBook={() => { setActive(null); onBook() }} onClose={() => setActive(null)} />
+        <ScreenerDialog key={active.id} screener={active} ar={ar} copy={copy} whatsappHref={whatsappHref} onBook={() => { setActive(null); onBook() }} onBookWithResult={(result) => { setActive(null); onBookWithResult(result) }} onClose={() => setActive(null)} />
       ) : null}
     </section>
   )
 }
 
-function ScreenerDialog({ screener, ar, copy, whatsappHref, onBook, onClose }: {
+function ScreenerDialog({ screener, ar, copy, whatsappHref, onBook, onBookWithResult, onClose }: {
   screener: Screener
   ar: boolean
   copy: Props['copy']
   whatsappHref: string
   onBook: () => void
+  onBookWithResult: (screening: SiteScreeningInput) => void
   onClose: () => void
 }) {
   const say = (text: Text) => (ar ? text.ar : text.en)
@@ -78,6 +81,25 @@ function ScreenerDialog({ screener, ar, copy, whatsappHref, onBook, onClose }: {
     const next = [...answers.slice(0, step), value]
     setAnswers(next)
     setStep(step + 1)
+  }
+
+  /** The result as the visitor saw it, in their language, for their file. */
+  function payload(result: Outcome): SiteScreeningInput {
+    const asked = screener.questions.slice(0, answers.length)
+    return {
+      test: screener.id,
+      instrument: screener.instrument,
+      title: say(screener.title),
+      score: result.score,
+      max: result.max,
+      band: say(result.band),
+      level: result.level,
+      answers,
+      items: asked.map((item, index) => ({
+        question: say(item.text),
+        answer: say((item.options ?? screener.options).find((option) => option.value === answers[index])?.label ?? { ar: '—', en: '—' }),
+      })),
+    }
   }
 
   function restart() {
@@ -159,7 +181,12 @@ function ScreenerDialog({ screener, ar, copy, whatsappHref, onBook, onClose }: {
               ) : null}
               <p className="text-xs leading-relaxed text-[#8a7650]">{copy('testsDisclaimer')}</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]" onClick={onBook}>
+                {!outcome.ended ? (
+                  <button type="button" className="rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]" onClick={() => onBookWithResult(payload(outcome))}>
+                    {copy('testsBookWithResult')}
+                  </button>
+                ) : null}
+                <button type="button" className={outcome.ended ? 'rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]' : 'rounded-full border border-[#e6d7a8] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:border-[#e6b422]'} onClick={onBook}>
                   {copy('testsBook')}
                 </button>
                 <a href={whatsappHref} target="_blank" rel="noreferrer" className="rounded-full border border-[#e6d7a8] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:border-[#e6b422]">

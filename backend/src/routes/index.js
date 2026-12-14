@@ -13,6 +13,7 @@ import { measureRouter, publicMeasureRouter } from '../modules/measures/measure.
 import { specialtyToolsRouter, toolsDueRouter } from '../modules/specialty-tools/specialty-tools.routes.js'
 import { patientFileRouter } from '../modules/patient-files/patient-file.routes.js'
 import { examinationRouter } from '../modules/examinations/examination.routes.js'
+import { screeningRouter } from '../modules/screenings/screening.routes.js'
 import { medicalRecordRouter } from '../modules/medical-records/medical-record.routes.js'
 import { patientRouter } from '../modules/patients/patient.routes.js'
 import { pushRouter } from '../modules/push/push.routes.js'
@@ -60,6 +61,7 @@ apiRouter.use('/specialty-tools/due', toolsDueRouter)
 apiRouter.use('/specialty-tools', specialtyToolsRouter)
 apiRouter.use('/patient-files', patientFileRouter)
 apiRouter.use('/examinations', examinationRouter)
+apiRouter.use('/screenings', screeningRouter)
 apiRouter.use('/contracts', contractRouter)
 apiRouter.use('/reports', reportRouter)
 apiRouter.use('/audit-logs', auditLogRouter)

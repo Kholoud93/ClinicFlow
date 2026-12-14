@@ -8,6 +8,7 @@ export const auditActions = [
   'patient.export',
   'record.import',
   'appointment.import',
+  'screening.list',
   'record.list',
   'record.view',
   'record.create',

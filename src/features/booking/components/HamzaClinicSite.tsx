@@ -12,6 +12,7 @@ import { contentText } from '../../../utils/content.ts'
 import { formatAgo, formatDate } from '../../../utils/formatDate.ts'
 import { googleReviews, vezeetaReviews, type HamzaReview } from './hamza-reviews.ts'
 import { ScreenersSection } from '../screeners/ScreenersSection.tsx'
+import type { SiteScreeningInput } from '../../../types/screening.types.ts'
 
 type HamzaClinicSiteProps = {
   clinic: Clinic
@@ -19,6 +20,7 @@ type HamzaClinicSiteProps = {
   doctors: Doctor[]
   services: ClinicService[]
   onBook: () => void
+  onBookWithResult: (screening: SiteScreeningInput) => void
   onSpecialty: (specialtyId: string) => void
   onDoctor: (doctorId: string, specialtyId: string) => void
 }
@@ -454,6 +456,7 @@ export function HamzaClinicSite({
   doctors,
   services,
   onBook,
+  onBookWithResult,
   onDoctor,
 }: HamzaClinicSiteProps) {
   const { t, i18n } = useTranslation()
@@ -910,7 +913,7 @@ export function HamzaClinicSite({
         </section>
 
         <GoldRule />
-        <ScreenersSection copy={copy} language={i18n.language} whatsappHref={whatsappHref} onBook={onBook} />
+        <ScreenersSection copy={copy} language={i18n.language} whatsappHref={whatsappHref} onBook={onBook} onBookWithResult={onBookWithResult} />
 
         <GoldRule />
         <section id="about" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-16">

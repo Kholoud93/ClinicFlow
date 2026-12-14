@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { screeningInput } from '../screenings/screening.validation.js'
 
 export const slugSchema = z.object({
   params: z.object({ slug: z.string().min(1) }),
@@ -39,6 +40,8 @@ export const publicBookSchema = z.object({
     dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     gender: z.enum(['female', 'male']),
     reason: z.string().trim().max(2000).optional(),
+    // A short test from the clinic's site the visitor chose to send with the booking.
+    screening: screeningInput.optional(),
   }),
 })
 
