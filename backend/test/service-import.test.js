@@ -73,3 +73,26 @@ test('service import: old services under the chosen specialty, offered by the ch
   assert.equal(doctors.find((item) => item.id === aya).serviceIds.length, 2)
   assert.equal(doctors.find((item) => item.id === hamza).serviceIds.length, 0)
 })
+
+test('deleting a service that visits point at switches it off instead', async () => {
+  const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Delete Owner', email: 'owner@delete-services.test', phone: '+201000000860', password: 'password123' } })).json.data.token }
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: { name: 'Delete Clinic', slug: 'delete-services-clinic', type: 'mental-health', phone: '+201000000861', email: 'clinic@delete-services.test', address: 'Street 86', city: 'Cairo', country: 'Egypt' },
+  })).json.data.clinic.id
+  const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Psychiatry', department: 'psychiatry' } })).json.data.id
+  const used = (await request('/services', { method: 'POST', ...owner, body: { name: 'Used', specialtyId, durationMinutes: 30, price: 500 } })).json.data.id
+  const unused = (await request('/services', { method: 'POST', ...owner, body: { name: 'Unused', specialtyId, durationMinutes: 30, price: 500 } })).json.data.id
+  await mongoose.connection.collection('appointments').insertOne({ clinicId: new mongoose.Types.ObjectId(owner.clinicId), serviceId: new mongoose.Types.ObjectId(used), status: 'completed' })
+
+  const kept = await request(`/services/${used}`, { method: 'DELETE', ...owner })
+  assert.equal(kept.status, 200)
+  assert.equal(kept.json.data.deactivated, true)
+  const removed = await request(`/services/${unused}`, { method: 'DELETE', ...owner })
+  assert.equal(removed.status, 200)
+  assert.equal(removed.json.data.deactivated, undefined)
+
+  const list = (await request('/services', { ...owner })).json.data
+  assert.deepEqual(list.map((item) => [item.name, item.active]), [['Used', false]])
+})
