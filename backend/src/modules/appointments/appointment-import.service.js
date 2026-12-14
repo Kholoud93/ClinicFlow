@@ -68,7 +68,7 @@ export async function importAppointments(req, { rows, doctors: chosen = [], dryR
     date: row.date,
     startTime: row.startTime,
     minutes: row.minutes ?? null,
-    status: row.status === APPOINTMENT_STATUS.CONFIRMED ? APPOINTMENT_STATUS.CONFIRMED : APPOINTMENT_STATUS.PENDING,
+    bookingStatus: row.status === APPOINTMENT_STATUS.CONFIRMED ? APPOINTMENT_STATUS.CONFIRMED : APPOINTMENT_STATUS.PENDING,
   }))
 
   const { patientByNumber, patientByPhone, patientsByPhone } = await patientMatcher(clinicId, parsed)
@@ -148,7 +148,7 @@ export async function importAppointments(req, { rows, doctors: chosen = [], dryR
           endTime: item.endTime,
           startAt: item.startAt,
           endAt: item.endAt,
-          status: item.status,
+          status: item.bookingStatus,
           source: BOOKING_SOURCE.RECEPTION,
           mode: service.mode || APPOINTMENT_MODE.IN_PERSON,
           visitType: service.visitType || 'follow-up',
