@@ -43,8 +43,9 @@ const whyItems = [
 const steps = ['stepChoose', 'stepTime', 'stepVisit'] as const
 const faqs = ['faqBook', 'faqCancel', 'faqOther', 'faqPrivacy', 'faqVisit'] as const
 
-const clinicLine = '01553558202'
-const clinicPlace = '١٦ شارع الإسكندر الأكبر، الأزاريطة، الإسكندرية'
+// Used only until the clinic fills its own phone and address in settings.
+const fallbackLine = '01553558202'
+const fallbackPlace = '١٦ شارع الإسكندر الأكبر، الأزاريطة، الإسكندرية'
 const mapPin = '31.2045592,29.9066677'
 const mapEmbed = `https://maps.google.com/maps?q=${mapPin}&hl=ar&z=19&output=embed`
 const mapHref = 'https://www.google.com/maps/place/%D8%B9%D9%8A%D8%A7%D8%AF%D8%A9+%D8%AF%D9%83%D8%AA%D9%88%D8%B1+%D9%85%D8%AD%D9%85%D8%AF+%D8%AD%D9%85%D8%B2%D8%A9+-+%D8%A7%D8%B3%D8%AA%D8%B4%D8%A7%D8%B1%D9%8A+%D8%A7%D9%84%D8%B7%D8%A8+%D8%A7%D9%84%D9%86%D9%81%D8%B3%D9%8A+%D9%88%D8%B9%D9%84%D8%A7%D8%AC+%D8%A7%D9%84%D8%A7%D8%AF%D9%85%D8%A7%D9%86%E2%80%AD/@31.2045592,29.9040928,17z/data=!3m1!4b1!4m6!3m5!1s0x14f5c36d6fcb41b5:0x551bd4cf512aee43!8m2!3d31.2045592!4d29.9066677!16s%2Fg%2F11kc2sjcfb'
@@ -463,6 +464,9 @@ export function HamzaClinicSite({
   const copy = (key: string, options: Record<string, unknown> = {}) => t(`booking.hamza.${key}`, options)
   const whatsappHref = `https://wa.me/201553558202?text=${encodeURIComponent(copy('whatsappMessage'))}`
   useHamzaDocument(clinic.name)
+  // The address and phone the clinic keeps in its settings.
+  const clinicPlace = clinic.address?.trim() || fallbackPlace
+  const clinicLine = clinic.phone?.trim() || fallbackLine
   const [menuOpen, setMenuOpen] = useState(false)
   const [section, setSection] = useState('#top')
   const [openProfile, setOpenProfile] = useState('')
