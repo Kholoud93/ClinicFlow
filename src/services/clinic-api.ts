@@ -95,6 +95,16 @@ function appointmentSpecialty(
   return doctor?.specialtyId
 }
 
+/** A service from another system, under the specialty and clinicians chosen for it. */
+export type ServiceImportItem = {
+  name: string
+  specialtyId: string
+  durationMinutes: number
+  price: number
+  mode: 'in-person' | 'online'
+  doctorIds: string[]
+}
+
 export const clinicApi = {
   async dashboard() {
     return unwrapData(await api.get<ApiEnvelope<DashboardSummary>>('/reports/dashboard'))
@@ -378,6 +388,10 @@ export const clinicApi = {
 
   async remove(path: string) {
     await api.delete(path)
+  },
+
+  async importServices(services: ServiceImportItem[], dryRun: boolean) {
+    return unwrapData(await api.post<ApiEnvelope<{ created: number; duplicates: number; ready: number }>>('/services/import', { services, dryRun }))
   },
 
   async saveService(values: ServiceFormValues, id?: string) {

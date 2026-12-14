@@ -25,3 +25,9 @@ export async function remove(req, res) {
 function departmentFilter(value) {
   return DEPARTMENTS.includes(value) ? value : undefined
 }
+
+/** Adds services from another system in one go (a dry run only reports). */
+export async function importAll(req, res) {
+  const data = await serviceService.importServices(req.clinicId, req.body)
+  return sendSuccess(res, { status: req.body.dryRun ? 200 : 201, message: req.body.dryRun ? 'Import checked' : 'Services imported', data })
+}

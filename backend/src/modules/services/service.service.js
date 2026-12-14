@@ -125,3 +125,64 @@ export async function deleteService(clinicId, serviceId) {
   await service.deleteOne()
   return { id: serviceId }
 }
+
+const serviceKey = (specialtyId, name) => `${specialtyId}|${name.replace(/\s+/g, ' ').trim().toLowerCase()}`
+
+/**
+ * Adds a clinic's services from another system (Dentolize's procedures.csv) in
+ * one go, each under the specialty chosen for its group and offered by the
+ * clinicians chosen for it. A service already here under that name is left as it is.
+ */
+export async function importServices(clinicId, { services, dryRun = false }) {
+  const [specialties, existing, doctors] = await Promise.all([
+    Specialty.find({ clinicId }).select('department'),
+    Service.find({ clinicId }).select('specialtyId name'),
+    Doctor.find({ clinicId }).select('specialtyId specialtyIds serviceIds'),
+  ])
+  const specialtyById = new Map(specialties.map((item) => [item._id.toString(), item]))
+  const seen = new Set(existing.map((item) => serviceKey(item.specialtyId.toString(), item.name)))
+
+  const results = services.map((item) => {
+    const specialty = specialtyById.get(item.specialtyId)
+    if (!specialty) return { ...item, status: 'no-specialty' }
+    const key = serviceKey(item.specialtyId, item.name)
+    if (seen.has(key)) return { ...item, status: 'duplicate' }
+    seen.add(key)
+    // Only clinicians of that specialty can be booked for it.
+    const offeredBy = doctors.filter((doctor) => item.doctorIds?.includes(doctor._id.toString()) && doctor.hasSpecialty(specialty._id))
+    return { ...item, specialty, offeredBy, status: 'ready' }
+  })
+
+  const ready = results.filter((item) => item.status === 'ready')
+  if (!dryRun && ready.length) {
+    const created = await Service.insertMany(
+      ready.map((item) => ({
+        clinicId,
+        specialtyId: item.specialty._id,
+        department: item.specialty.department,
+        name: item.name,
+        durationMinutes: item.durationMinutes,
+        price: item.price,
+        mode: item.mode,
+        // A therapy service is a session unless said otherwise.
+        visitType: item.visitType ?? (item.specialty.department === 'therapy' ? 'session' : ''),
+      })),
+      { ordered: true },
+    )
+    const links = new Map()
+    ready.forEach((item, index) => {
+      item.status = 'created'
+      for (const doctor of item.offeredBy) links.set(doctor._id.toString(), [...(links.get(doctor._id.toString()) ?? []), created[index]._id])
+    })
+    await Promise.all([...links].map(([doctorId, ids]) => Doctor.updateOne({ _id: doctorId, clinicId }, { $addToSet: { serviceIds: { $each: ids } } })))
+  }
+
+  return {
+    dryRun,
+    total: results.length,
+    ready: dryRun ? ready.length : 0,
+    created: dryRun ? 0 : ready.length,
+    duplicates: results.filter((item) => item.status === 'duplicate').length,
+    rows: results.map((item) => ({ name: item.name, status: item.status, doctors: item.offeredBy?.length ?? 0 })),
+  }
+}
