@@ -11,6 +11,7 @@ import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { formatAgo, formatDate } from '../../../utils/formatDate.ts'
 import { googleReviews, vezeetaReviews, type HamzaReview } from './hamza-reviews.ts'
+import { ScreenersSection } from '../screeners/ScreenersSection.tsx'
 
 type HamzaClinicSiteProps = {
   clinic: Clinic
@@ -472,7 +473,7 @@ export function HamzaClinicSite({
   const activeDoctors = doctors.filter((item) => item.status === 'active')
 
   useEffect(() => {
-    const ids = ['top', 'care', 'specialties', 'team', 'about', 'reviews', 'contact']
+    const ids = ['top', 'care', 'specialties', 'team', 'tests', 'about', 'reviews', 'contact']
     const nodes = ids.map((id) => document.getElementById(id)).filter((node): node is HTMLElement => Boolean(node))
     const observer = new IntersectionObserver((entries) => {
       const visible = entries
@@ -526,6 +527,7 @@ export function HamzaClinicSite({
     { href: '#top', label: copy('navHome') },
     { href: '#care', label: copy('navCare') },
     { href: '#team', label: copy('navTeam') },
+    { href: '#tests', label: copy('navTests') },
     { href: '#about', label: copy('navAbout') },
     { href: '#reviews', label: copy('navReviews') },
     { href: '#specialties', label: copy('navSpecialties') },
@@ -906,6 +908,9 @@ export function HamzaClinicSite({
             ))}
           </div>
         </section>
+
+        <GoldRule />
+        <ScreenersSection copy={copy} language={i18n.language} whatsappHref={whatsappHref} onBook={onBook} />
 
         <GoldRule />
         <section id="about" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-16">
