@@ -98,6 +98,8 @@ body {
     radial-gradient(circle at 85% 100%, rgba(245, 158, 11, 0.12), transparent 28%);
   background-size: 140% 140%, 140% 140%, 140% 140%;
   animation: canvas-drift 18s ease-in-out infinite;
+  /* Nothing inside may widen the page sideways on a phone. Clip, unlike hidden, keeps the sticky header working. */
+  overflow-x: clip;
 }
 
 .dark .app-canvas {
