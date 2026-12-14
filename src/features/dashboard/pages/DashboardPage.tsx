@@ -33,9 +33,9 @@ export function DashboardPage() {
           <DashboardStats summary={query.data} />
           {isClinician ? <MyEarningsCard /> : null}
           {seesAppointments || sideColumn ? (
-            <div className={cn('grid gap-6', seesAppointments && sideColumn && 'xl:grid-cols-3')}>
+            <div className={cn('grid grid-cols-1 gap-6', seesAppointments && sideColumn && 'xl:grid-cols-3')}>
               {seesAppointments ? (
-                <div className={cn(sideColumn && 'xl:col-span-2')}>
+                <div className={cn('min-w-0', sideColumn && 'xl:col-span-2')}>
                   <DayAppointments />
                 </div>
               ) : null}
@@ -50,7 +50,7 @@ export function DashboardPage() {
               ) : null}
             </div>
           ) : null}
-          <div className="grid gap-6 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             <section className={cn(cardClass, 'depth-panel p-5')}>
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{t('dashboard.appointmentsChart')}</h2>
               <p className="mb-3 text-sm text-slate-500">{t('dashboard.appointmentsChartHint')}</p>
