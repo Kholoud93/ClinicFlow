@@ -62,6 +62,11 @@
           document.documentElement.dataset.brand = 'gold'
           var themeColor = document.querySelector('meta[name="theme-color"]')
           if (themeColor) themeColor.setAttribute('content', '#e8b010')
+          // Installed from here, the app carries the clinic's own name and logo.
+          var manifest = document.querySelector('link[rel="manifest"]')
+          if (manifest) manifest.setAttribute('href', booking ? '/brand/hamza-site.webmanifest' : '/brand/hamza-app.webmanifest')
+          var touchIcon = document.querySelector('link[rel="apple-touch-icon"]')
+          if (touchIcon) touchIcon.setAttribute('href', '/brand/hamza-apple-touch-icon.png')
         }
       } catch (error) {
         void error
