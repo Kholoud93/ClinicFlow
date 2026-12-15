@@ -229,6 +229,8 @@ export function mapNotification(raw: Record<string, unknown>): AppNotification {
     patientId: raw.patientId ? String(raw.patientId) : null,
     patientName: String(raw.patientName ?? ''),
     doctorName: String(raw.doctorName ?? ''),
+    visitDate: String(raw.visitDate ?? ''),
+    visitTime: String(raw.visitTime ?? ''),
     read: Boolean(raw.read),
     createdAt: String(raw.createdAt ?? ''),
   }

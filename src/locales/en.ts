@@ -3548,6 +3548,8 @@ export const en = {
     'patient-arrived': '{{patient}} has arrived and is waiting to go in.',
     'session-started': '{{patient}} went in to see {{doctor}}.',
     'session-finished': "{{patient}}'s session with {{doctor}} has finished. You can send in the next patient.",
+    'patient-confirmed': '{{patient}} confirmed their visit with {{doctor}} on {{date}} at {{time}}.',
+    'patient-cancelled': '{{patient}} cancelled their visit with {{doctor}} on {{date}} at {{time}}.',
     openFile: 'Open file',
     packageEnded: 'Their package has run out; offer them a new one',
     pulsesLeft: '{{name}}: {{value}} pulses left',

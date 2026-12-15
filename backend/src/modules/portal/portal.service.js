@@ -5,6 +5,7 @@ import { clinicNow, clinicToday } from '../../utils/clinic-time.js'
 import { appointmentIdFromToken } from '../../utils/visit-token.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { cancelAppointment, confirmPendingVisit } from '../appointments/appointment.service.js'
+import { notifyPatientChoice } from '../notifications/notification.service.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
 import { Patient } from '../patients/patient.model.js'
@@ -153,6 +154,7 @@ export async function confirmVisit(token) {
   if (appointment.status !== PENDING || !isUpcoming(appointment, clinic)) throw new ApiError(409, 'This visit cannot be confirmed')
   // Under the visit's locks and only while still pending, so it never brings back a visit just cancelled.
   await confirmPendingVisit(appointment.clinicId, appointment._id)
+  await notifyPatientChoice(appointment.clinicId, appointment, 'patient-confirmed')
   return getVisit(token)
 }
 
@@ -160,6 +162,7 @@ export async function cancelVisit(token) {
   const { appointment, clinic } = await findVisit(token)
   if (!isUpcoming(appointment, clinic)) throw new ApiError(409, 'This visit cannot be cancelled')
   await cancelAppointment(appointment.clinicId, appointment._id, 'one', null, { openOnly: true })
+  await notifyPatientChoice(appointment.clinicId, appointment, 'patient-cancelled')
   return getVisit(token)
 }
 

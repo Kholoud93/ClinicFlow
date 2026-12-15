@@ -92,6 +92,57 @@ export async function notifyVisitStep(clinicId, appointment, status, actorId) {
   }
 }
 
+const CHOICE_TEXT = {
+  ar: {
+    'patient-confirmed': (patient, doctor, date, time) => ['المريض أكد ميعاده', `${patient} أكد ميعاده مع ${doctor} يوم ${date} الساعة ${time}.`],
+    'patient-cancelled': (patient, doctor, date, time) => ['المريض لغى ميعاده', `${patient} لغى ميعاده مع ${doctor} يوم ${date} الساعة ${time}.`],
+  },
+  en: {
+    'patient-confirmed': (patient, doctor, date, time) => ['Patient confirmed', `${patient} confirmed their visit with ${doctor} on ${date} at ${time}.`],
+    'patient-cancelled': (patient, doctor, date, time) => ['Patient cancelled', `${patient} cancelled their visit with ${doctor} on ${date} at ${time}.`],
+  },
+}
+
+/**
+ * The patient confirmed or cancelled a visit from their own visit page: tells the
+ * clinician seeing them and the front desk (owner and admins when there is none).
+ */
+export async function notifyPatientChoice(clinicId, appointment, type) {
+  try {
+    const [patient, doctor] = await Promise.all([
+      Patient.findOne({ _id: appointment.patientId, clinicId }).select('firstName lastName'),
+      Doctor.findOne({ _id: appointment.doctorId, clinicId }).select('firstName lastName userId email'),
+    ])
+    let desk = await Membership.find({ clinicId, role: CLINIC_ROLE.RECEPTIONIST, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
+    if (!desk.length) {
+      desk = await Membership.find({ clinicId, role: { $in: [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN] }, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
+    }
+    const clinician = doctor ? await clinicianUserId(clinicId, doctor) : null
+    const recipients = [...new Set([clinician, ...desk.map((item) => item.userId)].filter(Boolean).map(String))]
+    if (!recipients.length) return
+    await Notification.insertMany(
+      recipients.map((userId) => ({
+        clinicId,
+        userId,
+        type,
+        appointmentId: appointment._id,
+        patientId: appointment.patientId,
+        patientName: name(patient),
+        doctorName: name(doctor),
+        visitDate: appointment.date,
+        visitTime: appointment.startTime,
+      })),
+    )
+    void sendPush(recipients, (language) => {
+      const [title, body] = (CHOICE_TEXT[language] ?? CHOICE_TEXT.ar)[type](name(patient), name(doctor), appointment.date, appointment.startTime)
+      return { title, body, url: `/app/appointments/${appointment._id}`, tag: `${type}:${appointment._id}` }
+    })
+  } catch (error) {
+    // A missed notice must never undo what the patient did.
+    console.error(`[notifications] could not save the patient's choice: ${error.message}`)
+  }
+}
+
 export async function listNotifications(clinicId, userId) {
   const items = await Notification.find({ clinicId, userId }).sort({ createdAt: -1, _id: -1 }).limit(30)
   return items.map((item) => item.toSafeObject())

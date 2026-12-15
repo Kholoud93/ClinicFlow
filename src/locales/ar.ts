@@ -3554,6 +3554,8 @@ export const ar = {
     'patient-arrived': 'وصل المريض {{patient}} وهو منتظر دخول الجلسة.',
     'session-started': 'دخل {{patient}} الجلسة مع {{doctor}}.',
     'session-finished': 'خلصت جلسة {{patient}} مع {{doctor}}. تقدر تدخل المريض اللي بعده.',
+    'patient-confirmed': '{{patient}} أكد ميعاده مع {{doctor}} يوم {{date}} الساعة {{time}}.',
+    'patient-cancelled': '{{patient}} لغى ميعاده مع {{doctor}} يوم {{date}} الساعة {{time}}.',
     openFile: 'افتح الملف',
     packageEnded: 'باقته خلصت، اعرض عليه باقة جديدة',
     pulsesLeft: '{{name}}: فاضل {{value}} نبضة',

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { CheckCircle2, LogIn, UserCheck, X, type LucideIcon } from 'lucide-react'
+import { CalendarCheck, CalendarX, CheckCircle2, LogIn, UserCheck, X, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { AppNotification } from '../../types/common.types.ts'
 import { cn } from '../../utils/cn.ts'
+import { noticeText } from '../../utils/notice-text.ts'
 
 const tones: Record<AppNotification['type'], { icon: LucideIcon; tile: string }> = {
   'patient-arrived': {
@@ -16,6 +17,14 @@ const tones: Record<AppNotification['type'], { icon: LucideIcon; tile: string }>
   'session-finished': {
     icon: CheckCircle2,
     tile: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200',
+  },
+  'patient-confirmed': {
+    icon: CalendarCheck,
+    tile: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200',
+  },
+  'patient-cancelled': {
+    icon: CalendarX,
+    tile: 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-200',
   },
 }
 
@@ -42,10 +51,10 @@ type NoticeToastProps = {
 }
 
 export function NoticeToast({ item, onView, viewLabel, extra, onClose }: NoticeToastProps) {
-  const { t } = useTranslation()
-  const tone = tones[item.type]
+  const { t, i18n } = useTranslation()
+  const tone = tones[item.type] ?? tones['patient-arrived']
   const Icon = tone.icon
-  const message = t(`notifications.${item.type}`, { patient: item.patientName, doctor: item.doctorName })
+  const message = noticeText(t, item, i18n.language)
 
   return (
     <div className="pointer-events-auto flex w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-white py-3 pe-2 ps-3 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/40">
