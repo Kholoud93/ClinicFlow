@@ -338,14 +338,18 @@ html.dark[data-brand="gold"] .app-canvas {
 
 .hamza-about h3 {
   position: relative;
-  display: inline-block;
+  /* As wide as the words, but on its own line, so the text below keeps its margin. */
+  display: table;
+  /* Room under the heading's letters, so the gold line never touches the text below. */
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.75rem;
 }
 
 .hamza-about h3::after {
   content: "";
   position: absolute;
   inset-inline-start: 0;
-  bottom: -6px;
+  bottom: 0;
   height: 2px;
   width: 0;
   background: #e6b422;
