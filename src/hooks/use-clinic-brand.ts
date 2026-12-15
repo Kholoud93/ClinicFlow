@@ -9,7 +9,7 @@ function setInstallLinks(brand: string | null) {
   const touchIcon = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')
   const site = window.location.pathname.startsWith('/book/')
   manifest?.setAttribute('href', brand === 'gold' ? `/brand/hamza-${site ? 'site' : 'app'}.webmanifest` : '/manifest.webmanifest')
-  touchIcon?.setAttribute('href', brand === 'gold' ? '/brand/hamza-apple-touch-icon.png' : '/apple-touch-icon.png')
+  touchIcon?.setAttribute('href', brand === 'gold' ? '/brand/hamza-apple-touch-icon-v2.png' : '/apple-touch-icon.png')
 }
 
 export function useClinicBrand(clinic?: { slug?: string; name?: string } | null) {
