@@ -65,6 +65,15 @@ const teamProfiles = [
   { id: 'radwa', photo: '/team/radwa-sameh.jpg', frame: 'object-top', match: /رضو|radwa|sameh|samah/i },
 ] as const
 
+/** The clinician's photo beside the field they cover. */
+function SpecialtyPhoto({ profile, size }: { profile: (typeof teamProfiles)[number]; size: string }) {
+  return (
+    <span className={`${size} shrink-0 overflow-hidden rounded-[1.4rem] border-2 border-[#e6b422] bg-[#1c1608] shadow-[0_14px_30px_-18px_rgba(28,22,8,0.9)]`}>
+      <img src={profile.photo} alt="" loading="lazy" className={`h-full w-full object-cover ${profile.frame}`} />
+    </span>
+  )
+}
+
 function doctorName(doctor: Pick<Doctor, 'firstName' | 'lastName' | 'bio'>) {
   return `${doctor.firstName} ${doctor.lastName} ${doctor.bio ?? ''}`
 }
@@ -800,8 +809,13 @@ export function HamzaClinicSite({
           <h2 className="text-3xl font-semibold text-[#1c1608]">{copy('specialtiesTitle')}</h2>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5c4a28]">{copy('expertiseLead')}</p>
           <article className="mt-8 rounded-[1.75rem] bg-[#1c1608] px-6 py-6 text-white">
-            <p className="text-sm font-medium text-[#e6b422]">{copy('profiles.hamza.role')}</p>
-            <h3 className="mt-1 text-2xl font-semibold">{copy('profiles.hamza.name')}</h3>
+            <div className="flex items-center gap-4">
+              <SpecialtyPhoto profile={teamProfiles[0]} size="h-24 w-24" />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-[#e6b422]">{copy('profiles.hamza.role')}</p>
+                <h3 className="mt-1 text-2xl font-semibold">{copy('profiles.hamza.name')}</h3>
+              </div>
+            </div>
             <ul className="mt-4 flex flex-wrap gap-2">
               {textList('profiles.hamza.focus').map((item) => (
                 <li key={item} className="rounded-full border border-[#e6b422]/35 px-3 py-1 text-sm text-[#f8e7a8]">{item}</li>
@@ -811,8 +825,13 @@ export function HamzaClinicSite({
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             {teamProfiles.filter((profile) => profile.id !== 'hamza').map((profile) => (
               <article key={profile.id} className="rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/85 p-5">
-                <p className="text-sm font-medium text-[#a67c12]">{copy(`profiles.${profile.id}.role`)}</p>
-                <h3 className="mt-1 text-xl font-semibold text-[#1c1608]">{copy(`profiles.${profile.id}.name`)}</h3>
+                <div className="flex items-center gap-4">
+                  <SpecialtyPhoto profile={profile} size="h-20 w-20" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[#a67c12]">{copy(`profiles.${profile.id}.role`)}</p>
+                    <h3 className="mt-1 text-xl font-semibold text-[#1c1608]">{copy(`profiles.${profile.id}.name`)}</h3>
+                  </div>
+                </div>
                 <ul className="mt-4 flex flex-wrap gap-2">
                   {textList(`profiles.${profile.id}.focus`).map((item) => (
                     <li key={item} className="rounded-full bg-[#fbf6ea] px-3 py-1 text-sm text-[#3d3118] ring-1 ring-[#e6d7a8]">{item}</li>
