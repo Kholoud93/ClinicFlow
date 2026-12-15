@@ -1519,11 +1519,12 @@ html.dark[data-brand="gold"] .cf-calendar .rdp-selected .rdp-day_button:hover:no
   --font-body: "Tajawal", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
   --font-button: "Tajawal", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
   font-family: var(--font-body);
-  background-color: #fbf6ea;
+  /* A soft cream, with only a light touch of gold in the corners. */
+  background-color: #fdfaf4;
   background-image:
-    radial-gradient(circle at 0% 8%, rgba(230, 180, 34, 0.22), transparent 32%),
-    radial-gradient(circle at 100% 16%, rgba(240, 204, 78, 0.16), transparent 28%),
-    radial-gradient(circle at 78% 100%, rgba(166, 124, 18, 0.1), transparent 26%);
+    radial-gradient(circle at 0% 8%, rgba(230, 180, 34, 0.06), transparent 32%),
+    radial-gradient(circle at 100% 16%, rgba(240, 204, 78, 0.05), transparent 28%),
+    radial-gradient(circle at 78% 100%, rgba(166, 124, 18, 0.03), transparent 26%);
   background-size: 140% 140%, 140% 140%, 140% 140%;
   animation: canvas-drift 22s ease-in-out infinite;
 }
