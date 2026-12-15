@@ -313,6 +313,19 @@ test('queue, waiting-room screen and the patient visit page', async () => {
   assert.equal(cancelled.json.data.visit.status, 'cancelled')
   assert.equal((await request(`/public/visits/${later.visitToken}/cancel`, { method: 'POST' })).status, 409)
 
+  // The clinician and the front desk hear about both, once each.
+  const choices = async (who) => (await request('/notifications', who)).json.data
+    .filter((item) => item.appointmentId === later.id)
+    .map((item) => [item.type, item.patientName, item.visitDate, item.visitTime])
+    .sort()
+  const expected = [
+    ['patient-cancelled', 'Amal Test', addDays(today, 3), '12:00'],
+    ['patient-confirmed', 'Amal Test', addDays(today, 3), '12:00'],
+  ]
+  assert.deepEqual(await choices(doctor), expected)
+  assert.deepEqual(await choices(desk), expected)
+  assert.deepEqual(await choices(owner), [])
+
   // Links stop working a month after the visit.
   const old = await book(basma, addDays(today, -40), '10:00')
   assert.equal((await request(`/public/visits/${old.visitToken}`)).status, 410)

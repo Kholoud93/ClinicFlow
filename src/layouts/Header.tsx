@@ -15,6 +15,7 @@ import { useMarkNotificationsRead, useNotifications } from '../hooks/use-clinic.
 import type { AppNotification } from '../types/common.types.ts'
 import { formatTimestamp } from '../utils/formatDate.ts'
 import { noticeLink } from '../utils/notice-link.ts'
+import { noticeText } from '../utils/notice-text.ts'
 import { notificationSoundOn, playArrivalChime, setNotificationSoundOn, unlockNotificationSound } from '../utils/notification-sound.ts'
 import { VisitPopups } from './VisitPopups.tsx'
 
@@ -41,7 +42,7 @@ export function Header({ onMenu, settingsTo, clinicLogo, clinicName }: HeaderPro
   const notifications = useNotifications(session?.role === 'clinic' && Boolean(session.clinicId))
   const markRead = useMarkNotificationsRead()
   const unread = notifications.data?.filter((item) => !item.read).length ?? 0
-  const text = (item: AppNotification) => t(`notifications.${item.type}`, { patient: item.patientName, doctor: item.doctorName })
+  const text = (item: AppNotification) => noticeText(t, item, i18n.language)
 
   const [appleSteps, setAppleSteps] = useState(false)
   const push = usePushNotices()
