@@ -3147,7 +3147,7 @@ export const en = {
       searchAll: 'All specialties',
       search: 'Search',
       specialtiesTitle: 'Specialties',
-      expertiseLead: 'What the doctor and the psychologists work with, taken from each person’s experience.',
+      expertiseLead: 'The areas the clinic team works in.',
       teamTitle: 'The clinic team',
       teamEmpty: 'The clinic team will appear here',
       teamEmptyHint: 'Until the doctors are added, you can call the clinic to book.',
