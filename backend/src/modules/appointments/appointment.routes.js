@@ -11,6 +11,7 @@ import {
   absencesSchema,
   cancelAppointmentSchema,
   cancelDaySchema,
+  closeAbsencesSchema,
   createAppointmentSchema,
   createSeriesSchema,
   daySchema,
@@ -32,6 +33,9 @@ appointmentRouter.get('/availability', validate(availabilitySchema), asyncHandle
 appointmentRouter.get('/day', validate(daySchema), asyncHandler(appointmentController.day))
 appointmentRouter.get('/day-off', validate(absencesSchema), asyncHandler(appointmentController.dayOffPreview))
 appointmentRouter.post('/day-off', requirePermission('appointments.edit'), validate(cancelDaySchema), asyncHandler(appointmentController.cancelDay))
+appointmentRouter.get('/days-off', asyncHandler(appointmentController.daysOff))
+appointmentRouter.post('/day-off/undo', requirePermission('appointments.edit'), validate(cancelDaySchema), asyncHandler(appointmentController.undoDayOff))
+appointmentRouter.post('/absences/close', validate(closeAbsencesSchema), asyncHandler(appointmentController.closeAbsences))
 appointmentRouter.get('/absences', validate(absencesSchema), asyncHandler(appointmentController.absences))
 appointmentRouter.get('/follow-ups', asyncHandler(appointmentController.followUps))
 appointmentRouter.get('/', validate(listAppointmentsSchema), asyncHandler(appointmentController.list))

@@ -30,6 +30,10 @@ const tones: Record<AppNotification['type'], { icon: LucideIcon; tile: string }>
     icon: CalendarX,
     tile: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-200',
   },
+  'doctor-back': {
+    icon: CalendarCheck,
+    tile: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200',
+  },
 }
 
 function named(message: string, name: string) {

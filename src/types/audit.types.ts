@@ -9,6 +9,7 @@ export const auditActions = [
   'record.import',
   'appointment.import',
   'appointment.cancel-day',
+  'appointment.undo-day-off',
   'screening.list',
   'record.list',
   'record.view',

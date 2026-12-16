@@ -11,6 +11,7 @@ export const AUDIT_ACTIONS = [
   'record.import',
   'appointment.import',
   'appointment.cancel-day',
+  'appointment.undo-day-off',
   'record.list',
   'record.view',
   'record.create',
