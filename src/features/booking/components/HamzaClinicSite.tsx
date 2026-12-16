@@ -66,7 +66,19 @@ const teamProfiles = [
   { id: 'abdelrahman', photo: '/team/abdelrahman-alawy.jpg', frame: 'object-top', match: /علوي|alawy|olwy|elwy|allawy|elawi/i },
   { id: 'radwa', photo: '/team/radwa-sameh.jpg', frame: 'object-top', match: /رضو|radwa|sameh|samah/i },
   { id: 'eman', photo: '/team/eman-nashaat.jpg', frame: 'object-[center_12%]', match: /\beman\b|إيمان|ايمان|نشأت|نشات|nashaat|nashat|nash2at/i },
+  // Photo to come: the card shows her initial until then.
+  { id: 'omnya', photo: '', frame: 'object-top', match: /omn[iy]a|أمنية|امنية|امنيه|أمنيه|زايد|zayed/i },
 ] as const
+
+/** The clinician's photo, or their initial on the dark card until a photo is added. */
+function ProfilePhoto({ photo, frame, name }: { photo: string; frame: string; name: string }) {
+  if (photo) return <img src={photo} alt="" className={`h-full w-full object-cover ${frame}`} />
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_50%_35%,#3a2d0f,#1c1608_70%)]" aria-hidden>
+      <span className="pb-16 text-8xl font-semibold text-[#e6b422]/80">{name.trim().charAt(0)}</span>
+    </div>
+  )
+}
 
 function doctorName(doctor: Pick<Doctor, 'firstName' | 'lastName' | 'bio'>) {
   return `${doctor.firstName} ${doctor.lastName} ${doctor.bio ?? ''}`
@@ -845,7 +857,7 @@ export function HamzaClinicSite({
                   <div key={profile.id}>
                   <article className="mx-auto mt-10 max-w-xl text-center">
                     <div className="card-float relative mx-auto aspect-[3/4] w-[min(88vw,24rem)] overflow-hidden rounded-[2.6rem] border-[3px] border-[#e6b422] bg-[#1c1608] shadow-[0_28px_60px_-30px_rgba(28,22,8,0.9)]">
-                      <img src={profile.photo} alt="" className={`h-full w-full object-cover ${profile.frame}`} />
+                      <ProfilePhoto photo={profile.photo} frame={profile.frame} name={profile.name} />
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1c1608] via-[#1c1608]/80 to-transparent px-5 pb-5 pt-20">
                         <p className="text-sm font-medium text-[#e6b422]">{profile.role}</p>
                         <h3 className="mt-1 text-3xl font-semibold text-white">{profile.name}</h3>
@@ -880,7 +892,7 @@ export function HamzaClinicSite({
                 {visibleProfiles.filter((profile) => profile.id !== 'hamza').map((profile) => (
                   <article key={profile.id} className="card-float w-[min(78vw,19rem)] shrink-0 snap-start">
                     <div className="relative aspect-[3/4] overflow-hidden rounded-[2.4rem] border-[3px] border-[#e6b422] bg-[#1c1608] shadow-[0_22px_50px_-28px_rgba(28,22,8,0.85)]">
-                      <img src={profile.photo} alt="" className={`h-full w-full object-cover ${profile.frame}`} />
+                      <ProfilePhoto photo={profile.photo} frame={profile.frame} name={profile.name} />
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1c1608] via-[#1c1608]/80 to-transparent px-4 pb-4 pt-16">
                         <p className="text-xs font-medium text-[#e6b422]">{profile.role}</p>
                         <h3 className="mt-1 text-xl font-semibold text-white">{profile.name}</h3>
