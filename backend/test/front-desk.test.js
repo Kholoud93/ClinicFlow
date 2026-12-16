@@ -330,3 +330,78 @@ test('queue, waiting-room screen and the patient visit page', async () => {
   const old = await book(basma, addDays(today, -40), '10:00')
   assert.equal((await request(`/public/visits/${old.visitToken}`)).status, 410)
 })
+
+test('expected turn on the visit page, and calling off a clinician day', async () => {
+  const { owner, desk, doctor, specialtyId, serviceId, doctorId, addPatient } = await setUpClinic('dayoff', 7)
+  const day = workday(5)
+  const [hala, iman, jana] = [
+    await addPatient('Hala', '+201000000710'),
+    await addPatient('Iman', '+201000000711'),
+    await addPatient('Jana', '+201000000712'),
+  ]
+  const book = async (patientId, startTime, who = desk) => {
+    const created = await request('/appointments', { method: 'POST', ...who, body: { patientId, doctorId, specialtyId, serviceId, date: day, startTime, status: 'confirmed' } })
+    assert.equal(created.status, 201, JSON.stringify(created.json))
+    return created.json.data
+  }
+  const second = await book(iman, '10:20')
+  const first = await book(hala, '10:00')
+  const third = await book(jana, '10:40')
+
+  // Each patient sees their expected turn among the clinician's visits that day.
+  const turnOf = async (visit) => (await request(`/public/visits/${visit.visitToken}`)).json.data.dayTurn
+  assert.deepEqual(await turnOf(first), { number: 1, total: 3 })
+  assert.deepEqual(await turnOf(second), { number: 2, total: 3 })
+  assert.deepEqual(await turnOf(third), { number: 3, total: 3 })
+  assert.equal((await request(`/appointments/${first.id}/cancel`, { method: 'POST', ...desk, body: {} })).status, 200)
+  assert.deepEqual(await turnOf(second), { number: 1, total: 2 })
+  assert.equal(await turnOf(first), null)
+
+  // The clinician calls off the day from their own screen; they can't do it for someone else.
+  const preview = await request(`/appointments/day-off?date=${day}`, doctor)
+  assert.equal(preview.status, 200)
+  assert.equal(preview.json.data.open, 2)
+  const other = (await request('/doctors', {
+    method: 'POST',
+    ...owner,
+    body: { firstName: 'Nour', lastName: 'Adel', specialtyId, email: 'nour@dayoff.test', phone: '+201000000705', serviceIds: [serviceId], workingHours: Array.from({ length: 7 }, (_, d) => ({ day: d, enabled: true, start: '00:00', end: '23:59' })) },
+  })).json.data.id
+  const othersVisit = (await request('/appointments', { method: 'POST', ...desk, body: { patientId: hala, doctorId: other, specialtyId, serviceId, date: day, startTime: '11:00', status: 'confirmed' } })).json.data
+  const off = await request('/appointments/day-off', { method: 'POST', ...doctor, body: { doctorId: other, date: day } })
+  assert.equal(off.status, 200)
+  assert.equal(off.json.data.cancelled, 2)
+  assert.deepEqual(off.json.data.items.map((item) => [item.patientName, item.startTime, item.messagedAt]), [['Iman Test', '10:20', null], ['Jana Test', '10:40', null]])
+  // The other clinician's visit is untouched.
+  assert.equal((await request(`/appointments/${othersVisit.id}`, owner)).json.data.status, 'confirmed')
+  const page = (await request(`/public/visits/${second.visitToken}`)).json.data
+  assert.equal(page.visit.status, 'cancelled')
+  assert.equal(page.visit.doctorOff, true)
+  assert.equal(page.dayTurn, null)
+  // A visit the desk cancelled by hand is not on the day-off list.
+  const listed = (await request('/appointments/absences', desk)).json.data
+  assert.deepEqual(listed.map((item) => item.id).sort(), [second.id, third.id].sort())
+  assert.equal(listed[0].patientPhone, '+201000000711')
+
+  // The desk is told; the clinician who did it is not.
+  const dayOffNotices = async (who) => (await request('/notifications', who)).json.data.filter((item) => item.type === 'doctor-absent')
+  const notices = await dayOffNotices(desk)
+  assert.equal(notices.length, 1)
+  assert.equal(notices[0].doctorName, 'Mona Sherif')
+  assert.equal(notices[0].visitDate, day)
+  assert.equal(notices[0].count, 2)
+  assert.equal((await dayOffNotices(doctor)).length, 0)
+
+  // The desk messages each patient and it is noted.
+  const messaged = await request(`/appointments/${second.id}/absence-messaged`, { method: 'POST', ...desk })
+  assert.equal(messaged.status, 200)
+  assert.ok(messaged.json.data.messagedAt)
+  assert.equal((await request(`/appointments/${first.id}/absence-messaged`, { method: 'POST', ...desk })).status, 404)
+
+  // The desk can call off the other clinician's day; nothing left to cancel is fine.
+  const deskOff = await request('/appointments/day-off', { method: 'POST', ...desk, body: { doctorId: other, date: day } })
+  assert.equal(deskOff.status, 200)
+  assert.equal(deskOff.json.data.cancelled, 1)
+  assert.equal((await dayOffNotices(desk)).length, 1)
+  const again = await request('/appointments/day-off', { method: 'POST', ...desk, body: { doctorId: other, date: day } })
+  assert.equal(again.json.data.cancelled, 0)
+})

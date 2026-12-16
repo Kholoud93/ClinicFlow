@@ -157,6 +157,25 @@ export function PatientVisitPage() {
         </section>
       ) : null}
 
+      {visit.doctorOff ? (
+        <section className={cn(card, 'space-y-3 border-rose-200 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/40')}>
+          <p className="font-semibold text-rose-800 dark:text-rose-200">{t('visitPage.doctorOff', { doctor: visit.doctorName })}</p>
+          {clinic.slug ? (
+            <a href={`/book/${clinic.slug}`} className="inline-flex rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800">{t('visitPage.bookAgain')}</a>
+          ) : null}
+        </section>
+      ) : null}
+
+      {data.dayTurn && !queue?.inSession ? (
+        <section className={cn(card, 'flex items-center justify-between gap-4')}>
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{t('visitPage.dayTurn')}</p>
+          <p className="text-end">
+            <span className="text-3xl font-bold text-teal-800 dark:text-teal-200">{data.dayTurn.number}</span>
+            <span className="ms-1 text-sm text-slate-500">{t('visitPage.dayTurnOf', { total: data.dayTurn.total })}</span>
+          </p>
+        </section>
+      ) : null}
+
       <section className={cn(card, 'space-y-3')}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-base font-semibold">{t('visitPage.yourVisit')}</h2>

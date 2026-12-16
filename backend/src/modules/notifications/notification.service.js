@@ -143,6 +143,35 @@ export async function notifyPatientChoice(clinicId, appointment, type) {
   }
 }
 
+/**
+ * A clinician called off a day: tells the front desk (owner and admins when there
+ * is none) so they message the patients. The clinician who did it is not told.
+ */
+export async function notifyDoctorAbsent(clinicId, { doctorId, date, count, actorId }) {
+  try {
+    const doctor = await Doctor.findOne({ _id: doctorId, clinicId }).select('firstName lastName')
+    let desk = await Membership.find({ clinicId, role: CLINIC_ROLE.RECEPTIONIST, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
+    if (!desk.length) {
+      desk = await Membership.find({ clinicId, role: { $in: [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN] }, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
+    }
+    const recipients = [...new Set(desk.map((item) => String(item.userId)))].filter((id) => id !== String(actorId ?? ''))
+    if (!recipients.length) return
+    await Notification.insertMany(
+      recipients.map((userId) => ({ clinicId, userId, type: 'doctor-absent', doctorName: name(doctor), visitDate: date, count })),
+    )
+    void sendPush(recipients, (language) => ({
+      title: language === 'en' ? 'Clinician off today' : 'الدكتور اعتذر عن يوم',
+      body: language === 'en'
+        ? `${name(doctor)} called off ${date}. ${count} visits were cancelled; message the patients.`
+        : `${name(doctor)} اعتذر عن يوم ${date}. اتلغى ${count} ميعاد، ابعتي للمرضى.`,
+      url: '/app/appointments?absent=1',
+      tag: `doctor-absent:${doctorId}:${date}`,
+    }))
+  } catch (error) {
+    console.error(`[notifications] could not save the day-off notice: ${error.message}`)
+  }
+}
+
 export async function listNotifications(clinicId, userId) {
   const items = await Notification.find({ clinicId, userId }).sort({ createdAt: -1, _id: -1 }).limit(30)
   return items.map((item) => item.toSafeObject())

@@ -109,6 +109,19 @@ export async function getVisit(token) {
     else if (appointment.status === ARRIVED) queue = { ahead: 0, waitMinutes: 0, inSession: false }
   }
 
+  // The patient's expected turn among the clinician's visits that day, in booking-time order.
+  let dayTurn = null
+  if ([PENDING, CONFIRMED, ARRIVED].includes(appointment.status)) {
+    const day = await Appointment.find({
+      clinicId: clinic._id,
+      doctorId: appointment.doctorId?._id ?? appointment.doctorId,
+      date: appointment.date,
+      status: { $nin: [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW] },
+    }).select('_id').sort({ startAt: 1, createdAt: 1, _id: 1 })
+    const index = day.findIndex((item) => String(item._id) === String(appointment._id))
+    if (index >= 0) dayTurn = { number: index + 1, total: day.length }
+  }
+
   // Only issued bills: a draft is still being prepared by the clinic.
   const invoices = await Invoice.find({ clinicId: clinic._id, appointmentId: appointment._id, voidedAt: null, status: { $ne: INVOICE_STATUS.DRAFT } })
   const bills = await Promise.all(invoices.map(async (invoice) => {
@@ -119,7 +132,7 @@ export async function getVisit(token) {
   }))
 
   return {
-    clinic: { name: clinic.name, logo: clinic.logo, phone: clinic.phone, address: [clinic.buildingNumber, clinic.address, clinic.area, clinic.city].filter(Boolean).join('، '), mapsUrl: clinic.mapsUrl },
+    clinic: { name: clinic.name, slug: clinic.slug, logo: clinic.logo, phone: clinic.phone, address: [clinic.buildingNumber, clinic.address, clinic.area, clinic.city].filter(Boolean).join('، '), mapsUrl: clinic.mapsUrl },
     visit: {
       date: appointment.date,
       startTime: appointment.startTime,
@@ -132,8 +145,11 @@ export async function getVisit(token) {
       reference: appointment.bookingReference,
       canConfirm: appointment.status === PENDING && isUpcoming(appointment, clinic),
       canCancel: isUpcoming(appointment, clinic),
+      // Cancelled because the clinician called off the day.
+      doctorOff: appointment.status === APPOINTMENT_STATUS.CANCELLED && Boolean(appointment.absenceCancelledAt),
     },
     queue,
+    dayTurn,
     bills,
     patient: {
       firstName: patient?.firstName ?? '',

@@ -18,6 +18,7 @@ import { AppointmentCalendar } from '../components/AppointmentCalendar.tsx'
 import { AppointmentFilters } from '../components/AppointmentFilters.tsx'
 import { AppointmentForm } from '../components/AppointmentForm.tsx'
 import { AppointmentsTable } from '../components/AppointmentsTable.tsx'
+import { DayOffDialog, DayOffPatients } from '../components/DayOff.tsx'
 
 export function AppointmentsPage() {
   const { t } = useTranslation()
@@ -36,6 +37,9 @@ export function AppointmentsPage() {
   const bookWith = params.get('doctor') ?? undefined
   const [creating, setCreating] = useState(Boolean(bookFor))
   const [bookOn, setBookOn] = useState<string | undefined>(undefined)
+  const [dayOff, setDayOff] = useState(false)
+  // ?absent=1: opened from a clinician's day-off notice.
+  const fromDayOffNotice = params.get('absent') === '1'
   const remove = useRecordDelete()
   const canDelete = useCanDelete('appointments')
   const canEdit = useCan('appointments.edit')
@@ -63,8 +67,15 @@ export function AppointmentsPage() {
       <PageHeader
         title={t('appointments.title')}
         description={t('appointments.description')}
-        actions={canEdit ? <Button onClick={() => { setBookOn(undefined); setParams({}); setCreating(true) }}>{t('appointments.add')}</Button> : undefined}
+        actions={canEdit ? (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setDayOff(true)}>{t('appointments.dayOff.button')}</Button>
+            <Button onClick={() => { setBookOn(undefined); setParams({}); setCreating(true) }}>{t('appointments.add')}</Button>
+          </div>
+        ) : undefined}
       />
+      <DayOffPatients highlight={fromDayOffNotice} />
+      <DayOffDialog open={dayOff} onClose={() => setDayOff(false)} doctors={doctors.data ?? []} />
       <Tabs
         label={t('appointments.title')}
         value={tab}

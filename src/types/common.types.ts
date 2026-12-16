@@ -19,7 +19,7 @@ export type SessionUser = {
 
 export type AppNotification = {
   id: string
-  type: 'patient-arrived' | 'session-started' | 'session-finished' | 'patient-confirmed' | 'patient-cancelled'
+  type: 'patient-arrived' | 'session-started' | 'session-finished' | 'patient-confirmed' | 'patient-cancelled' | 'doctor-absent'
   appointmentId: string | null
   patientId: string | null
   patientName: string
@@ -27,6 +27,8 @@ export type AppNotification = {
   /** The visit's day and time, on notices about a booking. */
   visitDate: string
   visitTime: string
+  /** How many visits the notice covers (a clinician's day off). */
+  count?: number
   createdAt: string
   read: boolean
 }

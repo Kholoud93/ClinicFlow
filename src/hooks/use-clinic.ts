@@ -133,6 +133,23 @@ export function useCancelAppointment() {
   })
 }
 
+export function useDayOffOpen(doctorId: string | undefined, date: string, enabled: boolean) {
+  return useQuery({ queryKey: ['day-off', doctorId ?? 'me', date], queryFn: () => clinicApi.dayOffOpen(doctorId, date), enabled: enabled && Boolean(date) })
+}
+
+export function useCallOffDay() {
+  return useMutation({ mutationFn: ({ doctorId, date }: { doctorId: string; date: string }) => saved(() => clinicApi.callOffDay(doctorId, date)) })
+}
+
+export function useDayOffVisits() {
+  const enabled = useMayLoad('appointments.view')
+  return useQuery({ queryKey: ['day-off-visits'], queryFn: () => clinicApi.dayOffVisits(), enabled })
+}
+
+export function useMarkDayOffMessaged() {
+  return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.markDayOffMessaged(id)) })
+}
+
 export function useRemindAppointment() {
   return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.remindAppointment(id)) })
 }

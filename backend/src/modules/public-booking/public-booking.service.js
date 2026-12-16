@@ -1,3 +1,4 @@
+import { visitToken } from '../../utils/visit-token.js'
 import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicNow } from '../../utils/clinic-time.js'
@@ -118,6 +119,9 @@ export async function createPublicBooking(slug, input) {
       mode: appointment.mode,
       bookingReference: appointment.bookingReference,
     },
+    // The visit page link only for a file this booking just opened: an existing file's
+    // page would show its details to whoever typed its phone number.
+    visitToken: patient.$locals?.justCreated ? visitToken(appointment.id) : null,
     clinic: clinic.toPublicObject(),
     // Only what the visitor typed: never details from a file already on record.
     patient: {

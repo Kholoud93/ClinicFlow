@@ -8,7 +8,9 @@ import * as appointmentController from './appointment.controller.js'
 import {
   appointmentIdSchema,
   availabilitySchema,
+  absencesSchema,
   cancelAppointmentSchema,
+  cancelDaySchema,
   createAppointmentSchema,
   createSeriesSchema,
   daySchema,
@@ -28,6 +30,9 @@ appointmentRouter.use(authenticate, requireClinicContext, requireAreaAccess('app
 
 appointmentRouter.get('/availability', validate(availabilitySchema), asyncHandler(appointmentController.availability))
 appointmentRouter.get('/day', validate(daySchema), asyncHandler(appointmentController.day))
+appointmentRouter.get('/day-off', validate(absencesSchema), asyncHandler(appointmentController.dayOffPreview))
+appointmentRouter.post('/day-off', requirePermission('appointments.edit'), validate(cancelDaySchema), asyncHandler(appointmentController.cancelDay))
+appointmentRouter.get('/absences', validate(absencesSchema), asyncHandler(appointmentController.absences))
 appointmentRouter.get('/follow-ups', asyncHandler(appointmentController.followUps))
 appointmentRouter.get('/', validate(listAppointmentsSchema), asyncHandler(appointmentController.list))
 appointmentRouter.post('/', validate(createAppointmentSchema), asyncHandler(appointmentController.create))
@@ -44,3 +49,4 @@ appointmentRouter.post('/:appointmentId/cancel', validate(cancelAppointmentSchem
 appointmentRouter.post('/:appointmentId/remind', keepDemoClinic, validate(appointmentIdSchema), asyncHandler(appointmentController.remind))
 appointmentRouter.patch('/:appointmentId/follow-up', validate(followUpSchema), asyncHandler(appointmentController.followUp))
 appointmentRouter.post('/:appointmentId/whatsapp-reminded', validate(appointmentIdSchema), asyncHandler(appointmentController.whatsappReminded))
+appointmentRouter.post('/:appointmentId/absence-messaged', validate(appointmentIdSchema), asyncHandler(appointmentController.absenceMessaged))

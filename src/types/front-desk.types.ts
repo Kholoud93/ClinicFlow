@@ -60,7 +60,7 @@ export type VisitDetails = {
 
 /** What a patient sees on their own visit page. */
 export type PatientVisit = {
-  clinic: { name: string; logo: string; phone: string; address: string; mapsUrl: string }
+  clinic: { name: string; slug?: string; logo: string; phone: string; address: string; mapsUrl: string }
   visit: {
     date: string
     startTime: string
@@ -73,8 +73,10 @@ export type PatientVisit = {
     reference: string
     canConfirm: boolean
     canCancel: boolean
+    doctorOff?: boolean
   }
   queue: { ahead: number; waitMinutes: number; inSession: boolean; booked?: boolean } | null
+  dayTurn?: { number: number; total: number } | null
   bills: Array<{ number: string; issuedOn: string; total: number; paid: number; remaining: number }>
   patient: VisitDetails & { firstName: string }
 }
@@ -105,4 +107,16 @@ export type DaySummary = {
   net: number
   newPatients: number
   tomorrow: { date: string; booked: number; firstTime: string | null }
+}
+
+/** A visit cancelled because its clinician called off the day, for the desk to message the patient. */
+export type DayOffVisit = {
+  id: string
+  date: string
+  startTime: string
+  doctorId: string
+  doctorName: string
+  patientName: string
+  patientPhone: string
+  messagedAt: string | null
 }
