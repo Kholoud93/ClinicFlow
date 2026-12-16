@@ -63,6 +63,7 @@ const teamProfiles = [
   { id: 'sara', photo: '/team/sara-yosry.jpg', frame: 'object-top', match: /يسري|yosry|yousry|yosri|yousri/i },
   { id: 'abdelrahman', photo: '/team/abdelrahman-alawy.jpg', frame: 'object-top', match: /علوي|alawy|olwy|elwy|allawy|elawi/i },
   { id: 'radwa', photo: '/team/radwa-sameh.jpg', frame: 'object-top', match: /رضو|radwa|sameh|samah/i },
+  { id: 'eman', photo: '/team/eman-nashaat.jpg', frame: 'object-[center_12%]', match: /نشأت|نشات|nashaat|nashat|nash2at/i },
 ] as const
 
 function doctorName(doctor: Pick<Doctor, 'firstName' | 'lastName' | 'bio'>) {
@@ -854,7 +855,7 @@ export function HamzaClinicSite({
                     </div>
                     <button
                       type="button"
-                      onClick={() => profile.doctor && openDoctor(profile.doctor)}
+                      onClick={() => (profile.doctor ? openDoctor(profile.doctor) : onBook())}
                       className="mx-auto mt-4 rounded-full bg-[#e6b422] px-5 py-2.5 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]"
                     >
                       {copy('book')}
@@ -889,7 +890,7 @@ export function HamzaClinicSite({
                     </div>
                     <button
                       type="button"
-                      onClick={() => profile.doctor && openDoctor(profile.doctor)}
+                      onClick={() => (profile.doctor ? openDoctor(profile.doctor) : onBook())}
                       className="mt-3 rounded-full bg-[#e6b422] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]"
                     >
                       {copy('book')}
