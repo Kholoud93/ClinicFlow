@@ -67,8 +67,7 @@ const teamProfiles = [
   { id: 'abdelrahman', photo: '/team/abdelrahman-alawy.jpg', frame: 'object-top', match: /abd[ae]?l?rahman|abderahman|عبدالرحمن|عبد الرحمن|علوي|alawy|olwy|elwy|allawy|elawi/i },
   { id: 'radwa', photo: '/team/radwa-sameh.jpg', frame: 'object-top', match: /رضو|radwa|sameh|samah/i },
   { id: 'eman', photo: '/team/eman-nashaat.jpg', frame: 'object-[center_12%]', match: /\beman\b|إيمان|ايمان|نشأت|نشات|nashaat|nashat|nash2at/i },
-  // Photo to come: the card shows her initial until then.
-  { id: 'omnya', photo: '', frame: 'object-top', match: /omn[iy]a|أمنية|امنية|امنيه|أمنيه|زايد|zayed/i },
+  { id: 'omnya', photo: '/team/omnya-zain.jpg', frame: 'object-[center_15%]', match: /omn[iy]a|أمنية|امنية|امنيه|أمنيه/i },
 ] as const
 
 /** The clinician's photo, or their initial on the dark card until a photo is added. */

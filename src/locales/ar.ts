@@ -3464,8 +3464,8 @@ export const ar = {
           ],
         },
         omnya: {
-          name: 'أمنية زايد',
-          search: 'أمنية امنية امنيه زايد omnya omnia zayed',
+          name: 'أمنية زين',
+          search: 'أمنية امنية امنيه زين omnya omnia zain',
           role: 'أخصائية نفسية إكلينيكية',
           experience: [
             'أكثر من ٧ سنوات خبرة عملية في العيادات والمستشفيات الخاصة',
