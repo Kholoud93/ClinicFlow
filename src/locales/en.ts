@@ -3458,8 +3458,8 @@ export const en = {
           ],
         },
         omnya: {
-          name: 'Omnya Zayed',
-          search: 'omnya omnia zayed أمنية امنية زايد',
+          name: 'Omnya Zain',
+          search: 'omnya omnia zain أمنية امنية زين',
           role: 'Clinical psychologist',
           experience: [
             'More than 7 years of practice in private clinics and hospitals',
