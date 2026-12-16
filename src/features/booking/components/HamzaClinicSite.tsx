@@ -13,6 +13,8 @@ import { formatAgo, formatDate } from '../../../utils/formatDate.ts'
 import { googleReviews, vezeetaReviews, type HamzaReview } from './hamza-reviews.ts'
 import { ScreenersSection } from '../screeners/ScreenersSection.tsx'
 import type { SiteScreeningInput } from '../../../types/screening.types.ts'
+import { HamzaBookingChat } from './HamzaBookingChat.tsx'
+import { fullName } from '../../../utils/people.ts'
 
 type HamzaClinicSiteProps = {
   clinic: Clinic
@@ -1099,6 +1101,20 @@ export function HamzaClinicSite({
           </a>
         </div>
       </div>
+      <HamzaBookingChat
+        slug={clinic.slug}
+        clinic={clinic}
+        specialties={specialties}
+        doctors={doctors}
+        services={services}
+        whatsappHref={whatsappHref}
+        address={clinicPlace}
+        phone={clinicLine}
+        nameOf={(doctor) => {
+          const profile = teamProfiles.find((item) => item.match.test(doctorName(doctor)))
+          return profile ? copy(`profiles.${profile.id}.name`) : fullName(doctor)
+        }}
+      />
       <a href={whatsappHref} target="_blank" rel="noreferrer" className="fixed bottom-6 end-6 z-40 hidden h-14 w-14 items-center justify-center rounded-full bg-[#e6b422] text-[#1c1608] shadow-lg transition hover:-translate-y-0.5 lg:flex">
         <WhatsAppIcon className="h-7 w-7" />
         <span className="sr-only">{copy('whatsapp')}</span>

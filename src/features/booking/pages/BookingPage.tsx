@@ -59,6 +59,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
   const [reference, setReference] = useState('')
+  const [visitToken, setVisitToken] = useState<string | null>(null)
   const [patient, setPatient] = useState<BookingPatientValues | null>(null)
   const data = query.data
 
@@ -196,6 +197,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
           setScreening(null)
           setPatient(values)
           setReference(result.reference || result.appointment.id)
+          setVisitToken(result.visitToken)
           setStep('done')
           toast.success(bt('saved'))
         },
@@ -438,6 +440,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                   patientName={`${patient.firstName} ${patient.lastName}`.trim()}
                   phone={patient.phone}
                   reference={reference}
+                  visitToken={visitToken}
                   onRestart={resetFlow}
                   onBackToClinic={resetFlow}
                 />

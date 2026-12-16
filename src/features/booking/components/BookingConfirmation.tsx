@@ -14,6 +14,8 @@ type BookingConfirmationProps = {
   patientName: string
   phone: string
   reference: string
+  /** The follow-up page link, when this booking opened a new patient file. */
+  visitToken?: string | null
   onRestart: () => void
   onBackToClinic: () => void
 }
@@ -27,6 +29,7 @@ export function BookingConfirmation({
   patientName,
   phone,
   reference,
+  visitToken,
   onRestart,
   onBackToClinic,
 }: BookingConfirmationProps) {
@@ -44,6 +47,11 @@ export function BookingConfirmation({
           <span className="text-slate-500">{t('booking.reference')}: </span>
           <span className="font-semibold text-slate-900 dark:text-slate-50">{reference}</span>
         </p>
+        {visitToken ? (
+          <a href={`/v/${visitToken}`} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800">
+            {t('booking.followPage')}
+          </a>
+        ) : null}
       </section>
       <BookingSummary
         clinicName={clinicName}

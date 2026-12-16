@@ -941,6 +941,7 @@ export const bookingApi = {
   }) {
     const raw = unwrapData(await api.post<ApiEnvelope<{
       reference: string
+      visitToken?: string | null
       appointment: Record<string, unknown>
       patient: Record<string, unknown>
     }>>(`/public/clinics/${input.slug}/bookings`, {
@@ -972,6 +973,8 @@ export const bookingApi = {
       }),
       specialtyId: input.specialtyId,
       reference: raw.reference,
+      // The follow-up page link, only for a patient file this booking opened.
+      visitToken: raw.visitToken ?? null,
     }
   },
 }
