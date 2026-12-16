@@ -1729,6 +1729,11 @@ export const ar = {
     },
     restoreSlotTaken: 'لا يمكن إرجاع الموعد لأن الطبيب لديه موعد آخر في نفس الوقت. عدّل الوقت أولًا.',
     dayOff: {
+      selectAll: 'تحديد الكل',
+      sendAll_one: 'ابعت للمريض',
+      sendAll_other: 'ابعت للكل ({{count}})',
+      sendNext: 'ابعت لـ {{name}} ({{done}} من {{total}})',
+      allSent: 'اتبعت للكل',
       button: 'اعتذار عن يوم',
       title: 'الدكتور معتذر عن يوم',
       ownTitle: 'اعتذار عن يوم',

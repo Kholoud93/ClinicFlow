@@ -1723,6 +1723,11 @@ export const en = {
     },
     restoreSlotTaken: 'This appointment cannot be restored because the clinician has another appointment at that time. Change the time first.',
     dayOff: {
+      selectAll: 'Select all',
+      sendAll_one: 'Send to the patient',
+      sendAll_other: 'Send to all ({{count}})',
+      sendNext: 'Send to {{name}} ({{done}} of {{total}})',
+      allSent: 'Sent to all',
       button: 'Call off a day',
       title: 'Clinician off for a day',
       ownTitle: 'Call off a day',
