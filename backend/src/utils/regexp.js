@@ -3,13 +3,13 @@ export function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-const ARABIC_FORMS = ['اأإآ', 'يى', 'هة']
+const ARABIC_FORMS = ['اأإآٱ', 'يى', 'هة', 'ئؤء']
 // The marks themselves, not \u escapes: MongoDB's regex engine doesn't read \u.
 const MARKS = `[${String.fromCharCode(0x064B)}-${String.fromCharCode(0x0652)}${String.fromCharCode(0x0640)}]*`
 
 /**
  * A search pattern for a typed name that also finds the other common spellings:
- * أحمد/احمد, هبة/هبه, علي/على. Diacritics and tatweel in the text are skipped.
+ * أحمد/احمد, إسلام/اسلام, هبة/هبه, علي/على, مسئول/مسؤول. Diacritics and tatweel in the text are skipped.
  */
 export function looseNameRegExp(value) {
   const letters = [...String(value).replace(/[ً-ْـ]/g, '')]

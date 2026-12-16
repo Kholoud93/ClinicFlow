@@ -30,6 +30,7 @@ import { invoiceBalance, invoiceStatus, invoiceSubtotal, invoiceTotal } from '..
 import { findName, fullName } from '../../../utils/people.ts'
 import { specialDiscountAmount, useSpecialDiscountLabel } from '../../patients/utils/special-discount.ts'
 import { UnbilledSessions } from '../components/UnbilledSessions.tsx'
+import { matchesSearch } from '../../../utils/search-text.ts'
 
 const invoiceSchema = z.object({
   patientId: z.string().min(1, 'required'),
@@ -264,7 +265,7 @@ export function BillingPage() {
   const canEdit = useCan('billing.edit')
   const filteredInvoices = (invoices.data ?? []).filter((invoice) => {
     const label = `${invoice.number} ${findName(patients.data, invoice.patientId)}`.toLowerCase()
-    return label.includes(search.trim().toLowerCase())
+    return matchesSearch(label, search)
   })
   const page = usePagedItems(filteredInvoices, search)
 

@@ -25,6 +25,7 @@ import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
 import { ServiceImportModal } from '../components/ServiceImportModal.tsx'
+import { matchesSearch } from '../../../utils/search-text.ts'
 
 const schema = z.object({
   specialtyId: z.string().min(1, 'required'),
@@ -130,7 +131,7 @@ export function ServicesPage() {
   const servicePrice = (item: ClinicService) => item.pricePerPulse > 0
     ? t('services.perPulse', { price: formatMoney(item.pricePerPulse, i18n.language) })
     : formatMoney(item.price, i18n.language, item.currency)
-  const filtered = (services.data ?? []).filter((item) => department === 'all' || item.department === department).filter((item) => contentText(t, item.nameKey, item.name).toLowerCase().includes(search.trim().toLowerCase()))
+  const filtered = (services.data ?? []).filter((item) => department === 'all' || item.department === department).filter((item) => matchesSearch(contentText(t, item.nameKey, item.name), search))
 
   return (
     <QueryState isLoading={services.isLoading || specialties.isLoading} isError={services.isError} onRetry={() => void services.refetch()}>

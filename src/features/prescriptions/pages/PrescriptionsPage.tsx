@@ -19,6 +19,7 @@ import { findName } from '../../../utils/people.ts'
 import { DrugList } from '../components/DrugList.tsx'
 import { PadSettings } from '../components/PadSettings.tsx'
 import { PrescriptionForm } from '../components/PrescriptionForm.tsx'
+import { foldText } from '../../../utils/search-text.ts'
 
 function StatusTag({ prescription }: { prescription: Prescription }) {
   const { t } = useTranslation()
@@ -39,10 +40,9 @@ export function PrescriptionsPage() {
   const canPrescribe = useCanPrescribe()
   const managesPad = ['owner', 'admin'].includes(useMyClinicRole() ?? '')
   const remove = useRecordDelete()
-  const term = search.trim().toLowerCase()
+  const term = foldText(search)
   const filtered = (prescriptions.data ?? []).filter((item) =>
-    `${findName(patients.data, item.patientId)} ${item.reference} ${item.items.map((entry) => entry.drugName).join(' ')}`
-      .toLowerCase()
+    foldText(`${findName(patients.data, item.patientId)} ${item.reference} ${item.items.map((entry) => entry.drugName).join(' ')}`)
       .includes(term))
 
   return (

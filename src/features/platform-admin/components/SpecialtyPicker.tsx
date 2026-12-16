@@ -8,6 +8,7 @@ import type { Department } from '../../../types/department.types.ts'
 import type { PlatformSpecialtyInput } from '../../../types/platform.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { FIXED_PRESET_NAMES, SPECIALTY_GROUPS } from '../admin-data.ts'
+import { foldText } from '../../../utils/search-text.ts'
 
 type Props = {
   departments: Department[]
@@ -24,7 +25,7 @@ type Props = {
 export function SpecialtyPicker({ departments, value, onChange, custom, onCustomChange, customDepartment, onCustomDepartmentChange, error }: Props) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
-  const term = search.trim().toLowerCase()
+  const term = foldText(search)
   const selected = new Set(value.map((item) => item.name.toLowerCase()))
 
   const groups = SPECIALTY_GROUPS
@@ -33,7 +34,7 @@ export function SpecialtyPicker({ departments, value, onChange, custom, onCustom
       ...group,
       options: group.items
         .map((key) => ({ key, label: t(`admin.presets.${key}`), name: FIXED_PRESET_NAMES[key] ?? t(`admin.presets.${key}`) }))
-        .filter((option) => !term || option.label.toLowerCase().includes(term) || option.name.toLowerCase().includes(term)),
+        .filter((option) => !term || foldText(option.label).includes(term) || foldText(option.name).includes(term)),
     }))
     .filter((group) => group.options.length > 0)
 

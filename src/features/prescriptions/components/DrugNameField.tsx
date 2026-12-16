@@ -6,15 +6,16 @@ import { useDrugs } from '../../../hooks/use-clinic.ts'
 import type { ClinicDrug, PrescriptionFormValues } from '../../../types/prescription.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { fieldError } from '../../../utils/forms.ts'
+import { foldText } from '../../../utils/search-text.ts'
 
 /** Brand names starting with what was typed come first, then active ingredients; the clinic's usual drugs lead each. */
 function search(drugs: ClinicDrug[], query: string) {
-  const needle = query.trim().toLowerCase()
+  const needle = foldText(query)
   if (!needle) return []
   const shown = drugs.filter((drug) => !drug.hidden)
-  const byBrand = shown.filter((drug) => drug.name.toLowerCase().startsWith(needle))
+  const byBrand = shown.filter((drug) => foldText(drug.name).startsWith(needle))
   const byIngredient = shown.filter(
-    (drug) => !drug.name.toLowerCase().startsWith(needle) && drug.ingredient.toLowerCase().split(/[\s/+,-]+/).some((word) => word.startsWith(needle)),
+    (drug) => !foldText(drug.name).startsWith(needle) && foldText(drug.ingredient).split(/[\s/+,-]+/).some((word) => word.startsWith(needle)),
   )
   return [...byBrand, ...byIngredient].slice(0, 12)
 }
