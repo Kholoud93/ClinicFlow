@@ -164,7 +164,7 @@ export async function notifyDoctorAbsent(clinicId, { doctorId, date, count, acto
       body: language === 'en'
         ? `${name(doctor)} called off ${date}. ${count} visits were cancelled; message the patients.`
         : `${name(doctor)} اعتذر عن يوم ${date}. اتلغى ${count} ميعاد، ابعتي للمرضى.`,
-      url: `/app/appointments?absent=${date}`,
+      url: '/app/appointments?absent=1',
       tag: `doctor-absent:${doctorId}:${date}`,
     }))
   } catch (error) {

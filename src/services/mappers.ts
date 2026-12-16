@@ -231,6 +231,7 @@ export function mapNotification(raw: Record<string, unknown>): AppNotification {
     doctorName: String(raw.doctorName ?? ''),
     visitDate: String(raw.visitDate ?? ''),
     visitTime: String(raw.visitTime ?? ''),
+    count: Number(raw.count ?? 0),
     read: Boolean(raw.read),
     createdAt: String(raw.createdAt ?? ''),
   }

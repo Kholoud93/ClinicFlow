@@ -42,6 +42,7 @@ import {
 import type { SiteScreening, SiteScreeningInput } from '../types/screening.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
+import type { DayOffVisit } from '../types/front-desk.types.ts'
 import type { CashClosing, DaySummary, FollowUpChange, FollowUpDue, OpenShift, PatientVisit, QueueScreen, VisitDetails } from '../types/front-desk.types.ts'
 import type { RolePermissionTable, StaffFormValues } from '../types/staff.types.ts'
 import type { SpecialtyTool } from '../types/specialty-tools.types.ts'
@@ -277,6 +278,22 @@ export const clinicApi = {
 
   async setFollowUp(id: string, change: FollowUpChange) {
     return mapAppointment(unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/follow-up`, change)))
+  },
+
+  async dayOffOpen(doctorId: string | undefined, date: string): Promise<{ doctorId: string; date: string; open: number }> {
+    return unwrapData(await api.get<ApiEnvelope<{ doctorId: string; date: string; open: number }>>('/appointments/day-off', { params: { date, ...(doctorId ? { doctorId } : {}) } }))
+  },
+
+  async callOffDay(doctorId: string, date: string): Promise<{ cancelled: number; left: number; items: DayOffVisit[] }> {
+    return unwrapData(await api.post<ApiEnvelope<{ cancelled: number; left: number; items: DayOffVisit[] }>>('/appointments/day-off', { doctorId, date }))
+  },
+
+  async dayOffVisits(): Promise<DayOffVisit[]> {
+    return unwrapData(await api.get<ApiEnvelope<DayOffVisit[]>>('/appointments/absences'))
+  },
+
+  async markDayOffMessaged(id: string): Promise<{ id: string; messagedAt: string }> {
+    return unwrapData(await api.post<ApiEnvelope<{ id: string; messagedAt: string }>>(`/appointments/${id}/absence-messaged`))
   },
 
   async followUpsDue(): Promise<FollowUpDue[]> {

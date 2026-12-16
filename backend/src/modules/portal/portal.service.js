@@ -132,7 +132,7 @@ export async function getVisit(token) {
   }))
 
   return {
-    clinic: { name: clinic.name, logo: clinic.logo, phone: clinic.phone, address: [clinic.buildingNumber, clinic.address, clinic.area, clinic.city].filter(Boolean).join('، '), mapsUrl: clinic.mapsUrl },
+    clinic: { name: clinic.name, slug: clinic.slug, logo: clinic.logo, phone: clinic.phone, address: [clinic.buildingNumber, clinic.address, clinic.area, clinic.city].filter(Boolean).join('، '), mapsUrl: clinic.mapsUrl },
     visit: {
       date: appointment.date,
       startTime: appointment.startTime,
