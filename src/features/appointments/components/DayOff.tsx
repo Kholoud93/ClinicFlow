@@ -77,60 +77,131 @@ export function DayOffDialog({ open, onClose, doctors }: { open: boolean; onClos
   )
 }
 
-/** One WhatsApp button per patient, marked once the message was opened. */
+/**
+ * One WhatsApp button per patient, marked once the message was opened. "Send to
+ * all" walks through the chosen patients: WhatsApp links open one chat per tap,
+ * so each tap opens the next patient's chat with the message ready.
+ */
 function DayOffList({ items }: { items: DayOffVisit[] }) {
   const { t, i18n } = useTranslation()
   const clinic = useCurrentClinic().data
   const mark = useMarkDayOffMessaged()
   const [sent, setSent] = useState<Set<string>>(() => new Set())
   const bookLink = clinic?.slug ? `${window.location.origin}/book/${clinic.slug}` : ''
+  const linkFor = (item: DayOffVisit) => {
+    if (!item.patientPhone) return null
+    return whatsappLink(item.patientPhone, t('appointments.dayOff.whatsapp', {
+      name: item.patientName.split(' ')[0] ?? '',
+      doctor: item.doctorName,
+      clinic: clinic?.name ?? '',
+      date: formatDate(item.date, i18n.language),
+      time: formatTime(item.startTime, i18n.language),
+      link: bookLink,
+      phone: clinic?.phone ?? '',
+    }))
+  }
+  const isDone = (item: DayOffVisit) => Boolean(item.messagedAt) || sent.has(item.id)
+  const reachable = items.filter((item) => linkFor(item))
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set(reachable.filter((item) => !isDone(item)).map((item) => item.id)))
+  const queue = reachable.filter((item) => chosen.has(item.id) && !isDone(item))
+  const allChosen = reachable.length > 0 && reachable.every((item) => chosen.has(item.id))
+  const total = reachable.filter((item) => chosen.has(item.id)).length
+
+  function markSent(item: DayOffVisit) {
+    setSent((current) => new Set(current).add(item.id))
+    if (!item.messagedAt) mark.mutate(item.id)
+  }
+
+  function sendNext() {
+    const next = queue[0]
+    const link = next ? linkFor(next) : null
+    if (!next || !link) return
+    window.open(link, '_blank', 'noopener,noreferrer')
+    markSent(next)
+  }
+
+  function toggle(id: string) {
+    setChosen((current) => {
+      const copy = new Set(current)
+      if (copy.has(id)) copy.delete(id)
+      else copy.add(id)
+      return copy
+    })
+  }
 
   return (
-    <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-      {items.map((item) => {
-        const done = Boolean(item.messagedAt) || sent.has(item.id)
-        const message = t('appointments.dayOff.whatsapp', {
-          name: item.patientName.split(' ')[0] ?? '',
-          doctor: item.doctorName,
-          clinic: clinic?.name ?? '',
-          date: formatDate(item.date, i18n.language),
-          time: formatTime(item.startTime, i18n.language),
-          link: bookLink,
-          phone: clinic?.phone ?? '',
-        })
-        const link = item.patientPhone ? whatsappLink(item.patientPhone, message) : null
-        return (
-          <li key={item.id} className="flex min-w-0 items-center justify-between gap-3 py-2.5">
-            <div className="min-w-0">
-              <p className="truncate font-medium">{item.patientName}</p>
-              <p className="text-xs text-slate-500" dir="auto">
-                <span dir="ltr">{formatTime(item.startTime, i18n.language)}</span> · {formatDate(item.date, i18n.language)} · {item.doctorName}
-              </p>
-            </div>
-            {link ? (
-              <a
-                href={link}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  setSent((current) => new Set(current).add(item.id))
-                  if (!item.messagedAt) mark.mutate(item.id)
-                }}
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold',
-                  done ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700',
-                )}
-              >
-                {done ? <Check className="h-4 w-4" /> : <MessageCircle className="h-4 w-4" />}
-                {done ? t('appointments.dayOff.sent') : t('appointments.dayOff.send')}
-              </a>
-            ) : (
-              <span className="shrink-0 text-xs text-slate-500">{t('appointments.dayOff.noPhone')}</span>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+    <div>
+      {reachable.length > 1 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-2.5 dark:border-slate-800">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-emerald-600"
+              checked={allChosen}
+              onChange={() => setChosen(allChosen ? new Set() : new Set(reachable.map((item) => item.id)))}
+            />
+            {t('appointments.dayOff.selectAll')}
+          </label>
+          <button
+            type="button"
+            disabled={!queue.length}
+            onClick={sendNext}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
+          >
+            <MessageCircle className="h-4 w-4" />
+            {queue.length === 0
+              ? t('appointments.dayOff.allSent')
+              : queue.length === total
+                ? t('appointments.dayOff.sendAll', { count: total })
+                : t('appointments.dayOff.sendNext', { name: queue[0].patientName, done: total - queue.length, total })}
+          </button>
+        </div>
+      ) : null}
+      <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+        {items.map((item) => {
+          const done = isDone(item)
+          const link = linkFor(item)
+          return (
+            <li key={item.id} className="flex min-w-0 items-center justify-between gap-3 py-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                {link && reachable.length > 1 ? (
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 shrink-0 accent-emerald-600"
+                    checked={chosen.has(item.id)}
+                    onChange={() => toggle(item.id)}
+                    aria-label={item.patientName}
+                  />
+                ) : null}
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{item.patientName}</p>
+                  <p className="text-xs text-slate-500" dir="auto">
+                    <span dir="ltr">{formatTime(item.startTime, i18n.language)}</span> · {formatDate(item.date, i18n.language)} · {item.doctorName}
+                  </p>
+                </div>
+              </div>
+              {link ? (
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => markSent(item)}
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold',
+                    done ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700',
+                  )}
+                >
+                  {done ? <Check className="h-4 w-4" /> : <MessageCircle className="h-4 w-4" />}
+                  {done ? t('appointments.dayOff.sent') : t('appointments.dayOff.send')}
+                </a>
+              ) : (
+                <span className="shrink-0 text-xs text-slate-500">{t('appointments.dayOff.noPhone')}</span>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 

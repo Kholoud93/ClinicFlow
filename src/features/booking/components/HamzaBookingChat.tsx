@@ -1,4 +1,4 @@
-import { Bot, ExternalLink, MessageCircle, Send, X } from 'lucide-react'
+import { BotMessageSquare, ExternalLink, Send, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { bookingApi, portalApi } from '../../../services/clinic-api.ts'
@@ -358,24 +358,41 @@ export function HamzaBookingChat({ slug, clinic, specialties, doctors, services,
 
   return (
     <>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-expanded={open}
-        className="fixed bottom-20 end-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#1c1608] text-[#f8e7a8] shadow-lg transition hover:-translate-y-0.5 lg:bottom-24 lg:end-6"
-      >
-        {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
-        <span className="sr-only">{c('open')}</span>
-      </button>
+      <div className="fixed bottom-20 end-4 z-40 flex items-center gap-2 lg:bottom-24 lg:end-6">
+        {open ? null : (
+          <button
+            type="button"
+            onClick={toggle}
+            className="rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-[#1c1608] shadow-lg ring-1 ring-fuchsia-200"
+          >
+            {c('open')}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          aria-label={c('open')}
+          className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 via-fuchsia-500 to-amber-400 text-white shadow-[0_12px_30px_-8px_rgba(168,85,247,0.75)] ring-4 ring-white transition hover:scale-105"
+        >
+          {open ? null : <span className="absolute inset-0 rounded-full bg-fuchsia-400/60 motion-safe:animate-ping" aria-hidden />}
+          {open ? <X className="relative h-7 w-7" /> : <BotMessageSquare className="relative h-8 w-8" />}
+          {open ? null : (
+            <span className="absolute -top-1 -end-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-fuchsia-600 shadow" aria-hidden>
+              <Sparkles className="h-3.5 w-3.5" />
+            </span>
+          )}
+        </button>
+      </div>
       {open ? (
         <section
           role="dialog"
           aria-label={c('title')}
-          className="hamza-chat fixed inset-x-3 bottom-36 top-20 z-50 flex flex-col overflow-hidden rounded-3xl border border-[#e6d7a8] bg-[#fffdf7] shadow-2xl sm:inset-x-auto sm:end-6 sm:top-auto sm:h-[min(640px,calc(100vh-11rem))] sm:w-[380px] lg:bottom-44"
+          className="hamza-chat fixed inset-x-3 bottom-40 top-20 z-50 flex flex-col overflow-hidden rounded-3xl border border-[#e6d7a8] bg-[#fffdf7] shadow-2xl sm:inset-x-auto sm:end-6 sm:top-auto sm:h-[min(640px,calc(100vh-11rem))] sm:w-[380px] lg:bottom-48"
         >
           <header className="flex items-center justify-between gap-3 bg-[#1c1608] px-4 py-3 text-[#f8e7a8]">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6b422] text-[#1c1608]"><Bot className="h-5 w-5" /></span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 via-fuchsia-500 to-amber-400 text-white"><BotMessageSquare className="h-5 w-5" /></span>
               <p className="truncate font-semibold">{c('title')}</p>
             </div>
             <button type="button" onClick={() => setOpen(false)} className="rounded-full p-1.5 hover:bg-white/10" aria-label={t('common.close')}>
