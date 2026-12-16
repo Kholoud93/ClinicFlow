@@ -63,7 +63,7 @@ const teamProfiles = [
   { id: 'sara', photo: '/team/sara-yosry.jpg', frame: 'object-top', match: /يسري|yosry|yousry|yosri|yousri/i },
   { id: 'abdelrahman', photo: '/team/abdelrahman-alawy.jpg', frame: 'object-top', match: /علوي|alawy|olwy|elwy|allawy|elawi/i },
   { id: 'radwa', photo: '/team/radwa-sameh.jpg', frame: 'object-top', match: /رضو|radwa|sameh|samah/i },
-  { id: 'eman', photo: '/team/eman-nashaat.jpg', frame: 'object-[center_12%]', match: /نشأت|نشات|nashaat|nashat|nash2at/i },
+  { id: 'eman', photo: '/team/eman-nashaat.jpg', frame: 'object-[center_12%]', match: /\beman\b|إيمان|ايمان|نشأت|نشات|nashaat|nashat|nash2at/i },
 ] as const
 
 function doctorName(doctor: Pick<Doctor, 'firstName' | 'lastName' | 'bio'>) {
