@@ -138,6 +138,20 @@ export const daySchema = z.object({
   }),
 })
 
+export const cancelDaySchema = z.object({
+  body: z.object({
+    doctorId: z.string().regex(/^[a-f\d]{24}$/i),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }),
+})
+
+export const absencesSchema = z.object({
+  query: z.object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    doctorId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
+  }),
+})
+
 const importId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id')
 
 export const importAppointmentsSchema = z.object({

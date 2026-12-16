@@ -501,6 +501,9 @@ test('public booking creates pending online appointment', async () => {
   // A visitor never gets the patient file's id or its visit page link.
   assert.equal(booking.json.data.appointment.visitToken, undefined)
   assert.equal(booking.json.data.appointment.patientId, undefined)
+  // A file this booking opened gets its visit page link, for the follow-up page.
+  assert.ok(booking.json.data.visitToken)
+  assert.equal((await request(`/public/visits/${booking.json.data.visitToken}`)).status, 200)
 
   // Booking an online service makes an online appointment.
   const online = await Service.create({
@@ -533,6 +536,8 @@ test('public booking creates pending online appointment', async () => {
   })
   assert.equal(onlineBooking.status, 201)
   assert.equal(onlineBooking.json.data.appointment.mode, 'online')
+  // The same phone again is a file already on record: no link to it.
+  assert.equal(onlineBooking.json.data.visitToken, null)
 
   // A refused booking (the slot is taken) leaves no new patient file behind.
   const taken = await request(`/public/clinics/${clinic.slug}/bookings`, {

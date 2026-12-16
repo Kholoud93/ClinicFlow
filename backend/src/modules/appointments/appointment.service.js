@@ -14,8 +14,8 @@ import { consumeEnrollment, drawPulses, findActiveEnrollment, restoreEnrollment,
 import { withBillingLock } from '../invoices/invoice.service.js'
 import { withPulseLock } from '../payments/patient-lock.js'
 import { Patient } from '../patients/patient.model.js'
-import { notifyVisitStep } from '../notifications/notification.service.js'
-import { notifyCancellation } from '../reminders/reminder.service.js'
+import { notifyDoctorAbsent, notifyVisitStep } from '../notifications/notification.service.js'
+import { notifyCancellation, notifyDayOff } from '../reminders/reminder.service.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { queuePositions } from '../queue/queue.service.js'
@@ -346,6 +346,75 @@ export async function markWhatsappReminded(clinicId, appointmentId) {
 }
 
 const NOT_ATTENDING = [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW]
+
+const personName = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
+
+/**
+ * The visits cancelled because their clinician called off the day, from today on
+ * (or on one day), with what the desk needs to message each patient.
+ */
+export async function doctorAbsences(clinicId, { date, doctorId, today }) {
+  const filter = { clinicId, absenceCancelledAt: { $ne: null }, status: APPOINTMENT_STATUS.CANCELLED }
+  filter.date = date ? date : { $gte: today }
+  if (doctorId) filter.doctorId = doctorId
+  const items = await Appointment.find(filter)
+    .sort({ date: 1, startAt: 1 })
+    .populate('patientId', 'firstName lastName phone')
+    .populate('doctorId', 'firstName lastName')
+  return items.map((item) => ({
+    id: item._id.toString(),
+    date: item.date,
+    startTime: item.startTime,
+    doctorId: item.doctorId?._id?.toString() ?? String(item.doctorId),
+    doctorName: personName(item.doctorId),
+    patientName: personName(item.patientId),
+    patientPhone: item.patientId?.phone ?? '',
+    messagedAt: item.absenceMessagedAt ?? null,
+  }))
+}
+
+/** How many visits a clinician still has open on a day (before calling it off). */
+export async function openOnDay(clinicId, { doctorId, date }) {
+  return Appointment.countDocuments({ clinicId, doctorId, date, status: { $in: OPEN_STATUSES } })
+}
+
+/**
+ * The clinician can't come in on a day: cancels every visit still open that day
+ * (each under its own locks, patients emailed as for any cancellation) and marks
+ * them so the desk can message each patient to book again.
+ */
+export async function cancelDoctorDay(clinicId, { doctorId, date, role, actorId, fromClinician, today, bookUrl }) {
+  const doctor = await Doctor.exists({ _id: doctorId, clinicId })
+  if (!doctor) throw new ApiError(404, 'Doctor not found')
+  const open = await Appointment.find({ clinicId, doctorId, date, status: { $in: OPEN_STATUSES } }).select('_id').sort({ startAt: 1 })
+  const done = []
+  for (const { _id } of open) {
+    try {
+      // Quiet: these patients get the day-off email below, not the plain cancellation.
+      await cancelAppointment(clinicId, _id, 'one', role, { openOnly: true, quiet: true })
+      await Appointment.updateOne({ _id, clinicId, status: APPOINTMENT_STATUS.CANCELLED }, { $set: { absenceCancelledAt: new Date() } })
+      done.push(_id)
+    } catch (error) {
+      // A visit that started meanwhile, or is busy, stays as it is.
+      if (!(error instanceof ApiError)) throw error
+    }
+  }
+  const cancelled = done.length
+  if (cancelled) notifyDayOff(clinicId, await Appointment.find({ _id: { $in: done }, clinicId }).sort({ startAt: 1 }), bookUrl)
+  if (cancelled && fromClinician) notifyDoctorAbsent(clinicId, { doctorId, date, count: cancelled, actorId })
+  return { cancelled, left: open.length - cancelled, items: await doctorAbsences(clinicId, { date, doctorId, today }) }
+}
+
+/** Notes that the desk messaged a patient whose visit was cancelled for their clinician's day off. */
+export async function markAbsenceMessaged(clinicId, appointmentId) {
+  const updated = await Appointment.findOneAndUpdate(
+    { _id: appointmentId, clinicId, absenceCancelledAt: { $ne: null } },
+    { $set: { absenceMessagedAt: new Date() } },
+    { new: true },
+  )
+  if (!updated) throw new ApiError(404, 'Appointment not found')
+  return { id: updated._id.toString(), messagedAt: updated.absenceMessagedAt }
+}
 
 /**
  * Sets when the patient should come back after a visit, or notes that the desk
@@ -884,7 +953,7 @@ export async function cancelAppointment(clinicId, appointmentId, scope = 'one', 
       cancelled += 1
     } else if (result.kept) kept += 1
   }
-  if (notify.length) notifyCancellation(clinicId, notify)
+  if (notify.length && !options.quiet) notifyCancellation(clinicId, notify)
   return { appointment: first.appointment.toSafeObject(), cancelled, kept }
 }
 

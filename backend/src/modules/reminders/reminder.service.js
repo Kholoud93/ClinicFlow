@@ -76,6 +76,54 @@ export function cancellationMessage({ clinic, patient, appointments }) {
   }
 }
 
+/** The notice that a clinician called off the day, with where to book again. */
+export function dayOffMessage({ clinic, patient, doctor, appointments, bookUrl }) {
+  const clinician = doctor ? `${doctor.firstName} ${doctor.lastName}`.trim() : ''
+  const arabicDates = appointments.map((item) => `- ${when(item, 'ar-EG')}`)
+  const englishDates = appointments.map((item) => `- ${when(item, 'en-GB')}`)
+  const arabic = [
+    `مرحباً ${patient.firstName}،`,
+    `نعتذر منك، ${clinician || 'الطبيب'} لن يتمكن من الحضور في هذا اليوم، لذلك تم إلغاء موعدك في ${clinic.name}:`,
+    ...arabicDates,
+    bookUrl ? `هل تحب أن تحجز موعداً آخر؟ يمكنك الحجز من هنا: ${bookUrl}` : 'هل تحب أن تحجز موعداً آخر؟',
+    clinic.phone ? `أو اتصل بنا على ${clinic.phone}.` : '',
+  ].filter(Boolean)
+  const english = [
+    `Hello ${patient.firstName},`,
+    `We're sorry: ${clinician || 'your clinician'} can't be in on this day, so your appointment at ${clinic.name} has been cancelled:`,
+    ...englishDates,
+    bookUrl ? `Would you like another time? Book here: ${bookUrl}` : 'Would you like to book another time?',
+    clinic.phone ? `Or call us on ${clinic.phone}.` : '',
+  ].filter(Boolean)
+  return {
+    subject: `اعتذار وإلغاء موعد · Appointment cancelled – ${clinic.name}`,
+    text: `${arabic.join('\n')}\n\n---\n\n${english.join('\n')}\n`,
+  }
+}
+
+/**
+ * Emails each patient whose visit was cancelled because their clinician called
+ * off the day. Sent whatever the clinic's cancellation-email setting, since the
+ * patient did nothing and must hear of it. Runs in the background.
+ */
+export function notifyDayOff(clinicId, appointments, bookUrl) {
+  const run = async () => {
+    const clinic = await Clinic.findById(clinicId)
+    if (!clinic) return
+    for (const item of appointments) {
+      const [patient, doctor] = await Promise.all([
+        Patient.findOne({ _id: item.patientId, clinicId: clinic._id }),
+        Doctor.findOne({ _id: item.doctorId, clinicId: clinic._id }),
+      ])
+      if (!patient?.email) continue
+      await sendMail({ to: patient.email, ...dayOffMessage({ clinic, patient, doctor, appointments: [item], bookUrl }) })
+    }
+  }
+  return run().catch((error) => {
+    console.error(`[mail] day-off notice for clinic ${clinicId} failed: ${error.message}`)
+  })
+}
+
 /**
  * Emails patients whose upcoming appointments were just cancelled, one email
  * per patient. Past sessions are skipped. Runs in the background: a mail

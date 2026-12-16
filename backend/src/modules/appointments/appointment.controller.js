@@ -11,6 +11,7 @@ import { Appointment } from './appointment.model.js'
 import * as appointmentService from './appointment.service.js'
 import { importAppointments } from './appointment-import.service.js'
 import { audit } from '../audit-logs/audit-log.service.js'
+import { env } from '../../config/env.js'
 
 /**
  * Clinicians see only their own appointments. Returns their
@@ -193,4 +194,51 @@ export async function importAll(req, res) {
   const data = await importAppointments(req, req.body)
   if (!req.body.dryRun && data.created > 0) await audit(req, 'appointment.import')
   return sendSuccess(res, { status: req.body.dryRun ? 200 : 201, message: req.body.dryRun ? 'Import checked' : 'Appointments imported', data })
+}
+
+/** The clinician to act for: a clinician only ever for themselves. */
+async function dayOffDoctor(req, asked) {
+  const own = await ownDoctorId(req)
+  return { doctorId: own ?? asked, own }
+}
+
+/** How many visits the clinician still has open that day, before calling it off. */
+export async function dayOffPreview(req, res) {
+  const { doctorId } = await dayOffDoctor(req, req.query.doctorId)
+  if (!doctorId || !req.query.date) throw new ApiError(400, 'Choose the clinician and the day')
+  const open = await appointmentService.openOnDay(req.clinicId, { doctorId, date: req.query.date })
+  return sendSuccess(res, { message: 'Open visits', data: { doctorId, date: req.query.date, open } })
+}
+
+/** The clinician can't come in: cancels the day's open visits and lists the patients to message. */
+export async function cancelDay(req, res) {
+  const { doctorId, own } = await dayOffDoctor(req, req.body.doctorId)
+  const data = await appointmentService.cancelDoctorDay(req.clinicId, {
+    doctorId,
+    date: req.body.date,
+    role: req.membership?.role,
+    actorId: req.user?._id ?? req.user?.id,
+    fromClinician: Boolean(own),
+    today: clinicToday(req.clinic.timezone),
+    bookUrl: req.clinic.slug ? `${env.appUrl}/book/${req.clinic.slug}` : '',
+  })
+  if (data.cancelled > 0) await audit(req, 'appointment.cancel-day')
+  return sendSuccess(res, { message: 'Day called off', data })
+}
+
+/** Visits cancelled for a clinician's day off, for the desk to message the patients. */
+export async function absences(req, res) {
+  const own = await ownDoctorId(req)
+  const data = await appointmentService.doctorAbsences(req.clinicId, {
+    date: req.query.date,
+    doctorId: ownFilter(own, req.query.doctorId),
+    today: clinicToday(req.clinic.timezone),
+  })
+  return sendSuccess(res, { message: 'Day-off cancellations', data })
+}
+
+export async function absenceMessaged(req, res) {
+  await assertOwnAppointment(req)
+  const data = await appointmentService.markAbsenceMessaged(req.clinicId, req.params.appointmentId)
+  return sendSuccess(res, { message: 'Message noted', data })
 }

@@ -10,6 +10,7 @@ export const AUDIT_ACTIONS = [
   'patient.export',
   'record.import',
   'appointment.import',
+  'appointment.cancel-day',
   'record.list',
   'record.view',
   'record.create',

@@ -40,6 +40,9 @@ const appointmentSchema = new mongoose.Schema(
     reminderSentAt: { type: Date, default: null },
     // When the front desk last sent a WhatsApp reminder by hand (wa.me), so others can see it was done.
     whatsappRemindedAt: { type: Date, default: null },
+    // Cancelled because the clinician called off the whole day, and when the desk messaged the patient about it.
+    absenceCancelledAt: { type: Date, default: null },
+    absenceMessagedAt: { type: Date, default: null },
     // When the clinician wants to see the patient again after this visit (YYYY-MM-DD).
     followUpOn: { type: String, default: '' },
     // The desk messaged the patient about it, or closed it (booked elsewhere, not coming back...).
@@ -95,6 +98,7 @@ appointmentSchema.index({ clinicId: 1, patientId: 1, createdAt: -1 })
 // The platform's activity view: when each clinic last booked anything.
 appointmentSchema.index({ clinicId: 1, createdAt: -1 })
 appointmentSchema.index({ clinicId: 1, status: 1, reminderSentAt: 1, startAt: 1 })
+appointmentSchema.index({ clinicId: 1, absenceCancelledAt: 1, date: 1 }, { partialFilterExpression: { absenceCancelledAt: { $type: 'date' } } })
 appointmentSchema.index({ clinicId: 1, followUpOn: 1 }, { partialFilterExpression: { followUpOn: { $gt: '' } } })
 appointmentSchema.index({ clinicId: 1, sourceId: 1 }, { unique: true, partialFilterExpression: { sourceId: { $type: 'string' } } })
 
@@ -121,6 +125,8 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     seriesId: this.seriesId ? this.seriesId.toString() : null,
     reminderSentAt: this.reminderSentAt,
     whatsappRemindedAt: this.whatsappRemindedAt,
+    absenceCancelledAt: this.absenceCancelledAt ?? null,
+    absenceMessagedAt: this.absenceMessagedAt ?? null,
     followUpOn: this.followUpOn ?? '',
     followUpContactedAt: this.followUpContactedAt ?? null,
     followUpClosedAt: this.followUpClosedAt ?? null,
