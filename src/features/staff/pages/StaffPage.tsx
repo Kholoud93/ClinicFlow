@@ -23,6 +23,7 @@ import { fieldError } from '../../../utils/forms.ts'
 import { apiErrorText, getApiErrorMessage } from '../../../lib/api.ts'
 import { fullName } from '../../../utils/people.ts'
 import { RolePermissionsEditor } from '../components/RolePermissionsEditor.tsx'
+import { matchesSearch } from '../../../utils/search-text.ts'
 
 const schema = z.object({
   firstName: z.string().trim().min(2, 'min'),
@@ -111,7 +112,7 @@ export function StaffPage() {
   const [editing, setEditing] = useState<StaffMember | null>(null)
   const [creating, setCreating] = useState(false)
   const remove = useRecordDelete()
-  const filtered = (query.data ?? []).filter((member) => `${fullName(member)} ${member.email}`.toLowerCase().includes(search.trim().toLowerCase()))
+  const filtered = (query.data ?? []).filter((member) => matchesSearch(`${fullName(member)} ${member.email}`, search))
 
   return (
     <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>

@@ -17,6 +17,7 @@ import { PatientExportMenu } from '../components/PatientExportMenu.tsx'
 import { PatientFilters } from '../components/PatientFilters.tsx'
 import { PatientForm } from '../components/PatientForm.tsx'
 import { PatientsTable } from '../components/PatientsTable.tsx'
+import { matchesSearch as textMatches } from '../../../utils/search-text.ts'
 
 export function PatientsPage() {
   const { t } = useTranslation()
@@ -33,7 +34,7 @@ export function PatientsPage() {
   const filtered = (query.data ?? []).filter((patient) => {
     const haystack = `${fullName(patient)} ${patient.email} ${patient.phone} ${patient.secondPhone} #${patient.fileNumber ?? ''} ${patient.tags.join(' ')}`.toLowerCase()
     const fileMatch = /^#?\d+$/.test(search.trim()) && String(patient.fileNumber ?? '') === search.trim().replace('#', '')
-    const matchesSearch = fileMatch || haystack.includes(search.trim().toLowerCase())
+    const matchesSearch = fileMatch || textMatches(haystack, search)
     const matchesStatus = status === 'all' || patient.status === status
     return matchesSearch && matchesStatus
   })

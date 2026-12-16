@@ -25,6 +25,7 @@ import type { Specialty, SpecialtyFormValues } from '../../../types/catalog.type
 import { departments } from '../../../types/department.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
+import { matchesSearch } from '../../../utils/search-text.ts'
 
 const schema = z.object({
   department: z.enum(departments),
@@ -110,7 +111,7 @@ export function SpecialtiesPage() {
   const [editing, setEditing] = useState<Specialty | null>(null)
   const [creating, setCreating] = useState(false)
   const remove = useRecordDelete()
-  const filtered = (query.data ?? []).filter((item) => department === 'all' || item.department === department).filter((item) => contentText(t, item.nameKey, item.name).toLowerCase().includes(search.trim().toLowerCase()))
+  const filtered = (query.data ?? []).filter((item) => department === 'all' || item.department === department).filter((item) => matchesSearch(contentText(t, item.nameKey, item.name), search))
 
   return (
     <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>

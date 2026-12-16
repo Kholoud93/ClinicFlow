@@ -28,6 +28,7 @@ import { fieldError } from '../../../utils/forms.ts'
 import { formatDate, formatMoney, todayIso } from '../../../utils/formatDate.ts'
 import { packageBalance, packageSize, packageUsage } from '../../../utils/packages.ts'
 import { findName, fullName } from '../../../utils/people.ts'
+import { matchesSearch } from '../../../utils/search-text.ts'
 
 const packageSchema = z.object({
   department: z.enum(departments),
@@ -178,7 +179,7 @@ export function PackagesPage() {
   const [editing, setEditing] = useState<SessionPackage | null>(null)
   const [assigning, setAssigning] = useState(false)
   const serviceNames = new Map((useServices().data ?? []).map((service) => [service.id, service.name]))
-  const filtered = (packages.data ?? []).filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+  const filtered = (packages.data ?? []).filter((item) => matchesSearch(item.name, search))
 
   return (
     <QueryState

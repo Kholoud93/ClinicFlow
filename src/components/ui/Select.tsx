@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type FocusEvent, 
 import type { SelectOption } from '../../types/common.types.ts'
 import { cn } from '../../utils/cn.ts'
 import { controlClass } from './styles.ts'
+import { foldText } from '../../utils/search-text.ts'
 
 type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children'> & {
   label: string
@@ -16,22 +17,11 @@ type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children'> & {
   ref?: Ref<HTMLSelectElement>
 }
 
-/** Folds the Arabic letter variants people type interchangeably, and drops diacritics. */
-function fold(text: string) {
-  return text
-    .toLowerCase()
-    .replace(/[ً-ْـ]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .trim()
-}
-
 /** An option matches when one of its words starts with the search, or it contains it. */
 function matches(label: string, search: string) {
-  const term = fold(search)
+  const term = foldText(search)
   if (!term) return true
-  const text = fold(label)
+  const text = foldText(label)
   return text.split(/\s+/).some((word) => word.startsWith(term)) || text.includes(term)
 }
 

@@ -6,6 +6,9 @@ import { looseNameRegExp } from '../src/utils/regexp.js'
 test('a name search finds the other common Arabic spellings', () => {
   assert.ok(looseNameRegExp('احمد').test('أحمد'))
   assert.ok(looseNameRegExp('هبه').test('هبة'))
+  assert.ok(looseNameRegExp('اسلام').test('إسلام'))
+  assert.ok(looseNameRegExp('مسئول').test('مسؤول'))
+  assert.ok(looseNameRegExp('اية').test('آية'))
   assert.ok(looseNameRegExp('على').test('علي'))
   assert.ok(looseNameRegExp('أحمد').test('أَحْمَد'))
   assert.ok(!looseNameRegExp('محمد').test('احمد'))

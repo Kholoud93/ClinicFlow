@@ -19,6 +19,7 @@ import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fullName } from '../../../utils/people.ts'
 import { DoctorForm } from '../components/DoctorForm.tsx'
+import { matchesSearch } from '../../../utils/search-text.ts'
 
 export function DoctorsPage() {
   const { t, i18n } = useTranslation()
@@ -41,7 +42,7 @@ export function DoctorsPage() {
       .map((item) => contentText(t, item.nameKey, item.name))
       .join(i18n.language.startsWith('ar') ? '، ' : ', ')
   }
-  const filtered = (doctors.data ?? []).filter((doctor) => department === 'all' || doctor.department === department).filter((doctor) => fullName(doctor).toLowerCase().includes(search.trim().toLowerCase()))
+  const filtered = (doctors.data ?? []).filter((doctor) => department === 'all' || doctor.department === department).filter((doctor) => matchesSearch(fullName(doctor), search))
 
   return (
     <QueryState isLoading={doctors.isLoading || specialties.isLoading || services.isLoading} isError={doctors.isError || specialties.isError || services.isError} onRetry={() => void doctors.refetch()}>

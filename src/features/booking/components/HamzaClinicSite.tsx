@@ -15,6 +15,7 @@ import { ScreenersSection } from '../screeners/ScreenersSection.tsx'
 import type { SiteScreeningInput } from '../../../types/screening.types.ts'
 import { HamzaBookingChat } from './HamzaBookingChat.tsx'
 import { fullName } from '../../../utils/people.ts'
+import { foldText } from '../../../utils/search-text.ts'
 
 type HamzaClinicSiteProps = {
   clinic: Clinic
@@ -577,7 +578,7 @@ export function HamzaClinicSite({
     if (!known || item.length > known.length) fields.set(fieldKey(item), item)
   }
   const allFocus = [...fields.values()]
-  const needle = applied.query.trim().toLowerCase()
+  const needle = foldText(applied.query)
   const profiles = teamProfiles.map((profile) => {
     const field = (name: string) => copy(`profiles.${profile.id}.${name}`)
     const experience = textList(`profiles.${profile.id}.experience`)
@@ -585,7 +586,7 @@ export function HamzaClinicSite({
     const courses = textList(`profiles.${profile.id}.courses`)
     const focus = textList(`profiles.${profile.id}.focus`)
     const doctor = activeDoctors.find((item) => profile.match.test(doctorName(item)))
-    const profileText = [field('name'), field('search'), field('role'), field('focusIntro'), ...experience, ...qualifications, ...courses, ...focus].join(' ').toLowerCase()
+    const profileText = [field('name'), field('search'), field('role'), field('focusIntro'), ...experience, ...qualifications, ...courses, ...focus].join(' ')
     const matchesSpecialty = !applied.specialtyId
       || Boolean(doctor && (doctor.specialtyId === applied.specialtyId || doctor.specialtyIds.includes(applied.specialtyId)))
     return {
@@ -598,7 +599,7 @@ export function HamzaClinicSite({
       courses,
       focus,
       doctor,
-      visible: (!needle || profileText.includes(needle)) && matchesSpecialty,
+      visible: (!needle || foldText(profileText).includes(needle)) && matchesSpecialty,
     }
   })
   const visibleProfiles = profiles.filter((profile) => profile.visible)

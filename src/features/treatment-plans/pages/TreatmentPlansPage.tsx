@@ -16,6 +16,7 @@ import type { TreatmentPlan } from '../../../types/treatment-plan.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { TreatmentPlanForm } from '../components/TreatmentPlanForm.tsx'
+import { matchesSearch } from '../../../utils/search-text.ts'
 
 export function TreatmentPlansPage() {
   const { t, i18n } = useTranslation()
@@ -30,7 +31,7 @@ export function TreatmentPlansPage() {
   const canWrite = me.data?.department === 'therapy'
   const filtered = (plans.data ?? []).filter((plan) => {
     const label = `${findName(patients.data, plan.patientId)} ${plan.focus}`.toLowerCase()
-    return label.includes(search.trim().toLowerCase())
+    return matchesSearch(label, search)
   })
 
   return (

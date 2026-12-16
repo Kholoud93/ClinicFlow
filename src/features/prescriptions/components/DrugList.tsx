@@ -18,6 +18,7 @@ import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { ClinicDrug, ClinicDrugValues } from '../../../types/prescription.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatNumber } from '../../../utils/formatDate.ts'
+import { foldText } from '../../../utils/search-text.ts'
 
 const empty: ClinicDrugValues = { name: '', ingredient: '', strength: '', form: '', dose: '', frequency: '', duration: '', instructions: '', hidden: false }
 
@@ -78,8 +79,8 @@ export function DrugList() {
   const remove = useRecordDelete()
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<ClinicDrug | 'new' | null>(null)
-  const term = search.trim().toLowerCase()
-  const filtered = (drugs.data ?? []).filter((drug) => `${drug.name} ${drug.ingredient}`.toLowerCase().includes(term))
+  const term = foldText(search)
+  const filtered = (drugs.data ?? []).filter((drug) => foldText(`${drug.name} ${drug.ingredient}`).includes(term))
   const page = usePagedItems(filtered, search, 25)
   const usual = (drug: ClinicDrug) => [drug.dose, drug.frequency, drug.duration].filter(Boolean).join(' · ')
   const toggle = (drug: ClinicDrug) =>
