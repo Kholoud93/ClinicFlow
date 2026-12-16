@@ -120,3 +120,6 @@ export type DayOffVisit = {
   patientPhone: string
   messagedAt: string | null
 }
+
+/** A day a clinician called off, with how many visits it cancelled. */
+export type DayOff = { doctorId: string; doctorName: string; date: string; count: number }

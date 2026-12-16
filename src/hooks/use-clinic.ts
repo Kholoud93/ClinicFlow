@@ -146,6 +146,18 @@ export function useDayOffVisits() {
   return useQuery({ queryKey: ['day-off-visits'], queryFn: () => clinicApi.dayOffVisits(), enabled })
 }
 
+export function useDaysOff(enabled: boolean) {
+  return useQuery({ queryKey: ['days-off'], queryFn: () => clinicApi.daysOff(), enabled })
+}
+
+export function useUndoDayOff() {
+  return useMutation({ mutationFn: ({ doctorId, date }: { doctorId: string; date: string }) => saved(() => clinicApi.undoDayOff(doctorId, date)) })
+}
+
+export function useCloseDayOffList() {
+  return useMutation({ mutationFn: (ids: string[]) => saved(() => clinicApi.closeDayOffList(ids)) })
+}
+
 export function useMarkDayOffMessaged() {
   return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.markDayOffMessaged(id)) })
 }

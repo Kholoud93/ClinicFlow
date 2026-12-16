@@ -242,3 +242,31 @@ export async function absenceMessaged(req, res) {
   const data = await appointmentService.markAbsenceMessaged(req.clinicId, req.params.appointmentId)
   return sendSuccess(res, { message: 'Message noted', data })
 }
+
+/** The days called off from today on: a clinician sees only their own. */
+export async function daysOff(req, res) {
+  const own = await ownDoctorId(req)
+  const data = await appointmentService.daysOff(req.clinicId, { doctorId: own, today: clinicToday(req.clinic.timezone) })
+  return sendSuccess(res, { message: 'Days called off', data })
+}
+
+/** Only the clinician themselves takes back their day off. */
+export async function undoDayOff(req, res) {
+  const scope = await clinicalScope(req)
+  if (!scope.doctor || String(scope.doctor._id) !== req.body.doctorId) {
+    throw new ApiError(403, 'Only the clinician can take back their day off')
+  }
+  const data = await appointmentService.undoDoctorDay(req.clinicId, {
+    doctorId: req.body.doctorId,
+    date: req.body.date,
+    role: req.membership?.role,
+    actorId: req.user._id,
+  })
+  if (data.restored > 0) await audit(req, 'appointment.undo-day-off')
+  return sendSuccess(res, { message: 'Day off taken back', data })
+}
+
+export async function closeAbsences(req, res) {
+  const data = await appointmentService.closeAbsences(req.clinicId, req.body.ids, await ownDoctorId(req))
+  return sendSuccess(res, { message: 'Day-off list closed', data })
+}

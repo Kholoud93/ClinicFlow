@@ -42,7 +42,7 @@ import {
 import type { SiteScreening, SiteScreeningInput } from '../types/screening.types.ts'
 import type { TreatmentPlanFormValues } from '../types/treatment-plan.types.ts'
 import type { AppNotification } from '../types/common.types.ts'
-import type { DayOffVisit } from '../types/front-desk.types.ts'
+import type { DayOff, DayOffVisit } from '../types/front-desk.types.ts'
 import type { CashClosing, DaySummary, FollowUpChange, FollowUpDue, OpenShift, PatientVisit, QueueScreen, VisitDetails } from '../types/front-desk.types.ts'
 import type { RolePermissionTable, StaffFormValues } from '../types/staff.types.ts'
 import type { SpecialtyTool } from '../types/specialty-tools.types.ts'
@@ -290,6 +290,18 @@ export const clinicApi = {
 
   async dayOffVisits(): Promise<DayOffVisit[]> {
     return unwrapData(await api.get<ApiEnvelope<DayOffVisit[]>>('/appointments/absences'))
+  },
+
+  async daysOff(): Promise<DayOff[]> {
+    return unwrapData(await api.get<ApiEnvelope<DayOff[]>>('/appointments/days-off'))
+  },
+
+  async undoDayOff(doctorId: string, date: string): Promise<{ restored: number; kept: number }> {
+    return unwrapData(await api.post<ApiEnvelope<{ restored: number; kept: number }>>('/appointments/day-off/undo', { doctorId, date }))
+  },
+
+  async closeDayOffList(ids: string[]): Promise<{ closed: number }> {
+    return unwrapData(await api.post<ApiEnvelope<{ closed: number }>>('/appointments/absences/close', { ids }))
   },
 
   async markDayOffMessaged(id: string): Promise<{ id: string; messagedAt: string }> {

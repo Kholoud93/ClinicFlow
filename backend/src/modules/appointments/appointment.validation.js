@@ -145,6 +145,10 @@ export const cancelDaySchema = z.object({
   }),
 })
 
+export const closeAbsencesSchema = z.object({
+  body: z.object({ ids: z.array(z.string().regex(/^[a-f\d]{24}$/i)).min(1).max(500) }),
+})
+
 export const absencesSchema = z.object({
   query: z.object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),

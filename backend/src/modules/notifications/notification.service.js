@@ -147,7 +147,7 @@ export async function notifyPatientChoice(clinicId, appointment, type) {
  * A clinician called off a day: tells the front desk (owner and admins when there
  * is none) so they message the patients. The clinician who did it is not told.
  */
-export async function notifyDoctorAbsent(clinicId, { doctorId, date, count, actorId }) {
+export async function notifyDoctorAbsent(clinicId, { doctorId, date, count, actorId, back = false }) {
   try {
     const doctor = await Doctor.findOne({ _id: doctorId, clinicId }).select('firstName lastName')
     let desk = await Membership.find({ clinicId, role: CLINIC_ROLE.RECEPTIONIST, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
@@ -157,8 +157,19 @@ export async function notifyDoctorAbsent(clinicId, { doctorId, date, count, acto
     const recipients = [...new Set(desk.map((item) => String(item.userId)))].filter((id) => id !== String(actorId ?? ''))
     if (!recipients.length) return
     await Notification.insertMany(
-      recipients.map((userId) => ({ clinicId, userId, type: 'doctor-absent', doctorName: name(doctor), visitDate: date, count })),
+      recipients.map((userId) => ({ clinicId, userId, type: back ? 'doctor-back' : 'doctor-absent', doctorName: name(doctor), visitDate: date, count })),
     )
+    if (back) {
+      void sendPush(recipients, (language) => ({
+        title: language === 'en' ? 'Clinician back on that day' : 'الدكتور رجع في اعتذاره',
+        body: language === 'en'
+          ? `${name(doctor)} will be in on ${date} after all. ${count} visits are booked again; let the patients know.`
+          : `${name(doctor)} هيحضر يوم ${date}. رجع ${count} ميعاد، بلّغ المرضى.`,
+        url: '/app/appointments',
+        tag: `doctor-back:${doctorId}:${date}`,
+      }))
+      return
+    }
     void sendPush(recipients, (language) => ({
       title: language === 'en' ? 'Clinician off today' : 'الدكتور اعتذر عن يوم',
       body: language === 'en'

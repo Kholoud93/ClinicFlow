@@ -353,8 +353,16 @@ const personName = (person) => (person ? `${person.firstName ?? ''} ${person.las
  * The visits cancelled because their clinician called off the day, from today on
  * (or on one day), with what the desk needs to message each patient.
  */
-export async function doctorAbsences(clinicId, { date, doctorId, today }) {
-  const filter = { clinicId, absenceCancelledAt: { $ne: null }, status: APPOINTMENT_STATUS.CANCELLED }
+// The desk's list of patients to message clears itself this long after the day was called off.
+const DAY_OFF_LIST_HOURS = 48
+
+export async function doctorAbsences(clinicId, { date, doctorId, today, now = new Date() }) {
+  const filter = {
+    clinicId,
+    absenceCancelledAt: { $gte: new Date(now.getTime() - DAY_OFF_LIST_HOURS * 3_600_000) },
+    absenceClosedAt: null,
+    status: APPOINTMENT_STATUS.CANCELLED,
+  }
   filter.date = date ? date : { $gte: today }
   if (doctorId) filter.doctorId = doctorId
   const items = await Appointment.find(filter)
@@ -386,13 +394,16 @@ export async function openOnDay(clinicId, { doctorId, date }) {
 export async function cancelDoctorDay(clinicId, { doctorId, date, role, actorId, fromClinician, today, bookUrl }) {
   const doctor = await Doctor.exists({ _id: doctorId, clinicId })
   if (!doctor) throw new ApiError(404, 'Doctor not found')
-  const open = await Appointment.find({ clinicId, doctorId, date, status: { $in: OPEN_STATUSES } }).select('_id').sort({ startAt: 1 })
+  const open = await Appointment.find({ clinicId, doctorId, date, status: { $in: OPEN_STATUSES } }).select('_id status').sort({ startAt: 1 })
   const done = []
-  for (const { _id } of open) {
+  for (const { _id, status } of open) {
     try {
       // Quiet: these patients get the day-off email below, not the plain cancellation.
       await cancelAppointment(clinicId, _id, 'one', role, { openOnly: true, quiet: true })
-      await Appointment.updateOne({ _id, clinicId, status: APPOINTMENT_STATUS.CANCELLED }, { $set: { absenceCancelledAt: new Date() } })
+      await Appointment.updateOne(
+        { _id, clinicId, status: APPOINTMENT_STATUS.CANCELLED },
+        { $set: { absenceCancelledAt: new Date(), absencePrevStatus: status, absenceMessagedAt: null, absenceClosedAt: null } },
+      )
       done.push(_id)
     } catch (error) {
       // A visit that started meanwhile, or is busy, stays as it is.
@@ -403,6 +414,60 @@ export async function cancelDoctorDay(clinicId, { doctorId, date, role, actorId,
   if (cancelled) notifyDayOff(clinicId, await Appointment.find({ _id: { $in: done }, clinicId }).sort({ startAt: 1 }), bookUrl)
   if (cancelled && fromClinician) notifyDoctorAbsent(clinicId, { doctorId, date, count: cancelled, actorId })
   return { cancelled, left: open.length - cancelled, items: await doctorAbsences(clinicId, { date, doctorId, today }) }
+}
+
+/** The days a clinician called off, from today on, with how many visits each cancelled. */
+export async function daysOff(clinicId, { doctorId, today }) {
+  const match = { clinicId: new mongoose.Types.ObjectId(String(clinicId)), absenceCancelledAt: { $ne: null }, status: APPOINTMENT_STATUS.CANCELLED, date: { $gte: today } }
+  if (doctorId) match.doctorId = new mongoose.Types.ObjectId(String(doctorId))
+  const groups = await Appointment.aggregate([
+    { $match: match },
+    { $group: { _id: { doctorId: '$doctorId', date: '$date' }, count: { $sum: 1 } } },
+    { $sort: { '_id.date': 1 } },
+  ])
+  const doctors = await Doctor.find({ clinicId, _id: { $in: groups.map((item) => item._id.doctorId) } }).select('firstName lastName')
+  const names = new Map(doctors.map((item) => [String(item._id), personName(item)]))
+  return groups.map((item) => ({
+    doctorId: String(item._id.doctorId),
+    doctorName: names.get(String(item._id.doctorId)) ?? '',
+    date: item._id.date,
+    count: item.count,
+  }))
+}
+
+/**
+ * The clinician can come in after all: brings back the visits the day-off
+ * cancelled, each to the status it had, unless its time was booked meanwhile.
+ */
+export async function undoDoctorDay(clinicId, { doctorId, date, role, actorId }) {
+  const visits = await Appointment.find({ clinicId, doctorId, date, absenceCancelledAt: { $ne: null }, status: APPOINTMENT_STATUS.CANCELLED }).select('_id absencePrevStatus').sort({ startAt: 1 })
+  let restored = 0
+  for (const visit of visits) {
+    const back = OPEN_STATUSES.includes(visit.absencePrevStatus) ? visit.absencePrevStatus : APPOINTMENT_STATUS.CONFIRMED
+    try {
+      await changeAppointmentStatus(clinicId, visit._id, back, actorId, role)
+      restored += 1
+    } catch (error) {
+      // Its time was taken by another booking: it stays cancelled.
+      if (!(error instanceof ApiError)) throw error
+      continue
+    }
+    await Appointment.updateOne(
+      { _id: visit._id, clinicId },
+      { $set: { absenceCancelledAt: null, absenceMessagedAt: null, absenceClosedAt: null, absencePrevStatus: '' } },
+    )
+  }
+  if (restored) notifyDoctorAbsent(clinicId, { doctorId, date, count: restored, actorId, back: true })
+  return { restored, kept: visits.length - restored }
+}
+
+/** The desk closes the day-off list: its patients are no longer shown there. */
+export async function closeAbsences(clinicId, ids, doctorId = null) {
+  const result = await Appointment.updateMany(
+    { clinicId, _id: { $in: ids }, absenceCancelledAt: { $ne: null }, ...(doctorId ? { doctorId } : {}) },
+    { $set: { absenceClosedAt: new Date() } },
+  )
+  return { closed: result.modifiedCount }
 }
 
 /** Notes that the desk messaged a patient whose visit was cancelled for their clinician's day off. */

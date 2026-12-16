@@ -1,4 +1,4 @@
-import { CalendarX, Check, MessageCircle } from 'lucide-react'
+import { CalendarX, Check, MessageCircle, Undo2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -7,7 +7,7 @@ import { DateField } from '../../../components/ui/DateField.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useCallOffDay, useCurrentClinic, useDayOffOpen, useDayOffVisits, useMarkDayOffMessaged, useMyClinicianProfile, useSeesOwnOnly } from '../../../hooks/use-clinic.ts'
+import { useCallOffDay, useCloseDayOffList, useCurrentClinic, useDayOffOpen, useDayOffVisits, useDaysOff, useMarkDayOffMessaged, useMyClinicianProfile, useSeesOwnOnly, useUndoDayOff } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import type { DayOffVisit } from '../../../types/front-desk.types.ts'
@@ -61,6 +61,7 @@ export function DayOffDialog({ open, onClose, doctors }: { open: boolean; onClos
               {openCount ? t('appointments.dayOff.willCancel', { count: openCount, date: formatDate(date, i18n.language) }) : t('appointments.dayOff.nothing')}
             </p>
           ) : null}
+          <DaysOffList myDoctorId={me?.id} enabled={open} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={close}>{t('common.cancel')}</Button>
             <Button
@@ -74,6 +75,53 @@ export function DayOffDialog({ open, onClose, doctors }: { open: boolean; onClos
         </div>
       )}
     </Modal>
+  )
+}
+
+/** The days already called off; only the clinician themselves can take one back. */
+function DaysOffList({ myDoctorId, enabled }: { myDoctorId?: string; enabled: boolean }) {
+  const { t, i18n } = useTranslation()
+  const days = useDaysOff(enabled)
+  const undo = useUndoDayOff()
+  const items = days.data ?? []
+  if (!items.length) return null
+
+  return (
+    <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+      <p className="text-sm font-semibold">{t('appointments.dayOff.calledOff')}</p>
+      <ul className="space-y-2">
+        {items.map((item) => (
+          <li key={`${item.doctorId}:${item.date}`} className="flex min-w-0 items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{item.doctorName}</p>
+              <p className="text-xs text-slate-500">{formatDate(item.date, i18n.language)} · {t('appointments.dayOff.cancelledCount', { count: item.count })}</p>
+            </div>
+            {item.doctorId === myDoctorId ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="shrink-0 whitespace-nowrap"
+                disabled={undo.isPending}
+                onClick={() => undo.mutate(
+                  { doctorId: item.doctorId, date: item.date },
+                  {
+                    onSuccess: (result) => {
+                      toast.success(t('appointments.dayOff.undone', { count: result.restored }))
+                      if (result.kept) toast.warning(t('appointments.dayOff.keptTaken', { count: result.kept }))
+                      void days.refetch()
+                    },
+                    onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
+                  },
+                )}
+              >
+                <Undo2 className="h-4 w-4" />
+                {t('appointments.dayOff.undo')}
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -209,16 +257,29 @@ function DayOffList({ items }: { items: DayOffVisit[] }) {
 export function DayOffPatients({ highlight = false }: { highlight?: boolean }) {
   const { t } = useTranslation()
   const visits = useDayOffVisits()
+  const closeList = useCloseDayOffList()
   const items = visits.data ?? []
   const waiting = items.filter((item) => !item.messagedAt).length
   if (!waiting) return null
 
   return (
     <section className={cn(cardClass, 'mb-4 p-4', highlight && 'ring-2 ring-amber-300')}>
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <CalendarX className="h-4 w-4 text-amber-600" />
-        {t('appointments.dayOff.listTitle', { count: waiting })}
-      </h2>
+      <div className="mb-1 flex items-start justify-between gap-3">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <CalendarX className="h-4 w-4 shrink-0 text-amber-600" />
+          {t('appointments.dayOff.listTitle', { count: waiting })}
+        </h2>
+        <button
+          type="button"
+          disabled={closeList.isPending}
+          onClick={() => closeList.mutate(items.map((item) => item.id), { onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))) })}
+          className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          aria-label={t('common.close')}
+          title={t('common.close')}
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
       <DayOffList items={items} />
     </section>
   )
