@@ -63,9 +63,9 @@ const profileCertificates: Record<string, readonly { src: string; label: string 
 const teamProfiles = [
   { id: 'hamza', photo: '/team/mohamed-hamza.jpg', frame: 'object-[center_18%]', match: /حمزة|حمزه|hamza/i },
   { id: 'aya', photo: '/team/aya-elargawy.jpg', frame: 'object-[center_22%]', match: /\baya\b|آية|اية|عرجاو|ارجاو|عرجا|ارجا|argaw|ergaw|elargaw|elergaw/i },
-  { id: 'sara', photo: '/team/sara-yosry.jpg', frame: 'object-top', match: /\bsara\b|\bsarah\b|سارة|ساره|يسري|yosry|yousry|yosri|yousri/i },
+  { id: 'sara', photo: '/team/sara-yosry-v2.jpg', frame: 'object-top', match: /\bsara\b|\bsarah\b|سارة|ساره|يسري|yosry|yousry|yosri|yousri/i },
   { id: 'abdelrahman', photo: '/team/abdelrahman-alawy.jpg', frame: 'object-top', match: /abd[ae]?l?rahman|abderahman|عبدالرحمن|عبد الرحمن|علوي|alawy|olwy|elwy|allawy|elawi/i },
-  { id: 'radwa', photo: '/team/radwa-sameh.jpg', frame: 'object-top', match: /رضو|radwa|sameh|samah/i },
+  { id: 'radwa', photo: '/team/radwa-sameh-v2.jpg', frame: 'object-[center_28%]', match: /رضو|radwa|sameh|samah/i },
   { id: 'eman', photo: '/team/eman-nashaat.jpg', frame: 'object-[center_12%]', match: /\beman\b|إيمان|ايمان|نشأت|نشات|nashaat|nashat|nash2at/i },
   { id: 'omnya', photo: '/team/omnya-zain.jpg', frame: 'object-[center_15%]', match: /omn[iy]a|أمنية|امنية|امنيه|أمنيه/i },
 ] as const
