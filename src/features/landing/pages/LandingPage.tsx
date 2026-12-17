@@ -2,9 +2,11 @@ import {
   CalendarDays,
   ChevronDown,
   ClipboardPlus,
+  Gift,
   Globe2,
   Languages,
   LayoutDashboard,
+  MessageCircle,
   Receipt,
   ShieldCheck,
   Stethoscope,
@@ -35,6 +37,8 @@ const featureIcons = {
   bilingual: Languages,
   tenants: ShieldCheck,
   audit: ShieldCheck,
+  whatsappReminder: MessageCircle,
+  freeSetup: Gift,
 } as const
 
 const featureKeys = Object.keys(featureIcons) as Array<keyof typeof featureIcons>
