@@ -284,6 +284,7 @@ export function mapSpecialty(raw: Record<string, unknown>): Specialty {
     descriptionKey: '',
     description: String(raw.description ?? ''),
     active: Boolean(raw.active ?? true),
+    deleted: Boolean(raw.deleted),
   }
 }
 
@@ -303,6 +304,7 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
     surgery: Boolean(raw.surgery),
     pricePerPulse: Number(raw.pricePerPulse ?? 0),
     active: Boolean(raw.active ?? true),
+    deleted: Boolean(raw.deleted),
   }
 }
 
