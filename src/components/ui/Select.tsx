@@ -167,7 +167,7 @@ export function Select({
               }}
               onWheel={(event) => event.stopPropagation()}
               onTouchMove={(event) => event.stopPropagation()}
-              className="pointer-events-auto z-[80] max-h-64 w-max min-w-[var(--radix-popover-trigger-width)] max-w-[min(34rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 outline-none dark:border-slate-700 dark:bg-slate-900"
+              className="pointer-events-auto z-[80] max-h-64 w-[var(--radix-popover-trigger-width)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 outline-none dark:border-slate-700 dark:bg-slate-900"
             >
               {searchable ? (
                 <div className="sticky -top-1.5 z-10 -mx-1.5 -mt-1.5 mb-1 bg-white p-1.5 dark:bg-slate-900">
@@ -204,7 +204,7 @@ export function Select({
                     )}
                     onClick={() => choose(option.value)}
                   >
-                    <span className="min-w-0 flex-1 break-words leading-snug">{option.label}</span>
+                    <span className="min-w-0 flex-1 break-words text-[13px] leading-snug">{option.label}</span>
                     {active ? <Check className="h-4 w-4 shrink-0" aria-hidden /> : null}
                   </button>
                 )
