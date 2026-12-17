@@ -155,7 +155,7 @@ export function AppointmentForm({
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Select label={t('common.patient')} options={patients.map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.patientId?.message)} {...form.register('patientId', {
+      <Select label={t('common.patient')} options={patients.filter((item) => !item.deleted || item.id === appointment?.patientId).map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.patientId?.message)} {...form.register('patientId', {
         // A patient on a contract is booked through it unless the desk changes it.
         onChange: (event) => {
           if (!appointment) form.setValue('contractId', patients.find((item) => item.id === event.target.value)?.contractId ?? '')

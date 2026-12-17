@@ -198,7 +198,7 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Select label={t('common.patient')} disabled={Boolean(appointmentId)} options={(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))} {...form.register('patientId')} />
+      <Select label={t('common.patient')} disabled={Boolean(appointmentId)} options={(patients.data ?? []).filter((patient) => !patient.deleted || patient.id === form.getValues('patientId')).map((patient) => ({ value: patient.id, label: fullName(patient) }))} {...form.register('patientId')} />
       <Input
         label={t('records.clinician')}
         readOnly

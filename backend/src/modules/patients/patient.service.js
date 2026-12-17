@@ -1,3 +1,4 @@
+import { APPOINTMENT_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { escapeRegExp, looseNameRegExp } from '../../utils/regexp.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
@@ -6,6 +7,8 @@ import { Clinic } from '../clinics/clinic.model.js'
 import { Contract } from '../contracts/contract.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
+import { Notification } from '../notifications/notification.model.js'
+import { Payment } from '../payments/payment.model.js'
 import { MeasureRequest, MeasureResponse } from '../measures/measure.model.js'
 import { MedicalRecord } from '../medical-records/medical-record.model.js'
 import { PatientPackage } from '../packages/package.model.js'
@@ -95,7 +98,7 @@ const SAME_PERSON = 'A patient with this name and phone already exists in this c
 // Relatives often share one phone, so a file is a duplicate only when the name matches too.
 async function assertNewPerson(clinicId, phoneDigits, firstName, lastName, exceptId = null) {
   const key = nameWords(`${firstName} ${lastName}`).join(' ')
-  const filter = { clinicId, phoneDigits, ...(exceptId ? { _id: { $ne: exceptId } } : {}) }
+  const filter = { clinicId, phoneDigits, deletedAt: null, ...(exceptId ? { _id: { $ne: exceptId } } : {}) }
   const samePhone = await Patient.find(filter, 'firstName lastName').lean()
   if (samePhone.some((item) => nameWords(`${item.firstName} ${item.lastName}`).join(' ') === key)) {
     throw new ApiError(409, SAME_PERSON)
@@ -189,7 +192,7 @@ export async function importPatients(clinicId, rows, { dryRun = false } = {}) {
   const phoneDigits = parsed.map((item) => item.value.phoneDigits).filter(Boolean)
   const fileNumbers = parsed.map((item) => item.value.fileNumber).filter(Boolean)
   const [existingPatients, numbered, doctors] = await Promise.all([
-    Patient.find({ clinicId, phoneDigits: { $in: phoneDigits } }, 'phoneDigits firstName lastName').lean(),
+    Patient.find({ clinicId, phoneDigits: { $in: phoneDigits }, deletedAt: null }, 'phoneDigits firstName lastName').lean(),
     Patient.find({ clinicId, fileNumber: { $in: fileNumbers } }, 'fileNumber').lean(),
     Doctor.find({ clinicId }).select('firstName lastName'),
   ])
@@ -496,32 +499,49 @@ export async function raiseRiskFlagFromMeasure(clinicId, patientId, { level, dat
   await patient.save()
 }
 
-export async function deletePatient(clinicId, patientId) {
-  const patient = await Patient.findOne({ _id: patientId, clinicId })
+/**
+ * Deletes a patient file. One with no history simply goes. One with history is
+ * refused unless the clinic owner or an admin chooses what happens to it:
+ * 'all' deletes the file with everything recorded for it (visits, records,
+ * files, invoices and their payments...); 'archive' takes it off every list,
+ * cancels its coming visits and keeps the rest so old visits and invoices
+ * still show the name.
+ */
+export async function deletePatient(clinicId, patientId, { force = false, mode } = {}) {
+  const patient = await Patient.findOne({ _id: patientId, clinicId, deletedAt: null })
   if (!patient) {
     throw new ApiError(404, 'Patient not found')
   }
   const filter = { clinicId, patientId }
-  const counts = await Promise.all([
-    Appointment.countDocuments(filter),
-    MedicalRecord.countDocuments(filter),
-    Invoice.countDocuments(filter),
-    Prescription.countDocuments(filter),
-    TreatmentPlan.countDocuments(filter),
-    PatientPackage.countDocuments(filter),
-    CreditEntry.countDocuments(filter),
-    PatientFile.countDocuments(filter),
-    Examination.countDocuments(filter),
-    Screening.countDocuments(filter),
+  const history = [
+    Appointment, MedicalRecord, Invoice, Prescription, TreatmentPlan, PatientPackage, CreditEntry, PatientFile,
+    Examination, Screening,
     // Clinical data kept outside the record: questionnaires and specialty tools.
-    MeasureResponse.countDocuments(filter),
-    DentalTooth.countDocuments(filter),
-    ClinicalPhoto.countDocuments(filter),
-    GrowthMeasurement.countDocuments(filter),
-    ToolEntry.countDocuments(filter),
-  ])
-  if (counts.some((count) => count > 0)) {
+    MeasureResponse, DentalTooth, ClinicalPhoto, GrowthMeasurement, ToolEntry,
+  ]
+  const counts = await Promise.all(history.map((model) => model.countDocuments(filter)))
+  const hasHistory = counts.some((count) => count > 0)
+
+  if (hasHistory && !(force && (mode === 'all' || mode === 'archive'))) {
     throw new ApiError(409, 'Patient has related records')
+  }
+
+  if (hasHistory && mode === 'archive') {
+    await Appointment.updateMany(
+      { ...filter, startAt: { $gte: new Date() }, status: { $in: [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED] } },
+      { $set: { status: APPOINTMENT_STATUS.CANCELLED } },
+    )
+    await MeasureRequest.deleteMany(filter)
+    patient.deletedAt = new Date()
+    patient.status = 'inactive'
+    await patient.save()
+    return { id: patientId, archived: true }
+  }
+
+  if (hasHistory) {
+    const invoiceIds = await Invoice.find(filter).distinct('_id')
+    await Payment.deleteMany({ clinicId, invoiceId: { $in: invoiceIds } })
+    await Promise.all([...history, Notification].map((model) => model.deleteMany(filter)))
   }
   // Questionnaire links hold nothing yet (no answers, checked above): they go with the patient.
   await MeasureRequest.deleteMany(filter)
@@ -549,7 +569,7 @@ function sameName(a, b) {
  */
 export async function findOrCreateOnlinePatient(clinicId, input) {
   const phoneDigits = digits(input.phone)
-  const samePhone = await Patient.find({ clinicId, phoneDigits })
+  const samePhone = await Patient.find({ clinicId, phoneDigits, deletedAt: null })
   const fullKey = nameWords(`${input.firstName} ${input.lastName ?? ''}`).join(' ')
   const byFullName = samePhone.filter((item) => nameWords(`${item.firstName} ${item.lastName}`).join(' ') === fullKey)
   const byFirstName = samePhone.filter((item) => sameName(item.firstName, input.firstName))

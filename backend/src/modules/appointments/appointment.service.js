@@ -43,7 +43,7 @@ function bookingReference() {
 
 async function loadScopedEntities(clinicId, input, { checkDollars = true } = {}) {
   const [patient, doctor, specialty, service] = await Promise.all([
-    Patient.findOne({ _id: input.patientId, clinicId }),
+    Patient.findOne({ _id: input.patientId, clinicId, deletedAt: null }),
     Doctor.findOne({ _id: input.doctorId, clinicId }),
     Specialty.findOne({ _id: input.specialtyId, clinicId, active: true }),
     Service.findOne({ _id: input.serviceId, clinicId, active: true }),

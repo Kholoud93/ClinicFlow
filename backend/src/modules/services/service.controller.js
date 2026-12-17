@@ -32,7 +32,7 @@ export async function importAll(req, res) {
   return sendSuccess(res, { status: req.body.dryRun ? 200 : 201, message: req.body.dryRun ? 'Import checked' : 'Services imported', data })
 }
 
-// Only the clinic owner can delete one that is in use.
+// Only the clinic owner or an admin can delete one that is in use.
 function isOwner(req) {
-  return req.membership?.role === CLINIC_ROLE.OWNER
+  return [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN].includes(req.membership?.role)
 }

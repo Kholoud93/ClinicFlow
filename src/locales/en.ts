@@ -1419,6 +1419,14 @@ export const en = {
     },
   },
   patients: {
+    deleteChoice: {
+      title: 'This patient has visits, records or invoices',
+      warning: 'Choose what to do. Deleting everything removes their visits, records, files, invoices and payments for good.',
+      all: 'Delete the patient and everything',
+      archive: 'Remove from lists, keep history',
+      allDeleted: 'The patient and everything for them were deleted.',
+      archived: 'The patient is off the lists, coming visits were cancelled, history is kept.',
+    },
     export: {
       title: 'Export',
       scope_one: '1 patient',
@@ -3664,6 +3672,7 @@ export const en = {
       'measure.create': 'Recorded questionnaire',
       'measure.request': 'Sent questionnaire link',
       'patient.delete': 'Deleted patient',
+      'patient.archive': 'Removed patient from lists',
       'permissions.update': 'Changed role permissions',
       'clinic.export': 'Downloaded a full copy of the clinic data',
       'record.delete': 'Deleted draft note',

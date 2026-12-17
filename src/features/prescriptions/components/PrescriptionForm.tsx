@@ -99,7 +99,7 @@ export function PrescriptionForm({ patientId, recordId, onDone }: PrescriptionFo
             label={t('common.patient')}
             searchable
             searchLabel={t('prescriptions.searchPatient')}
-            options={(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))}
+            options={(patients.data ?? []).filter((patient) => !patient.deleted).map((patient) => ({ value: patient.id, label: fullName(patient) }))}
             {...form.register('patientId')}
           />
         )}

@@ -2084,14 +2084,13 @@ test('role permissions: defaults, owner changes, admin limits, reset and audit',
   const dashboard = await request('/reports/dashboard', desk)
   assert.equal(dashboard.status, 200)
 
-  // Only the owner changes what admins can do; unknown roles and keys are refused.
-  assert.equal((await request('/clinics/current/permissions/admin', { method: 'PUT', ...admin, body: { permissions: [] } })).status, 403)
+  // Admins always have everything, like the owner; unknown roles and keys are refused.
+  assert.equal((await request('/clinics/current/permissions/admin', { method: 'PUT', ...admin, body: { permissions: [] } })).status, 400)
+  assert.equal((await request('/clinics/current/permissions/admin', { method: 'PUT', ...owner, body: { permissions: ['patients.view'] } })).status, 400)
   assert.equal((await request('/clinics/current/permissions/owner', { method: 'PUT', ...owner, body: { permissions: [] } })).status, 400)
   assert.equal((await request('/clinics/current/permissions/accountant', { method: 'PUT', ...owner, body: { permissions: ['records.view'] } })).status, 400)
-  const adminLimited = await request('/clinics/current/permissions/admin', { method: 'PUT', ...owner, body: { permissions: ['patients.view'] } })
-  assert.equal(adminLimited.status, 200)
-  assert.equal((await request('/invoices', admin)).status, 403)
-  // Admins still manage staff and permissions, which are not grantable.
+  assert.equal((await request('/invoices', admin)).status, 200)
+  assert.ok((await request('/clinics/current', admin)).json.data.myPermissions.includes('patients.delete'))
   assert.equal((await request('/staff', admin)).status, 200)
 
   // Reset puts a role back to its defaults.
@@ -2100,7 +2099,7 @@ test('role permissions: defaults, owner changes, admin limits, reset and audit',
   assert.equal(reset.json.data.roles.find((item) => item.role === 'receptionist').custom, false)
   assert.equal((await request('/invoices', desk)).status, 200)
 
-  assert.equal(await AuditLog.countDocuments({ clinicId: owner.clinicId, action: 'permissions.update' }), 4)
+  assert.equal(await AuditLog.countDocuments({ clinicId: owner.clinicId, action: 'permissions.update' }), 3)
 })
 
 test('patient file: file numbers, extra details, clinician and search', async () => {

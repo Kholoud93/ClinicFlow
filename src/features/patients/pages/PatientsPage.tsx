@@ -8,7 +8,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Menu, MenuItem } from '../../../components/ui/Menu.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
-import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
+import { usePatientDelete } from '../../../hooks/use-patient-delete.tsx'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
 import { useCan, useCanDelete, useCanImportPatients, useMyClinicRole, usePatients } from '../../../hooks/use-clinic.ts'
 import type { Patient } from '../../../types/patient.types.ts'
@@ -29,9 +29,9 @@ export function PatientsPage() {
   const [status, setStatus] = useState('all')
   const [editing, setEditing] = useState<Patient | null>(null)
   const [creating, setCreating] = useState(false)
-  const remove = useRecordDelete()
+  const { remove, dialog: deleteDialog } = usePatientDelete()
   const canDelete = useCanDelete('patients')
-  const filtered = (query.data ?? []).filter((patient) => {
+  const filtered = (query.data ?? []).filter((patient) => !patient.deleted).filter((patient) => {
     const haystack = `${fullName(patient)} ${patient.email} ${patient.phone} ${patient.secondPhone} #${patient.fileNumber ?? ''} ${patient.tags.join(' ')}`.toLowerCase()
     const fileMatch = /^#?\d+$/.test(search.trim()) && String(patient.fileNumber ?? '') === search.trim().replace('#', '')
     const matchesSearch = fileMatch || textMatches(haystack, search)
@@ -106,7 +106,7 @@ export function PatientsPage() {
           <PatientsTable
             patients={page.items}
             onEdit={canEdit ? setEditing : undefined}
-            onDelete={canDelete ? (patient) => remove(`/patients/${patient.id}`) : undefined}
+            onDelete={canDelete ? (patient) => remove(patient.id) : undefined}
             selected={selected}
             onSelect={canImport ? toggle : undefined}
             onSelectPage={selectPage}
@@ -124,6 +124,7 @@ export function PatientsPage() {
           />
         ) : null}
       </Modal>
+      {deleteDialog}
     </QueryState>
   )
 }

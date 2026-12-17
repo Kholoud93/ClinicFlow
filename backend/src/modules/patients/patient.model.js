@@ -77,6 +77,9 @@ const patientSchema = new mongoose.Schema(
     dateOfBirth: { type: String, default: '' },
     gender: { type: String, enum: ['', 'female', 'male'], default: '' },
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
+    // Taken off the clinic's lists by an owner or admin; kept only so old visits
+    // and invoices still show who they were for.
+    deletedAt: { type: Date, default: null },
     notes: { type: String, default: '' },
     address: { type: String, default: '', trim: true },
     nationalId: { type: String, default: '', trim: true },
@@ -133,6 +136,7 @@ patientSchema.methods.toSafeObject = function toSafeObject(options = {}) {
     dateOfBirth: this.dateOfBirth,
     gender: this.gender,
     status: this.status,
+    deleted: Boolean(this.deletedAt),
     notes: this.notes,
     address: this.address || '',
     nationalId: this.nationalId || '',

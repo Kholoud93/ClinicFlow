@@ -2,7 +2,6 @@ import { sendSuccess } from '../../utils/response.js'
 import { DEFAULT_ROLE_PERMISSIONS, EDITABLE_ROLES, PERMISSIONS, normalizePermissions, permissionsFor } from '../../constants/permissions.js'
 import { CLINIC_ROLE } from '../../constants/roles.js'
 import { memberPermissions } from '../../middleware/clinic-context.js'
-import { ApiError } from '../../utils/api-error.js'
 import { audit } from '../audit-logs/audit-log.service.js'
 import { clinicProfile } from '../../constants/clinic-types.js'
 import * as clinicService from './clinic.service.js'
@@ -52,10 +51,6 @@ export async function getPermissions(req, res) {
 
 export async function updateRolePermissions(req, res) {
   const { role } = req.params
-  // An admin cannot change what admins may do; only the owner can.
-  if (role === CLINIC_ROLE.ADMIN && req.membership.role !== CLINIC_ROLE.OWNER) {
-    throw new ApiError(403, 'Only the clinic owner can change admin permissions')
-  }
   const clinic = req.clinic
   if (!clinic.rolePermissions) clinic.rolePermissions = new Map()
   if (req.body.permissions === null) {

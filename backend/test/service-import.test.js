@@ -74,7 +74,7 @@ test('service import: old services under the chosen specialty, offered by the ch
   assert.equal(doctors.find((item) => item.id === hamza).serviceIds.length, 0)
 })
 
-test('deleting a service or specialty in use: switched off for staff, really deleted for the owner', async () => {
+test('deleting a service or specialty in use: switched off for staff, really deleted for the owner or admin', async () => {
   const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Delete Owner', email: 'owner@delete-services.test', phone: '+201000000860', password: 'password123' } })).json.data.token }
   owner.clinicId = (await request('/clinics', {
     method: 'POST',
@@ -86,6 +86,14 @@ test('deleting a service or specialty in use: switched off for staff, really del
     body: { fullName: 'Desk Admin', email: 'admin@delete-services.test', phone: '+201000000862', role: 'admin', status: 'active', password: 'password123' },
   })).status, 201)
   const admin = { token: (await request('/auth/login', { method: 'POST', body: { email: 'admin@delete-services.test', password: 'password123' } })).json.data.token, clinicId: owner.clinicId }
+  assert.equal((await request('/staff', {
+    method: 'POST', ...owner,
+    body: { fullName: 'Desk Staff', email: 'desk@delete-services.test', phone: '+201000000865', role: 'receptionist', status: 'active', password: 'password123' },
+  })).status, 201)
+  assert.equal((await request('/clinics/current/permissions/receptionist', {
+    method: 'PUT', ...owner, body: { permissions: ['patients.edit', 'appointments.edit', 'catalog.edit'] },
+  })).status, 200)
+  const desk = { token: (await request('/auth/login', { method: 'POST', body: { email: 'desk@delete-services.test', password: 'password123' } })).json.data.token, clinicId: owner.clinicId }
 
   const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Psychiatry', department: 'psychiatry' } })).json.data.id
   const otherId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Addiction', department: 'psychiatry' } })).json.data.id
@@ -103,19 +111,19 @@ test('deleting a service or specialty in use: switched off for staff, really del
   })
 
   // Staff with catalog rights: a service in use is only switched off, a specialty in use is refused.
-  const kept = await request(`/services/${used}`, { method: 'DELETE', ...admin })
+  const kept = await request(`/services/${used}`, { method: 'DELETE', ...desk })
   assert.equal(kept.status, 200)
   assert.equal(kept.json.data.deactivated, true)
-  const removed = await request(`/services/${unused}`, { method: 'DELETE', ...admin })
+  const removed = await request(`/services/${unused}`, { method: 'DELETE', ...desk })
   assert.equal(removed.status, 200)
   assert.equal(removed.json.data.deactivated, undefined)
-  assert.equal((await request(`/specialties/${specialtyId}`, { method: 'DELETE', ...admin })).status, 409)
+  assert.equal((await request(`/specialties/${specialtyId}`, { method: 'DELETE', ...desk })).status, 409)
   let services = (await request('/services', owner)).json.data
   assert.deepEqual(services.map((item) => [item.name, item.active, item.deleted]), [['Other', true, false], ['Used', false, false]])
 
-  // The owner deletes the specialty in use: its service goes, a clinician with
+  // The admin, like the owner, deletes the specialty in use: its service goes, a clinician with
   // no specialty left is stopped, the other keeps the one they still have.
-  const gone = await request(`/specialties/${specialtyId}`, { method: 'DELETE', ...owner })
+  const gone = await request(`/specialties/${specialtyId}`, { method: 'DELETE', ...admin })
   assert.equal(gone.status, 200)
   assert.equal(gone.json.data.doctorsStopped, 1)
   services = (await request('/services', owner)).json.data

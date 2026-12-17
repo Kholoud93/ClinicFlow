@@ -64,8 +64,8 @@ export const DEFAULT_ROLE_PERMISSIONS = {
   [ACCOUNTANT]: ['billing.view', 'billing.edit', 'billing.refund', 'finance.view', 'finance.edit'],
 }
 
-/** Roles whose permissions a clinic can change. The owner's never change. */
-export const EDITABLE_ROLES = [ADMIN, DOCTOR, PSYCHIATRIST, THERAPIST, RECEPTIONIST, ACCOUNTANT]
+/** Roles whose permissions a clinic can change. The owner's and admin's never change: they have everything. */
+export const EDITABLE_ROLES = [DOCTOR, PSYCHIATRIST, THERAPIST, RECEPTIONIST, ACCOUNTANT]
 
 /** Keeps known keys and adds what each one depends on. */
 export function normalizePermissions(list) {
@@ -78,7 +78,7 @@ export function normalizePermissions(list) {
 
 /** The permissions a member with this role has in this clinic. */
 export function permissionsFor(clinic, role) {
-  if (role === OWNER) return [...PERMISSIONS]
+  if (role === OWNER || role === ADMIN) return [...PERMISSIONS]
   const custom = clinic?.rolePermissions?.get ? clinic.rolePermissions.get(role) : clinic?.rolePermissions?.[role]
   return custom ? normalizePermissions(custom) : [...(DEFAULT_ROLE_PERMISSIONS[role] ?? [])]
 }

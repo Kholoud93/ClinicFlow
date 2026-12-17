@@ -56,7 +56,7 @@ export async function dashboard(clinic, { revenue, upcoming, own = null }) {
   const months = Array.from({ length: 6 }, (_, index) => monthKey(today, 5 - index))
 
   const [totalPatients, todayAppointments, totalDoctors, perDay, revenueTrend, nextVisits] = await Promise.all([
-    Patient.countDocuments({ clinicId, ...(own ? { _id: { $in: own.patientIds } } : {}) }),
+    Patient.countDocuments({ clinicId, deletedAt: null, ...(own ? { _id: { $in: own.patientIds } } : {}) }),
     Appointment.countDocuments({ clinicId, ...mine, date: today, status: { $ne: 'cancelled' } }),
     Doctor.countDocuments({ clinicId, status: 'active' }),
     Appointment.aggregate([
@@ -111,7 +111,7 @@ export async function daySummary(clinic, date) {
       { $group: { _id: '$method', value: { $sum: SIGNED_AMOUNT } } },
     ]),
     Expense.aggregate([{ $match: { clinicId, paidOn: date } }, { $group: { _id: null, value: { $sum: '$amount' } } }]),
-    Patient.countDocuments({ clinicId, createdAt: { $gte: dayStart, $lt: dayEnd } }),
+    Patient.countDocuments({ clinicId, deletedAt: null, createdAt: { $gte: dayStart, $lt: dayEnd } }),
     Appointment.find({ clinicId, date: tomorrow, status: { $in: ['pending', 'confirmed'] } }).sort({ startAt: 1 }).select('startTime'),
   ])
 
@@ -165,8 +165,8 @@ export async function summary(clinic, range) {
       { $match: { clinicId, date: inRange } },
       { $group: { _id: '$status', value: { $sum: 1 } } },
     ]),
-    Patient.aggregate([{ $match: { clinicId } }, { $group: { _id: '$status', value: { $sum: 1 } } }]),
-    Patient.countDocuments({ clinicId, createdAt: { $gte: startOfClinicDay(clinic.timezone, start) } }),
+    Patient.aggregate([{ $match: { clinicId, deletedAt: null } }, { $group: { _id: '$status', value: { $sum: 1 } } }]),
+    Patient.countDocuments({ clinicId, deletedAt: null, createdAt: { $gte: startOfClinicDay(clinic.timezone, start) } }),
     Payment.aggregate([
       { $match: { clinicId, paidOn: inRange, ...IN_POUNDS } },
       { $group: { _id: null, value: { $sum: SIGNED_AMOUNT } } },

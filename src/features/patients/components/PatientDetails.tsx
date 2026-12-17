@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
-import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
+import { usePatientDelete } from '../../../hooks/use-patient-delete.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
@@ -53,7 +53,7 @@ type PatientDetailsProps = {
 
 export function PatientDetails({ patient, appointments, records, doctors, plans, enrollments, packages }: PatientDetailsProps) {
   const navigate = useNavigate()
-  const remove = useRecordDelete(() => navigate('/app/patients'))
+  const { remove, dialog: deleteDialog } = usePatientDelete(() => navigate('/app/patients'))
   const canDelete = useCanDelete('patients')
   const canEdit = useCan('patients.edit')
   const clinical = useIsClinicalRole()
@@ -109,7 +109,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
         </div>
         <div className="flex items-center gap-2">
           <PatientExportMenu patients={[patient]} />
-          <RecordActions onEdit={canEdit ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(`/patients/${patient.id}`) : undefined} />
+          <RecordActions onEdit={canEdit ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(patient.id) : undefined} />
         </div>
       </div>
       <section className={cn(cardClass, 'p-4')}>
@@ -289,6 +289,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
       <Modal wide open={editing} title={t('patients.edit')} onClose={() => setEditing(false)}>
         {editing ? <PatientForm key={patient.id} patient={patient} onCancel={() => setEditing(false)} onSaved={() => setEditing(false)} /> : null}
       </Modal>
+      {deleteDialog}
     </div>
   )
 }
