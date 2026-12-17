@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 
-export const NOTIFICATION_TYPES = ['patient-arrived', 'session-started', 'session-finished', 'patient-confirmed', 'patient-cancelled', 'doctor-absent', 'doctor-back']
+export const NOTIFICATION_TYPES = ['patient-arrived', 'session-started', 'session-finished', 'patient-confirmed', 'patient-cancelled', 'doctor-absent', 'doctor-back', 'test-booked']
 
 // In-app notices for one member of a clinic, e.g. "your patient has arrived".
 const notificationSchema = new mongoose.Schema(
@@ -13,6 +13,8 @@ const notificationSchema = new mongoose.Schema(
     patientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', default: null },
     patientName: { type: String, default: '' },
     doctorName: { type: String, default: '' },
+    // The booked service's name, for notices about a test booked from the site.
+    serviceName: { type: String, default: '' },
     // The visit's day and time, for notices about a booking (e.g. the patient cancelled it).
     visitDate: { type: String, default: '' },
     visitTime: { type: String, default: '' },
@@ -35,6 +37,7 @@ notificationSchema.methods.toSafeObject = function toSafeObject() {
     patientId: this.patientId ? this.patientId.toString() : null,
     patientName: this.patientName,
     doctorName: this.doctorName,
+    serviceName: this.serviceName ?? '',
     visitDate: this.visitDate ?? '',
     visitTime: this.visitTime ?? '',
     count: this.count ?? 0,

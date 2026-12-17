@@ -22,6 +22,8 @@ const serviceSchema = new mongoose.Schema(
     // at this price, after any pulse package the patient has. 0: a flat-price service.
     pricePerPulse: { type: Number, default: 0, min: 0 },
     active: { type: Boolean, default: true },
+    // Offered on the clinic's booking site; off: staff still book it from the system.
+    onSite: { type: Boolean, default: true },
     // Deleted by the clinic owner while visits still use it: gone from every list
     // and picker, kept only so those visits still show its name.
     deletedAt: { type: Date, default: null },
@@ -46,6 +48,7 @@ serviceSchema.methods.toSafeObject = function toSafeObject() {
     surgery: Boolean(this.surgery),
     pricePerPulse: this.pricePerPulse ?? 0,
     active: this.active,
+    onSite: this.onSite !== false,
     deleted: Boolean(this.deletedAt),
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

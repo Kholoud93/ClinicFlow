@@ -26,6 +26,7 @@ export async function createService(clinicId, input) {
     surgery: input.surgery ?? false,
     pricePerPulse: input.pricePerPulse ?? 0,
     active: input.active ?? true,
+    onSite: input.onSite ?? true,
   })
   return service.toSafeObject()
 }

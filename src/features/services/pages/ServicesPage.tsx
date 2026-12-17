@@ -37,6 +37,7 @@ const schema = z.object({
   currency: z.enum(['EGP', 'USD']),
   visitType: z.enum(['', 'first', 'follow-up', 'session', 'test']),
   surgery: z.boolean(),
+  onSite: z.boolean(),
   pricePerPulse: z.number().min(0, 'required'),
   active: z.boolean(),
 }).superRefine((value, ctx) => {
@@ -63,6 +64,7 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
       surgery: service?.surgery ?? false,
       pricePerPulse: service?.pricePerPulse ?? 0,
       active: service?.active ?? true,
+      onSite: service?.onSite ?? true,
     },
   })
   const byPulse = useWatch({ control: form.control, name: 'pricePerPulse' }) > 0
@@ -122,6 +124,10 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
         <input type="checkbox" {...form.register('active')} />
         {t('common.active')}
       </label>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" {...form.register('onSite')} />
+        {t('services.onSite')}
+      </label>
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
         <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
@@ -167,7 +173,7 @@ export function ServicesPage() {
             const specialty = specialties.data?.find((entry) => entry.id === item.specialtyId)
             return (
               <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-                <Td className="font-medium">{contentText(t, item.nameKey, item.name)}{item.surgery ? <span className="ms-2 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-200">{t('services.surgery')}</span> : null}</Td>
+                <Td className="font-medium">{contentText(t, item.nameKey, item.name)}{item.surgery ? <span className="ms-2 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-200">{t('services.surgery')}</span> : null}{item.onSite === false ? <span className="ms-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{t('services.offSite')}</span> : null}</Td>
                 <Td><DepartmentBadge department={item.department} /></Td>
                 <Td>{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</Td>
                 <Td>{t(`appointments.modes.${item.mode}`)}</Td>

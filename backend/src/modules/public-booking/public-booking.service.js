@@ -8,6 +8,7 @@ import { createAppointment, createTestAppointment, getAvailability, getBookingBy
 import { Clinic } from '../clinics/clinic.model.js'
 import { getPublicClinicBySlug } from '../clinics/clinic.service.js'
 import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
+import { notifyTestBooked } from '../notifications/notification.service.js'
 import { Patient } from '../patients/patient.model.js'
 import { findOrCreateOnlinePatient } from '../patients/patient.service.js'
 import { Service } from '../services/service.model.js'
@@ -46,7 +47,7 @@ export async function getPublicDoctor(slug, doctorId) {
 
 export async function getPublicServices(slug) {
   const clinic = await getPublicClinicBySlug(slug)
-  const services = await Service.find({ clinicId: clinic._id, active: true }).sort({ name: 1 })
+  const services = await Service.find({ clinicId: clinic._id, active: true, onSite: { $ne: false } }).sort({ name: 1 })
   return services.map((item) => item.toSafeObject())
 }
 
@@ -60,8 +61,17 @@ export async function getPublicSlots(slug, query) {
   return slots.filter((slot) => !hasPassed(clinic, query.date, slot.byArrival ? slot.closes : slot.time))
 }
 
+/** A service the clinic took off its site can't be booked from it. */
+async function assertOnSite(clinic, serviceId) {
+  if (!mongoose.isValidObjectId(serviceId)) return
+  if (await Service.exists({ _id: serviceId, clinicId: clinic._id, onSite: false })) {
+    throw new ApiError(404, 'Service not found')
+  }
+}
+
 export async function createPublicBooking(slug, input) {
   const clinic = await getPublicClinicBySlug(slug)
+  await assertOnSite(clinic, input.serviceId)
   const doctor = mongoose.isValidObjectId(input.doctorId) ? await Doctor.findOne({ _id: input.doctorId, clinicId: clinic._id }).select('byArrival workingHours') : null
   const lastTime = doctor?.byArrival ? openHours(doctor.workingHours, input.date)?.close ?? input.startTime : input.startTime
   if (hasPassed(clinic, input.date, lastTime)) {
@@ -94,14 +104,19 @@ export async function getPublicTestSlots(slug, query) {
 
 export async function createPublicTestBooking(slug, input) {
   const clinic = await getPublicClinicBySlug(slug)
+  await assertOnSite(clinic, input.serviceId)
   if (hasPassed(clinic, input.date, input.startTime)) {
     throw new ApiError(400, 'This time has already passed; choose a later one')
   }
-  return bookVisit(clinic, input, (patientId) => createTestAppointment(
-    clinic._id,
-    { patientId, serviceId: input.serviceId, date: input.date, startTime: input.startTime, notes: input.reason || '' },
-    { source: BOOKING_SOURCE.ONLINE },
-  ))
+  return bookVisit(clinic, input, async (patientId) => {
+    const appointment = await createTestAppointment(
+      clinic._id,
+      { patientId, serviceId: input.serviceId, date: input.date, startTime: input.startTime, notes: input.reason || '' },
+      { source: BOOKING_SOURCE.ONLINE },
+    )
+    await notifyTestBooked(clinic._id, { ...appointment, _id: appointment.id })
+    return appointment
+  })
 }
 
 /** Opens (or finds) the visitor's file, books the visit, and answers with only what the visitor typed. */

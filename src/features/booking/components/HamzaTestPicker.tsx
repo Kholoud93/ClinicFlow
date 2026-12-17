@@ -17,14 +17,16 @@ type HamzaTestPickerProps = {
   open: boolean
   onClose: () => void
   onPick: (testId: string, date: string, time: string) => void
+  /** What was chosen before, when coming back from the details step. */
+  initial?: { testId: string; date: string; time: string } | null
 }
 
 /** Picks a test, a day and a time from the clinic's own hours: no clinician to choose. */
-export function HamzaTestPicker({ clinic, tests, open, onClose, onPick }: HamzaTestPickerProps) {
+export function HamzaTestPicker({ clinic, tests, open, onClose, onPick, initial = null }: HamzaTestPickerProps) {
   const { t, i18n } = useTranslation()
-  const [testId, setTestId] = useState('')
-  const [date, setDate] = useState('')
-  const [time, setTime] = useState('')
+  const [testId, setTestId] = useState(initial?.testId ?? '')
+  const [date, setDate] = useState(initial?.date ?? '')
+  const [time, setTime] = useState(initial?.time ?? '')
   const slotsQuery = useTestSlots(clinic.slug, testId, date)
 
   const days = useMemo(() => Array.from({ length: 21 }, (_, index) => isoDate(addDays(new Date(), index))).filter((value) => {

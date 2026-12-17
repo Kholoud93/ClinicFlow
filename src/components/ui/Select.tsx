@@ -204,7 +204,7 @@ export function Select({
                     )}
                     onClick={() => choose(option.value)}
                   >
-                    <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                    <span className="min-w-0 flex-1 break-words text-[13px] leading-snug">{option.label}</span>
                     {active ? <Check className="h-4 w-4 shrink-0" aria-hidden /> : null}
                   </button>
                 )
