@@ -229,12 +229,6 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
         <div className="sm:col-span-2 lg:col-span-3">
           <Input label={t('patients.tags')} placeholder={t('patients.tagsHint')} {...form.register('tagsText')} />
         </div>
-        {/* Only when editing: a new patient's file starts without free-text details. */}
-        {patient ? (
-          <div className="sm:col-span-2 lg:col-span-3">
-            <Textarea label={t('patients.details')} placeholder={t('patients.detailsHint')} {...form.register('notes')} />
-          </div>
-        ) : null}
       </fieldset>
 
       {canSetSpecial ? (
