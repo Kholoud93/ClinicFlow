@@ -18,6 +18,7 @@ import { noticeLink } from '../utils/notice-link.ts'
 import { noticeText } from '../utils/notice-text.ts'
 import { notificationSoundOn, playArrivalChime, setNotificationSoundOn, unlockNotificationSound } from '../utils/notification-sound.ts'
 import { VisitPopups } from './VisitPopups.tsx'
+import { QuickAdd } from '../features/dashboard/components/QuickAdd.tsx'
 
 type HeaderProps = {
   onMenu: () => void
@@ -122,6 +123,7 @@ export function Header({ onMenu, settingsTo, clinicLogo, clinicName }: HeaderPro
           <p className="font-logo flex items-center gap-2 text-sm font-bold text-teal-800 lg:hidden dark:text-teal-200"><BrandMark className="h-7 w-7" />{t('appName')}</p>
         )}
         <div className="ms-auto flex items-center gap-2">
+          {session?.role === 'clinic' && session.clinicId ? <QuickAdd /> : null}
           <ThemeToggle />
           <div className="hidden sm:block">
             <LanguageSwitcher />

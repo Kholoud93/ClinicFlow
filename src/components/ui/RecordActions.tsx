@@ -7,9 +7,11 @@ import { ConfirmDialog } from './ConfirmDialog.tsx'
 type RecordActionsProps = {
   onEdit?: () => void
   onDelete?: () => void
+  /** What the delete takes with it, when more than the row itself. */
+  deleteMessage?: string
 }
 
-export function RecordActions({ onEdit, onDelete }: RecordActionsProps) {
+export function RecordActions({ onEdit, onDelete, deleteMessage }: RecordActionsProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
 
@@ -29,7 +31,7 @@ export function RecordActions({ onEdit, onDelete }: RecordActionsProps) {
         <ConfirmDialog
           open={open}
           title={t('common.deleteTitle')}
-          message={t('common.deleteMessage')}
+          message={deleteMessage ?? t('common.deleteMessage')}
           confirmLabel={t('common.delete')}
           cancelLabel={t('common.cancel')}
           onConfirm={() => {

@@ -1680,7 +1680,13 @@ test('deletes: role limits, history checks and audit', async () => {
   // The deleted invoice's number is never given out again.
   const after = (await request('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: appointment.id } })).json.data
   assert.notEqual(after.number, invoice.number)
-  assert.equal((await request(`/invoices/${after.id}`, { method: 'DELETE', ...owner })).status, 200)
+  // The owner wipes an invoice with its payments in one go; reception cannot.
+  await request('/payments', { method: 'POST', ...owner, body: { invoiceId: after.id, amount: 100, method: 'cash', paidOn: '2027-02-01' } })
+  assert.equal((await request(`/invoices/${after.id}/with-payments`, { method: 'DELETE', ...desk })).status, 403)
+  const wiped = await request(`/invoices/${after.id}/with-payments`, { method: 'DELETE', ...owner })
+  assert.equal(wiped.status, 200)
+  assert.equal(wiped.json.data.payments, 1)
+  assert.equal((await request(`/invoices/${after.id}`, owner)).status, 404)
   assert.equal((await request(`/appointments/${appointment.id}`, { method: 'DELETE', ...owner })).status, 200)
 
   // The owner cannot be removed; other staff can.

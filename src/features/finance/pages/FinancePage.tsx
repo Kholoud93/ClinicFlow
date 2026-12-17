@@ -112,6 +112,16 @@ function IncomeList({ from, to }: { from: string; to: string }) {
     return invoice ? findName(patients.data ?? [], invoice.patientId) : ''
   }
   const total = rows.reduce((sum, item) => sum + (item.kind === 'refund' ? -item.amount : item.amount), 0)
+  // The owner (or an admin) clears money entered by mistake: the invoice goes with all its payments.
+  const myRole = useMyClinicRole()
+  const canWipe = myRole === 'owner' || myRole === 'admin'
+  const remove = useRecordDelete()
+  const wipe = (item: { id: string; invoiceId: string }) => (
+    <RecordActions
+      deleteMessage={item.invoiceId ? t('finance.deleteInvoiceAll') : undefined}
+      onDelete={() => remove(item.invoiceId ? `/invoices/${item.invoiceId}/with-payments` : `/payments/${item.id}`)}
+    />
+  )
 
   return (
     <QueryState isLoading={payments.isLoading} isError={payments.isError} onRetry={() => void payments.refetch()}>
@@ -120,7 +130,7 @@ function IncomeList({ from, to }: { from: string; to: string }) {
       ) : (
         <>
           <DataTable>
-            <THead><tr><Th>{t('common.date')}</Th><Th>{t('finance.invoice')}</Th><Th>{t('finance.patient')}</Th><Th>{t('common.method')}</Th><Th>{t('common.amount')}</Th></tr></THead>
+            <THead><tr><Th>{t('common.date')}</Th><Th>{t('finance.invoice')}</Th><Th>{t('finance.patient')}</Th><Th>{t('common.method')}</Th><Th>{t('common.amount')}</Th>{canWipe ? <Th>{t('common.actions')}</Th> : null}</tr></THead>
             <tbody>
               {rows.map((item) => (
                 <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
@@ -129,6 +139,7 @@ function IncomeList({ from, to }: { from: string; to: string }) {
                   <Td>{patientOf(item.invoiceId)}</Td>
                   <Td>{t(`methods.${item.method}`)}</Td>
                   <Td className={item.kind === 'refund' ? 'text-rose-600' : ''}>{item.kind === 'refund' ? `-${money(item.amount)}` : money(item.amount)}</Td>
+                  {canWipe ? <Td>{wipe(item)}</Td> : null}
                 </tr>
               ))}
             </tbody>
@@ -139,7 +150,7 @@ function IncomeList({ from, to }: { from: string; to: string }) {
                 key={item.id}
                 title={`${invoiceOf(item.invoiceId)?.number ?? ''} ${patientOf(item.invoiceId)}`.trim()}
                 meta={<p>{formatDate(item.paidOn, i18n.language)} · {t(`methods.${item.method}`)}</p>}
-                action={<span className={cn('font-semibold', item.kind === 'refund' && 'text-rose-600')}>{item.kind === 'refund' ? `-${money(item.amount)}` : money(item.amount)}</span>}
+                action={<span className="flex items-center gap-1"><span className={cn('font-semibold', item.kind === 'refund' && 'text-rose-600')}>{item.kind === 'refund' ? `-${money(item.amount)}` : money(item.amount)}</span>{canWipe ? wipe(item) : null}</span>}
               />
             ))}
           </MobileCards>
