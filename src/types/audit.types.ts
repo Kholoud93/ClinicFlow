@@ -30,6 +30,7 @@ export const auditActions = [
   'measure.create',
   'measure.request',
   'patient.delete',
+  'patient.archive',
   'record.delete',
   'plan.delete',
   'prescription.delete',

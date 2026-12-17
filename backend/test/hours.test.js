@@ -31,3 +31,14 @@ test('buildSlots marks overlapping ranges unavailable', () => {
   assert.equal(ten.available, false)
   assert.equal(nineThirty.available, true)
 })
+
+test('a day that ends at 00:00 runs until midnight', () => {
+  const late = hours.map((item) => ({ ...item, start: '10:00', end: '00:00' }))
+  // 2026-12-14 is a Monday.
+  assert.equal(isWithinWorkingHours(late, '2026-12-14', '23:00', '24:00'), true)
+  assert.equal(isWithinWorkingHours(late, '2026-12-14', '09:30', '10:30'), false)
+  const slots = buildSlots(late, '2026-12-14', 60, [])
+  assert.equal(slots.length, 14)
+  assert.equal(slots[0].time, '10:00')
+  assert.equal(slots.at(-1).end, '24:00')
+})

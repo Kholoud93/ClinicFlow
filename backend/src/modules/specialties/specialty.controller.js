@@ -26,7 +26,7 @@ function departmentFilter(value) {
   return DEPARTMENTS.includes(value) ? value : undefined
 }
 
-// Only the clinic owner can delete one that is in use.
+// Only the clinic owner or an admin can delete one that is in use.
 function isOwner(req) {
-  return req.membership?.role === CLINIC_ROLE.OWNER
+  return [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN].includes(req.membership?.role)
 }

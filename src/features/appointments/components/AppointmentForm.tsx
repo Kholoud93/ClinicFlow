@@ -6,7 +6,6 @@ import { z } from 'zod'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
-import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { useCan, useCreateSeries, useIsClinicalRole, useSaveAppointment } from '../../../hooks/use-clinic.ts'
 import { useContracts, useCoverage } from '../../../hooks/use-contracts.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
@@ -28,7 +27,7 @@ const schema = z.object({
   time: z.string().min(1, 'slot'),
   status: z.enum(['pending', 'confirmed', 'arrived', 'in-session', 'completed', 'cancelled', 'no-show']),
   source: z.enum(['reception', 'online']),
-  reason: z.string().trim().min(2, 'min'),
+  reason: z.string(),
   mode: z.enum(appointmentModes),
   visitType: z.enum(['', ...visitTypes]),
   meetingUrl: z.string().trim().refine((value) => value === '' || /^https?:\/\/\S+$/i.test(value), 'url'),
@@ -121,6 +120,11 @@ export function AppointmentForm({
   const coverage = useCoverage(contractId, doctorId, serviceId, date)
   const notCovered = Boolean(contractId && coverage.data && !coverage.data.covered)
   const pending = save.isPending || createSeries.isPending
+  // What the patient still owes for this visit once the deposit is in: their share under a contract, else the service price.
+  const chosenService = services.find((item) => item.id === serviceId)
+  const visitPrice = chosenService
+    ? contractId && coverage.data?.covered ? coverage.data.price - coverage.data.contractShare : chosenService.price
+    : null
 
   function onSubmit(values: AppointmentFormValues) {
     if (!appointment && values.repeatEvery) {
@@ -155,7 +159,7 @@ export function AppointmentForm({
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Select label={t('common.patient')} options={patients.map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.patientId?.message)} {...form.register('patientId', {
+      <Select searchable label={t('common.patient')} options={patients.filter((item) => !item.deleted || item.id === appointment?.patientId).map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.patientId?.message)} {...form.register('patientId', {
         // A patient on a contract is booked through it unless the desk changes it.
         onChange: (event) => {
           if (!appointment) form.setValue('contractId', patients.find((item) => item.id === event.target.value)?.contractId ?? '')
@@ -290,11 +294,16 @@ export function AppointmentForm({
             options={depositMethods.map((method) => ({ value: method, label: t(`deposit.methods.${method}`) }))}
             {...form.register('depositMethod')}
           />
+          {visitPrice !== null ? (
+            <Input
+              label={t('deposit.remaining')}
+              value={formatMoney(Math.max(visitPrice - (depositAmount || 0), 0), i18n.language)}
+              readOnly
+              tabIndex={-1}
+            />
+          ) : null}
         </>
       ) : null}
-      <div className="sm:col-span-2">
-        <Textarea label={t('appointments.reason')} error={fieldError(t, form.formState.errors.reason?.message)} {...form.register('reason')} />
-      </div>
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button variant="secondary" onClick={onCancel}>{t('common.cancel')}</Button>
         <Button type="submit" disabled={pending || notCovered}>{pending ? t('common.saving') : t('common.save')}</Button>

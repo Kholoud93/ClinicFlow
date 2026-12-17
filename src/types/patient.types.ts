@@ -90,6 +90,8 @@ export type Patient = PatientDetailsFields & {
   dateOfBirth: string
   gender: PatientGender | ''
   status: PatientStatus
+  /** Taken off the lists by an owner or admin; kept so old visits keep the name. */
+  deleted?: boolean
   notesKey: string
   notes: string
   address: string

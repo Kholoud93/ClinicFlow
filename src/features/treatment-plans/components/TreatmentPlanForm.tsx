@@ -63,7 +63,7 @@ export function TreatmentPlanForm({ plan, onDone }: { plan?: TreatmentPlan; onDo
       noValidate
     >
       <div className="sm:col-span-2">
-        <Select label={t('common.patient')} options={(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))} {...form.register('patientId')} />
+        <Select label={t('common.patient')} options={(patients.data ?? []).filter((patient) => !patient.deleted || patient.id === form.getValues('patientId')).map((patient) => ({ value: patient.id, label: fullName(patient) }))} {...form.register('patientId')} />
       </div>
       <div className="sm:col-span-2">
         <Textarea label={t('treatmentPlans.focus')} rows={2} error={fieldError(t, errors.focus?.message)} {...form.register('focus')} />

@@ -128,6 +128,7 @@ export function mapPatient(raw: Record<string, unknown>): Patient {
     dateOfBirth: dateOnly(raw.dateOfBirth),
     gender: raw.gender === 'male' || raw.gender === 'female' ? raw.gender : '',
     status: (raw.status as Patient['status']) ?? 'active',
+    deleted: Boolean(raw.deleted),
     notesKey: '',
     notes: String(raw.notes ?? ''),
     address: String(raw.address ?? ''),

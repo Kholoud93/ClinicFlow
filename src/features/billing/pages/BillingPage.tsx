@@ -108,7 +108,7 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
 
   return (
     <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: invoice?.id, canDiscount }, { onSuccess: () => { toast.success(t('billing.savedInvoice')); onDone() }, onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))) }))} noValidate>
-      <Select label={t('common.patient')} disabled={Boolean(invoice)} options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} {...form.register('patientId')} />
+      <Select label={t('common.patient')} disabled={Boolean(invoice)} options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).filter((patient) => !patient.deleted || patient.id === invoice?.patientId).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} {...form.register('patientId')} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label={t('billing.issued')} type="date" disabled={Boolean(invoice)} {...form.register('issuedOn')} />
         <Input label={t('common.due')} type="date" {...form.register('dueOn')} />

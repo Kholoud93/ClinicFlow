@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Breadcrumbs } from '../../../components/shared/Breadcrumbs.tsx'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
-import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
+import { usePatientDelete } from '../../../hooks/use-patient-delete.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
@@ -23,6 +23,7 @@ import { packageUsage } from '../../../utils/packages.ts'
 import { findName, fullName } from '../../../utils/people.ts'
 import { useCan, useCanDelete, useClinicFeature, useIsClinicalRole, useMyClinicianProfile, useMyClinicRole, usePatients } from '../../../hooks/use-clinic.ts'
 import { OutcomeMeasuresCard } from '../../measures/components/OutcomeMeasuresCard.tsx'
+import { CareTeamCard } from './CareTeamCard.tsx'
 import { PatientBalanceCard } from './PatientBalanceCard.tsx'
 import { PatientExportMenu } from './PatientExportMenu.tsx'
 import { PatientFollowUpCard } from './PatientFollowUpCard.tsx'
@@ -53,7 +54,7 @@ type PatientDetailsProps = {
 
 export function PatientDetails({ patient, appointments, records, doctors, plans, enrollments, packages }: PatientDetailsProps) {
   const navigate = useNavigate()
-  const remove = useRecordDelete(() => navigate('/app/patients'))
+  const { remove, dialog: deleteDialog } = usePatientDelete(() => navigate('/app/patients'))
   const canDelete = useCanDelete('patients')
   const canEdit = useCan('patients.edit')
   const clinical = useIsClinicalRole()
@@ -109,26 +110,10 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
         </div>
         <div className="flex items-center gap-2">
           <PatientExportMenu patients={[patient]} />
-          <RecordActions onEdit={canEdit ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(`/patients/${patient.id}`) : undefined} />
+          <RecordActions onEdit={canEdit ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(patient.id) : undefined} />
         </div>
       </div>
-      <section className={cn(cardClass, 'p-4')}>
-        <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-50">{t('patients.careTeam')}</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {([
-            ['primaryDoctor', patient.primaryDoctorId],
-            ['primaryTherapist', patient.primaryTherapistId],
-          ] as const).map(([key, id]) => (
-            <div key={key} className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 dark:border-teal-900 dark:bg-teal-950/40">
-              <p className="text-xs font-medium text-teal-800 dark:text-teal-200">{t(`patients.${key}`)}</p>
-              <p className="mt-0.5 font-semibold text-slate-900 dark:text-slate-50">
-                {id ? findName(doctors, id) : '—'}
-                {id && id === me.data?.id ? <span className="ms-2 rounded-full bg-teal-600 px-2 py-0.5 text-xs font-medium text-white">{t('patients.you')}</span> : null}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
+      <CareTeamCard patient={patient} doctors={doctors} />
       {sessionVisit ? <SessionPanel key={sessionVisit.id} visit={sessionVisit} records={history} packages={packages} /> : null}
       {isIncomplete(patient) ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -289,6 +274,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
       <Modal wide open={editing} title={t('patients.edit')} onClose={() => setEditing(false)}>
         {editing ? <PatientForm key={patient.id} patient={patient} onCancel={() => setEditing(false)} onSaved={() => setEditing(false)} /> : null}
       </Modal>
+      {deleteDialog}
     </div>
   )
 }

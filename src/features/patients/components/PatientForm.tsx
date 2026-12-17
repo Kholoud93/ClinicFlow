@@ -102,7 +102,7 @@ function defaults(patient: Patient | undefined, translate: TFunction): FormValue
 
 type PatientFormProps = {
   patient?: Patient
-  onSaved: () => void
+  onSaved: (saved?: Patient) => void
   onCancel: () => void
 }
 
@@ -156,9 +156,9 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
     save.mutate(
       { values, id: patient?.id },
       {
-        onSuccess: () => {
+        onSuccess: (result) => {
           toast.success(t('patients.saved'))
-          onSaved()
+          onSaved(result)
         },
         onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),
       },
@@ -228,9 +228,6 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
         </div>
         <div className="sm:col-span-2 lg:col-span-3">
           <Input label={t('patients.tags')} placeholder={t('patients.tagsHint')} {...form.register('tagsText')} />
-        </div>
-        <div className="sm:col-span-2 lg:col-span-3">
-          <Textarea label={t('patients.details')} placeholder={t('patients.detailsHint')} {...form.register('notes')} />
         </div>
       </fieldset>
 

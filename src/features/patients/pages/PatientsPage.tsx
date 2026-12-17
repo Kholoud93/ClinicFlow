@@ -8,7 +8,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Menu, MenuItem } from '../../../components/ui/Menu.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
-import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
+import { usePatientDelete } from '../../../hooks/use-patient-delete.tsx'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
 import { useCan, useCanDelete, useCanImportPatients, useMyClinicRole, usePatients } from '../../../hooks/use-clinic.ts'
 import type { Patient } from '../../../types/patient.types.ts'
@@ -17,6 +17,7 @@ import { PatientExportMenu } from '../components/PatientExportMenu.tsx'
 import { PatientFilters } from '../components/PatientFilters.tsx'
 import { PatientForm } from '../components/PatientForm.tsx'
 import { PatientsTable } from '../components/PatientsTable.tsx'
+import { AddPatientFlow } from '../../dashboard/components/QuickBooking.tsx'
 import { matchesSearch as textMatches } from '../../../utils/search-text.ts'
 
 export function PatientsPage() {
@@ -29,9 +30,10 @@ export function PatientsPage() {
   const [status, setStatus] = useState('all')
   const [editing, setEditing] = useState<Patient | null>(null)
   const [creating, setCreating] = useState(false)
-  const remove = useRecordDelete()
+  const [createTitle, setCreateTitle] = useState('')
+  const { remove, dialog: deleteDialog } = usePatientDelete()
   const canDelete = useCanDelete('patients')
-  const filtered = (query.data ?? []).filter((patient) => {
+  const filtered = (query.data ?? []).filter((patient) => !patient.deleted).filter((patient) => {
     const haystack = `${fullName(patient)} ${patient.email} ${patient.phone} ${patient.secondPhone} #${patient.fileNumber ?? ''} ${patient.tags.join(' ')}`.toLowerCase()
     const fileMatch = /^#?\d+$/.test(search.trim()) && String(patient.fileNumber ?? '') === search.trim().replace('#', '')
     const matchesSearch = fileMatch || textMatches(haystack, search)
@@ -106,7 +108,7 @@ export function PatientsPage() {
           <PatientsTable
             patients={page.items}
             onEdit={canEdit ? setEditing : undefined}
-            onDelete={canDelete ? (patient) => remove(`/patients/${patient.id}`) : undefined}
+            onDelete={canDelete ? (patient) => remove(patient.id) : undefined}
             selected={selected}
             onSelect={canImport ? toggle : undefined}
             onSelectPage={selectPage}
@@ -114,16 +116,20 @@ export function PatientsPage() {
           <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
         </>
       )}
-      <Modal wide open={creating || Boolean(editing)} title={editing ? t('patients.edit') : t('patients.add')} onClose={() => { setCreating(false); setEditing(null) }}>
-        {creating || editing ? (
+      <Modal wide open={creating} title={createTitle || t('patients.add')} onClose={() => { setCreating(false); setCreateTitle('') }}>
+        {creating ? <AddPatientFlow onClose={() => { setCreating(false); setCreateTitle('') }} onTitle={setCreateTitle} /> : null}
+      </Modal>
+      <Modal wide open={Boolean(editing)} title={t('patients.edit')} onClose={() => setEditing(null)}>
+        {editing ? (
           <PatientForm
-            key={editing?.id ?? 'new'}
-            patient={editing ?? undefined}
-            onCancel={() => { setCreating(false); setEditing(null) }}
-            onSaved={() => { setCreating(false); setEditing(null) }}
+            key={editing.id}
+            patient={editing}
+            onCancel={() => setEditing(null)}
+            onSaved={() => setEditing(null)}
           />
         ) : null}
       </Modal>
+      {deleteDialog}
     </QueryState>
   )
 }

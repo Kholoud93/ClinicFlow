@@ -1,20 +1,24 @@
 import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, parseISO, startOfMonth, startOfWeek } from 'date-fns'
 import { ar, enUS } from 'date-fns/locale'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FilePlus2, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
+import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { cardClass, controlClass } from '../../../components/ui/styles.ts'
-import { useMyClinicianProfile, useQuickRecord, useUpdateRecordNotes } from '../../../hooks/use-clinic.ts'
+import { useCanPrescribe, useMyClinicianProfile, usePrescriptions, useQuickRecord, useUpdateRecordNotes } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import type { MedicalRecord } from '../../../types/record.types.ts'
+import type { Prescription } from '../../../types/prescription.types.ts'
+import { PrescriptionForm } from '../../prescriptions/components/PrescriptionForm.tsx'
+import { SessionPrescriptions } from './SessionPrescriptions.tsx'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, isoDate, todayIso } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
@@ -33,6 +37,12 @@ type Props = {
   records: MedicalRecord[]
   appointments: Appointment[]
   doctors: Doctor[]
+}
+
+/** A short weekday name: Arabic names lose the «ال» they all start with. */
+function weekdayLabel(name: string, language: string) {
+  if (language.startsWith('ar')) return name.replace(/^ال/, '')
+  return name.slice(0, 2)
 }
 
 /** Month view: dark days have a session note, lighter days have an appointment. */
@@ -70,8 +80,8 @@ function MiniCalendar({
           <ChevronLeft className="h-4 w-4 ltr:rotate-180" />
         </button>
       </div>
-      <div className="grid grid-cols-7 text-center text-[11px] text-slate-500">
-        {orderedDays.map((day) => <div key={day} className="py-1">{t(`days.${day}`).slice(0, 2)}</div>)}
+      <div className="grid grid-cols-7 text-center text-[10px] text-slate-500">
+        {orderedDays.map((day) => <div key={day} className="truncate px-px py-1">{weekdayLabel(t(`days.${day}`), i18n.language)}</div>)}
       </div>
       <div className="grid grid-cols-7 gap-1">
         {days.map((day) => {
@@ -106,8 +116,9 @@ function MiniCalendar({
   )
 }
 
-function SessionCard({ record, index, doctors, highlighted }: { record: MedicalRecord; index: number; doctors: Doctor[]; highlighted: boolean }) {
+function SessionCard({ record, index, doctors, highlighted, prescriptions, canPrescribe }: { record: MedicalRecord; index: number; doctors: Doctor[]; highlighted: boolean; prescriptions: Prescription[]; canPrescribe: boolean }) {
   const { t, i18n } = useTranslation()
+  const [prescribing, setPrescribing] = useState(false)
   const update = useUpdateRecordNotes()
   const [notes, setNotes] = useState(record.notes)
   const ref = useRef<HTMLElement>(null)
@@ -120,6 +131,7 @@ function SessionCard({ record, index, doctors, highlighted }: { record: MedicalR
   return (
     <article
       ref={ref}
+      data-dirty-scope
       className={cn(
         'rounded-xl border p-3 transition-colors',
         highlighted ? 'border-amber-400 bg-amber-50/60 dark:border-amber-600 dark:bg-amber-950/30' : 'border-slate-200 dark:border-slate-800',
@@ -169,6 +181,16 @@ function SessionCard({ record, index, doctors, highlighted }: { record: MedicalR
           <Link to={`/app/records/${record.id}`} className="mt-2 inline-block text-xs font-medium text-teal-700">{t('followUp.openFull')}</Link>
         </>
       )}
+      <SessionPrescriptions prescriptions={prescriptions} />
+      {canPrescribe ? (
+        <Button size="sm" variant="secondary" className="mt-2" onClick={() => setPrescribing(true)}>
+          <FilePlus2 className="h-4 w-4" />
+          {t('followUp.addPrescription')}
+        </Button>
+      ) : null}
+      <Modal wide open={prescribing} title={t('prescriptions.add')} onClose={() => setPrescribing(false)}>
+        {prescribing ? <PrescriptionForm patientId={record.patientId} recordId={record.id} onDone={() => setPrescribing(false)} /> : null}
+      </Modal>
     </article>
   )
 }
@@ -188,6 +210,8 @@ function NewSessionForm({
 }) {
   const { t, i18n } = useTranslation()
   const save = useQuickRecord()
+  const canPrescribe = useCanPrescribe() && type === 'psychiatric-follow-up'
+  const [prescribing, setPrescribing] = useState(false)
   const [day, setDay] = useState(date)
   const sameDay = appointments.filter((item) => item.date === day)
   const [appointmentId, setAppointmentId] = useState(sameDay[0]?.id ?? '')
@@ -198,6 +222,8 @@ function NewSessionForm({
       className="rounded-xl border border-teal-300 bg-teal-50/40 p-3 dark:border-teal-800 dark:bg-teal-950/30"
       onSubmit={(event) => {
         event.preventDefault()
+        // The prescription popup is a form of its own; its submit must not save the session here too.
+        if (event.target !== event.currentTarget) return
         if (!notes.trim()) return
         save.mutate(
           { patientId, type, date: day, notes: notes.trim(), ...(appointmentId ? { appointmentId } : {}) },
@@ -235,10 +261,35 @@ function NewSessionForm({
           <Textarea label={t('followUp.notes')} rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} autoFocus />
         </div>
       </div>
-      <div className="mt-3 flex justify-end gap-2">
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        {canPrescribe ? (
+          <Button variant="secondary" className="me-auto" onClick={() => setPrescribing(true)}>
+            <FilePlus2 className="h-4 w-4" />
+            {t('followUp.addPrescription')}
+          </Button>
+        ) : null}
         <Button variant="secondary" onClick={() => onDone()}>{t('common.cancel')}</Button>
         <Button type="submit" disabled={!notes.trim() || save.isPending}>{t('common.save')}</Button>
       </div>
+      <Modal wide open={prescribing} title={t('prescriptions.add')} onClose={() => setPrescribing(false)}>
+        {prescribing ? (
+          <PrescriptionForm
+            patientId={patientId}
+            // The session is saved first with what is written so far, and the prescription goes in it.
+            beforeSave={async () => {
+              const record = await save.mutateAsync({ patientId, type, date: day, notes: notes.trim(), ...(appointmentId ? { appointmentId } : {}) })
+              return record.id
+            }}
+            onDone={(issued) => {
+              setPrescribing(false)
+              if (issued) {
+                toast.success(t('followUp.saved'))
+                onDone(day)
+              }
+            }}
+          />
+        ) : null}
+      </Modal>
     </form>
   )
 }
@@ -247,6 +298,8 @@ function NewSessionForm({
 export function PatientFollowUpCard({ patientId, records, appointments, doctors }: Props) {
   const { t } = useTranslation()
   const me = useMyClinicianProfile()
+  const canPrescribe = useCanPrescribe()
+  const prescriptions = usePrescriptions(patientId)
   const mine = records.filter((item) => item.patientId === patientId)
   // Show a track when it has notes, or when the signed-in clinician writes that kind of note.
   const tracks = TRACKS.filter((track) => mine.some((item) => item.type === track.type) || me.data?.department === track.department)
@@ -334,6 +387,8 @@ export function PatientFollowUpCard({ patientId, records, appointments, doctors 
                   index={index + 1}
                   doctors={doctors}
                   highlighted={selected === record.date}
+                  prescriptions={(prescriptions.data ?? []).filter((item) => item.recordId === record.id)}
+                  canPrescribe={canPrescribe && active.type === 'psychiatric-follow-up'}
                 />
               ))}
             </div>

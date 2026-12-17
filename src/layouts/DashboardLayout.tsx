@@ -42,7 +42,16 @@ export function DashboardLayout() {
     if (!ownBrand || !clinicName) return
     const previous = document.title
     document.title = clinicName
-    return () => { document.title = previous }
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    const previousIcon = icon ? { href: icon.getAttribute('href'), type: icon.getAttribute('type') } : null
+    if (icon) { icon.type = 'image/png'; icon.href = '/brand/hamza-icon-192-v2.png' }
+    return () => {
+      document.title = previous
+      if (icon && previousIcon) {
+        icon.setAttribute('href', previousIcon.href ?? '/favicon.svg')
+        icon.setAttribute('type', previousIcon.type ?? 'image/svg+xml')
+      }
+    }
   }, [ownBrand, clinicName])
   const items = clinicNav.filter(
     (item) =>

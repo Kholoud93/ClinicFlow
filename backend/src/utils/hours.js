@@ -20,6 +20,13 @@ export function fromMinutes(value) {
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
 }
 
+/** The end of a working day in minutes; an end at or before the start (00:00) means midnight. */
+export function dayEndMinutes(hours) {
+  const start = toMinutes(hours.start)
+  const end = toMinutes(hours.end)
+  return end <= start ? end + 24 * 60 : end
+}
+
 export function isWithinWorkingHours(workingHours, date, startTime, endTime) {
   const day = new Date(`${date}T00:00:00.000Z`).getUTCDay()
   const hours = workingHours.find((item) => item.day === day)
@@ -28,7 +35,7 @@ export function isWithinWorkingHours(workingHours, date, startTime, endTime) {
   }
   const start = toMinutes(startTime)
   const end = toMinutes(endTime)
-  return start >= toMinutes(hours.start) && end <= toMinutes(hours.end) && end > start
+  return start >= toMinutes(hours.start) && end <= dayEndMinutes(hours) && end > start
 }
 
 export function buildSlots(workingHours, date, durationMinutes, busyRanges) {
@@ -39,7 +46,7 @@ export function buildSlots(workingHours, date, durationMinutes, busyRanges) {
   }
 
   const slots = []
-  for (let cursor = toMinutes(hours.start); cursor + durationMinutes <= toMinutes(hours.end); cursor += durationMinutes) {
+  for (let cursor = toMinutes(hours.start); cursor + durationMinutes <= dayEndMinutes(hours); cursor += durationMinutes) {
     const start = fromMinutes(cursor)
     const end = fromMinutes(cursor + durationMinutes)
     const overlaps = busyRanges.some((range) => range.start < end && range.end > start)

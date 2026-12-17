@@ -70,8 +70,11 @@ export async function update(req, res) {
 
 export async function remove(req, res) {
   await assertOwnPatient(req)
-  const data = await patientService.deletePatient(req.clinicId, req.params.patientId)
-  await audit(req, 'patient.delete', { entityId: data.id, patientId: data.id })
+  // A file with history goes only when the owner or an admin picks what happens to it.
+  const force = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN].includes(req.membership?.role)
+  const mode = ['all', 'archive'].includes(req.query.mode) ? req.query.mode : undefined
+  const data = await patientService.deletePatient(req.clinicId, req.params.patientId, { force, mode })
+  await audit(req, data.archived ? 'patient.archive' : 'patient.delete', { entityId: data.id, patientId: data.id })
   return sendSuccess(res, { message: 'Patient deleted', data })
 }
 

@@ -141,6 +141,11 @@ export const clinicApi = {
     }
   },
 
+  async saveCareTeam(id: string, team: { primaryDoctorId: string; primaryTherapistId: string }) {
+    const body = { primaryDoctorId: team.primaryDoctorId || null, primaryTherapistId: team.primaryTherapistId || null }
+    return mapPatient(unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/patients/${id}`, body)))
+  },
+
   async savePatient(values: PatientFormValues, id?: string) {
     const payload = {
       firstName: values.firstName,
@@ -407,7 +412,7 @@ export const clinicApi = {
   },
 
   async remove(path: string) {
-    return (await api.delete<ApiEnvelope<{ id?: string; deactivated?: boolean; doctorsStopped?: number } | null>>(path)).data?.data ?? null
+    return (await api.delete<ApiEnvelope<{ id?: string; deactivated?: boolean; doctorsStopped?: number; archived?: boolean } | null>>(path)).data?.data ?? null
   },
 
   async siteScreenings(patientId: string) {
@@ -869,8 +874,8 @@ export const clinicApi = {
     return mapClinic(raw)
   },
 
-  async saveClinicHours(workingHours: WorkingHours[]) {
-    const raw = unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>('/clinics/current', { workingHours }))
+  async saveClinicHours(workingHours: WorkingHours[], applyHoursToDoctors = false) {
+    const raw = unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>('/clinics/current', { workingHours, applyHoursToDoctors }))
     return mapClinic(raw)
   },
 }
