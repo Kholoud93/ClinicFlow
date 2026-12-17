@@ -20,6 +20,8 @@ const doctorSchema = new mongoose.Schema(
     photo: { type: String, default: '' },
     firstName: { type: String, required: true, trim: true },
     lastName: { type: String, required: true, trim: true },
+    // The name in Arabic, for messages to patients; empty: the name as it is.
+    nameAr: { type: String, default: '', trim: true },
     // The first specialty; kept for filters and older records.
     specialtyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Specialty', required: true },
     // Every specialty the clinician practises, all in one department.
@@ -83,6 +85,7 @@ doctorSchema.methods.toSafeObject = function toSafeObject() {
     photo: this.photo || '',
     firstName: this.firstName,
     lastName: this.lastName,
+    nameAr: this.nameAr ?? '',
     specialtyId: this.specialtyId.toString(),
     specialtyIds: this.allSpecialtyIds(),
     department: this.department,
@@ -106,6 +109,7 @@ doctorSchema.methods.toPublicObject = function toPublicObject() {
     photo: this.photo || '',
     firstName: this.firstName,
     lastName: this.lastName,
+    nameAr: this.nameAr ?? '',
     specialtyId: this.specialtyId.toString(),
     specialtyIds: this.allSpecialtyIds(),
     department: this.department,

@@ -373,6 +373,7 @@ export const clinicApi = {
     const payload = {
       firstName: values.firstName,
       lastName: values.lastName,
+      nameAr: values.nameAr,
       specialtyIds: values.specialtyIds,
       email: values.email,
       phone: values.phone,

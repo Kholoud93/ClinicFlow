@@ -26,6 +26,7 @@ import { TwoFactorSettings } from '../components/TwoFactorSettings.tsx'
 
 const schema = z.object({
   name: z.string().trim().min(2, 'min'),
+  nameAr: z.string().trim(),
   phone: z.string().trim().min(8, 'phone'),
   email: z.string().trim().email('email'),
   address: z.string().trim().min(2, 'min'),
@@ -47,6 +48,7 @@ export function SettingsPage() {
     values: current
       ? {
           name: current.name,
+          nameAr: current.nameAr ?? '',
           phone: current.phone,
           email: current.email,
           address: current.address,
@@ -76,6 +78,7 @@ export function SettingsPage() {
                   noValidate
                 >
                   <div className="sm:col-span-2"><Input label={t('settings.name')} error={fieldError(t, form.formState.errors.name?.message)} required {...form.register('name')} /></div>
+                  <div className="sm:col-span-2"><Input label={t('settings.nameAr')} dir="rtl" {...form.register('nameAr')} /></div>
                   <Input label={t('common.phone')} error={fieldError(t, form.formState.errors.phone?.message)} required {...form.register('phone')} />
                   <Input label={t('common.email')} error={fieldError(t, form.formState.errors.email?.message)} required {...form.register('email')} />
                   <Input label={t('common.city')} required {...form.register('city')} />

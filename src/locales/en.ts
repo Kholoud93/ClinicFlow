@@ -1820,6 +1820,7 @@ export const en = {
     },
   },
   doctors: {
+    nameAr: 'Name in Arabic',
     byArrival: 'Booked by arrival order (no set hour)',
     title: 'Psychiatrists & therapists',
     description: 'Clinicians in the Psychiatry and Therapy departments, with their specialties and hours.',
@@ -2507,6 +2508,7 @@ export const en = {
     newPatients: 'New patients',
   },
   settings: {
+    nameAr: 'Clinic name in Arabic',
     dataExport: {
       title: 'Full copy of the clinic data',
       hint: 'A ZIP with all of the clinic data: patients, appointments, medical records, prescriptions, invoices and payments, expenses, cash drawer, and photos. The tables open in Excel.',

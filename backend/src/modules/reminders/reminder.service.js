@@ -7,6 +7,10 @@ import { Clinic } from '../clinics/clinic.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Patient } from '../patients/patient.model.js'
 
+/** Names as patients read them in Arabic: the Arabic name when the clinic gave one. */
+const arClinic = (clinic) => clinic.nameAr || clinic.name
+const arClinician = (doctor) => (doctor ? doctor.nameAr || `${doctor.firstName} ${doctor.lastName}`.trim() : '')
+
 const OPEN_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED]
 
 function when(appointment, locale) {
@@ -25,9 +29,10 @@ function when(appointment, locale) {
 export function reminderMessage({ clinic, patient, doctor, appointment }) {
   const online = appointment.mode === APPOINTMENT_MODE.ONLINE
   const clinician = doctor ? `${doctor.firstName} ${doctor.lastName}`.trim() : ''
+  const arClinicianName = arClinician(doctor)
   const arabic = [
     `مرحباً ${patient.firstName}،`,
-    `نذكّرك بموعدك في ${clinic.name} يوم ${when(appointment, 'ar-EG')}${clinician ? ` مع ${clinician}` : ''}.`,
+    `نذكّرك بموعدك في ${arClinic(clinic)} يوم ${when(appointment, 'ar-EG')}${arClinicianName ? ` مع ${arClinicianName}` : ''}.`,
     online
       ? appointment.meetingUrl
         ? `الجلسة عبر الإنترنت، ويمكنك الدخول إليها من هذا الرابط: ${appointment.meetingUrl}`
@@ -58,7 +63,7 @@ export function cancellationMessage({ clinic, patient, appointments }) {
   const several = appointments.length > 1
   const arabic = [
     `مرحباً ${patient.firstName}،`,
-    several ? `نود إبلاغك بإلغاء مواعيدك التالية في ${clinic.name}:` : `نود إبلاغك بإلغاء موعدك في ${clinic.name}:`,
+    several ? `نود إبلاغك بإلغاء مواعيدك التالية في ${arClinic(clinic)}:` : `نود إبلاغك بإلغاء موعدك في ${arClinic(clinic)}:`,
     ...arabicDates,
     `لحجز موعد جديد، يُرجى الاتصال بنا على ${clinic.phone}.`,
   ]
@@ -83,7 +88,7 @@ export function dayOffMessage({ clinic, patient, doctor, appointments, bookUrl }
   const englishDates = appointments.map((item) => `- ${when(item, 'en-GB')}`)
   const arabic = [
     `مرحباً ${patient.firstName}،`,
-    `نعتذر منك، ${clinician || 'الطبيب'} لن يتمكن من الحضور في هذا اليوم، لذلك تم إلغاء موعدك في ${clinic.name}:`,
+    `نعتذر منك، ${arClinician(doctor) || 'الطبيب'} لن يتمكن من الحضور في هذا اليوم، لذلك تم إلغاء موعدك في ${arClinic(clinic)}:`,
     ...arabicDates,
     bookUrl ? `هل تحب أن تحجز موعداً آخر؟ يمكنك الحجز من هنا: ${bookUrl}` : 'هل تحب أن تحجز موعداً آخر؟',
     clinic.phone ? `أو اتصل بنا على ${clinic.phone}.` : '',

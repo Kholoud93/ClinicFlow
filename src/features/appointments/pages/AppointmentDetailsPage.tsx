@@ -30,6 +30,7 @@ import { AppointmentCancellationCard } from '../components/AppointmentCancellati
 import { AppointmentForm } from '../components/AppointmentForm.tsx'
 import { cancellationWhatsappLink } from '../utils/cancellation-whatsapp.ts'
 import { AppointmentReminderCard } from '../components/AppointmentReminderCard.tsx'
+import { arabicDoctorName } from '../../../utils/patient-text.ts'
 import { FollowUpCard } from '../components/FollowUpCard.tsx'
 import { PulsesCard } from '../components/PulsesCard.tsx'
 import { pulseCharge, pulsesLeft } from '../../../utils/pulses.ts'
@@ -198,7 +199,7 @@ export function AppointmentDetailsPage() {
             <AppointmentReminderCard
               appointment={current}
               patient={patients.data?.find((item) => item.id === current.patientId)}
-              clinician={findName(doctors.data, current.doctorId)}
+              clinician={arabicDoctorName(doctors.data, current.doctorId, findName(doctors.data, current.doctorId))}
             />
           ) : null}
           {current.status !== 'cancelled' && current.status !== 'no-show' && (canEditAppointment || current.followUpOn) ? (

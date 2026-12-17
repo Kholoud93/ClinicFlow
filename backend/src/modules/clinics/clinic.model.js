@@ -38,6 +38,8 @@ const clinicSchema = new mongoose.Schema(
     // A single clinic, or a medical complex with several specialties under one roof.
     structure: { type: String, enum: CLINIC_STRUCTURES, default: 'clinic' },
     description: { type: String, default: '', trim: true },
+    // The name in Arabic, for messages to patients; empty: the name as it is.
+    nameAr: { type: String, default: '', trim: true },
     logo: { type: String, default: '' },
     // Where each part of a prescription is written on the clinic's printed pad, in percent of
     // the page (x from the left, y from the top). Null until the pad is first laid out.
@@ -152,6 +154,7 @@ clinicSchema.methods.toSafeObject = function toSafeObject() {
   return {
     id: this._id.toString(),
     name: this.name,
+    nameAr: this.nameAr ?? '',
     slug: this.slug,
     type: this.type,
     structure: this.structure || 'clinic',

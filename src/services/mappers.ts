@@ -72,6 +72,7 @@ export function mapClinic(raw: Record<string, unknown>): Clinic {
     createdAt: dateOnly(raw.createdAt),
     descriptionKey: '',
     description: String(raw.description ?? ''),
+    nameAr: String(raw.nameAr ?? ''),
     timezone: String(raw.timezone ?? 'Africa/Cairo'),
     workingHours: (raw.workingHours as Clinic['workingHours']) ?? [],
     queueDisplay: raw.queueDisplay === true,
@@ -260,6 +261,7 @@ export function mapDoctor(raw: Record<string, unknown>): Doctor {
     clinicId: String(raw.clinicId),
     firstName: String(raw.firstName ?? ''),
     lastName: String(raw.lastName ?? ''),
+    nameAr: String(raw.nameAr ?? ''),
     specialtyId: String(raw.specialtyId ?? ''),
     specialtyIds: Array.isArray(raw.specialtyIds) && raw.specialtyIds.length
       ? raw.specialtyIds.map(String)

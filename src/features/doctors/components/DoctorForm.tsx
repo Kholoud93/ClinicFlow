@@ -24,6 +24,7 @@ import { defaultWorkingHours } from '../../../utils/hours.ts'
 const schema = z.object({
   firstName: z.string().trim().min(2, 'min'),
   lastName: z.string().trim().min(2, 'min'),
+  nameAr: z.string().trim(),
   specialtyIds: z.array(z.string()).min(1, 'required'),
   email: z.string().trim().email('email'),
   phone: z.string().trim().min(8, 'phone'),
@@ -44,6 +45,7 @@ function defaults(doctor: Doctor | undefined, translate: TFunction, liveSpecialt
   return {
     firstName: doctor?.firstName ?? '',
     lastName: doctor?.lastName ?? '',
+    nameAr: doctor?.nameAr ?? '',
     // A specialty the owner deleted is dropped, so a new one has to be chosen.
     specialtyIds: (doctor?.specialtyIds ?? []).filter((id) => liveSpecialtyIds.has(id)),
     email: doctor?.email ?? '',
@@ -133,6 +135,7 @@ export function DoctorForm({ doctor, specialties: allSpecialties, services, onSa
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <Input label={t('patients.firstName')} error={fieldError(t, form.formState.errors.firstName?.message)} required {...form.register('firstName')} />
       <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} required {...form.register('lastName')} />
+      <div className="sm:col-span-2"><Input label={t('doctors.nameAr')} dir="rtl" {...form.register('nameAr')} /></div>
       <Input label={t('common.email')} type="email" autoComplete="off" error={fieldError(t, form.formState.errors.email?.message)} required {...form.register('email')} />
       <Input label={t('common.phone')} autoComplete="off" error={fieldError(t, form.formState.errors.phone?.message)} required {...form.register('phone')} />
       {departmentOptions.length > 1 ? (
