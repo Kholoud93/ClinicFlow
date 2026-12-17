@@ -56,10 +56,10 @@ patientRouter.put(
   validate(riskFlagSchema),
   asyncHandler(patientController.setRiskFlag),
 )
-// Only the owner decides who gets a standing discount.
+// Only the owner or an admin decides who gets a standing discount.
 patientRouter.put(
   '/:patientId/special-discount',
-  requireClinicRoles(CLINIC_ROLE.OWNER),
+  requireClinicRoles(CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN),
   validate(specialDiscountSchema),
   asyncHandler(patientController.setSpecialDiscount),
 )

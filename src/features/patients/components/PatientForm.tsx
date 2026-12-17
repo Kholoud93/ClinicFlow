@@ -126,7 +126,7 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
   const errors = form.formState.errors
   // The owner can mark a new patient as a VIP or colleague right away; later it is set on the file.
   const myRole = useMyClinicRole()
-  const canSetSpecial = !patient && myRole === 'owner'
+  const canSetSpecial = !patient && (myRole === 'owner' || myRole === 'admin')
   const [specialKind, setSpecialKind] = useState<SpecialDiscountKind | ''>('')
   const [specialType, setSpecialType] = useState<'percent' | 'fixed'>('percent')
   const [specialValue, setSpecialValue] = useState('')
@@ -207,12 +207,12 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
         <Input label={t('patients.allergies')} placeholder={t('patients.allergiesHint')} {...form.register('allergies')} />
         <Select
           label={t('patients.primaryDoctor')}
-          options={[{ value: '', label: '—' }, ...(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}
+          options={[{ value: '', label: '—' }, ...(doctors.data ?? []).filter((doctor) => !doctor.deleted || doctor.id === patient?.primaryDoctorId || doctor.id === patient?.primaryTherapistId).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}
           {...form.register('primaryDoctorId')}
         />
         <Select
           label={t('patients.primaryTherapist')}
-          options={[{ value: '', label: '—' }, ...(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}
+          options={[{ value: '', label: '—' }, ...(doctors.data ?? []).filter((doctor) => !doctor.deleted || doctor.id === patient?.primaryDoctorId || doctor.id === patient?.primaryTherapistId).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}
           {...form.register('primaryTherapistId')}
         />
         <Select

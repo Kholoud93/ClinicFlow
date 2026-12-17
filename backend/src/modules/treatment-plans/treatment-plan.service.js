@@ -70,10 +70,12 @@ export async function getPlan(clinicId, scope, planId) {
 }
 
 export async function updatePlan(clinicId, user, planId, input, scope = null) {
-  const doctor = await requireTherapist(clinicId, user)
+  // The therapist who wrote it, or the clinic owner or an admin.
+  const oversight = Boolean(scope?.all)
+  const doctor = oversight ? null : await requireTherapist(clinicId, user)
   const plan = await TreatmentPlan.findOne({ _id: planId, clinicId })
   if (!plan) throw new ApiError(404, 'Treatment plan not found')
-  if (plan.doctorId.toString() !== doctor._id.toString()) {
+  if (doctor && plan.doctorId.toString() !== doctor._id.toString()) {
     throw new ApiError(403, 'Only the therapist who wrote this plan can change it')
   }
   delete input.doctorId
@@ -86,11 +88,11 @@ export async function updatePlan(clinicId, user, planId, input, scope = null) {
   return plan.toSafeObject()
 }
 
-export async function deletePlan(clinicId, user, planId) {
-  const doctor = await requireTherapist(clinicId, user)
+export async function deletePlan(clinicId, user, planId, { oversight = false } = {}) {
+  const doctor = oversight ? null : await requireTherapist(clinicId, user)
   const plan = await TreatmentPlan.findOne({ _id: planId, clinicId })
   if (!plan) throw new ApiError(404, 'Treatment plan not found')
-  if (plan.doctorId.toString() !== doctor._id.toString()) {
+  if (doctor && plan.doctorId.toString() !== doctor._id.toString()) {
     throw new ApiError(403, 'Only the therapist who wrote this plan can delete it')
   }
   const patientId = plan.patientId.toString()

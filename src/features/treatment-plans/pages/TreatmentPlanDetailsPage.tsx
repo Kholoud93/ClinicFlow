@@ -9,7 +9,7 @@ import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useDoctors, useMyClinicianProfile, usePatients, useTreatmentPlan } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useMyClinicianProfile, useMyClinicRole, usePatients, useTreatmentPlan } from '../../../hooks/use-clinic.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
@@ -27,6 +27,8 @@ export function TreatmentPlanDetailsPage() {
   const [editing, setEditing] = useState(false)
   const current = plan.data
   const canWrite = me.data?.department === 'therapy'
+  const myRole = useMyClinicRole()
+  const canManage = canWrite || myRole === 'owner' || myRole === 'admin'
 
   return (
     <QueryState isLoading={plan.isLoading || patients.isLoading || doctors.isLoading} isError={plan.isError} onRetry={() => void plan.refetch()}>
@@ -41,7 +43,7 @@ export function TreatmentPlanDetailsPage() {
                 {findName(patients.data, current.patientId)} · {findName(doctors.data, current.doctorId)} · {current.frequency}
               </p>
             </div>
-            {canWrite ? <RecordActions onEdit={() => setEditing(true)} onDelete={() => remove(`/treatment-plans/${current.id}`)} /> : null}
+            {canManage ? <RecordActions onEdit={() => setEditing(true)} onDelete={() => remove(`/treatment-plans/${current.id}`)} /> : null}
           </div>
           <section className={cn(cardClass, 'grid gap-4 p-5 sm:grid-cols-2')}>
             <p><span className="block text-xs text-slate-500">{t('treatmentPlans.startDate')}</span>{formatDate(current.startDate, i18n.language)}</p>

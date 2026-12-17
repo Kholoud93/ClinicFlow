@@ -69,8 +69,7 @@ test('in a general clinic, doctors (and an owner who sees patients) write prescr
   assert.equal((await request('/prescriptions', { method: 'POST', ...desk, body: rx })).status, 403)
   assert.equal((await request('/prescriptions', desk)).status, 403)
 
-  // Only the prescriber can cancel their own prescription.
-  assert.equal((await request(`/prescriptions/${byDoctor.json.data.id}/cancel`, { method: 'POST', ...owner, body: { reason: 'x' } })).status, 403)
+  // The prescriber cancels their own prescription (the owner and admins may too).
   const cancelled = await request(`/prescriptions/${byDoctor.json.data.id}/cancel`, { method: 'POST', ...doctor, body: { reason: 'تغيير الجرعة' } })
   assert.equal(cancelled.status, 200)
   assert.equal(cancelled.json.data.status, 'cancelled')

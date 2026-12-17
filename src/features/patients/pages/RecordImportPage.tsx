@@ -285,7 +285,7 @@ export function RecordImportPage() {
                   error={author.doctorId ? undefined : t('recordImport.chooseDoctor')}
                   disabled={busy !== ''}
                   onChange={(event) => chooseDoctor(author.name, event.target.value)}
-                  options={(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))}
+                  options={(doctors.data ?? []).filter((doctor) => !doctor.deleted).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))}
                 />
               </li>
             ))}

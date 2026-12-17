@@ -29,6 +29,8 @@ const doctorSchema = new mongoose.Schema(
     email: { type: String, required: true, lowercase: true, trim: true },
     phone: { type: String, required: true, trim: true },
     status: { type: String, enum: ['active', 'on-leave'], default: 'active' },
+    // Removed by the owner or an admin while their visits remain: hidden, history kept.
+    deletedAt: { type: Date, default: null },
     yearsExperience: { type: Number, default: 0, min: 0 },
     bio: { type: String, default: '' },
     serviceIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Service' }],
@@ -85,6 +87,7 @@ doctorSchema.methods.toSafeObject = function toSafeObject() {
     email: this.email,
     phone: this.phone,
     status: this.status,
+    deleted: Boolean(this.deletedAt),
     yearsExperience: this.yearsExperience,
     bio: this.bio,
     serviceIds: this.serviceIds.map((id) => id.toString()),

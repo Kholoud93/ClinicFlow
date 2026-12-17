@@ -87,12 +87,12 @@ function assertDiscount(items, discount = 0) {
 }
 
 /**
- * Only the clinic owner gives discounts. Anyone else gets the patient's
+ * Only the clinic owner or an admin gives discounts. Anyone else gets the patient's
  * standing discount (set by the owner) and nothing more.
  */
 function assertOwnDiscount(requested, allowed) {
   if (requested !== undefined && Math.abs(requested - allowed) > 0.005) {
-    throw new ApiError(403, 'Only the clinic owner can give a discount')
+    throw new ApiError(403, 'Only the clinic owner or an admin can give a discount')
   }
 }
 

@@ -116,7 +116,7 @@ export function SettingsPage() {
         ) : null}
         {canManageClinic && current ? <QueueScreenSettings enabled={current.queueDisplay} /> : null}
         {canManageClinic && current ? <SpecialtyToolsSettings key={current.specialtyTools.join()} initial={current.specialtyTools} /> : null}
-        {current?.myRole === 'owner' ? <DataExportSettings /> : null}
+        {current?.myRole === 'owner' || current?.myRole === 'admin' ? <DataExportSettings /> : null}
         <ProfileSettings />
         <TwoFactorSettings />
         <ThemeSettings />

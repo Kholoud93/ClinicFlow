@@ -22,7 +22,7 @@ export function CareTeamCard({ patient, doctors }: { patient: Patient; doctors: 
   const [editing, setEditing] = useState(false)
   const [doctorId, setDoctorId] = useState(patient.primaryDoctorId ?? '')
   const [therapistId, setTherapistId] = useState(patient.primaryTherapistId ?? '')
-  const options = [{ value: '', label: '—' }, ...doctors.filter((doctor) => doctor.status !== 'on-leave' || doctor.id === doctorId || doctor.id === therapistId).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]
+  const options = [{ value: '', label: '—' }, ...doctors.filter((doctor) => (doctor.status !== 'on-leave' && !doctor.deleted) || doctor.id === doctorId || doctor.id === therapistId).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]
 
   function open() {
     setDoctorId(patient.primaryDoctorId ?? '')

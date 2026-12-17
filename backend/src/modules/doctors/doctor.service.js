@@ -1,6 +1,7 @@
 import { ApiError } from '../../utils/api-error.js'
 import { escapeRegExp, looseNameRegExp } from '../../utils/regexp.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { APPOINTMENT_STATUS } from '../../constants/roles.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
@@ -46,6 +47,26 @@ async function resolveClinicianLinks(clinicId, { specialtyIds, serviceIds, clini
 export async function createDoctor(clinicId, input) {
   const specialtyIds = requestedSpecialtyIds(input)
   const department = await resolveClinicianLinks(clinicId, { specialtyIds, serviceIds: input.serviceIds, clinician: { email: input.email } })
+  // Adding back someone who was removed brings back their profile with their old visits.
+  const removed = await Doctor.findOne({ clinicId, email: input.email.toLowerCase(), deletedAt: { $ne: null } })
+  if (removed) {
+    Object.assign(removed, {
+      firstName: input.firstName,
+      lastName: input.lastName,
+      specialtyId: specialtyIds[0],
+      specialtyIds,
+      department,
+      phone: input.phone,
+      status: input.status || 'active',
+      yearsExperience: input.yearsExperience || 0,
+      bio: input.bio || '',
+      serviceIds: input.serviceIds || [],
+      deletedAt: null,
+    })
+    if (input.workingHours) removed.workingHours = input.workingHours
+    await removed.save()
+    return removed.toSafeObject()
+  }
   const doctor = await Doctor.create({
     clinicId,
     firstName: input.firstName,
@@ -130,14 +151,26 @@ export async function updateDoctor(clinicId, doctorId, input) {
   return doctor.toSafeObject()
 }
 
-export async function deleteDoctor(clinicId, doctorId) {
-  const doctor = await Doctor.findOne({ _id: doctorId, clinicId })
+export async function deleteDoctor(clinicId, doctorId, { force = false } = {}) {
+  const doctor = await Doctor.findOne({ _id: doctorId, clinicId, deletedAt: null })
   if (!doctor) {
     throw new ApiError(404, 'Doctor not found')
   }
   const appointmentCount = await Appointment.countDocuments({ clinicId, doctorId })
-  if (appointmentCount > 0) {
+  if (appointmentCount > 0 && !force) {
     throw new ApiError(409, 'Doctor is used by appointments')
+  }
+  // The owner or an admin removes one with visits: gone from lists and booking,
+  // coming bookings cancelled, past visits and pay kept under their name.
+  if (appointmentCount > 0) {
+    await Appointment.updateMany(
+      { clinicId, doctorId, startAt: { $gte: new Date() }, status: { $in: [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED] } },
+      { $set: { status: APPOINTMENT_STATUS.CANCELLED } },
+    )
+    doctor.deletedAt = new Date()
+    doctor.status = 'on-leave'
+    await doctor.save()
+    return { id: doctorId, archived: true }
   }
   await doctor.deleteOne()
   return { id: doctorId }
@@ -146,11 +179,11 @@ export async function deleteDoctor(clinicId, doctorId) {
 // Finds the clinician profile of a signed-in user in this clinic. A profile is
 // linked by userId, or, until it is linked, by the same email address.
 export async function findClinicianForUser(clinicId, user) {
-  const byUser = await Doctor.findOne({ clinicId, userId: user._id })
+  const byUser = await Doctor.findOne({ clinicId, userId: user._id, deletedAt: null })
   if (byUser) {
     return byUser
   }
-  const byEmail = await Doctor.findOne({ clinicId, email: user.email.toLowerCase(), userId: null })
+  const byEmail = await Doctor.findOne({ clinicId, email: user.email.toLowerCase(), userId: null, deletedAt: null })
   if (byEmail) {
     byEmail.userId = user._id
     byEmail.photo = user.photo || ''

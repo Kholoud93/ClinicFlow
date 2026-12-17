@@ -267,6 +267,7 @@ export function mapDoctor(raw: Record<string, unknown>): Doctor {
     email: String(raw.email ?? ''),
     phone: String(raw.phone ?? ''),
     status: (raw.status as Doctor['status']) ?? 'active',
+    deleted: Boolean(raw.deleted),
     yearsExperience: Number(raw.yearsExperience ?? 0),
     bioKey: '',
     bio: String(raw.bio ?? ''),

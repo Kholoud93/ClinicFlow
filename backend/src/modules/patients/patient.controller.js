@@ -21,9 +21,9 @@ function view(req) {
 
 export async function create(req, res) {
   const { specialDiscount, ...input } = req.body
-  // Only the owner decides who gets a standing discount, here as on the patient's file.
-  if (specialDiscount?.kind && req.membership?.role !== CLINIC_ROLE.OWNER) {
-    throw new ApiError(403, 'Only the clinic owner can set a special discount')
+  // Only the owner or an admin decides who gets a standing discount, here as on the patient's file.
+  if (specialDiscount?.kind && ![CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN].includes(req.membership?.role)) {
+    throw new ApiError(403, 'Only the clinic owner or an admin can set a special discount')
   }
   let data = await patientService.createPatient(req.clinicId, input, view(req), req.user._id)
   await audit(req, 'patient.create', { entityId: data.id, patientId: data.id })

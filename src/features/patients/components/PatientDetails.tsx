@@ -126,7 +126,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           {t('patients.allergiesAlert', { list: patient.allergies })}
         </p>
       ) : null}
-      <SpecialDiscountPanel patient={patient} canEdit={role === 'owner'} />
+      <SpecialDiscountPanel patient={patient} canEdit={oversight} />
       {mentalHealthCare ? <RiskFlagPanel patient={patient} canEdit={canEditRisk} /> : null}
       {clinical ? <PatientFollowUpCard patientId={patient.id} records={records} appointments={appointments} doctors={doctors} /> : null}
       <SummaryGrid

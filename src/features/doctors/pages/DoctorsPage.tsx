@@ -42,7 +42,7 @@ export function DoctorsPage() {
       .map((item) => contentText(t, item.nameKey, item.name))
       .join(i18n.language.startsWith('ar') ? '، ' : ', ')
   }
-  const filtered = (doctors.data ?? []).filter((doctor) => department === 'all' || doctor.department === department).filter((doctor) => matchesSearch(fullName(doctor), search))
+  const filtered = (doctors.data ?? []).filter((doctor) => !doctor.deleted).filter((doctor) => department === 'all' || doctor.department === department).filter((doctor) => matchesSearch(fullName(doctor), search))
 
   return (
     <QueryState isLoading={doctors.isLoading || specialties.isLoading || services.isLoading} isError={doctors.isError || specialties.isError || services.isError} onRetry={() => void doctors.refetch()}>
