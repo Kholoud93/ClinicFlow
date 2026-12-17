@@ -40,7 +40,7 @@ test('a test booked from the site: no clinician picked, clinic hours, one visito
   owner.clinicId = (await request('/clinics', {
     method: 'POST',
     ...owner,
-    body: { name: 'Tests Clinic', slug: 'tests-clinic', type: 'mental-health', phone: '+201000000981', email: 'clinic@tests.test', address: 'Street 9', city: 'Cairo', country: 'Egypt', workingHours: hours },
+    body: { name: 'Tests Clinic', slug: 'tests-clinic', type: 'general', phone: '+201000000981', email: 'clinic@tests.test', address: 'Street 9', city: 'Cairo', country: 'Egypt', workingHours: hours },
   })).json.data.clinic.id
   const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Psychiatry', department: 'general' } })).json.data.id
   const iq = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 60, name: 'IQ test', price: 1500, visitType: 'test' } })).json.data
