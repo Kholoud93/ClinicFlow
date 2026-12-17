@@ -71,6 +71,14 @@ export const en = {
         title: 'Audit trail',
         body: 'Sensitive actions leave a trail so clinic owners can review what changed and when.',
       },
+      whatsappReminder: {
+        title: 'One-tap WhatsApp reminders',
+        body: 'Reception taps a button next to the appointment and WhatsApp opens with a ready reminder that includes the patient’s name and time. No copying or retyping — the patient gets it on the number they already use.',
+      },
+      freeSetup: {
+        title: 'Free setup, done for you',
+        body: 'We create your clinic’s official account and set up the system ourselves, with no setup fees, so you can start working right away.',
+      },
     },
     audienceTitle: 'Built for every desk in the clinic',
     audienceSub: 'One product, clear roles.',
