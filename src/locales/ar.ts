@@ -1266,6 +1266,7 @@ export const ar = {
   dayBoard: {
     title: 'المواعيد',
     book: 'حجز موعد',
+    addPatient: 'إضافة مريض',
     previousDay: 'اليوم السابق',
     nextDay: 'اليوم التالي',
     today: 'اليوم',

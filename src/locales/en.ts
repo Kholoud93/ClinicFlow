@@ -1260,6 +1260,7 @@ export const en = {
   dayBoard: {
     title: 'Appointments',
     book: 'Book',
+    addPatient: 'Add patient',
     previousDay: 'Previous day',
     nextDay: 'Next day',
     today: 'Today',
