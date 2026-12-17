@@ -195,6 +195,7 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     deposit: mapDeposit(raw.deposit),
     mode: raw.mode === 'online' ? 'online' : 'in-person',
     visitType: (['first', 'follow-up', 'session', 'test'] as string[]).includes(String(raw.visitType)) ? (raw.visitType as VisitType) : '',
+    byArrival: Boolean(raw.byArrival),
     meetingUrl: String(raw.meetingUrl ?? ''),
     seriesId: raw.seriesId ? String(raw.seriesId) : null,
     reminderSentAt: raw.reminderSentAt ? String(raw.reminderSentAt) : null,
@@ -273,6 +274,7 @@ export function mapDoctor(raw: Record<string, unknown>): Doctor {
     bio: String(raw.bio ?? ''),
     serviceIds: Array.isArray(raw.serviceIds) ? raw.serviceIds.map(String) : [],
     workingHours: (raw.workingHours as Doctor['workingHours']) ?? [],
+    byArrival: Boolean(raw.byArrival),
   }
 }
 

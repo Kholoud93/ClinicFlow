@@ -7,9 +7,10 @@ import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
 import type { Patient } from '../../../types/patient.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDateTime, formatTimestamp } from '../../../utils/formatDate.ts'
+import { formatTimestamp } from '../../../utils/formatDate.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
+import { visitWhen } from '../../../utils/visit-when.ts'
 
 /** Reminder status for an upcoming visit, with email and WhatsApp shortcuts. */
 export function AppointmentReminderCard({ appointment, patient, clinician }: { appointment: Appointment; patient?: Patient; clinician: string }) {
@@ -23,7 +24,7 @@ export function AppointmentReminderCard({ appointment, patient, clinician }: { a
         t('appointments.reminder.whatsappMessage', {
           name: patient.firstName,
           clinic: clinic.name,
-          when: formatDateTime(appointment.date, appointment.time, i18n.language),
+          when: visitWhen(t, appointment, i18n.language),
           clinician,
         }),
         online

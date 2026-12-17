@@ -10,6 +10,8 @@ type BookingSummaryProps = {
   doctorName: string
   date: string
   time: string
+  /** Seen in arrival order: no hour. */
+  byArrival?: boolean
   patientName?: string
   phone?: string
   /** The chosen session type; shows where it happens and its fee. */
@@ -22,6 +24,7 @@ export function BookingSummary({
   doctorName,
   date,
   time,
+  byArrival,
   patientName,
   phone,
   service,
@@ -33,7 +36,7 @@ export function BookingSummary({
     { label: bt('stepSpecialty'), value: specialtyName },
     { label: bt('stepDoctor'), value: doctorName },
     { label: t('common.date'), value: formatDate(date, i18n.language) },
-    { label: t('common.time'), value: formatTime(time, i18n.language) },
+    { label: t('common.time'), value: byArrival ? t('appointments.byArrival') : formatTime(time, i18n.language) },
   ]
 
   if (service) {

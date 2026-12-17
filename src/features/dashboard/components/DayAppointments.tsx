@@ -69,6 +69,8 @@ const startOf = (item: DayAppointment) => new Date(`${item.date}T${item.time}:00
 const endOf = (item: DayAppointment) => (item.endTime ? new Date(`${item.date}T${item.endTime}:00`) : new Date(startOf(item).getTime() + 30 * 60_000))
 
 function boardStatus(item: DayAppointment, now: Date): BoardStatus {
+  // A day booked by arrival order has no hour to be late for.
+  if (item.byArrival) return item.status
   if (item.status === 'pending' || item.status === 'confirmed') {
     if (now.getTime() >= endOf(item).getTime()) return 'missed'
     if (differenceInMinutes(now, startOf(item)) > LATE_AFTER_MINUTES) return 'late'
@@ -162,9 +164,9 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
           </div>
         </div>
         <div className="shrink-0">
-          <p className="text-sm font-semibold" dir="ltr">
-            {formatTime(item.time, i18n.language)}
-            {item.endTime ? ` - ${formatTime(item.endTime, i18n.language)}` : ''}
+          <p className="text-sm font-semibold" dir={item.byArrival ? undefined : 'ltr'}>
+            {item.byArrival ? t('appointments.byArrival') : formatTime(item.time, i18n.language)}
+            {item.endTime && !item.byArrival ? ` - ${formatTime(item.endTime, i18n.language)}` : ''}
           </p>
           {progress ? <p className="text-xs font-medium opacity-90">{progress}</p> : null}
         </div>

@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import mongoose from 'mongoose'
 import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE, CLINIC_ROLE, DEPARTMENT, INVOICE_STATUS, REPEAT_INTERVAL_DAYS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
-import { buildSlots, combineDateTime, fromMinutes, isWithinWorkingHours, toMinutes } from '../../utils/hours.js'
+import { buildSlots, combineDateTime, fromMinutes, isWithinWorkingHours, openHours, toMinutes } from '../../utils/hours.js'
 import { addDays, clinicNow, clinicToday } from '../../utils/clinic-time.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { Clinic } from '../clinics/clinic.model.js'
@@ -67,6 +67,13 @@ async function loadScopedEntities(clinicId, input, { checkDollars = true } = {})
   return { patient, doctor, specialty, service }
 }
 
+/** A visit with a clinician who sees patients in arrival order is filed at the day's opening time. */
+function arrivalStart(doctor, date) {
+  const open = openHours(doctor.workingHours, date)
+  if (!open) throw new ApiError(400, 'Selected time is outside the doctor working hours')
+  return open.start
+}
+
 function computeEndTime(startTime, durationMinutes) {
   return fromMinutes(toMinutes(startTime) + durationMinutes)
 }
@@ -113,6 +120,11 @@ export async function getAvailability(clinicId, { doctorId, date, serviceId }) {
       throw new ApiError(400, 'Service does not belong to this clinic')
     }
     durationMinutes = service.durationMinutes
+  }
+  // A clinician who sees patients in arrival order has one entry a day: the day itself.
+  if (doctor.byArrival) {
+    const open = openHours(doctor.workingHours, date)
+    return open ? [{ time: open.start, end: fromMinutes(toMinutes(open.start) + durationMinutes), available: true, byArrival: true, closes: open.close }] : []
   }
 
   const appointments = await Appointment.find({
@@ -165,14 +177,16 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
   await assertNewVisitStatus(clinicId, input, role)
   const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, input)
   const billing = await resolvePayer(clinicId, { patient, doctorId: doctor._id, service, date: input.date, payer: input.payer, contractId: input.contractId, approvalNumber: input.approvalNumber })
-  const endTime = computeEndTime(input.startTime, service.durationMinutes)
+  const byArrival = Boolean(doctor.byArrival)
+  const startTime = byArrival ? arrivalStart(doctor, input.date) : input.startTime
+  const endTime = computeEndTime(startTime, service.durationMinutes)
 
-  if (!isWithinWorkingHours(doctor.workingHours, input.date, input.startTime, endTime)) {
+  if (!byArrival && !isWithinWorkingHours(doctor.workingHours, input.date, startTime, endTime)) {
     throw new ApiError(400, 'Selected time is outside the doctor working hours')
   }
   const visitType = await resolveVisitType(clinicId, patient._id, service, input.visitType)
 
-  const startAt = combineDateTime(input.date, input.startTime)
+  const startAt = combineDateTime(input.date, startTime)
   const endAt = combineDateTime(input.date, endTime)
 
   const payload = {
@@ -183,10 +197,11 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
     serviceId: service._id,
     department: specialty.department,
     date: input.date,
-    startTime: input.startTime,
+    startTime,
     endTime,
     startAt,
     endAt,
+    byArrival,
     status: input.status || APPOINTMENT_STATUS.PENDING,
     arrivedAt: input.status === APPOINTMENT_STATUS.ARRIVED ? new Date() : null,
     source: source || input.source || BOOKING_SOURCE.RECEPTION,
@@ -206,13 +221,15 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
     let appointment
     try {
       session.startTransaction()
-      await assertNoOverlap({
-        clinicId,
-        doctorId: doctor._id,
-        startAt,
-        endAt,
-        session,
-      })
+      if (!byArrival) {
+        await assertNoOverlap({
+          clinicId,
+          doctorId: doctor._id,
+          startAt,
+          endAt,
+          session,
+        })
+      }
       ;[appointment] = await Appointment.create([payload], { session })
       await session.commitTransaction()
     } catch (error) {
@@ -220,12 +237,14 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
       if (!(error.message?.includes('Transaction numbers are only allowed') || error.codeName === 'IllegalOperation')) {
         throw error
       }
-      await assertNoOverlap({
-        clinicId,
-        doctorId: doctor._id,
-        startAt,
-        endAt,
-      })
+      if (!byArrival) {
+        await assertNoOverlap({
+          clinicId,
+          doctorId: doctor._id,
+          startAt,
+          endAt,
+        })
+      }
       appointment = await Appointment.create(payload)
     } finally {
       session.endSession()
@@ -628,8 +647,10 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
   if (pulsesSettled) {
     throw new ApiError(409, 'Pulses are recorded for this visit; clear them before changing the patient, the service or who pays')
   }
+  const byArrival = Boolean(doctor.byArrival)
+  if (byArrival) next.startTime = arrivalStart(doctor, next.date)
   const endTime = computeEndTime(next.startTime, service.durationMinutes)
-  if (!isWithinWorkingHours(doctor.workingHours, next.date, next.startTime, endTime)) {
+  if (!byArrival && !isWithinWorkingHours(doctor.workingHours, next.date, next.startTime, endTime)) {
     throw new ApiError(400, 'Selected time is outside the doctor working hours')
   }
 
@@ -637,13 +658,16 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
   const endAt = combineDateTime(next.date, endTime)
   // Under the clinician's booking lock, so the slot can't be taken between the check and the save.
   return withDoctorLock(clinicId, doctor._id, async () => {
-    await assertNoOverlap({
-      clinicId,
-      doctorId: doctor._id,
-      startAt,
-      endAt,
-      ignoreId: appointment._id,
-    })
+    if (!byArrival) {
+      await assertNoOverlap({
+        clinicId,
+        doctorId: doctor._id,
+        startAt,
+        endAt,
+        ignoreId: appointment._id,
+      })
+    }
+    appointment.byArrival = byArrival
 
     appointment.patientId = next.patientId
     appointment.doctorId = doctor._id
@@ -790,7 +814,7 @@ async function changeAppointmentStatusNow(clinicId, appointmentId, status, actor
     const newlyCancelled = isNewlyCancelled(appointment.status, status)
     if (isRestored(appointment.status, status)) {
       // The slot may have been booked by someone else since the cancellation.
-      await assertNoOverlap({
+      if (!appointment.byArrival) await assertNoOverlap({
         clinicId,
         doctorId: appointment.doctorId,
         startAt: appointment.startAt,

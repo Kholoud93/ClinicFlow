@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -125,7 +125,13 @@ export function AppointmentForm({
     return current && isTestService(current.name) ? 'test' : 'visit'
   })
   const doctorServices = splitKinds ? allDoctorServices.filter((service) => isTestService(service.name) === (kind === 'test')) : allDoctorServices
-  const slots = doctor && date ? buildSlots(doctor.workingHours, appointments, doctor.id, date, appointment?.id) : []
+  // A clinician who sees patients in arrival order is booked for the day: no hour to pick.
+  const byArrival = Boolean(doctor?.byArrival)
+  const slots = doctor && date ? buildSlots(doctor.workingHours, byArrival ? [] : appointments, doctor.id, date, appointment?.id) : []
+  const arrivalTime = byArrival ? slots[0] ?? '' : ''
+  useEffect(() => {
+    if (arrivalTime && form.getValues('time') !== arrivalTime) form.setValue('time', arrivalTime, { shouldValidate: true })
+  }, [arrivalTime, form])
   const coverage = useCoverage(contractId, doctorId, serviceId, date)
   const notCovered = Boolean(contractId && coverage.data && !coverage.data.covered)
   const pending = save.isPending || createSeries.isPending
@@ -202,6 +208,10 @@ export function AppointmentForm({
         <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{t('appointments.slot')}</p>
         {slots.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">{t('appointments.noSlots')}</p>
+        ) : byArrival ? (
+          <div className="mt-2">
+            <span className="inline-block rounded-xl border border-teal-700 bg-teal-700 px-3 py-1.5 text-sm text-white">{t('appointments.byArrival')}</span>
+          </div>
         ) : (
           <div className="mt-2 flex flex-wrap gap-2">
             {slots.map((slot) => (

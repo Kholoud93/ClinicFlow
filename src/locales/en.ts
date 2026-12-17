@@ -1684,6 +1684,7 @@ export const en = {
     },
   },
   appointments: {
+    byArrival: 'By arrival',
     serviceKind: 'Service type',
     kinds: { visit: 'Visit', test: 'Test' },
     bookOn: 'Book on this day',
@@ -1813,6 +1814,7 @@ export const en = {
     },
   },
   doctors: {
+    byArrival: 'Booked by arrival order (no set hour)',
     title: 'Psychiatrists & therapists',
     description: 'Clinicians in the Psychiatry and Therapy departments, with their specialties and hours.',
     generalTitle: 'Clinicians',

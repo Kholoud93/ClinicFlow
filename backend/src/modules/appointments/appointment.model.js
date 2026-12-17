@@ -34,6 +34,8 @@ const appointmentSchema = new mongoose.Schema(
     mode: { type: String, enum: Object.values(APPOINTMENT_MODE), default: APPOINTMENT_MODE.IN_PERSON },
     // First visit, follow-up or session ('' on visits booked before this existed).
     visitType: { type: String, enum: ['', ...VISIT_TYPES], default: '' },
+    // Booked for the day with a clinician who sees patients in arrival order: no set hour.
+    byArrival: { type: Boolean, default: false },
     meetingUrl: { type: String, default: '', trim: true },
     // Appointments booked together as a recurring series share this id.
     seriesId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
@@ -124,6 +126,7 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     notes: this.notes,
     mode: this.mode,
     visitType: this.visitType || '',
+    byArrival: Boolean(this.byArrival),
     meetingUrl: this.meetingUrl,
     seriesId: this.seriesId ? this.seriesId.toString() : null,
     reminderSentAt: this.reminderSentAt,

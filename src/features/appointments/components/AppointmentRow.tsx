@@ -8,11 +8,11 @@ import type { ClinicService } from '../../../types/catalog.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import type { Patient } from '../../../types/patient.types.ts'
 import { contentText } from '../../../utils/content.ts'
-import { formatDateTime } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
 import { AppointmentStatusBadge } from './AppointmentStatusBadge.tsx'
 import { VisitTypeBadge } from './VisitTypeBadge.tsx'
+import { visitWhen } from '../../../utils/visit-when.ts'
 
 type AppointmentRowProps = {
   appointment: Appointment
@@ -39,7 +39,7 @@ export function AppointmentRow({ appointment, patients, doctors, services, onEdi
       <Td>{service ? contentText(t, service.nameKey, service.name) : ''}</Td>
       <Td>
         <span className="flex flex-wrap items-center gap-2 whitespace-nowrap">
-          {formatDateTime(appointment.date, appointment.time, i18n.language)}
+          {visitWhen(t, appointment, i18n.language)}
           <VisitTypeBadge type={appointment.visitType} />
           {appointment.mode === 'online' ? <Badge tone="info">{t('appointments.modes.online')}</Badge> : null}
         </span>
@@ -66,7 +66,7 @@ export function AppointmentCard(props: AppointmentRowProps) {
       meta={
         <>
           <p>{findName(doctors, appointment.doctorId)}</p>
-          <p>{formatDateTime(appointment.date, appointment.time, i18n.language)}</p>
+          <p>{visitWhen(t, appointment, i18n.language)}</p>
           <span className="flex flex-wrap gap-2">
             <AppointmentStatusBadge status={appointment.status} />
             <VisitTypeBadge type={appointment.visitType} />

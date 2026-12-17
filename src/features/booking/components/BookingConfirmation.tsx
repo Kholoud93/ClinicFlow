@@ -11,6 +11,7 @@ type BookingConfirmationProps = {
   doctorName: string
   date: string
   time: string
+  byArrival?: boolean
   patientName: string
   phone: string
   reference: string
@@ -26,6 +27,7 @@ export function BookingConfirmation({
   doctorName,
   date,
   time,
+  byArrival,
   patientName,
   phone,
   reference,
@@ -59,6 +61,7 @@ export function BookingConfirmation({
         doctorName={doctorName}
         date={date}
         time={time}
+        byArrival={byArrival}
         patientName={patientName}
         phone={phone}
       />

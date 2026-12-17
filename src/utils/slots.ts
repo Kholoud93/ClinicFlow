@@ -23,6 +23,8 @@ function dayEnd(start: string, end: string): number {
 export type DaySlot = {
   time: string
   available: boolean
+  /** The day itself, for a clinician who sees patients in arrival order. */
+  byArrival?: boolean
 }
 
 export function listDaySlots(

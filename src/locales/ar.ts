@@ -1690,6 +1690,7 @@ export const ar = {
     },
   },
   appointments: {
+    byArrival: 'بالأسبقية',
     serviceKind: 'نوع الخدمة',
     kinds: { visit: 'كشف', test: 'اختبار' },
     bookOn: 'احجز موعد في اليوم ده',
@@ -1819,6 +1820,7 @@ export const ar = {
     },
   },
   doctors: {
+    byArrival: 'الحجز بالأسبقية (من غير ساعة)',
     title: 'الأطباء والمعالجون',
     description: 'أطباء قسم الطب النفسي ومعالجو قسم العلاج النفسي، بتخصصاتهم ومواعيد عملهم.',
     generalTitle: 'الأطباء',

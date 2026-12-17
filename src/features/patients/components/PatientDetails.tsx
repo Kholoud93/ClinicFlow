@@ -17,7 +17,7 @@ import { isIncomplete, type Patient } from '../../../types/patient.types.ts'
 import type { TreatmentPlan } from '../../../types/treatment-plan.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, formatDateTime } from '../../../utils/formatDate.ts'
+import { formatDate } from '../../../utils/formatDate.ts'
 import { formatPhone } from '../../../utils/formatPhone.ts'
 import { packageUsage } from '../../../utils/packages.ts'
 import { findName, fullName } from '../../../utils/people.ts'
@@ -41,6 +41,7 @@ import { VaccinesCard } from '../../specialty-tools/components/VaccinesCard.tsx'
 import { EntryToolCards } from '../../specialty-tools/components/entries/EntryToolCards.tsx'
 import { useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
 import { SummaryGrid } from './PatientSummary.tsx'
+import { visitWhen } from '../../../utils/visit-when.ts'
 
 type PatientDetailsProps = {
   patient: Patient
@@ -191,7 +192,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
                 <Link to={`/app/appointments/${visit.id}`} className="flex items-center justify-between gap-3 rounded-xl px-2 py-2 hover:bg-slate-50 dark:hover:bg-slate-800">
                   <span>
                     <span className="block text-sm font-medium">{findName(doctors, visit.doctorId)}</span>
-                    <span className="block text-xs text-slate-500">{formatDateTime(visit.date, visit.time, i18n.language)}</span>
+                    <span className="block text-xs text-slate-500">{visitWhen(t, visit, i18n.language)}</span>
                   </span>
                   <span className="flex flex-wrap items-center justify-end gap-1.5">
                     <VisitTypeBadge type={visit.visitType} />

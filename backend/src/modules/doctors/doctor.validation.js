@@ -21,6 +21,7 @@ const doctorBody = z.object({
   bio: z.string().trim().max(2000).optional(),
   serviceIds: z.array(z.string().min(1)).optional(),
   workingHours: z.array(workingHour).length(7).optional(),
+  byArrival: z.boolean().optional(),
 })
 
 export const createDoctorSchema = z.object({

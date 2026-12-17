@@ -9,9 +9,10 @@ import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { DayAppointment } from '../../../types/appointment.types.ts'
 import type { Clinic } from '../../../types/clinic.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDateTime, formatTime, formatTimestamp, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
+import { formatTimestamp, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
+import { visitHour, visitWhen } from '../../../utils/visit-when.ts'
 
 type Day = 'today' | 'tomorrow' | 'afterTomorrow'
 
@@ -24,7 +25,7 @@ function reminderText(t: ReturnType<typeof useTranslation>['t'], language: strin
     t('appointments.reminder.whatsappMessage', {
       name: firstName,
       clinic: clinic.name,
-      when: formatDateTime(item.date, item.time, language),
+      when: visitWhen(t, item, language),
       clinician: item.doctorName,
     }),
     item.mode === 'online'
@@ -100,7 +101,7 @@ export function WhatsappReminders() {
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-50">{item.patientName}</span>
                   <span className="block text-xs text-slate-500">
-                    <span dir="ltr">{formatTime(item.time, i18n.language)}</span> · {item.doctorName}
+                    <span dir="ltr">{visitHour(t, item, i18n.language)}</span> · {item.doctorName}
                   </span>
                   {item.whatsappRemindedAt ? (
                     <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">

@@ -136,6 +136,7 @@ export async function getVisit(token) {
     visit: {
       date: appointment.date,
       startTime: appointment.startTime,
+      byArrival: Boolean(appointment.byArrival),
       endTime: appointment.endTime,
       status: appointment.status,
       mode: appointment.mode,

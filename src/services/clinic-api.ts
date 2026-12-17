@@ -381,6 +381,7 @@ export const clinicApi = {
       bio: values.bio,
       serviceIds: values.serviceIds,
       workingHours: values.workingHours,
+      byArrival: values.byArrival,
     }
     const raw = id
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/doctors/${id}`, payload))
@@ -921,7 +922,7 @@ export const bookingApi = {
   },
 
   async slots(slug: string, doctorId: string, date: string, serviceId?: string) {
-    return unwrapList(await api.get<ApiEnvelope<Array<{ time: string; end?: string; available: boolean }>>>(`/public/clinics/${slug}/slots`, {
+    return unwrapList(await api.get<ApiEnvelope<Array<{ time: string; end?: string; available: boolean; byArrival?: boolean }>>>(`/public/clinics/${slug}/slots`, {
       params: { doctorId, date, serviceId },
     }))
   },

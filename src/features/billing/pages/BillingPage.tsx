@@ -10,6 +10,9 @@ import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { SearchInput } from '../../../components/common/SearchInput.tsx'
 import { Pagination } from '../../../components/shared/Pagination.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { TrendChart } from '../../../components/shared/TrendChart.tsx'
+import { cardClass } from '../../../components/ui/styles.ts'
+import { cn } from '../../../utils/cn.ts'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
@@ -20,7 +23,7 @@ import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useCan, useCanDelete, useMyClinicRole, useInvoices, usePatientBalance, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
+import { useCan, useCanDelete, useDashboard, useMyClinicRole, useInvoices, usePatientBalance, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
 import { paymentSources, type Invoice, type InvoiceFormValues, type PaymentFormValues } from '../../../types/billing.types.ts'
 import { contentText } from '../../../utils/content.ts'
@@ -269,6 +272,8 @@ export function BillingPage() {
     return matchesSearch(label, search)
   })
   const page = usePagedItems(filteredInvoices, search)
+  // Revenue over the last months (only for those who see the clinic's finances).
+  const revenueTrend = useDashboard().data?.revenueTrend
 
   return (
     <QueryState isLoading={invoices.isLoading || payments.isLoading || patients.isLoading} isError={invoices.isError || payments.isError} onRetry={() => void invoices.refetch()}>
@@ -282,6 +287,13 @@ export function BillingPage() {
           </>
         ) : undefined}
       />
+      {revenueTrend ? (
+        <section className={cn(cardClass, 'depth-panel mb-6 p-5')}>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{t('dashboard.revenueChart')}</h2>
+          <p className="mb-3 text-sm text-slate-500">{t('dashboard.revenueChartHint')}</p>
+          <TrendChart data={revenueTrend} language={i18n.language} kind="month" variant="bar" />
+        </section>
+      ) : null}
       <Tabs
         label={t('billing.title')}
         value={tab}

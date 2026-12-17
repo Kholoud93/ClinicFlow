@@ -47,6 +47,8 @@ export type Appointment = {
   deposit: AppointmentDeposit | null
   mode: AppointmentMode
   visitType: VisitType | ''
+  /** Booked for the day with a clinician who sees patients in arrival order (no set hour). */
+  byArrival?: boolean
   meetingUrl: string
   seriesId: string | null
   reminderSentAt: string | null
@@ -93,6 +95,8 @@ export type AppointmentFormValues = {
   reason: string
   mode: AppointmentMode
   visitType: VisitType | ''
+  /** Booked for the day with a clinician who sees patients in arrival order (no set hour). */
+  byArrival?: boolean
   meetingUrl: string
   repeatEvery: RepeatEvery
   repeatCount: number

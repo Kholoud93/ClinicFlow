@@ -27,6 +27,14 @@ export function dayEndMinutes(hours) {
   return end <= start ? end + 24 * 60 : end
 }
 
+/** When a working day opens and its last minute, or null on a day off. */
+export function openHours(workingHours, date) {
+  const day = new Date(`${date}T00:00:00.000Z`).getUTCDay()
+  const hours = workingHours.find((item) => item.day === day)
+  if (!hours?.enabled) return null
+  return { start: hours.start, close: fromMinutes(Math.min(dayEndMinutes(hours), 24 * 60 - 1)) }
+}
+
 export function isWithinWorkingHours(workingHours, date, startTime, endTime) {
   const day = new Date(`${date}T00:00:00.000Z`).getUTCDay()
   const hours = workingHours.find((item) => item.day === day)

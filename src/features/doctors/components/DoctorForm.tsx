@@ -37,6 +37,7 @@ const schema = z.object({
     start: z.string().regex(/^\d{2}:\d{2}$/, 'time'),
     end: z.string().regex(/^\d{2}:\d{2}$/, 'time'),
   })),
+  byArrival: z.boolean(),
 })
 
 function defaults(doctor: Doctor | undefined, translate: TFunction, liveSpecialtyIds: Set<string>, clinicHours?: DoctorFormValues['workingHours']): DoctorFormValues {
@@ -53,6 +54,7 @@ function defaults(doctor: Doctor | undefined, translate: TFunction, liveSpecialt
     serviceIds: doctor?.serviceIds ?? [],
     // A new clinician starts on the clinic's own hours.
     workingHours: doctor?.workingHours ?? (clinicHours?.length === 7 ? clinicHours : defaultWorkingHours()),
+    byArrival: doctor?.byArrival ?? false,
   }
 }
 
@@ -193,6 +195,10 @@ export function DoctorForm({ doctor, specialties: allSpecialties, services, onSa
         <p className="mb-2 text-sm font-medium">{t('common.hours')}</p>
         <WorkingHoursEditor value={hours} onChange={(value) => form.setValue('workingHours', value, { shouldValidate: true })} />
         {form.formState.errors.workingHours ? <p className="mt-1 text-xs text-rose-600">{t('validation.time')}</p> : null}
+        <label className="mt-3 flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" className="h-4 w-4 accent-teal-700" {...form.register('byArrival')} />
+          {t('doctors.byArrival')}
+        </label>
       </div>
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button variant="secondary" onClick={onCancel}>{t('common.cancel')}</Button>

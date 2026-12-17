@@ -184,7 +184,7 @@ export function PatientVisitPage() {
           </span>
         </div>
         <Row icon={<CalendarCheck className="h-4 w-4" />}>{formatDate(visit.date, i18n.language)}</Row>
-        <Row icon={<Clock className="h-4 w-4" />}><span dir="ltr">{formatTime(visit.startTime, i18n.language)}</span></Row>
+        <Row icon={<Clock className="h-4 w-4" />}>{visit.byArrival ? t('appointments.byArrival') : <span dir="ltr">{formatTime(visit.startTime, i18n.language)}</span>}</Row>
         <Row icon={<UserRound className="h-4 w-4" />}>{visit.doctorName}{visit.serviceName ? ` · ${visit.serviceName}` : ''}</Row>
         {visit.mode === 'online' ? (
           <Row icon={<Video className="h-4 w-4" />}>
