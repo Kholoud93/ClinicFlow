@@ -48,7 +48,7 @@ test('a clinician who sees patients by arrival: bookings are for the day, many a
   assert.equal(doctor.status, 201)
   assert.equal(doctor.json.data.byArrival, true)
   const doctorId = doctor.json.data.id
-  const patient = async (phone) => (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'P', lastName: phone, phone, dateOfBirth: '1990-01-01', gender: 'male' } })).json.data.id
+  const patient = async (phone) => (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Patient', lastName: 'Arrival', phone, dateOfBirth: '1990-01-01', gender: 'male' } })).json.data.id
 
   // 2027-01-04 is a Monday.
   const slots = (await request(`/appointments/availability?doctorId=${doctorId}&date=2027-01-04&serviceId=${service.id}`, owner)).json.data
