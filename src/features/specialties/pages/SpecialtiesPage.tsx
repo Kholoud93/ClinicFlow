@@ -15,7 +15,6 @@ import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
-import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
@@ -30,7 +29,7 @@ import { matchesSearch } from '../../../utils/search-text.ts'
 const schema = z.object({
   department: z.enum(departments),
   name: z.string().trim().min(2, 'min'),
-  description: z.string().trim().min(2, 'min'),
+  description: z.string(),
   active: z.boolean(),
 })
 
@@ -55,7 +54,6 @@ function SpecialtyForm({ specialty, onDone }: { specialty?: Specialty; onDone: (
         <Select label={t('departments.label')} options={departmentOptions.map((value) => ({ value, label: t(`departments.${value}`) }))} {...form.register('department')} />
       ) : null}
       <Input label={t('specialties.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
-      <Textarea label={t('common.description')} error={fieldError(t, form.formState.errors.description?.message)} {...form.register('description')} />
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" {...form.register('active')} />
         {t('common.active')}
@@ -125,13 +123,12 @@ export function SpecialtiesPage() {
       {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('specialties.empty')} /> : (
         <>
           <DataTable>
-            <THead><tr><Th>{t('common.name')}</Th><Th>{t('departments.label')}</Th><Th>{t('common.description')}</Th><Th>{t('common.status')}</Th><Th>{t('common.actions')}</Th></tr></THead>
+            <THead><tr><Th>{t('common.name')}</Th><Th>{t('departments.label')}</Th><Th>{t('common.status')}</Th><Th>{t('common.actions')}</Th></tr></THead>
             <tbody>
               {filtered.map((item) => (
                 <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                   <Td className="font-medium">{contentText(t, item.nameKey, item.name)}</Td>
                   <Td><DepartmentBadge department={item.department} /></Td>
-                  <Td>{contentText(t, item.descriptionKey, item.description)}</Td>
                   <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
                   <Td><RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/specialties/${item.id}`)} /></Td>
                 </tr>
