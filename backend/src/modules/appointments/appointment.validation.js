@@ -16,7 +16,8 @@ const deposit = z.object({
 export const createAppointmentSchema = z.object({
   body: z.object({
     patientId: z.string().min(1),
-    doctorId: z.string().min(1),
+    // Left out for a test booked without a clinician.
+    doctorId: z.string().optional(),
     specialtyId: z.string().min(1),
     serviceId: z.string().min(1),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),

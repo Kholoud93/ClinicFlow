@@ -14,7 +14,7 @@ import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
-import { useCan, useDoctors, useMyClinicRole, useStaff, useEarnings, useExpenses, useInvoices, usePatients, usePayments, useProfit, useSaveExpense, useSaveOnlineShare, useSaveShare, useSaveStaffCuts, useStaffCuts, useYearSummary } from '../../../hooks/use-clinic.ts'
+import { useCan, useDoctors, useMyClinicRole, useStaff, useEarnings, useExpenses, useInvoices, usePatients, usePayments, useProfit, useSaveExpense, useSaveOnlineShare, useSaveShare, useSaveStaffCuts, useServices, useStaffCuts, useYearSummary } from '../../../hooks/use-clinic.ts'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import {
@@ -211,6 +211,11 @@ function ShareForm({ row, onDone }: { row: ClinicianEarnings; onDone: () => void
   const saveOnline = useSaveOnlineShare()
   const [share, setShare] = useState<ClinicianShare>(row.share)
   const [online, setOnline] = useState<OnlineShare>(row.onlineShare)
+  // Online pay only for a clinician who has an online session among their services.
+  const doctors = useDoctors()
+  const services = useServices()
+  const serviceIds = doctors.data?.find((doctor) => doctor.id === row.doctorId)?.serviceIds ?? []
+  const offersOnline = Boolean(services.data?.some((item) => item.mode === 'online' && serviceIds.includes(item.id)))
   const valid = share.type === 'none' || (share.value >= 0 && (share.type !== 'percent' || share.value <= 100))
   const valueLabel = { none: '', percent: t('finance.sharePercent'), fixed: t('finance.shareFixed'), 'clinic-fixed': t('finance.shareClinicFixed') }[share.type]
 
@@ -256,7 +261,7 @@ function ShareForm({ row, onDone }: { row: ClinicianEarnings; onDone: () => void
           onChange={(event) => setShare({ ...share, value: Number(event.target.value) })}
         />
       ) : null}
-      <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+      {offersOnline ? <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
         <h3 className="text-sm font-semibold">{t('finance.onlineShareTitle')}</h3>
         <Select
           label={t('finance.shareType')}
@@ -276,7 +281,7 @@ function ShareForm({ row, onDone }: { row: ClinicianEarnings; onDone: () => void
             />
           </div>
         ) : null}
-      </div>
+      </div> : null}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
         <Button type="submit" disabled={!valid || save.isPending || saveOnline.isPending || (online.type === 'percent' && online.value > 100)}>{t('common.save')}</Button>
@@ -433,6 +438,8 @@ export function FinancePage() {
       .filter((cut) => !['doctor', 'psychiatrist', 'therapist'].includes(cut.role) && !report.staff.some((row) => row.userId === cut.userId))
       .map((cut) => ({ ...cut, sessions: 0, earned: 0 })),
   ]
+  // A removed clinician still shows for the visits they had in the period.
+  const isDeleted = (doctorId: string) => Boolean(doctors.data) && !doctors.data?.some((doctor) => doctor.id === doctorId && !doctor.deleted)
   const money = (value: number) => formatMoney(value, i18n.language)
   const shareLabel = (share: ClinicianShare) =>
     share.type === 'percent' ? `${formatNumber(share.value, i18n.language)}%` : share.type === 'fixed'
@@ -595,6 +602,7 @@ export function FinancePage() {
                             <Td className="font-medium">
                               {row.name}
                               {row.isOwner ? <span className="ms-2 rounded-full bg-teal-100 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-900 dark:text-teal-200">{t('finance.you')}</span> : null}
+                              {isDeleted(row.doctorId) ? <span className="ms-2 rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-800 dark:bg-rose-950 dark:text-rose-200">{t('finance.deletedTag')}</span> : null}
                             </Td>
                             <Td>
                               {row.isOwner ? '—' : shareLabel(row.share)}
@@ -625,7 +633,7 @@ export function FinancePage() {
                       {clinicianRows.map((row) => (
                         <RecordCard
                           key={row.doctorId}
-                          title={row.isOwner ? `${row.name} · ${t('finance.you')}` : row.name}
+                          title={row.isOwner ? `${row.name} · ${t('finance.you')}` : isDeleted(row.doctorId) ? `${row.name} · ${t('finance.deletedTag')}` : row.name}
                           meta={
                             <>
                               <p>{row.isOwner ? '' : `${shareLabel(row.share)} · `}{t('finance.sessionsCount', { count: row.sessions - row.usd.sessions })} · {money(row.revenue)}</p>

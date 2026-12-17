@@ -41,9 +41,11 @@ async function assertOwnAppointment(req) {
  * patients already on their care team: a booking would otherwise add any
  * patient to the team and open their whole file.
  */
-async function assertClinicianBooking(req, { patientId, doctorId }) {
+async function assertClinicianBooking(req, { patientId, doctorId }, { creating = false } = {}) {
   const scope = await clinicalScope(req)
   if (!scope.ownPatients) return
+  // A new visit always names them: never a test filed under someone else.
+  if (creating && !doctorId) throw new ApiError(403, 'You can only book visits under your own clinician profile')
   if (doctorId && doctorId !== String(scope.doctor?._id)) {
     throw new ApiError(403, 'You can only book visits under your own clinician profile')
   }
@@ -63,7 +65,7 @@ const takeDeposit = (req, appointmentId, deposit) =>
   setAppointmentDeposit(req.clinicId, appointmentId, deposit, clinicToday(req.clinic.timezone))
 
 export async function create(req, res) {
-  await assertClinicianBooking(req, req.body)
+  await assertClinicianBooking(req, req.body, { creating: true })
   assertCanTakeDeposit(req, req.body.deposit)
   let data = await appointmentService.createAppointment(req.clinicId, req.body, {
     createdBy: req.user._id,
@@ -75,7 +77,7 @@ export async function create(req, res) {
 }
 
 export async function createSeries(req, res) {
-  await assertClinicianBooking(req, req.body)
+  await assertClinicianBooking(req, req.body, { creating: true })
   assertCanTakeDeposit(req, req.body.deposit)
   const data = await appointmentService.createSeries(req.clinicId, req.body, {
     createdBy: req.user._id,
