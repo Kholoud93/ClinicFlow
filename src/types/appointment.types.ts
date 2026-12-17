@@ -2,7 +2,7 @@ import type { PaymentMethod } from './billing.types.ts'
 import type { Department } from './department.types.ts'
 
 /** First visit, follow-up or treatment session ('' on visits booked before this existed). */
-export const visitTypes = ['first', 'follow-up', 'session'] as const
+export const visitTypes = ['first', 'follow-up', 'session', 'test'] as const
 export type VisitType = (typeof visitTypes)[number]
 
 export type AppointmentStatus =

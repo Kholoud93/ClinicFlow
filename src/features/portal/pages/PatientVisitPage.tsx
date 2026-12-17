@@ -85,7 +85,7 @@ function DetailsForm({ initial, onSave, saving }: { initial: VisitDetails; onSav
       }}
     >
       <Input label={t('visitPage.email')} type="email" dir="ltr" value={value.email} onChange={(event) => setValue({ ...value, email: event.target.value })} />
-      <Input label={t('visitPage.dateOfBirth')} type="date" value={value.dateOfBirth} onChange={(event) => setValue({ ...value, dateOfBirth: event.target.value })} />
+      <Input label={t('visitPage.dateOfBirth')} type="date" confirmDate value={value.dateOfBirth} onChange={(event) => setValue({ ...value, dateOfBirth: event.target.value })} />
       <Input label={t('visitPage.address')} value={value.address} onChange={(event) => setValue({ ...value, address: event.target.value })} />
       <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
         <legend className="px-1 text-sm font-medium">{t('visitPage.emergencyContact')}</legend>

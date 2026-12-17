@@ -185,6 +185,8 @@ export function AppointmentForm({
             setKind(next)
             const chosen = services.find((item) => item.id === serviceId)
             if (chosen && isTestService(chosen.name) !== (next === 'test')) form.setValue('serviceId', '')
+            if (next === 'test') form.setValue('visitType', 'test', { shouldDirty: true })
+            else if (form.getValues('visitType') === 'test') form.setValue('visitType', '', { shouldDirty: true })
           }}
         />
       ) : null}

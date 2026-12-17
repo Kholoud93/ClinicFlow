@@ -35,7 +35,7 @@ const schema = z.object({
   price: z.number({ error: 'required' }).min(0, 'required'),
   mode: z.enum(appointmentModes),
   currency: z.enum(['EGP', 'USD']),
-  visitType: z.enum(['', 'first', 'follow-up', 'session']),
+  visitType: z.enum(['', 'first', 'follow-up', 'session', 'test']),
   surgery: z.boolean(),
   pricePerPulse: z.number().min(0, 'required'),
   active: z.boolean(),
@@ -102,6 +102,7 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
             { value: '', label: t('visitTypes.types.follow-up') },
             { value: 'session', label: t('visitTypes.types.session') },
             { value: 'first', label: t('visitTypes.types.first') },
+            { value: 'test', label: t('visitTypes.types.test') },
           ]}
           {...form.register('visitType')}
         />

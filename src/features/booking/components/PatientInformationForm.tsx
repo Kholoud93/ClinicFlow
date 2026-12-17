@@ -80,6 +80,7 @@ export function PatientInformationForm({ pending, onBack, onSubmit }: PatientInf
       <Input
         label={t('patients.dateOfBirth')}
         type="date"
+        confirmDate
         error={fieldError(t, form.formState.errors.dateOfBirth?.message)}
         {...form.register('dateOfBirth')}
       />

@@ -93,7 +93,7 @@ export const APPOINTMENT_MODE = {
 
 // What kind of visit it is, so the clinician knows who is new: a first visit,
 // a follow-up, or a treatment session.
-export const VISIT_TYPES = ['first', 'follow-up', 'session']
+export const VISIT_TYPES = ['first', 'follow-up', 'session', 'test']
 
 // How often a recurring series repeats, in days.
 export const REPEAT_INTERVAL_DAYS = {

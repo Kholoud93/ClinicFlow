@@ -10,10 +10,12 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   error?: string
   hint?: string
   hideLabel?: boolean
+  /** Date fields only: pick a day, then press Confirm. */
+  confirmDate?: boolean
   ref?: Ref<HTMLInputElement>
 }
 
-export function Input({ label, error, hint, id, hideLabel = false, className, type, ref, ...props }: InputProps) {
+export function Input({ label, error, hint, id, hideLabel = false, confirmDate = false, className, type, ref, ...props }: InputProps) {
   const { t } = useTranslation()
   const [revealed, setRevealed] = useState(false)
   const inputId = id ?? props.name
@@ -37,6 +39,7 @@ export function Input({ label, error, hint, id, hideLabel = false, className, ty
           onChange={props.onChange}
           onBlur={props.onBlur}
           error={Boolean(error)}
+          confirm={confirmDate}
           className={className}
         />
         {error ? <span className="text-xs text-rose-600">{error}</span> : hint ? <span className="text-xs text-slate-500">{hint}</span> : null}

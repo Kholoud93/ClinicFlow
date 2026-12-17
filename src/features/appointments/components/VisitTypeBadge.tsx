@@ -1,4 +1,4 @@
-import { Layers, RotateCcw, Sparkles } from 'lucide-react'
+import { ClipboardCheck, Layers, RotateCcw, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { VisitType } from '../../../types/appointment.types.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -11,9 +11,10 @@ const TONES: Record<VisitType, string> = {
   first: 'bg-amber-300 text-amber-950',
   'follow-up': 'bg-sky-200 text-sky-950',
   session: 'bg-fuchsia-200 text-fuchsia-950',
+  test: 'bg-lime-200 text-lime-950',
 }
 
-const ICONS = { first: Sparkles, 'follow-up': RotateCcw, session: Layers } as const
+const ICONS = { first: Sparkles, 'follow-up': RotateCcw, session: Layers, test: ClipboardCheck } as const
 
 export function VisitTypeBadge({ type, className }: { type: VisitType | '' | undefined; className?: string }) {
   const { t } = useTranslation()

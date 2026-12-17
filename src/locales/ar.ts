@@ -219,6 +219,7 @@ export const ar = {
     pickDate: 'اختر تاريخًا',
     clear: 'مسح',
     today: 'اليوم',
+    confirmDate: 'تأكيد',
     enabled: 'مفعّل',
     start: 'البداية',
     end: 'النهاية',
@@ -2339,7 +2340,7 @@ export const ar = {
   visitTypes: {
     label: 'نوع الكشف',
     auto: 'تلقائي (أول مرة لو مريض جديد)',
-    types: { first: 'أول مرة', 'follow-up': 'متابعة', session: 'جلسة' },
+    types: { first: 'أول مرة', 'follow-up': 'متابعة', session: 'جلسة', test: 'اختبار' },
     serviceLabel: 'نوع الكشف المعتاد للخدمة',
   },
   myEarnings: {

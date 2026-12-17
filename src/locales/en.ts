@@ -213,6 +213,7 @@ export const en = {
     pickDate: 'Choose a date',
     clear: 'Clear',
     today: 'Today',
+    confirmDate: 'Confirm',
     enabled: 'Enabled',
     start: 'Start',
     end: 'End',
@@ -2333,7 +2334,7 @@ export const en = {
   visitTypes: {
     label: 'Visit type',
     auto: 'Automatic (first visit for a new patient)',
-    types: { first: 'First visit', 'follow-up': 'Follow-up', session: 'Session' },
+    types: { first: 'First visit', 'follow-up': 'Follow-up', session: 'Session', test: 'Test' },
     serviceLabel: 'Usual visit type for this service',
   },
   myEarnings: {

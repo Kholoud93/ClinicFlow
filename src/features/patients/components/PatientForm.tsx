@@ -184,7 +184,7 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
         <Input label={t('patients.lastName')} error={fieldError(t, errors.lastName?.message)} {...form.register('lastName')} />
         <Input label={t('common.phone')} dir="ltr" error={fieldError(t, errors.phone?.message)} {...form.register('phone')} />
         <Input label={t('patients.secondPhone')} dir="ltr" error={fieldError(t, errors.secondPhone?.message)} {...form.register('secondPhone')} />
-        <Input label={t('patients.dateOfBirth')} type="date" error={fieldError(t, errors.dateOfBirth?.message)} {...form.register('dateOfBirth')} />
+        <Input label={t('patients.dateOfBirth')} type="date" confirmDate error={fieldError(t, errors.dateOfBirth?.message)} {...form.register('dateOfBirth')} />
         <Select
           label={t('common.gender')}
           options={[
