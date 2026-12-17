@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
-import { useCan, useCreateSeries, useIsClinicalRole, useSaveAppointment } from '../../../hooks/use-clinic.ts'
+import { useCan, useCreateSeries, useCurrentClinic, useIsClinicalRole, useSaveAppointment } from '../../../hooks/use-clinic.ts'
 import { useContracts, useCoverage } from '../../../hooks/use-contracts.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { appointmentModes, appointmentStatuses, depositMethods, repeatOptions, type Appointment, type AppointmentFormValues, visitTypes } from '../../../types/appointment.types.ts'
@@ -17,13 +17,14 @@ import type { Patient } from '../../../types/patient.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { fullName } from '../../../utils/people.ts'
-import { buildSlots } from '../../../utils/slots.ts'
-import { isTestService } from '../../../utils/service-kind.ts'
+import { buildSlots, buildTestSlots } from '../../../utils/slots.ts'
+import { isTest, isTestService } from '../../../utils/service-kind.ts'
 import { formatDate, formatMoney, formatTime } from '../../../utils/formatDate.ts'
 
 const schema = z.object({
   patientId: z.string().min(1, 'required'),
-  doctorId: z.string().min(1, 'required'),
+  // Left empty only for a test, which is booked without a clinician.
+  doctorId: z.string(),
   serviceId: z.string().min(1, 'required'),
   date: z.string().min(1, 'required'),
   time: z.string().min(1, 'slot'),
@@ -39,7 +40,7 @@ const schema = z.object({
   approvalNumber: z.string().trim().max(60),
   depositAmount: z.number().min(0, 'min'),
   depositMethod: z.enum(['cash', 'card', 'transfer', 'instapay', 'wallet']),
-})
+}).refine((values) => values.doctorId !== '' || values.visitType === 'test', { path: ['doctorId'], message: 'required' })
 
 type AppointmentFormProps = {
   appointment?: Appointment
@@ -124,10 +125,28 @@ export function AppointmentForm({
     const current = services.find((service) => service.id === appointment?.serviceId)
     return current && isTestService(current.name) ? 'test' : 'visit'
   })
-  const doctorServices = splitKinds ? allDoctorServices.filter((service) => isTestService(service.name) === (kind === 'test')) : allDoctorServices
+  // A new booking picks visit or test first: a test is booked without a clinician,
+  // at the clinic's hours, from all the clinic's tests.
+  const clinic = useCurrentClinic()
+  const clinicTests = services.filter((service) => !service.deleted && isTest(service))
+  const askKind = !appointment && clinicTests.length > 0 && services.some((service) => !service.deleted && !isTest(service))
+  const testOnly = !appointment && clinicTests.length > 0 && (kind === 'test' || !askKind)
+  const doctorServices = testOnly
+    ? clinicTests
+    : askKind
+      ? allDoctorServices.filter((service) => !isTest(service))
+      : splitKinds ? allDoctorServices.filter((service) => isTestService(service.name) === (kind === 'test')) : allDoctorServices
   // A clinician who sees patients in arrival order is booked for the day: no hour to pick.
-  const byArrival = Boolean(doctor?.byArrival)
-  const slots = doctor && date ? buildSlots(doctor.workingHours, byArrival ? [] : appointments, doctor.id, date, appointment?.id) : []
+  const byArrival = !testOnly && Boolean(doctor?.byArrival)
+  // A clinic with only tests books every visit as a test.
+  useEffect(() => {
+    if (!testOnly || form.getValues('visitType') === 'test') return
+    form.setValue('visitType', 'test')
+    form.setValue('doctorId', '')
+  }, [testOnly, form])
+  const slots = testOnly
+    ? (serviceId && date ? buildTestSlots(clinic.data?.workingHours ?? [], appointments, serviceId, date) : [])
+    : doctor && date ? buildSlots(doctor.workingHours, byArrival ? [] : appointments, doctor.id, date, appointment?.id) : []
   const arrivalTime = byArrival ? slots[0] ?? '' : ''
   useEffect(() => {
     if (arrivalTime && form.getValues('time') !== arrivalTime) form.setValue('time', arrivalTime, { shouldValidate: true })
@@ -142,7 +161,7 @@ export function AppointmentForm({
     : null
 
   function onSubmit(values: AppointmentFormValues) {
-    if (!appointment && values.repeatEvery) {
+    if (!appointment && values.repeatEvery && !testOnly) {
       createSeries.mutate(values, {
         onSuccess: (result) => {
           toast.success(t('appointments.seriesBooked', { count: result.created.length }))
@@ -180,8 +199,25 @@ export function AppointmentForm({
           if (!appointment) form.setValue('contractId', patients.find((item) => item.id === event.target.value)?.contractId ?? '')
         },
       })} />
-      <Select label={t('common.doctor')} options={doctors.filter((item) => !item.deleted || item.id === appointment?.doctorId).map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.doctorId?.message)} required {...form.register('doctorId')} />
-      {splitKinds ? (
+      {askKind ? (
+        <Select
+          label={t('appointments.serviceKind')}
+          value={kind}
+          options={[{ value: 'visit', label: t('appointments.kinds.visit') }, { value: 'test', label: t('appointments.kinds.test') }]}
+          onChange={(event) => {
+            const next = event.target.value === 'test' ? 'test' : 'visit'
+            setKind(next)
+            form.setValue('serviceId', '')
+            form.setValue('time', '')
+            form.setValue('doctorId', next === 'test' ? '' : initialDoctorId ?? doctors.find((item) => !item.deleted)?.id ?? '')
+            form.setValue('visitType', next === 'test' ? 'test' : '', { shouldDirty: true })
+          }}
+        />
+      ) : null}
+      {testOnly ? null : (
+        <Select label={t('common.doctor')} options={doctors.filter((item) => !item.deleted || item.id === appointment?.doctorId).map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.doctorId?.message)} required {...form.register('doctorId')} />
+      )}
+      {splitKinds && !askKind && !testOnly ? (
         <Select
           label={t('appointments.serviceKind')}
           value={kind}
@@ -201,6 +237,7 @@ export function AppointmentForm({
         onChange: (event) => {
           const chosen = services.find((item) => item.id === event.target.value)
           if (chosen) form.setValue('mode', chosen.mode)
+          if (testOnly) form.setValue('time', '')
         },
       })} />
       <Input label={t('common.date')} type="date" error={fieldError(t, form.formState.errors.date?.message)} required {...form.register('date')} />
@@ -229,14 +266,16 @@ export function AppointmentForm({
         {form.formState.errors.time ? <p className="mt-2 text-xs text-rose-600">{fieldError(t, form.formState.errors.time.message)}</p> : null}
       </div>
 
-      <Select
-        label={t('visitTypes.label')}
-        options={[
-          ...(appointment ? [] : [{ value: '', label: t('visitTypes.auto') }]),
-          ...visitTypes.map((item) => ({ value: item, label: t(`visitTypes.types.${item}`) })),
-        ]}
-        {...form.register('visitType')}
-      />
+      {testOnly ? null : (
+        <Select
+          label={t('visitTypes.label')}
+          options={[
+            ...(appointment ? [] : [{ value: '', label: t('visitTypes.auto') }]),
+            ...visitTypes.map((item) => ({ value: item, label: t(`visitTypes.types.${item}`) })),
+          ]}
+          {...form.register('visitType')}
+        />
+      )}
       <Select
         label={t('appointments.mode')}
         options={appointmentModes.map((item) => ({ value: item, label: t(`appointments.modes.${item}`) }))}
@@ -278,7 +317,7 @@ export function AppointmentForm({
         </>
       ) : null}
 
-      {!appointment ? (
+      {!appointment && !testOnly ? (
         <>
           <Select
             label={t('appointments.repeat')}

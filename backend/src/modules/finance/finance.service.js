@@ -81,13 +81,14 @@ export async function profit(clinicId, { from, to }) {
   }
 }
 
-/** The active members a staff cut can go to, with their cut (0 when none). */
+/** The members a staff cut can go to, with their cut (0 when none): also those added but not signed in yet. */
+const CUT_STATUSES = [MEMBERSHIP_STATUS.ACTIVE, MEMBERSHIP_STATUS.INVITED]
 const CLINICIAN_ROLES = new Set([CLINIC_ROLE.DOCTOR, CLINIC_ROLE.PSYCHIATRIST, CLINIC_ROLE.THERAPIST])
 
 export async function staffCuts(clinicId) {
   const [clinic, members] = await Promise.all([
     Clinic.findById(clinicId).select('+staffCuts'),
-    Membership.find({ clinicId, status: MEMBERSHIP_STATUS.ACTIVE, role: { $ne: CLINIC_ROLE.OWNER } }).select('userId role'),
+    Membership.find({ clinicId, status: { $in: CUT_STATUSES }, role: { $ne: CLINIC_ROLE.OWNER } }).select('userId role'),
   ])
   const users = await User.find({ _id: { $in: members.map((item) => item.userId) } }).select('fullName')
   const names = new Map(users.map((user) => [user._id.toString(), user.fullName]))
@@ -102,7 +103,7 @@ export async function staffCuts(clinicId) {
 
 /** Saves each member's cut per session; members not listed keep none. */
 export async function setStaffCuts(clinicId, cuts) {
-  const members = await Membership.find({ clinicId, status: MEMBERSHIP_STATUS.ACTIVE, userId: { $in: cuts.map((cut) => cut.userId) } }).select('userId')
+  const members = await Membership.find({ clinicId, status: { $in: CUT_STATUSES }, userId: { $in: cuts.map((cut) => cut.userId) } }).select('userId')
   const allowed = new Set(members.map((item) => item.userId.toString()))
   if (cuts.some((cut) => !allowed.has(cut.userId))) {
     throw new ApiError(400, 'A staff cut can only go to an active member of this clinic')

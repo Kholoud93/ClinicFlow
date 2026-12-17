@@ -4,7 +4,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { isTestService } from '../../../utils/service-kind.ts'
+import { isTest } from '../../../utils/service-kind.ts'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { SearchInput } from '../../../components/common/SearchInput.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
@@ -143,56 +143,65 @@ export function ServicesPage() {
     ? t('services.perPulse', { price: formatMoney(item.pricePerPulse, i18n.language) })
     : formatMoney(item.price, i18n.language, item.currency)
   const live = (services.data ?? []).filter((item) => !item.deleted)
-  const hasTests = live.some((item) => isTestService(item.name))
-  const filtered = live.filter((item) => department === 'all' || (department === 'tests' ? isTestService(item.name) : item.department === department)).filter((item) => matchesSearch(contentText(t, item.nameKey, item.name), search))
+  // Tests are listed on their own, apart from the visits and sessions.
+  const searched = live.filter((item) => matchesSearch(contentText(t, item.nameKey, item.name), search))
+  const tests = searched.filter((item) => isTest(item))
+  const filtered = searched.filter((item) => !isTest(item) && (department === 'all' || item.department === department))
+  const table = (items: ClinicService[]) => (
+    <>
+      <DataTable>
+        <THead>
+          <tr>
+            <Th>{t('common.name')}</Th>
+            <Th>{t('departments.label')}</Th>
+            <Th>{t('common.specialty')}</Th>
+            <Th>{t('services.mode')}</Th>
+            <Th>{t('common.duration')}</Th>
+            <Th>{t('common.price')}</Th>
+            <Th>{t('common.status')}</Th>
+            <Th>{t('common.actions')}</Th>
+          </tr>
+        </THead>
+        <tbody>
+          {items.map((item) => {
+            const specialty = specialties.data?.find((entry) => entry.id === item.specialtyId)
+            return (
+              <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                <Td className="font-medium">{contentText(t, item.nameKey, item.name)}{item.surgery ? <span className="ms-2 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-200">{t('services.surgery')}</span> : null}</Td>
+                <Td><DepartmentBadge department={item.department} /></Td>
+                <Td>{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</Td>
+                <Td>{t(`appointments.modes.${item.mode}`)}</Td>
+                <Td>{t('common.minutes', { count: item.durationMinutes })}</Td>
+                <Td>{servicePrice(item)}</Td>
+                <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
+                <Td><RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/services/${item.id}`)} /></Td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </DataTable>
+      <MobileCards>
+        {items.map((item) => (
+          <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2"><DepartmentBadge department={item.department} /><span>{t(`appointments.modes.${item.mode}`)}</span><span>{servicePrice(item)}</span></div>} action={<RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/services/${item.id}`)} />} />
+        ))}
+      </MobileCards>
+    </>
+  )
 
   return (
     <QueryState isLoading={services.isLoading || specialties.isLoading} isError={services.isError} onRetry={() => void services.refetch()}>
       <PageHeader title={t('services.title')} description={t('services.description')} actions={<Button onClick={() => setCreating(true)}>{t('services.add')}</Button>} />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full max-w-md"><SearchInput label={t('services.search')} value={search} onChange={setSearch} /></div>
-        <DepartmentFilter value={department} onChange={setDepartment} withTests={hasTests} />
+        <DepartmentFilter value={department} onChange={setDepartment} />
       </div>
-      {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('services.empty')} /> : (
-        <>
-          <DataTable>
-            <THead>
-              <tr>
-                <Th>{t('common.name')}</Th>
-                <Th>{t('departments.label')}</Th>
-                <Th>{t('common.specialty')}</Th>
-                <Th>{t('services.mode')}</Th>
-                <Th>{t('common.duration')}</Th>
-                <Th>{t('common.price')}</Th>
-                <Th>{t('common.status')}</Th>
-                <Th>{t('common.actions')}</Th>
-              </tr>
-            </THead>
-            <tbody>
-              {filtered.map((item) => {
-                const specialty = specialties.data?.find((entry) => entry.id === item.specialtyId)
-                return (
-                  <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-                    <Td className="font-medium">{contentText(t, item.nameKey, item.name)}{item.surgery ? <span className="ms-2 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-200">{t('services.surgery')}</span> : null}</Td>
-                    <Td><DepartmentBadge department={item.department} /></Td>
-                    <Td>{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</Td>
-                    <Td>{t(`appointments.modes.${item.mode}`)}</Td>
-                    <Td>{t('common.minutes', { count: item.durationMinutes })}</Td>
-                    <Td>{servicePrice(item)}</Td>
-                    <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
-                    <Td><RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/services/${item.id}`)} /></Td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </DataTable>
-          <MobileCards>
-            {filtered.map((item) => (
-              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2"><DepartmentBadge department={item.department} /><span>{t(`appointments.modes.${item.mode}`)}</span><span>{servicePrice(item)}</span></div>} action={<RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/services/${item.id}`)} />} />
-            ))}
-          </MobileCards>
-        </>
-      )}
+      {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('services.empty')} /> : table(filtered)}
+      {tests.length > 0 ? (
+        <section className="mt-8 space-y-3">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">{t('departments.tests')}</h2>
+          {table(tests)}
+        </section>
+      ) : null}
       <Modal open={creating || Boolean(editing)} title={editing ? t('services.edit') : t('services.add')} onClose={() => { setCreating(false); setEditing(null) }}>
         {creating || editing ? <ServiceForm key={editing?.id ?? 'new'} service={editing ?? undefined} onDone={() => { setCreating(false); setEditing(null) }} /> : null}
       </Modal>

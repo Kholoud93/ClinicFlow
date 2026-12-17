@@ -34,6 +34,9 @@ test.after(async () => {
   await mongoose.disconnect()
 })
 
+// The clinic set up by the first test, used again by the second.
+const shared = {}
+
 test('a test booked from the site: no clinician picked, clinic hours, one visitor per test at a time', async () => {
   const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Owner', email: 'owner@tests.test', phone: '+201000000980', password: 'password123' } })).json.data.token }
   const hours = Array.from({ length: 7 }, (_, day) => ({ day, enabled: day !== 5, start: '10:00', end: '14:00' }))
@@ -47,6 +50,7 @@ test('a test booked from the site: no clinician picked, clinic hours, one visito
   const visit = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 30, name: 'Visit', price: 600 } })).json.data
   const doctor = await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Dr', lastName: 'Tester', specialtyId, email: 'tester@tests.test', phone: '+201000000982', serviceIds: [iq.id, visit.id], workingHours: hours, byArrival: true } })
   assert.equal(doctor.status, 201)
+  Object.assign(shared, { owner, specialtyId, doctorId: doctor.json.data.id, visitId: visit.id })
 
   // 2027-01-04 is a Monday: the clinic's hours give four one-hour times.
   const slots = await request(`/public/clinics/tests-clinic/test-slots?serviceId=${iq.id}&date=2027-01-04`)
@@ -75,4 +79,21 @@ test('a test booked from the site: no clinician picked, clinic hours, one visito
   const saved = (Array.isArray(list) ? list : list.items).find((item) => item.id === booked.json.data.appointment.id)
   assert.equal(saved.visitType, 'test')
   assert.equal(saved.byArrival, false)
+})
+
+test('staff book a test without a clinician; a test told apart by its name counts too', async () => {
+  const { owner, specialtyId, doctorId, visitId } = shared
+  const conners = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 30, name: 'Conners 4 Assessment', price: 1000 } })).json.data
+  assert.equal((await request(`/doctors/${doctorId}`, { method: 'PATCH', ...owner, body: { serviceIds: [conners.id] } })).status, 200)
+  // Named like a test, so the site offers it.
+  assert.equal((await request(`/public/clinics/tests-clinic/test-slots?serviceId=${conners.id}&date=2027-01-04`)).status, 200)
+
+  const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Desk', lastName: 'Tested', phone: '+201000000987', dateOfBirth: '1990-01-01', gender: 'male' } })).json.data.id
+  const booked = await request('/appointments', { method: 'POST', ...owner, body: { patientId, specialtyId, serviceId: conners.id, date: '2027-01-04', startTime: '12:00', status: 'confirmed' } })
+  assert.equal(booked.status, 201)
+  assert.equal(booked.json.data.doctorId, doctorId)
+  assert.equal(booked.json.data.visitType, 'test')
+  assert.equal(booked.json.data.status, 'confirmed')
+  // A visit that is not a test still needs its clinician.
+  assert.equal((await request('/appointments', { method: 'POST', ...owner, body: { patientId, specialtyId, serviceId: visitId, date: '2027-01-04', startTime: '13:00' } })).status, 404)
 })

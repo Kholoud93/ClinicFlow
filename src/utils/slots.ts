@@ -70,3 +70,16 @@ export function buildSlots(
     .filter((slot) => slot.available)
     .map((slot) => slot.time)
 }
+
+/** Free times for a test booked without a clinician: the clinic's hours, one visitor per test at a time. */
+export function buildTestSlots(
+  workingHours: WorkingHours[],
+  appointments: Appointment[],
+  serviceId: string,
+  date: string,
+): string[] {
+  const sameTest = appointments
+    .filter((appointment) => appointment.serviceId === serviceId)
+    .map((appointment) => ({ ...appointment, doctorId: serviceId }))
+  return buildSlots(workingHours, sameTest, serviceId, date)
+}

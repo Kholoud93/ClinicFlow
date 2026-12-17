@@ -22,6 +22,7 @@ import { queuePositions } from '../queue/queue.service.js'
 import { withDoctorLock } from '../doctors/doctor-lock.js'
 import { assertDollarServicesAllowed } from '../doctors/owner-clinician.js'
 import { withRecordLock } from '../../utils/record-lock.js'
+import { isTestService } from '../../utils/service-kind.js'
 import { Appointment } from './appointment.model.js'
 
 // Once the patient is in with the clinician, only clinical staff change the visit.
@@ -145,9 +146,9 @@ export async function getAvailability(clinicId, { doctorId, date, serviceId }) {
 /** A test the clinic offers on its site (a service of the "test" kind). */
 async function loadTest(clinicId, serviceId) {
   const service = mongoose.isValidObjectId(serviceId)
-    ? await Service.findOne({ _id: serviceId, clinicId, active: true, visitType: 'test' })
+    ? await Service.findOne({ _id: serviceId, clinicId, active: true })
     : null
-  if (!service) throw new ApiError(404, 'Test not found')
+  if (!isTestService(service)) throw new ApiError(404, 'Test not found')
   return service
 }
 
@@ -165,11 +166,12 @@ export async function getTestAvailability(clinicId, { serviceId, date }) {
 }
 
 /**
- * A test booked from the clinic's site. The visitor picks the test, day and time, not a
- * clinician: the visit is filed under a clinician who offers the test, and the clinic can
- * move it to whoever runs it.
+ * A test booked without picking a clinician (from the clinic's site or by its staff): the
+ * test, day and time only. The visit is filed under a clinician who offers the test, and the
+ * clinic can move it to whoever runs it.
  */
-export async function createTestAppointment(clinicId, input, { source } = {}) {
+export async function createTestAppointment(clinicId, input, { source, createdBy = null, role = null } = {}) {
+  await assertNewVisitStatus(clinicId, input, role)
   const service = await loadTest(clinicId, input.serviceId)
   const [clinic, specialty, patient, doctors] = await Promise.all([
     Clinic.findById(clinicId).select('workingHours'),
@@ -186,7 +188,7 @@ export async function createTestAppointment(clinicId, input, { source } = {}) {
   if (!isWithinWorkingHours(clinic?.workingHours ?? [], input.date, startTime, endTime)) {
     throw new ApiError(400, 'Selected time is outside the clinic working hours')
   }
-  const billing = await resolvePayer(clinicId, { patient, doctorId: doctor._id, service, date: input.date })
+  const billing = await resolvePayer(clinicId, { patient, doctorId: doctor._id, service, date: input.date, payer: input.payer, contractId: input.contractId, approvalNumber: input.approvalNumber })
   const startAt = combineDateTime(input.date, startTime)
   const endAt = combineDateTime(input.date, endTime)
   const payload = {
@@ -202,9 +204,9 @@ export async function createTestAppointment(clinicId, input, { source } = {}) {
     startAt,
     endAt,
     byArrival: false,
-    status: APPOINTMENT_STATUS.PENDING,
-    arrivedAt: null,
-    source: source || BOOKING_SOURCE.ONLINE,
+    status: input.status || APPOINTMENT_STATUS.PENDING,
+    arrivedAt: input.status === APPOINTMENT_STATUS.ARRIVED ? new Date() : null,
+    source: source || input.source || BOOKING_SOURCE.ONLINE,
     notes: input.notes || '',
     mode: service.mode || APPOINTMENT_MODE.IN_PERSON,
     visitType: 'test',
@@ -212,7 +214,7 @@ export async function createTestAppointment(clinicId, input, { source } = {}) {
     seriesId: null,
     ...billing,
     bookingReference: bookingReference(),
-    createdBy: null,
+    createdBy,
   }
 
   return withDoctorLock(clinicId, doctor._id, async () => {
@@ -224,7 +226,7 @@ export async function createTestAppointment(clinicId, input, { source } = {}) {
       endAt: { $gt: startAt },
     })
     if (taken) throw new ApiError(409, 'This test is already booked at this time')
-    return Appointment.create(payload)
+    return finishPastVisit(clinicId, await Appointment.create(payload))
   })
 }
 
@@ -260,6 +262,8 @@ async function resolveVisitType(clinicId, patientId, service, chosen) {
 }
 
 export async function createAppointment(clinicId, input, { createdBy = null, source, seriesId = null, role = null } = {}) {
+  // A test can be booked without a clinician: the clinic's hours, one visitor per test at a time.
+  if (!input.doctorId) return createTestAppointment(clinicId, input, { createdBy, source, role })
   await assertNewVisitStatus(clinicId, input, role)
   const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, input)
   const billing = await resolvePayer(clinicId, { patient, doctorId: doctor._id, service, date: input.date, payer: input.payer, contractId: input.contractId, approvalNumber: input.approvalNumber })

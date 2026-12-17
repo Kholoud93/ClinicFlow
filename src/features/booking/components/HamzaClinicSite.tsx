@@ -15,6 +15,7 @@ import { ScreenersSection } from '../screeners/ScreenersSection.tsx'
 import type { SiteScreeningInput } from '../../../types/screening.types.ts'
 import { HamzaBookingChat } from './HamzaBookingChat.tsx'
 import { HamzaTestPicker } from './HamzaTestPicker.tsx'
+import { isTest } from '../../../utils/service-kind.ts'
 import { fullName } from '../../../utils/people.ts'
 import { foldText } from '../../../utils/search-text.ts'
 
@@ -487,7 +488,7 @@ export function HamzaClinicSite({
   const clinicLine = clinic.phone?.trim() || fallbackLine
   const [menuOpen, setMenuOpen] = useState(false)
   const [testOpen, setTestOpen] = useState(false)
-  const tests = services.filter((item) => item.active && item.visitType === 'test')
+  const tests = services.filter((item) => item.active && isTest(item))
   const [section, setSection] = useState('#top')
   const [openProfile, setOpenProfile] = useState('')
   const [query, setQuery] = useState('')

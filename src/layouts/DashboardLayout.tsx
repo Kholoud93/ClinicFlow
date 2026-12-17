@@ -37,20 +37,13 @@ export function DashboardLayout() {
   const ownBrand = clinicBrand(clinic.data) === 'gold'
   const hiddenForBrand = ownBrand ? ['/app/packages', '/app/contracts'] : []
   const clinicName = clinic.data?.name
-  // And its name, not Eyadix, in the browser tab.
+  // And its name, not Eyadix, in the browser tab (the tab icon stays Eyadix).
   useEffect(() => {
     if (!ownBrand || !clinicName) return
     const previous = document.title
     document.title = clinicName
-    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
-    const previousIcon = icon ? { href: icon.getAttribute('href'), type: icon.getAttribute('type') } : null
-    if (icon) { icon.type = 'image/png'; icon.href = '/brand/hamza-icon-192-v2.png' }
     return () => {
       document.title = previous
-      if (icon && previousIcon) {
-        icon.setAttribute('href', previousIcon.href ?? '/favicon.svg')
-        icon.setAttribute('type', previousIcon.type ?? 'image/svg+xml')
-      }
     }
   }, [ownBrand, clinicName])
   const items = clinicNav.filter(
