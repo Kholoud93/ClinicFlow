@@ -12,6 +12,7 @@ const workingHour = z.object({
 const doctorBody = z.object({
   firstName: z.string().trim().min(2).max(80),
   lastName: z.string().trim().min(2).max(80),
+  nameAr: z.string().trim().max(120).optional(),
   specialtyId: z.string().min(1).optional(),
   specialtyIds: z.array(z.string().min(1)).min(1).max(10).optional(),
   email: z.string().trim().email(),

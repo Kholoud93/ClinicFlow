@@ -18,6 +18,8 @@ export type Doctor = {
   photo?: string
   firstName: string
   lastName: string
+  /** The name in Arabic for messages to patients ('' = the name as it is). */
+  nameAr?: string
   /** The first specialty; use specialtyIds for all of them. */
   specialtyId: string
   specialtyIds: string[]
@@ -39,6 +41,7 @@ export type Doctor = {
 export type DoctorFormValues = {
   firstName: string
   lastName: string
+  nameAr: string
   specialtyIds: string[]
   email: string
   phone: string

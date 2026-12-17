@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useCurrentClinic, useDayAppointments, useMarkWhatsappReminded } from '../../../hooks/use-clinic.ts'
+import { useCurrentClinic, useDayAppointments, useDoctors, useMarkWhatsappReminded } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { DayAppointment } from '../../../types/appointment.types.ts'
 import type { Clinic } from '../../../types/clinic.types.ts'
@@ -13,23 +13,24 @@ import { cn } from '../../../utils/cn.ts'
 import { formatTimestamp, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
-import { visitHour, visitWhen } from '../../../utils/visit-when.ts'
+import { visitHour } from '../../../utils/visit-when.ts'
+import { arabicClinicName, arabicDoctorName, arabicWhen } from '../../../utils/patient-text.ts'
+import type { Doctor } from '../../../types/doctor.types.ts'
 
 type Day = 'today' | 'tomorrow' | 'afterTomorrow'
 
 const DAY_OFFSET: Record<Day, number> = { today: 0, tomorrow: 1, afterTomorrow: 2 }
 
 /** The same reminder text as the one on the appointment page, ready to send on WhatsApp. */
-function reminderText(t: TFunction, item: DayAppointment, clinic: Clinic) {
+function reminderText(t: TFunction, item: DayAppointment, clinic: Clinic, doctors: Doctor[] | undefined) {
   // Patients always get it in Arabic, whatever language the desk uses.
-  const language = 'ar'
   const firstName = item.patientName.split(' ')[0] ?? item.patientName
   const lines = [
     t('appointments.reminder.whatsappMessage', {
       name: firstName,
-      clinic: clinic.name,
-      when: visitWhen(t, item, language),
-      clinician: item.doctorName,
+      clinic: arabicClinicName(clinic),
+      when: arabicWhen(t, item),
+      clinician: arabicDoctorName(doctors, item.doctorId, item.doctorName),
     }),
     item.mode === 'online'
       ? item.meetingUrl
@@ -50,6 +51,7 @@ function reminderText(t: TFunction, item: DayAppointment, clinic: Clinic) {
 export function WhatsappReminders() {
   const { t, i18n } = useTranslation()
   const clinic = useCurrentClinic().data
+  const doctors = useDoctors()
   const [day, setDay] = useState<Day>('tomorrow')
   const date = format(addDays(parseDateOnly(todayIso()), DAY_OFFSET[day]), 'yyyy-MM-dd')
   const appointments = useDayAppointments(date)
@@ -60,7 +62,7 @@ export function WhatsappReminders() {
 
   function send(item: DayAppointment) {
     if (!clinic) return
-    const link = whatsappLink(item.patientPhone, reminderText(i18n.getFixedT('ar'), item, clinic))
+    const link = whatsappLink(item.patientPhone, reminderText(i18n.getFixedT('ar'), item, clinic, doctors.data))
     if (!link) return
     window.open(link, '_blank', 'noopener,noreferrer')
     mark.mutate(item.id, { onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))) })

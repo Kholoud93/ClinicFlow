@@ -373,6 +373,7 @@ export const clinicApi = {
     const payload = {
       firstName: values.firstName,
       lastName: values.lastName,
+      nameAr: values.nameAr,
       specialtyIds: values.specialtyIds,
       email: values.email,
       phone: values.phone,
@@ -432,6 +433,7 @@ export const clinicApi = {
       surgery: values.surgery,
       pricePerPulse: values.pricePerPulse,
       active: values.active,
+      onSite: values.onSite,
     }
     const raw = id
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/services/${id}`, payload))

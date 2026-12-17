@@ -24,6 +24,8 @@ export type Clinic = {
   createdAt: string
   descriptionKey: string
   description: string
+  /** The name in Arabic for messages to patients ('' = the name as it is). */
+  nameAr?: string
   timezone: string
   workingHours: WorkingHours[]
   reminders: ClinicReminders
@@ -45,6 +47,7 @@ export type ClinicReminders = {
 
 export type ClinicProfileValues = {
   name: string
+  nameAr: string
   phone: string
   email: string
   address: string

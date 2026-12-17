@@ -53,6 +53,7 @@ export async function createDoctor(clinicId, input) {
     Object.assign(removed, {
       firstName: input.firstName,
       lastName: input.lastName,
+      nameAr: input.nameAr || '',
       specialtyId: specialtyIds[0],
       specialtyIds,
       department,
@@ -72,6 +73,7 @@ export async function createDoctor(clinicId, input) {
     clinicId,
     firstName: input.firstName,
     lastName: input.lastName,
+    nameAr: input.nameAr || '',
     specialtyId: specialtyIds[0],
     specialtyIds,
     department,

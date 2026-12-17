@@ -109,7 +109,8 @@ export async function getVisit(token) {
     else if (appointment.status === ARRIVED) queue = { ahead: 0, waitMinutes: 0, inSession: false }
   }
 
-  // The patient's expected turn among the clinician's visits that day, in booking-time order.
+  // The patient's expected turn among the clinician's visits that day: by visit time, or for a
+  // clinician seen in arrival order (every visit sharing the day's opening time), by when it was booked.
   let dayTurn = null
   if ([PENDING, CONFIRMED, ARRIVED].includes(appointment.status)) {
     const day = await Appointment.find({
@@ -117,7 +118,7 @@ export async function getVisit(token) {
       doctorId: appointment.doctorId?._id ?? appointment.doctorId,
       date: appointment.date,
       status: { $nin: [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW] },
-    }).select('_id').sort({ startAt: 1, createdAt: 1, _id: 1 })
+    }).select('_id').sort(appointment.byArrival ? { createdAt: 1, _id: 1 } : { startAt: 1, createdAt: 1, _id: 1 })
     const index = day.findIndex((item) => String(item._id) === String(appointment._id))
     if (index >= 0) dayTurn = { number: index + 1, total: day.length }
   }
@@ -152,7 +153,15 @@ export async function getVisit(token) {
     queue,
     dayTurn,
     bills,
-    patient: {
+    // A site booking on a file already on record: its details stay out of this page.
+    detailsLocked: Boolean(appointment.detailsLocked),
+    patient: appointment.detailsLocked ? {
+      firstName: patient?.firstName ?? '',
+      email: '',
+      address: '',
+      dateOfBirth: '',
+      emergencyContact: { name: '', relationship: '', phone: '' },
+    } : {
       firstName: patient?.firstName ?? '',
       email: patient?.email ?? '',
       address: patient?.address ?? '',
@@ -186,6 +195,7 @@ export async function cancelVisit(token) {
 /** The patient fills in or corrects their contact details before coming in. */
 export async function updateDetails(token, input) {
   const { appointment } = await findVisit(token)
+  if (appointment.detailsLocked) throw new ApiError(403, 'These details can only be changed at the clinic')
   const patient = await Patient.findOne({ _id: appointment.patientId, clinicId: appointment.clinicId })
   if (!patient) throw new ApiError(404, 'This link is not valid')
   for (const key of ['email', 'address', 'dateOfBirth']) {

@@ -10,7 +10,7 @@ import { cn } from '../../../utils/cn.ts'
 import { formatTimestamp } from '../../../utils/formatDate.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
-import { visitWhen } from '../../../utils/visit-when.ts'
+import { arabicClinicName, arabicWhen } from '../../../utils/patient-text.ts'
 
 /** Reminder status for an upcoming visit, with email and WhatsApp shortcuts. */
 export function AppointmentReminderCard({ appointment, patient, clinician }: { appointment: Appointment; patient?: Patient; clinician: string }) {
@@ -25,8 +25,8 @@ export function AppointmentReminderCard({ appointment, patient, clinician }: { a
     ? [
         ar('appointments.reminder.whatsappMessage', {
           name: patient.firstName,
-          clinic: clinic.name,
-          when: visitWhen(ar, appointment, 'ar'),
+          clinic: arabicClinicName(clinic),
+          when: arabicWhen(ar, appointment),
           clinician,
         }),
         online

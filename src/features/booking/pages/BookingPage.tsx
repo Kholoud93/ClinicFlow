@@ -3,6 +3,7 @@ import { useClinicBrand } from '../../../hooks/use-clinic-brand.ts'
 import { useClinicLook } from '../../../hooks/use-clinic-look.ts'
 import { clinicBrand } from '../../../utils/clinic-brand.ts'
 import { clinicLook } from '../../../utils/clinic-look.ts'
+import { isAxiosError } from 'axios'
 import { addDays, getDay, parseISO } from 'date-fns'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -58,7 +59,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const [specialtyId, setSpecialtyId] = useState('')
   const [doctorId, setDoctorId] = useState('')
   const [date, setDate] = useState('')
-  const [time, setTime] = useState('')
+  const [pickedTime, setTime] = useState('')
   const [reference, setReference] = useState('')
   const [visitToken, setVisitToken] = useState<string | null>(null)
   const [patient, setPatient] = useState<BookingPatientValues | null>(null)
@@ -66,7 +67,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const [testId, setTestId] = useState('')
   // Back from a test's details reopens the test picker with what was chosen.
   const [reopenTest, setReopenTest] = useState(false)
-  const testReturn = reopenTest && testId ? { testId, date, time } : null
+  const testReturn = reopenTest && testId ? { testId, date, time: pickedTime } : null
   const data = query.data
   const stepNow = useRef(step)
 
@@ -147,6 +148,9 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
     available: item.available,
     byArrival: Boolean(item.byArrival),
   }))
+  // A clinician seen in arrival order has one place a day: it is taken for the visitor, with no time to pick.
+  const arrivalTime = !test && doctor?.byArrival ? slots.find((item) => item.byArrival && item.available)?.time ?? '' : ''
+  const time = arrivalTime || pickedTime
 
   const specialtyGroups = useMemo(() => {
     const list = (data?.specialties ?? []).filter((item) => !department || item.department === department)
@@ -229,7 +233,8 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
             setStep('done')
             toast.success(bt('saved'))
           },
-          onError: () => toast.error(t('booking.slotTaken')),
+          // Only a taken time says so; anything else is a plain error.
+          onError: (error) => toast.error(isAxiosError(error) && error.response?.status === 409 ? t('booking.slotTaken') : t('common.errorMessage')),
         },
       )
       return
@@ -431,7 +436,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                         setTime('')
                       }}
                     />
-                    {date ? (
+                    {date && !arrivalTime ? (
                       slotsQuery.isLoading ? (
                         <p className="text-sm text-slate-500">{t('common.loading')}</p>
                       ) : (

@@ -44,6 +44,9 @@ const appointmentSchema = new mongoose.Schema(
     whatsappRemindedAt: { type: Date, default: null },
     // Cancelled because the clinician called off the whole day, and when the desk messaged the patient about it.
     absenceCancelledAt: { type: Date, default: null },
+    // Booked from the site onto a file already on record: its visit page link never shows
+    // or edits that file's details, since anyone can type a known phone number.
+    detailsLocked: { type: Boolean, default: false },
     absenceMessagedAt: { type: Date, default: null },
     // The status the visit had before the day was called off (to bring it back), and when the desk closed its message.
     absencePrevStatus: { type: String, default: '' },

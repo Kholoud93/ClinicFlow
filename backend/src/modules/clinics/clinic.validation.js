@@ -30,6 +30,7 @@ export const createClinicSchema = z.object({
 export const updateClinicSchema = z.object({
   body: z.object({
     name: z.string().trim().min(2).max(160).optional(),
+    nameAr: z.string().trim().max(160).optional(),
     description: z.string().trim().max(2000).optional(),
     phone: z.string().trim().min(8).max(30).optional(),
     email: z.string().trim().email().optional(),

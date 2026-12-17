@@ -177,9 +177,13 @@ export async function createTestAppointment(clinicId, input, { source, createdBy
     Clinic.findById(clinicId).select('workingHours'),
     Specialty.findOne({ _id: service.specialtyId, clinicId, active: true }),
     Patient.findOne({ _id: input.patientId, clinicId, deletedAt: null }),
-    Doctor.find({ clinicId, status: 'active', serviceIds: service._id }).sort({ createdAt: 1 }),
+    Doctor.find({ clinicId, status: 'active' }).sort({ createdAt: 1 }),
   ])
-  const doctor = doctors.find((item) => item.hasSpecialty(service.specialtyId))
+  // Filed under a clinician of the test's specialty, one who offers it first: a test is
+  // not tied to a clinician, so the clinic need not add it to anyone's services.
+  const offers = (item) => item.serviceIds.some((id) => id.toString() === service._id.toString())
+  const sameSpecialty = doctors.filter((item) => item.hasSpecialty(service.specialtyId))
+  const doctor = sameSpecialty.find(offers) ?? sameSpecialty[0]
   if (!patient) throw new ApiError(400, 'Patient does not belong to this clinic')
   if (!specialty || !doctor) throw new ApiError(400, 'This test cannot be booked online')
 

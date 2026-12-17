@@ -536,8 +536,13 @@ test('public booking creates pending online appointment', async () => {
   })
   assert.equal(onlineBooking.status, 201)
   assert.equal(onlineBooking.json.data.appointment.mode, 'online')
-  // The same phone again is a file already on record: no link to it.
-  assert.equal(onlineBooking.json.data.visitToken, null)
+  // The same phone again is a file already on record: its link leaves the file's details out.
+  assert.ok(onlineBooking.json.data.visitToken)
+  const lockedVisit = (await request(`/public/visits/${onlineBooking.json.data.visitToken}`)).json.data
+  assert.equal(lockedVisit.detailsLocked, true)
+  assert.equal(lockedVisit.patient.dateOfBirth, '')
+  assert.equal(lockedVisit.patient.email, '')
+  assert.equal((await request(`/public/visits/${onlineBooking.json.data.visitToken}/details`, { method: 'PATCH', body: { email: 'other@example.com' } })).status, 403)
 
   // A refused booking (the slot is taken) leaves no new patient file behind.
   const taken = await request(`/public/clinics/${clinic.slug}/bookings`, {

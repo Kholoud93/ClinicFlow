@@ -78,6 +78,8 @@ export type PatientVisit = {
   }
   queue: { ahead: number; waitMinutes: number; inSession: boolean; booked?: boolean } | null
   dayTurn?: { number: number; total: number } | null
+  /** Booked from the site on a file already on record: the details form is left out. */
+  detailsLocked?: boolean
   bills: Array<{ number: string; issuedOn: string; total: number; paid: number; remaining: number }>
   patient: VisitDetails & { firstName: string }
 }

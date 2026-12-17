@@ -5,6 +5,7 @@ import { ApiError } from '../../utils/api-error.js'
 import { clinicNow } from '../../utils/clinic-time.js'
 import { openHours } from '../../utils/hours.js'
 import { createAppointment, createTestAppointment, getAvailability, getBookingByReference, getTestAvailability } from '../appointments/appointment.service.js'
+import { Appointment } from '../appointments/appointment.model.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { getPublicClinicBySlug } from '../clinics/clinic.service.js'
 import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
@@ -139,6 +140,10 @@ async function bookVisit(clinic, input, book) {
     throw error
   }
 
+  if (!patient.$locals?.justCreated) {
+    await Appointment.updateOne({ _id: appointment.id, clinicId: clinic._id }, { $set: { detailsLocked: true } })
+  }
+
   if (input.screening) {
     // The booking stands even if the test can't be kept.
     await saveBookingScreening(clinic, patient._id, appointment.id, input.screening).catch((error) => console.error(`[booking] could not keep the site test for ${appointment.id}: ${error.message}`))
@@ -162,9 +167,8 @@ async function bookVisit(clinic, input, book) {
       mode: appointment.mode,
       bookingReference: appointment.bookingReference,
     },
-    // The visit page link only for a file this booking just opened: an existing file's
-    // page would show its details to whoever typed its phone number.
-    visitToken: patient.$locals?.justCreated ? visitToken(appointment.id) : null,
+    // The visit page link; on a file already on record that page leaves the file's details out.
+    visitToken: visitToken(appointment.id),
     clinic: clinic.toPublicObject(),
     // Only what the visitor typed: never details from a file already on record.
     patient: {
