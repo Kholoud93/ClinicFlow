@@ -308,6 +308,7 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
     surgery: Boolean(raw.surgery),
     pricePerPulse: Number(raw.pricePerPulse ?? 0),
     active: Boolean(raw.active ?? true),
+    onSite: raw.onSite !== false,
     deleted: Boolean(raw.deleted),
   }
 }
