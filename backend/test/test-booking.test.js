@@ -114,4 +114,10 @@ test('staff book a test without a clinician; a test told apart by its name count
   const fromSite = await request('/public/clinics/tests-clinic/bookings', { method: 'POST', body: { doctorId, specialtyId, serviceId: visitId, date: '2027-01-04', startTime: '10:00', firstName: 'Off', lastName: 'Site', phone: '+201000000988', dateOfBirth: '1990-01-01', gender: 'male' } })
   assert.equal(fromSite.status, 404)
   assert.equal((await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: visitId, date: '2027-01-05', startTime: '13:00' } })).status, 201)
+
+  // A test no clinician lists among their services is still booked, under one of its specialty.
+  const iqId = (await request('/public/clinics/tests-clinic/services')).json.data.find((item) => item.name === 'IQ test').id
+  const unlisted = await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: { serviceId: iqId, date: '2027-01-05', startTime: '10:00', firstName: 'Un', lastName: 'Listed', phone: '+201000000989', dateOfBirth: '1990-01-01', gender: 'female' } })
+  assert.equal(unlisted.status, 201)
+  assert.equal(unlisted.json.data.appointment.doctorId, doctorId)
 })

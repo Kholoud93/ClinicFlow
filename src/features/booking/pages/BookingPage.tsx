@@ -3,6 +3,7 @@ import { useClinicBrand } from '../../../hooks/use-clinic-brand.ts'
 import { useClinicLook } from '../../../hooks/use-clinic-look.ts'
 import { clinicBrand } from '../../../utils/clinic-brand.ts'
 import { clinicLook } from '../../../utils/clinic-look.ts'
+import { isAxiosError } from 'axios'
 import { addDays, getDay, parseISO } from 'date-fns'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -229,7 +230,8 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
             setStep('done')
             toast.success(bt('saved'))
           },
-          onError: () => toast.error(t('booking.slotTaken')),
+          // Only a taken time says so; anything else is a plain error.
+          onError: (error) => toast.error(isAxiosError(error) && error.response?.status === 409 ? t('booking.slotTaken') : t('common.errorMessage')),
         },
       )
       return
