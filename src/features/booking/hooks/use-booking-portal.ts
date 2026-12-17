@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { refreshClinicData } from '../../../lib/query-client.ts'
+import { bookingApi } from '../../../services/clinic-api.ts'
 import { bookingService } from '../services/booking-service.ts'
 import type { BookingPatientValues } from '../types/booking.types.ts'
 import type { SiteScreeningInput } from '../../../types/screening.types.ts'
@@ -17,6 +18,21 @@ export function useBookingSlots(slug: string, doctorId: string, date: string, se
     queryKey: ['booking', slug, 'slots', doctorId, date, serviceId],
     queryFn: () => bookingService.slots(slug, doctorId, date, serviceId),
     enabled: Boolean(slug && doctorId && date),
+  })
+}
+
+export function useTestSlots(slug: string, serviceId: string, date: string) {
+  return useQuery({
+    queryKey: ['booking', slug, 'test-slots', serviceId, date],
+    queryFn: () => bookingApi.testSlots(slug, serviceId, date),
+    enabled: Boolean(slug && serviceId && date),
+  })
+}
+
+export function useSubmitTestBooking() {
+  return useMutation({
+    mutationFn: (input: { slug: string; serviceId: string; date: string; time: string } & BookingPatientValues) => bookingApi.createTest(input),
+    onSuccess: () => refreshClinicData(),
   })
 }
 

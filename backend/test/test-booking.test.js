@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+// Its own database and server, so it never races the main API suite.
+process.env.MONGODB_URI = (process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/clinicflow-test').replace(/\/([^/?]+)(\?|$)/, '/$1-tests$2')
+
+const { default: mongoose } = await import('mongoose')
+const { createApp } = await import('../src/app.js')
+const { connectDatabase } = await import('../src/config/database.js')
+const { env } = await import('../src/config/env.js')
+
+let server
+let baseUrl
+
+async function request(path, { method = 'GET', token, clinicId, body } = {}) {
+  const headers = { 'Content-Type': 'application/json' }
+  if (token) headers.Authorization = `Bearer ${token}`
+  if (clinicId) headers['X-Clinic-Id'] = clinicId
+  const response = await fetch(`${baseUrl}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
+  return { status: response.status, json: await response.json() }
+}
+
+test.before(async () => {
+  await connectDatabase(env.mongodbUri)
+  await mongoose.connection.dropDatabase()
+  server = createApp().listen(0)
+  await new Promise((resolve) => server.once('listening', resolve))
+  baseUrl = `http://127.0.0.1:${server.address().port}/api/v1`
+})
+
+test.after(async () => {
+  await mongoose.connection.dropDatabase()
+  await new Promise((resolve) => server.close(resolve))
+  await mongoose.disconnect()
+})
+
+test('a test booked from the site: no clinician picked, clinic hours, one visitor per test at a time', async () => {
+  const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Owner', email: 'owner@tests.test', phone: '+201000000980', password: 'password123' } })).json.data.token }
+  const hours = Array.from({ length: 7 }, (_, day) => ({ day, enabled: day !== 5, start: '10:00', end: '14:00' }))
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: { name: 'Tests Clinic', slug: 'tests-clinic', type: 'general', phone: '+201000000981', email: 'clinic@tests.test', address: 'Street 9', city: 'Cairo', country: 'Egypt', workingHours: hours },
+  })).json.data.clinic.id
+  const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Psychiatry', department: 'general' } })).json.data.id
+  const iq = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 60, name: 'IQ test', price: 1500, visitType: 'test' } })).json.data
+  const visit = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 30, name: 'Visit', price: 600 } })).json.data
+  const doctor = await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Dr', lastName: 'Tester', specialtyId, email: 'tester@tests.test', phone: '+201000000982', serviceIds: [iq.id, visit.id], workingHours: hours, byArrival: true } })
+  assert.equal(doctor.status, 201)
+
+  // 2027-01-04 is a Monday: the clinic's hours give four one-hour times.
+  const slots = await request(`/public/clinics/tests-clinic/test-slots?serviceId=${iq.id}&date=2027-01-04`)
+  assert.equal(slots.status, 200)
+  assert.deepEqual(slots.json.data.map((slot) => slot.time), ['10:00', '11:00', '12:00', '13:00'])
+  // A service that is not a test is refused.
+  assert.equal((await request(`/public/clinics/tests-clinic/test-slots?serviceId=${visit.id}&date=2027-01-04`)).status, 404)
+
+  const visitor = (phone, startTime) => ({ serviceId: iq.id, date: '2027-01-04', startTime, firstName: 'Visitor', lastName: 'Tested', phone, dateOfBirth: '1990-01-01', gender: 'female' })
+  const booked = await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('+201000000983', '11:00') })
+  assert.equal(booked.status, 201)
+  assert.equal(booked.json.data.appointment.startTime, '11:00')
+  assert.equal(booked.json.data.appointment.doctorId, doctor.json.data.id)
+  assert.ok(booked.json.data.reference)
+
+  // The same test at the same time is taken; other times stay open.
+  assert.equal((await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('+201000000984', '11:00') })).status, 409)
+  const after = (await request(`/public/clinics/tests-clinic/test-slots?serviceId=${iq.id}&date=2027-01-04`)).json.data
+  assert.equal(after.find((slot) => slot.time === '11:00').available, false)
+  // Outside the clinic's hours, and on its day off.
+  assert.equal((await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('+201000000985', '13:30') })).status, 400)
+  assert.equal((await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: { ...visitor('+201000000986', '11:00'), date: '2027-01-08' } })).status, 400)
+
+  // Staff see it as a test visit at its own time.
+  const list = (await request('/appointments?date=2027-01-04', owner)).json.data
+  const saved = (Array.isArray(list) ? list : list.items).find((item) => item.id === booked.json.data.appointment.id)
+  assert.equal(saved.visitType, 'test')
+  assert.equal(saved.byArrival, false)
+})

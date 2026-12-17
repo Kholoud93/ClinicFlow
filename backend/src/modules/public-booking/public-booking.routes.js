@@ -8,6 +8,8 @@ import {
   publicDoctorSchema,
   publicDoctorsSchema,
   publicSlotsSchema,
+  publicTestBookSchema,
+  publicTestSlotsSchema,
   referenceSchema,
   slugSchema,
 } from './public-booking.validation.js'
@@ -33,5 +35,12 @@ publicBookingRouter.post(
   bookingLimiter,
   validate(publicBookSchema),
   asyncHandler(publicBookingController.createBooking),
+)
+publicBookingRouter.get('/clinics/:slug/test-slots', validate(publicTestSlotsSchema), asyncHandler(publicBookingController.getTestSlots))
+publicBookingRouter.post(
+  '/clinics/:slug/test-bookings',
+  bookingLimiter,
+  validate(publicTestBookSchema),
+  asyncHandler(publicBookingController.createTestBooking),
 )
 publicBookingRouter.get('/bookings/:reference', validate(referenceSchema), asyncHandler(publicBookingController.getConfirmation))

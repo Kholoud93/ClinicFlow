@@ -16,6 +16,8 @@ type BookingSummaryProps = {
   phone?: string
   /** The chosen session type; shows where it happens and its fee. */
   service?: ClinicService
+  /** A test booked on its own: shown in place of the specialty and clinician. */
+  testName?: string
 }
 
 export function BookingSummary({
@@ -28,13 +30,15 @@ export function BookingSummary({
   patientName,
   phone,
   service,
+  testName,
 }: BookingSummaryProps) {
   const { t, bt, i18n } = useBookingCopy()
 
   const rows = [
     { label: t('booking.clinicLabel'), value: clinicName },
-    { label: bt('stepSpecialty'), value: specialtyName },
-    { label: bt('stepDoctor'), value: doctorName },
+    ...(testName
+      ? [{ label: t('booking.testLabel'), value: testName }]
+      : [{ label: bt('stepSpecialty'), value: specialtyName }, { label: bt('stepDoctor'), value: doctorName }]),
     { label: t('common.date'), value: formatDate(date, i18n.language) },
     { label: t('common.time'), value: byArrival ? t('appointments.byArrival') : formatTime(time, i18n.language) },
   ]

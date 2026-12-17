@@ -4,7 +4,7 @@ import { useClinicLook } from '../../../hooks/use-clinic-look.ts'
 import { clinicBrand } from '../../../utils/clinic-brand.ts'
 import { clinicLook } from '../../../utils/clinic-look.ts'
 import { addDays, getDay, parseISO } from 'date-fns'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
@@ -32,7 +32,7 @@ import { TimeSlotSelector } from '../components/TimeSlotSelector.tsx'
 import { WorkingHoursList } from '../components/WorkingHoursList.tsx'
 import { BookingClinicTypeProvider, useBookingCopy } from '../hooks/use-booking-copy.ts'
 import type { SiteScreeningInput } from '../../../types/screening.types.ts'
-import { useBookingPortal, useBookingSlots, useSubmitBooking } from '../hooks/use-booking-portal.ts'
+import { useBookingPortal, useBookingSlots, useSubmitBooking, useSubmitTestBooking } from '../hooks/use-booking-portal.ts'
 import type { Department } from '../../../types/department.types.ts'
 import type { Specialty } from '../../../types/catalog.types.ts'
 import type { BookingPatientValues, BookingStep } from '../types/booking.types.ts'
@@ -52,6 +52,7 @@ export function BookingPage() {
 function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnType<typeof useBookingPortal> }) {
   const { t, bt, isMentalHealth } = useBookingCopy()
   const create = useSubmitBooking()
+  const createTest = useSubmitTestBooking()
   const [step, setStep] = useState<BookingStep>('landing')
   const [department, setDepartment] = useState<Department | ''>('')
   const [specialtyId, setSpecialtyId] = useState('')
@@ -61,7 +62,27 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const [reference, setReference] = useState('')
   const [visitToken, setVisitToken] = useState<string | null>(null)
   const [patient, setPatient] = useState<BookingPatientValues | null>(null)
+  // A test booked from the site's test button: no clinician picked.
+  const [testId, setTestId] = useState('')
   const data = query.data
+  const stepNow = useRef(step)
+
+  // Each booking step is its own history entry, so the phone's back button and
+  // the back buttons go one step back instead of leaving the site.
+  useEffect(() => {
+    stepNow.current = step
+    if (step === 'landing' || window.history.state?.bookingStep === step) return
+    window.history.pushState({ ...window.history.state, bookingStep: step }, '')
+  }, [step])
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => {
+      const previous = event.state?.bookingStep as BookingStep | undefined
+      // A sent booking is not reopened: going back from it returns to the clinic page.
+      setStep(stepNow.current === 'done' || !previous ? 'landing' : previous)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
 
   // If the clinic site will not show (an error, a missing clinic), clear the logo loading screen now.
   useEffect(() => {
@@ -82,6 +103,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   )
   const specialty = data?.specialties.find((item) => item.id === specialtyId)
   const doctor = data?.doctors.find((item) => item.id === doctorId)
+  const test = testId ? data?.services.find((item) => item.id === testId) : undefined
   // The session types this clinician offers in the chosen specialty, e.g. an
   // in-clinic and an online session at different prices.
   const sessionOptions = useMemo(() => {
@@ -133,6 +155,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
 
   function resetFlow() {
     setStep('landing')
+    setTestId('')
     setDepartment('')
     setSpecialtyId('')
     setDoctorId('')
@@ -143,6 +166,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   }
 
   function startSpecialty(id: string) {
+    setTestId('')
     setSpecialtyId(id)
     setDoctorId('')
     setDate('')
@@ -151,6 +175,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   }
 
   function startBooking() {
+    setTestId('')
     setDepartment('')
     setStep('specialty')
   }
@@ -167,6 +192,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
 
   function startDoctor(nextDoctorId: string, nextSpecialtyId: string) {
     const nextDoctor = data?.doctors.find((item) => item.id === nextDoctorId)
+    setTestId('')
     setDepartment(nextDoctor?.department ?? '')
     setSpecialtyId(nextSpecialtyId)
     setDoctorId(nextDoctorId)
@@ -177,7 +203,32 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  function startTest(nextTestId: string, nextDate: string, nextTime: string) {
+    setTestId(nextTestId)
+    setDate(nextDate)
+    setTime(nextTime)
+    setScreening(null)
+    setStep('details')
+    window.scrollTo({ top: 0 })
+  }
+
   function submit(values: BookingPatientValues) {
+    if (test) {
+      createTest.mutate(
+        { slug: clinicSlug, serviceId: test.id, date, time, ...values },
+        {
+          onSuccess: (result) => {
+            setPatient(values)
+            setReference(result.reference || result.appointment.id)
+            setVisitToken(result.visitToken)
+            setStep('done')
+            toast.success(bt('saved'))
+          },
+          onError: () => toast.error(t('booking.slotTaken')),
+        },
+      )
+      return
+    }
     if (!data || !doctor) {
       return
     }
@@ -209,6 +260,11 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
     )
   }
 
+  function goBack() {
+    if (window.history.state?.bookingStep) window.history.back()
+    else setStep('landing')
+  }
+
   const isGoldClinic = Boolean(data && data.clinic.status !== 'suspended' && clinicBrand(data.clinic) === 'gold')
 
   if (isGoldClinic && data && step === 'landing') {
@@ -225,6 +281,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
         }}
         onSpecialty={startSpecialty}
         onDoctor={startDoctor}
+        onTest={startTest}
       />
     )
   }
@@ -232,7 +289,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   return (
     <div className={isGoldClinic ? 'hamza-site min-h-screen text-[#1c1608]' : 'app-canvas min-h-screen text-slate-900 dark:text-slate-100'} style={isGoldClinic ? { colorScheme: 'light' } : undefined}>
       {isGoldClinic && data ? (
-        <HamzaFlowHeader clinicName={data.clinic.name} onHome={() => setStep('landing')} />
+        <HamzaFlowHeader clinicName={data.clinic.name} onHome={() => setStep('landing')} onBack={goBack} />
       ) : (
         <ClinicHeader clinicName={data?.clinic.name} logo={data?.clinic.logo} />
       )}
@@ -301,7 +358,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                       </div>
                     ))
                   )}
-                  <Button variant="secondary" onClick={() => setStep('landing')}>{t('common.back')}</Button>
+                  <Button variant="secondary" onClick={goBack}>{t('common.back')}</Button>
                 </section>
               ) : null}
 
@@ -332,10 +389,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                   )}
                   <Button
                     variant="secondary"
-                    onClick={() => {
-                      const onlyOne = department && specialtyGroups.flatMap(([, items]) => items).length === 1
-                      setStep(onlyOne ? 'landing' : 'specialty')
-                    }}
+                    onClick={goBack}
                   >
                     {t('common.back')}
                   </Button>
@@ -375,7 +429,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                       )
                     ) : null}
                     <div className="flex justify-between gap-2">
-                      <Button variant="secondary" onClick={() => setStep(clinicBrand(data.clinic) === 'gold' ? 'landing' : 'doctor')}>{t('common.back')}</Button>
+                      <Button variant="secondary" onClick={goBack}>{t('common.back')}</Button>
                       <Button disabled={!date || !time} onClick={() => setStep('details')}>{t('booking.continue')}</Button>
                     </div>
                   </div>
@@ -401,7 +455,31 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                 </section>
               ) : null}
 
-              {step === 'details' && doctor && specialty ? (
+              {step === 'details' && test ? (
+                <section className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+                  <div className={cn(cardClass, 'depth-panel p-5')}>
+                    <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">
+                      {bt('patientDetails')}
+                    </h1>
+                    <PatientInformationForm
+                      pending={createTest.isPending}
+                      onBack={goBack}
+                      onSubmit={submit}
+                    />
+                  </div>
+                  <BookingSummary
+                    clinicName={data.clinic.name}
+                    specialtyName=""
+                    doctorName=""
+                    testName={test.name}
+                    date={date}
+                    time={time}
+                    service={test}
+                  />
+                </section>
+              ) : null}
+
+              {step === 'details' && !test && doctor && specialty ? (
                 <section className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
                   <div className={cn(cardClass, 'depth-panel p-5')}>
                     <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">
@@ -417,7 +495,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                     ) : null}
                     <PatientInformationForm
                       pending={create.isPending}
-                      onBack={() => setStep('schedule')}
+                      onBack={goBack}
                       onSubmit={submit}
                     />
                   </div>
@@ -433,7 +511,24 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                 </section>
               ) : null}
 
-              {step === 'done' && doctor && specialty && patient ? (
+              {step === 'done' && test && patient ? (
+                <BookingConfirmation
+                  clinicName={data.clinic.name}
+                  specialtyName=""
+                  doctorName=""
+                  testName={test.name}
+                  date={date}
+                  time={time}
+                  patientName={`${patient.firstName} ${patient.lastName}`.trim()}
+                  phone={patient.phone}
+                  reference={reference}
+                  visitToken={visitToken}
+                  onRestart={resetFlow}
+                  onBackToClinic={resetFlow}
+                />
+              ) : null}
+
+              {step === 'done' && !test && doctor && specialty && patient ? (
                 <BookingConfirmation
                   clinicName={data.clinic.name}
                   specialtyName={contentText(t, specialty.nameKey, specialty.name)}

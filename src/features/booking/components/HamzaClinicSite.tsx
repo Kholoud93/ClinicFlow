@@ -14,6 +14,7 @@ import { googleReviews, vezeetaReviews, type HamzaReview } from './hamza-reviews
 import { ScreenersSection } from '../screeners/ScreenersSection.tsx'
 import type { SiteScreeningInput } from '../../../types/screening.types.ts'
 import { HamzaBookingChat } from './HamzaBookingChat.tsx'
+import { HamzaTestPicker } from './HamzaTestPicker.tsx'
 import { fullName } from '../../../utils/people.ts'
 import { foldText } from '../../../utils/search-text.ts'
 
@@ -26,6 +27,7 @@ type HamzaClinicSiteProps = {
   onBookWithResult: (screening: SiteScreeningInput) => void
   onSpecialty: (specialtyId: string) => void
   onDoctor: (doctorId: string, specialtyId: string) => void
+  onTest: (testId: string, date: string, time: string) => void
 }
 
 const careItems = [
@@ -44,7 +46,7 @@ const whyItems = [
 ] as const
 
 const steps = ['stepChoose', 'stepTime', 'stepVisit'] as const
-const faqs = ['faqBook', 'faqCancel', 'faqOther', 'faqPrivacy', 'faqVisit'] as const
+const faqs = ['faqBook', 'faqCancel', 'faqOther', 'faqPrivacy', 'faqVisit', 'faqEmergency'] as const
 
 // Used only until the clinic fills its own phone and address in settings.
 const fallbackLine = '01553558202'
@@ -259,7 +261,7 @@ function GoldRule() {
   )
 }
 
-export function HamzaFlowHeader({ clinicName, onHome }: { clinicName: string; onHome: () => void }) {
+export function HamzaFlowHeader({ clinicName, onHome, onBack }: { clinicName: string; onHome: () => void; onBack: () => void }) {
   const { t } = useTranslation()
   useHamzaDocument(clinicName)
   return (
@@ -271,7 +273,7 @@ export function HamzaFlowHeader({ clinicName, onHome }: { clinicName: string; on
         </button>
         <div className="flex shrink-0 items-center gap-2">
           <LanguageSwitcher className="h-9 px-2 [&_span]:hidden sm:[&_span]:inline" />
-          <button type="button" onClick={onHome} className="rounded-full border border-[#e6d7a8] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:border-[#e6b422]">
+          <button type="button" onClick={onBack} className="rounded-full border border-[#e6d7a8] px-4 py-2 text-sm font-semibold text-[#1c1608] transition hover:border-[#e6b422]">
             {t('common.back')}
           </button>
         </div>
@@ -415,7 +417,7 @@ type TeamProfileDetails = {
 
 function TeamProfileCard({ profile, copy }: { profile: TeamProfileDetails; copy: (key: string) => string }) {
   return (
-    <div className="mt-6 rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/85 p-6">
+    <div id={`profile-${profile.id}`} className="mt-6 scroll-mt-24 rounded-[1.75rem] border border-[#e6d7a8] bg-[#fffdf8]/85 p-6">
       <p className="text-sm font-medium text-[#a67c12]">{profile.role}</p>
       <h3 className="mt-1 text-2xl font-semibold text-[#1c1608]">{profile.name}</h3>
       {profile.focus.length > 0 ? (
@@ -474,6 +476,7 @@ export function HamzaClinicSite({
   onBook,
   onBookWithResult,
   onDoctor,
+  onTest,
 }: HamzaClinicSiteProps) {
   const { t, i18n } = useTranslation()
   const copy = (key: string, options: Record<string, unknown> = {}) => t(`booking.hamza.${key}`, options)
@@ -483,6 +486,8 @@ export function HamzaClinicSite({
   const clinicPlace = clinic.address?.trim() || fallbackPlace
   const clinicLine = clinic.phone?.trim() || fallbackLine
   const [menuOpen, setMenuOpen] = useState(false)
+  const [testOpen, setTestOpen] = useState(false)
+  const tests = services.filter((item) => item.active && item.visitType === 'test')
   const [section, setSection] = useState('#top')
   const [openProfile, setOpenProfile] = useState('')
   const [query, setQuery] = useState('')
@@ -507,7 +512,14 @@ export function HamzaClinicSite({
     nodes.forEach((node) => observer.observe(node))
     return () => observer.disconnect()
   }, [activeSpecialties.length])
-  const description = contentText(t, clinic.descriptionKey, clinic.description).trim()
+  // Opening a profile brings its full CV into view.
+  useEffect(() => {
+    if (!openProfile) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`profile-${openProfile}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [openProfile])
 
   function openDoctor(doctor: Doctor) {
     const ids = [...new Set([doctor.specialtyId, ...doctor.specialtyIds].filter(Boolean))]
@@ -610,10 +622,10 @@ export function HamzaClinicSite({
   return (
     <div className="hamza-site min-h-screen scroll-smooth pb-24 text-[#1c1608] lg:pb-0" style={{ colorScheme: 'light' }}>
       <header className="sticky top-0 z-30 border-b border-[#f3e6c0] bg-[#fbf6ea]/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-4">
           <a href="#top" className="flex min-w-0 items-center gap-2">
             <img src="/brand/hamza-mark.png" alt="" className="h-11 w-11 shrink-0 object-contain" />
-            <span className="hamza-name truncate text-base font-semibold text-[#1c1608]">
+            <span className="hamza-name truncate text-sm font-semibold text-[#1c1608] sm:text-base">
               {clinic.name}
               <span className="pulse-dot ms-2 inline-block h-2 w-2 rounded-full bg-[#e6b422] align-middle" aria-hidden />
             </span>
@@ -637,6 +649,11 @@ export function HamzaClinicSite({
             <a href="#team" className="hidden rounded-full bg-[#e6b422] px-3 py-1.5 text-xs font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e] sm:inline-flex">
               {copy('bookNow')}
             </a>
+            {tests.length > 0 ? (
+              <button type="button" onClick={() => setTestOpen(true)} className="whitespace-nowrap rounded-full border border-[#e6b422] px-2 py-1.5 text-[11px] font-semibold text-[#1c1608] transition hover:bg-[#f3e6c0] sm:px-3 sm:text-xs">
+                {copy('bookTest')}
+              </button>
+            ) : null}
             <Link to="/login" className="hidden whitespace-nowrap rounded-full border border-[#e6d7a8] px-3 py-1.5 text-xs font-medium text-[#1c1608] transition hover:border-[#e6b422] lg:inline-flex">
               {copy('login')}
             </Link>
@@ -672,6 +689,7 @@ export function HamzaClinicSite({
           </div>
         ) : null}
       </header>
+      <HamzaTestPicker clinic={clinic} tests={tests} open={testOpen} onClose={() => setTestOpen(false)} onPick={onTest} />
 
       <main>
         <section id="top" className="relative scroll-mt-24 overflow-hidden bg-[#1c1608] text-white">
@@ -697,7 +715,7 @@ export function HamzaClinicSite({
                 <span className="mt-1 block text-white/90">{copy('heroOnline')} {copy('heroNow')}</span>
               </h1>
               <p className="mt-6 text-base leading-loose text-white/75">
-                {description || copy('heroBody')}
+                {copy('heroBody')}
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <a href="#team" className="rounded-full bg-[#e6b422] px-5 py-2.5 text-sm font-semibold text-[#1c1608] transition hover:bg-[#f0cc4e]">
