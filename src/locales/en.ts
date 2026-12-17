@@ -2329,6 +2329,7 @@ export const en = {
     title: 'Deposit',
     amount: 'Deposit',
     method: 'Deposit paid by',
+    remaining: 'Remaining',
     hint: 'Money the patient paid ahead to hold the booking. It comes off the visit’s invoice.',
     seriesHint: 'This deposit is recorded on each of the {{count}} sessions, {{total}} in all.',
     methods: {
@@ -2516,6 +2517,7 @@ export const en = {
     hours: 'Working hours',
     hoursHint: 'Default clinic hours. Each doctor can keep a different schedule.',
     hoursSaved: 'Working hours saved.',
+    hoursToDoctors: 'Apply these hours to all doctors',
     account: 'Account',
     accountSaved: 'Account details saved.',
     addPhoto: 'Add photo',

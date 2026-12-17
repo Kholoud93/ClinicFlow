@@ -694,7 +694,9 @@ export function useSaveClinicProfile() {
 }
 
 export function useSaveClinicHours() {
-  return useMutation({ mutationFn: (values: WorkingHours[]) => saved(() => clinicApi.saveClinicHours(values)) })
+  return useMutation({
+    mutationFn: ({ hours, toDoctors }: { hours: WorkingHours[]; toDoctors: boolean }) => saved(() => clinicApi.saveClinicHours(hours, toDoctors)),
+  })
 }
 
 export function useAdminOverview() {

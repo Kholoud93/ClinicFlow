@@ -2093,6 +2093,14 @@ test('role permissions: defaults, owner changes, admin limits, reset and audit',
   assert.ok((await request('/clinics/current', admin)).json.data.myPermissions.includes('patients.delete'))
   assert.equal((await request('/staff', admin)).status, 200)
 
+  // Saving the clinic's hours can set every clinician's schedule too.
+  const lateHours = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, enabled: day !== 5, start: '10:00', end: '00:00' }))
+  const hoursSpecialty = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Hours Psychiatry', department: 'psychiatry' } })).json.data.id
+  assert.equal((await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Hours', lastName: 'Doc', phone: '+201000000508', email: 'hours@perm.test', specialtyIds: [hoursSpecialty] } })).status, 201)
+  assert.equal((await request('/clinics/current', { method: 'PATCH', ...owner, body: { workingHours: lateHours, applyHoursToDoctors: true } })).status, 200)
+  const hoursDoctor = (await request('/doctors', owner)).json.data.find((item) => item.email === 'hours@perm.test')
+  assert.deepEqual(hoursDoctor.workingHours.map(({ day, enabled, start, end }) => ({ day, enabled, start, end })), lateHours)
+
   // Reset puts a role back to its defaults.
   const reset = await request('/clinics/current/permissions/receptionist', { method: 'PUT', ...owner, body: { permissions: null } })
   assert.equal(reset.status, 200)

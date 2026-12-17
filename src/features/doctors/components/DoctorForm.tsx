@@ -39,7 +39,7 @@ const schema = z.object({
   })),
 })
 
-function defaults(doctor: Doctor | undefined, translate: TFunction, liveSpecialtyIds: Set<string>): DoctorFormValues {
+function defaults(doctor: Doctor | undefined, translate: TFunction, liveSpecialtyIds: Set<string>, clinicHours?: DoctorFormValues['workingHours']): DoctorFormValues {
   return {
     firstName: doctor?.firstName ?? '',
     lastName: doctor?.lastName ?? '',
@@ -51,7 +51,8 @@ function defaults(doctor: Doctor | undefined, translate: TFunction, liveSpecialt
     yearsExperience: doctor?.yearsExperience ?? 0,
     bio: doctor ? contentText(translate, doctor.bioKey, doctor.bio) : '',
     serviceIds: doctor?.serviceIds ?? [],
-    workingHours: doctor?.workingHours ?? defaultWorkingHours(),
+    // A new clinician starts on the clinic's own hours.
+    workingHours: doctor?.workingHours ?? (clinicHours?.length === 7 ? clinicHours : defaultWorkingHours()),
   }
 }
 
@@ -71,7 +72,7 @@ export function DoctorForm({ doctor, specialties: allSpecialties, services, onSa
   const specialties = allSpecialties.filter((item) => !item.deleted)
   const form = useForm<DoctorFormValues>({
     resolver: zodResolver(schema) as never,
-    defaultValues: defaults(doctor, t, new Set(specialties.map((item) => item.id))),
+    defaultValues: defaults(doctor, t, new Set(specialties.map((item) => item.id)), clinic.data?.workingHours),
   })
   const [department, setDepartment] = useState<Department>(
     doctor?.department ?? specialties[0]?.department ?? departmentOptions[0] ?? 'general',

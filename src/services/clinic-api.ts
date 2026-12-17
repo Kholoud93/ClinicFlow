@@ -869,8 +869,8 @@ export const clinicApi = {
     return mapClinic(raw)
   },
 
-  async saveClinicHours(workingHours: WorkingHours[]) {
-    const raw = unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>('/clinics/current', { workingHours }))
+  async saveClinicHours(workingHours: WorkingHours[], applyHoursToDoctors = false) {
+    const raw = unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>('/clinics/current', { workingHours, applyHoursToDoctors }))
     return mapClinic(raw)
   },
 }

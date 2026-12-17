@@ -1,6 +1,7 @@
 import { CLINIC_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { createClinicWithOwner } from '../auth/auth.service.js'
+import { Doctor } from '../doctors/doctor.model.js'
 import { Clinic } from './clinic.model.js'
 
 export async function createClinic(user, input, options) {
@@ -12,9 +13,13 @@ export async function getClinic(clinic) {
 }
 
 export async function updateClinic(clinic, input) {
-  const { type: _type, ...rest } = input
+  const { type: _type, applyHoursToDoctors, ...rest } = input
   Object.assign(clinic, rest)
   await clinic.save()
+  // The clinic's hours are every clinician's schedule unless one is changed on its own.
+  if (applyHoursToDoctors && rest.workingHours) {
+    await Doctor.updateMany({ clinicId: clinic._id }, { $set: { workingHours: rest.workingHours } })
+  }
   return clinic.toSafeObject()
 }
 

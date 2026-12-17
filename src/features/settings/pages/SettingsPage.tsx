@@ -105,7 +105,7 @@ export function SettingsPage() {
                   key={current.workingHours.map((item) => `${item.day}${item.start}${item.enabled}`).join()}
                   initial={current.workingHours}
                   pending={saveHours.isPending}
-                  onSave={(hours) => saveHours.mutate(hours, { onSuccess: () => toast.success(t('settings.hoursSaved')) })}
+                  onSave={(hours, toDoctors) => saveHours.mutate({ hours, toDoctors }, { onSuccess: () => toast.success(t('settings.hoursSaved')) })}
                 />
               ) : null}
             </section>
@@ -132,15 +132,19 @@ function HoursForm({
 }: {
   initial: NonNullable<ReturnType<typeof useCurrentClinic>['data']>['workingHours']
   pending: boolean
-  onSave: (hours: NonNullable<ReturnType<typeof useCurrentClinic>['data']>['workingHours']) => void
+  onSave: (hours: NonNullable<ReturnType<typeof useCurrentClinic>['data']>['workingHours'], toDoctors: boolean) => void
 }) {
   const { t } = useTranslation()
-  const form = useForm({ defaultValues: { workingHours: initial } })
+  const form = useForm({ defaultValues: { workingHours: initial, toDoctors: true } })
   const hours = useWatch({ control: form.control, name: 'workingHours' })
 
   return (
-    <form onSubmit={form.handleSubmit(() => onSave(hours))}>
+    <form onSubmit={form.handleSubmit((values) => onSave(hours, values.toDoctors))}>
       <WorkingHoursEditor value={hours} onChange={(value) => form.setValue('workingHours', value)} />
+      <label className="mt-4 flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-100">
+        <input type="checkbox" {...form.register('toDoctors')} />
+        {t('settings.hoursToDoctors')}
+      </label>
       <Button className="mt-4" type="submit" disabled={pending}>{t('common.save')}</Button>
     </form>
   )

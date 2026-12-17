@@ -13,6 +13,13 @@ function fromMinutes(value: number): string {
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
 }
 
+/** An end at or before the start (00:00) means the day runs until midnight. */
+function dayEnd(start: string, end: string): number {
+  const from = toMinutes(start)
+  const to = toMinutes(end)
+  return to <= from ? to + 24 * 60 : to
+}
+
 export type DaySlot = {
   time: string
   available: boolean
@@ -34,7 +41,7 @@ export function listDaySlots(
 
   const slots: DaySlot[] = []
 
-  for (let cursor = toMinutes(hours.start); cursor + 30 <= toMinutes(hours.end); cursor += 30) {
+  for (let cursor = toMinutes(hours.start); cursor + 30 <= dayEnd(hours.start, hours.end); cursor += 30) {
     const time = fromMinutes(cursor)
     const taken = appointments.some(
       (appointment) =>
