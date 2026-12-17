@@ -1866,6 +1866,8 @@ export const en = {
     therapy: 'Therapy',
   },
   specialties: {
+    doctorsStopped_one: 'Specialty deleted. One clinician had no other specialty, so they are on leave until you choose a new one.',
+    doctorsStopped_other: 'Specialty deleted. {{count}} clinicians had no other specialty, so they are on leave until you choose a new one.',
     quickAdd: 'Common departments',
     quickAddHint: 'Tap a department to add it, then add its services and doctors.',
     presets: {

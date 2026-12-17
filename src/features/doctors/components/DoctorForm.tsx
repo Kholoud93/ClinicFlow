@@ -39,11 +39,12 @@ const schema = z.object({
   })),
 })
 
-function defaults(doctor: Doctor | undefined, translate: TFunction): DoctorFormValues {
+function defaults(doctor: Doctor | undefined, translate: TFunction, liveSpecialtyIds: Set<string>): DoctorFormValues {
   return {
     firstName: doctor?.firstName ?? '',
     lastName: doctor?.lastName ?? '',
-    specialtyIds: doctor?.specialtyIds ?? [],
+    // A specialty the owner deleted is dropped, so a new one has to be chosen.
+    specialtyIds: (doctor?.specialtyIds ?? []).filter((id) => liveSpecialtyIds.has(id)),
     email: doctor?.email ?? '',
     phone: doctor?.phone ?? '',
     status: doctor?.status ?? 'active',
@@ -62,14 +63,15 @@ type DoctorFormProps = {
   onCancel: () => void
 }
 
-export function DoctorForm({ doctor, specialties, services, onSaved, onCancel }: DoctorFormProps) {
+export function DoctorForm({ doctor, specialties: allSpecialties, services, onSaved, onCancel }: DoctorFormProps) {
   const { t } = useTranslation()
   const save = useSaveDoctor()
   const clinic = useCurrentClinic()
   const departmentOptions = clinicTypeProfile(clinic.data?.type).departments
+  const specialties = allSpecialties.filter((item) => !item.deleted)
   const form = useForm<DoctorFormValues>({
     resolver: zodResolver(schema) as never,
-    defaultValues: defaults(doctor, t),
+    defaultValues: defaults(doctor, t, new Set(specialties.map((item) => item.id))),
   })
   const [department, setDepartment] = useState<Department>(
     doctor?.department ?? specialties[0]?.department ?? departmentOptions[0] ?? 'general',

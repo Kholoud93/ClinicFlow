@@ -46,11 +46,12 @@ const schema = z.object({
 function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () => void }) {
   const { t } = useTranslation()
   const specialties = useSpecialties()
+  const liveSpecialties = (specialties.data ?? []).filter((item) => !item.deleted)
   const save = useSaveService()
   const form = useForm<ServiceFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      specialtyId: service?.specialtyId ?? specialties.data?.[0]?.id ?? '',
+      specialtyId: service?.specialtyId ?? liveSpecialties[0]?.id ?? '',
       name: service ? contentText(t, service.nameKey, service.name) : '',
       durationMinutes: service?.durationMinutes ?? 30,
       price: service?.price ?? 150,
@@ -67,7 +68,7 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: service?.id }, { onSuccess: () => { toast.success(t('services.saved')); onDone() } }))} noValidate>
       <div className="sm:col-span-2">
-        <Select label={t('common.specialty')} options={(specialties.data ?? []).map((item) => ({ value: item.id, label: `${contentText(t, item.nameKey, item.name)} · ${t(`departments.${item.department}`)}` }))} {...form.register('specialtyId')} />
+        <Select label={t('common.specialty')} options={liveSpecialties.map((item) => ({ value: item.id, label: `${contentText(t, item.nameKey, item.name)} · ${t(`departments.${item.department}`)}` }))} {...form.register('specialtyId')} />
       </div>
       <div className="sm:col-span-2">
         <Select
@@ -131,7 +132,7 @@ export function ServicesPage() {
   const servicePrice = (item: ClinicService) => item.pricePerPulse > 0
     ? t('services.perPulse', { price: formatMoney(item.pricePerPulse, i18n.language) })
     : formatMoney(item.price, i18n.language, item.currency)
-  const filtered = (services.data ?? []).filter((item) => department === 'all' || item.department === department).filter((item) => matchesSearch(contentText(t, item.nameKey, item.name), search))
+  const filtered = (services.data ?? []).filter((item) => !item.deleted).filter((item) => department === 'all' || item.department === department).filter((item) => matchesSearch(contentText(t, item.nameKey, item.name), search))
 
   return (
     <QueryState isLoading={services.isLoading || specialties.isLoading} isError={services.isError} onRetry={() => void services.refetch()}>

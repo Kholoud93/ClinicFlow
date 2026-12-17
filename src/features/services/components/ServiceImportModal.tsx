@@ -87,7 +87,7 @@ export function ServiceImportModal({ open, onClose }: { open: boolean; onClose: 
       const list = oldServices(await Promise.all(files.map((file) => readSpreadsheet(file))))
       if (!list) return setFileError(t('serviceImport.notProcedures'))
       if (list.length === 0) return setFileError(t('patients.import.fileErrors.empty'))
-      const first = specialties.data?.[0]?.id ?? ''
+      const first = specialties.data?.find((item) => !item.deleted)?.id ?? ''
       const nextGroups = [...new Set(list.map((item) => item.group))].map((name) => ({ name, specialtyId: first, minutes: 60 }))
       setServices(list)
       setGroups(nextGroups)
@@ -141,7 +141,7 @@ export function ServiceImportModal({ open, onClose }: { open: boolean; onClose: 
     }
   }
 
-  const specialtyOptions = (specialties.data ?? []).map((item) => ({ value: item.id, label: `${contentText(t, item.nameKey, item.name)} · ${t(`departments.${item.department}`)}` }))
+  const specialtyOptions = (specialties.data ?? []).filter((item) => !item.deleted).map((item) => ({ value: item.id, label: `${contentText(t, item.nameKey, item.name)} · ${t(`departments.${item.department}`)}` }))
   const ready = chosen.length > 0 && groups.every((group) => group.specialtyId && group.minutes >= 5)
 
   return (

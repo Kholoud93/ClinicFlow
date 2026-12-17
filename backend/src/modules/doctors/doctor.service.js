@@ -17,7 +17,7 @@ function requestedSpecialtyIds(input) {
 // specialties share one department, and that every service is in it.
 // Returns the clinician's department.
 async function resolveClinicianLinks(clinicId, { specialtyIds, serviceIds, clinician = null }) {
-  const specialties = await Specialty.find({ _id: { $in: specialtyIds }, clinicId })
+  const specialties = await Specialty.find({ _id: { $in: specialtyIds }, clinicId, deletedAt: null })
   if (!specialtyIds.length || specialties.length !== specialtyIds.length) {
     throw new ApiError(400, 'Specialty does not belong to this clinic')
   }
@@ -29,7 +29,7 @@ async function resolveClinicianLinks(clinicId, { specialtyIds, serviceIds, clini
   }
 
   if (serviceIds?.length) {
-    const services = await Service.find({ clinicId, _id: { $in: serviceIds } })
+    const services = await Service.find({ clinicId, _id: { $in: serviceIds }, deletedAt: null })
     if (services.length !== new Set(serviceIds.map(String)).size) {
       throw new ApiError(400, 'One or more services do not belong to this clinic')
     }

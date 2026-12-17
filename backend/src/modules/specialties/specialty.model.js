@@ -8,6 +8,9 @@ const specialtySchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     description: { type: String, default: '', trim: true },
     active: { type: Boolean, default: true },
+    // Deleted by the clinic owner while doctors, services or visits still use it:
+    // gone from every list and picker, kept only so old records still show its name.
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true },
 )
@@ -22,6 +25,7 @@ specialtySchema.methods.toSafeObject = function toSafeObject() {
     name: this.name,
     description: this.description,
     active: this.active,
+    deleted: Boolean(this.deletedAt),
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   }

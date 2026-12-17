@@ -115,7 +115,7 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="flex-1">
-          <Select label={t('common.service')} value={serviceId} options={[{ value: '', label: t('common.select') }, ...(services.data ?? []).map((service) => ({ value: service.id, label: contentText(t, service.nameKey, service.name) }))]} onChange={(event) => setServiceId(event.target.value)} />
+          <Select label={t('common.service')} value={serviceId} options={[{ value: '', label: t('common.select') }, ...(services.data ?? []).filter((service) => !service.deleted).map((service) => ({ value: service.id, label: contentText(t, service.nameKey, service.name) }))]} onChange={(event) => setServiceId(event.target.value)} />
         </div>
         <Button variant="secondary" onClick={addLine}>{t('billing.addLine')}</Button>
       </div>

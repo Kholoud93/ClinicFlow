@@ -110,8 +110,9 @@ export function SpecialtiesPage() {
   const [department, setDepartment] = useState<DepartmentFilterValue>('all')
   const [editing, setEditing] = useState<Specialty | null>(null)
   const [creating, setCreating] = useState(false)
-  const remove = useRecordDelete()
-  const filtered = (query.data ?? []).filter((item) => department === 'all' || item.department === department).filter((item) => matchesSearch(contentText(t, item.nameKey, item.name), search))
+  const remove = useRecordDelete(undefined, undefined, (count) => t('specialties.doctorsStopped', { count }))
+  const live = (query.data ?? []).filter((item) => !item.deleted)
+  const filtered = live.filter((item) => department === 'all' || item.department === department).filter((item) => matchesSearch(contentText(t, item.nameKey, item.name), search))
 
   return (
     <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>
@@ -120,7 +121,7 @@ export function SpecialtiesPage() {
         <div className="w-full max-w-md"><SearchInput label={t('specialties.search')} value={search} onChange={setSearch} /></div>
         <DepartmentFilter value={department} onChange={setDepartment} />
       </div>
-      {!mentalHealth && query.data ? <QuickAdd existing={query.data.map((item) => contentText(t, item.nameKey, item.name))} /> : null}
+      {!mentalHealth && query.data ? <QuickAdd existing={live.map((item) => contentText(t, item.nameKey, item.name))} /> : null}
       {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('specialties.empty')} /> : (
         <>
           <DataTable>

@@ -8,7 +8,7 @@ import { Specialty } from '../specialties/specialty.model.js'
 import { Service } from './service.model.js'
 
 export async function createService(clinicId, input) {
-  const specialty = await Specialty.findOne({ _id: input.specialtyId, clinicId })
+  const specialty = await Specialty.findOne({ _id: input.specialtyId, clinicId, deletedAt: null })
   if (!specialty) {
     throw new ApiError(400, 'Specialty does not belong to this clinic')
   }
@@ -64,7 +64,7 @@ async function assertNoPulsesToBill(clinicId, service, newPrice) {
 }
 
 export async function updateService(clinicId, serviceId, input) {
-  const service = await Service.findOne({ _id: serviceId, clinicId })
+  const service = await Service.findOne({ _id: serviceId, clinicId, deletedAt: null })
   if (!service) {
     throw new ApiError(404, 'Service not found')
   }
@@ -107,28 +107,42 @@ export async function updateService(clinicId, serviceId, input) {
   return service.toSafeObject()
 }
 
-export async function deleteService(clinicId, serviceId) {
-  const service = await Service.findOne({ _id: serviceId, clinicId })
+/**
+ * Removes a service. One that visits still use is switched off instead, unless
+ * the clinic owner deletes it: then it leaves every list and picker (and the
+ * clinicians offering it) but stays stored so those visits keep its name.
+ */
+export async function deleteService(clinicId, serviceId, { force = false } = {}) {
+  const service = await Service.findOne({ _id: serviceId, clinicId, deletedAt: null })
   if (!service) {
     throw new ApiError(404, 'Service not found')
   }
+  return removeService(clinicId, service, { force })
+}
 
-  const appointmentCount = await Appointment.countDocuments({
-    clinicId,
-    serviceId,
-    status: { $ne: 'cancelled' },
-  })
-  if (appointmentCount > 0) {
+export async function removeService(clinicId, service, { force = false } = {}) {
+  const id = service._id.toString()
+  const inUse = force
+    ? await Appointment.exists({ clinicId, serviceId: service._id })
+    : await Appointment.exists({ clinicId, serviceId: service._id, status: { $ne: 'cancelled' } })
+  if (inUse && !force) {
     // Its visits still point at it, so it is switched off instead of removed.
     if (service.active) {
       service.active = false
       await service.save()
     }
-    return { id: serviceId, deactivated: true }
+    return { id, deactivated: true }
   }
 
-  await service.deleteOne()
-  return { id: serviceId }
+  await Doctor.updateMany({ clinicId, serviceIds: service._id }, { $pull: { serviceIds: service._id } })
+  if (inUse) {
+    service.active = false
+    service.deletedAt = new Date()
+    await service.save()
+  } else {
+    await service.deleteOne()
+  }
+  return { id }
 }
 
 const serviceKey = (specialtyId, name) => `${specialtyId}|${name.replace(/\s+/g, ' ').trim().toLowerCase()}`
@@ -140,8 +154,8 @@ const serviceKey = (specialtyId, name) => `${specialtyId}|${name.replace(/\s+/g,
  */
 export async function importServices(clinicId, { services, dryRun = false }) {
   const [specialties, existing, doctors] = await Promise.all([
-    Specialty.find({ clinicId }).select('department'),
-    Service.find({ clinicId }).select('specialtyId name'),
+    Specialty.find({ clinicId, deletedAt: null }).select('department'),
+    Service.find({ clinicId, deletedAt: null }).select('specialtyId name'),
     Doctor.find({ clinicId }).select('specialtyId specialtyIds serviceIds'),
   ])
   const specialtyById = new Map(specialties.map((item) => [item._id.toString(), item]))

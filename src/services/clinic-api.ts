@@ -417,7 +417,7 @@ export const clinicApi = {
   },
 
   async remove(path: string) {
-    return (await api.delete<ApiEnvelope<{ id?: string; deactivated?: boolean } | null>>(path)).data?.data ?? null
+    return (await api.delete<ApiEnvelope<{ id?: string; deactivated?: boolean; doctorsStopped?: number } | null>>(path)).data?.data ?? null
   },
 
   async siteScreenings(patientId: string) {
