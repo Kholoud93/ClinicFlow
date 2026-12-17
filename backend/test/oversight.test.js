@@ -57,7 +57,7 @@ test('the owner and an admin edit and delete anything: signed notes, other docto
   assert.equal((await request(`/patients/${patientId}`, { method: 'PATCH', ...owner, body: { primaryDoctorId: doctorId } })).status, 200)
 
   // The doctor writes and signs a note, with a prescription on it.
-  const note = (await request('/medical-records', { method: 'POST', ...doctor, body: { patientId, date: '2026-12-01', reason: 'Cough', notes: 'Chest clear.' } })).json.data
+  const note = (await request('/medical-records', { method: 'POST', ...doctor, body: { patientId, date: '2026-12-01', reason: 'Cough', diagnosis: 'Common cold', notes: 'Chest clear.' } })).json.data
   assert.equal((await request(`/medical-records/${note.id}/sign`, { method: 'POST', ...doctor })).status, 200)
   const rx = { patientId, recordId: note.id, date: '2026-12-01', items: [{ drugName: 'Paracetamol', strength: '500 mg', form: 'أقراص', dose: 'قرص', frequency: 'مرتين', duration: '5 أيام' }] }
   const onNote = (await request('/prescriptions', { method: 'POST', ...doctor, body: rx })).json.data
