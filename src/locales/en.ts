@@ -2453,8 +2453,6 @@ export const en = {
     clinicNetTotal: 'Clinic net from sessions',
     totalStaff: 'Total to staff',
     staffTitle: 'Reception and staff split',
-    addClinician: 'Add doctor or therapist',
-    addStaff: 'Add staff member',
     staffHint: 'Each staff member takes a fixed amount from every invoiced session, whether a clinician’s session or the owner’s own.',
     editStaffCuts: 'Edit the split',
     staffCutsTitle: 'Staff cuts per session',
