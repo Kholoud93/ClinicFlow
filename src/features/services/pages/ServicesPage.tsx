@@ -43,6 +43,12 @@ const schema = z.object({
   if (!(value.pricePerPulse > 0) && !(value.price >= 1)) ctx.addIssue({ code: 'custom', message: 'required', path: ['price'] })
 })
 
+// Psychological tests (MMPI-2, Conners, Stanford-Binet…) are told apart by their names.
+const testName = /assessment|\btests?\b|scales?\b|inventory|اختبار|مقياس|مقاييس|تقييم/i
+function isTestService(name: string) {
+  return testName.test(name)
+}
+
 function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () => void }) {
   const { t } = useTranslation()
   const specialties = useSpecialties()
@@ -140,14 +146,16 @@ export function ServicesPage() {
   const servicePrice = (item: ClinicService) => item.pricePerPulse > 0
     ? t('services.perPulse', { price: formatMoney(item.pricePerPulse, i18n.language) })
     : formatMoney(item.price, i18n.language, item.currency)
-  const filtered = (services.data ?? []).filter((item) => !item.deleted).filter((item) => department === 'all' || item.department === department).filter((item) => matchesSearch(contentText(t, item.nameKey, item.name), search))
+  const live = (services.data ?? []).filter((item) => !item.deleted)
+  const hasTests = live.some((item) => isTestService(item.name))
+  const filtered = live.filter((item) => department === 'all' || (department === 'tests' ? isTestService(item.name) : item.department === department)).filter((item) => matchesSearch(contentText(t, item.nameKey, item.name), search))
 
   return (
     <QueryState isLoading={services.isLoading || specialties.isLoading} isError={services.isError} onRetry={() => void services.refetch()}>
       <PageHeader title={t('services.title')} description={t('services.description')} actions={<Button onClick={() => setCreating(true)}>{t('services.add')}</Button>} />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full max-w-md"><SearchInput label={t('services.search')} value={search} onChange={setSearch} /></div>
-        <DepartmentFilter value={department} onChange={setDepartment} />
+        <DepartmentFilter value={department} onChange={setDepartment} withTests={hasTests} />
       </div>
       {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('services.empty')} /> : (
         <>
