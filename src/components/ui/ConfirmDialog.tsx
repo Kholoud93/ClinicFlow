@@ -22,8 +22,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <Modal open={open} title={title} description={message} onClose={onCancel}>
-      <p className="text-sm text-slate-600 dark:text-slate-300">{message}</p>
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-2 flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancel}>
           {cancelLabel}
         </Button>
