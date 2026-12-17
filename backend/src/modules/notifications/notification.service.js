@@ -2,6 +2,7 @@ import { APPOINTMENT_STATUS, CLINIC_ROLE, MEMBERSHIP_STATUS } from '../../consta
 import { Doctor } from '../doctors/doctor.model.js'
 import { Membership } from '../memberships/membership.model.js'
 import { Patient } from '../patients/patient.model.js'
+import { Service } from '../services/service.model.js'
 import { User } from '../users/user.model.js'
 import { sendPush } from '../push/push.service.js'
 import { Notification } from './notification.model.js'
@@ -140,6 +141,54 @@ export async function notifyPatientChoice(clinicId, appointment, type) {
   } catch (error) {
     // A missed notice must never undo what the patient did.
     console.error(`[notifications] could not save the patient's choice: ${error.message}`)
+  }
+}
+
+const TEST_TEXT = {
+  ar: (patient, test, date, time) => ['حجز اختبار من الموقع', `${patient} حجز ${test} يوم ${date} الساعة ${time}.`],
+  en: (patient, test, date, time) => ['Test booked online', `${patient} booked ${test} on ${date} at ${time}.`],
+}
+
+/**
+ * Someone booked a test from the clinic's site: tells the clinician it was filed under
+ * (the owner and admins when that clinician has no account).
+ */
+export async function notifyTestBooked(clinicId, appointment) {
+  try {
+    const [patient, doctor, service] = await Promise.all([
+      Patient.findOne({ _id: appointment.patientId, clinicId }).select('firstName lastName'),
+      Doctor.findOne({ _id: appointment.doctorId, clinicId }).select('firstName lastName userId email'),
+      Service.findOne({ _id: appointment.serviceId, clinicId }).select('name'),
+    ])
+    const clinician = doctor ? await clinicianUserId(clinicId, doctor) : null
+    let recipients = clinician ? [String(clinician)] : []
+    if (!recipients.length) {
+      const heads = await Membership.find({ clinicId, role: { $in: [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN] }, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
+      recipients = [...new Set(heads.map((item) => String(item.userId)))]
+    }
+    if (!recipients.length) return
+    const test = service?.name ?? ''
+    await Notification.insertMany(
+      recipients.map((userId) => ({
+        clinicId,
+        userId,
+        type: 'test-booked',
+        appointmentId: appointment._id,
+        patientId: appointment.patientId,
+        patientName: name(patient),
+        doctorName: name(doctor),
+        serviceName: test,
+        visitDate: appointment.date,
+        visitTime: appointment.startTime,
+      })),
+    )
+    void sendPush(recipients, (language) => {
+      const [title, body] = (TEST_TEXT[language] ?? TEST_TEXT.ar)(name(patient), test, appointment.date, appointment.startTime)
+      return { title, body, url: `/app/appointments/${appointment._id}`, tag: `test-booked:${appointment._id}` }
+    })
+  } catch (error) {
+    // A missed notice must never undo the booking.
+    console.error(`[notifications] could not save the test booking notice: ${error.message}`)
   }
 }
 

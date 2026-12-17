@@ -8,6 +8,7 @@ import { createAppointment, createTestAppointment, getAvailability, getBookingBy
 import { Clinic } from '../clinics/clinic.model.js'
 import { getPublicClinicBySlug } from '../clinics/clinic.service.js'
 import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
+import { notifyTestBooked } from '../notifications/notification.service.js'
 import { Patient } from '../patients/patient.model.js'
 import { findOrCreateOnlinePatient } from '../patients/patient.service.js'
 import { Service } from '../services/service.model.js'
@@ -97,11 +98,15 @@ export async function createPublicTestBooking(slug, input) {
   if (hasPassed(clinic, input.date, input.startTime)) {
     throw new ApiError(400, 'This time has already passed; choose a later one')
   }
-  return bookVisit(clinic, input, (patientId) => createTestAppointment(
-    clinic._id,
-    { patientId, serviceId: input.serviceId, date: input.date, startTime: input.startTime, notes: input.reason || '' },
-    { source: BOOKING_SOURCE.ONLINE },
-  ))
+  return bookVisit(clinic, input, async (patientId) => {
+    const appointment = await createTestAppointment(
+      clinic._id,
+      { patientId, serviceId: input.serviceId, date: input.date, startTime: input.startTime, notes: input.reason || '' },
+      { source: BOOKING_SOURCE.ONLINE },
+    )
+    await notifyTestBooked(clinic._id, { ...appointment, _id: appointment.id })
+    return appointment
+  })
 }
 
 /** Opens (or finds) the visitor's file, books the visit, and answers with only what the visitor typed. */

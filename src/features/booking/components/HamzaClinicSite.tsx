@@ -29,6 +29,9 @@ type HamzaClinicSiteProps = {
   onSpecialty: (specialtyId: string) => void
   onDoctor: (doctorId: string, specialtyId: string) => void
   onTest: (testId: string, date: string, time: string) => void
+  /** Back from a test's details: the picker opens again with these. */
+  testReturn?: { testId: string; date: string; time: string } | null
+  onTestClose?: () => void
 }
 
 const careItems = [
@@ -478,6 +481,8 @@ export function HamzaClinicSite({
   onBookWithResult,
   onDoctor,
   onTest,
+  testReturn = null,
+  onTestClose,
 }: HamzaClinicSiteProps) {
   const { t, i18n } = useTranslation()
   const copy = (key: string, options: Record<string, unknown> = {}) => t(`booking.hamza.${key}`, options)
@@ -487,7 +492,7 @@ export function HamzaClinicSite({
   const clinicPlace = clinic.address?.trim() || fallbackPlace
   const clinicLine = clinic.phone?.trim() || fallbackLine
   const [menuOpen, setMenuOpen] = useState(false)
-  const [testOpen, setTestOpen] = useState(false)
+  const [testOpen, setTestOpen] = useState(Boolean(testReturn))
   const tests = services.filter((item) => item.active && isTest(item))
   const [section, setSection] = useState('#top')
   const [openProfile, setOpenProfile] = useState('')
@@ -687,7 +692,7 @@ export function HamzaClinicSite({
           </div>
         ) : null}
       </header>
-      <HamzaTestPicker clinic={clinic} tests={tests} open={testOpen} onClose={() => setTestOpen(false)} onPick={onTest} />
+      <HamzaTestPicker clinic={clinic} tests={tests} open={testOpen} onClose={() => { setTestOpen(false); onTestClose?.() }} onPick={onTest} initial={testReturn} />
 
       <main>
         <section id="top" className="relative scroll-mt-24 overflow-hidden bg-[#1c1608] text-white">

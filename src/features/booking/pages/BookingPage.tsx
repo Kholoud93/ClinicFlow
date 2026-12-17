@@ -64,6 +64,9 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const [patient, setPatient] = useState<BookingPatientValues | null>(null)
   // A test booked from the site's test button: no clinician picked.
   const [testId, setTestId] = useState('')
+  // Back from a test's details reopens the test picker with what was chosen.
+  const [reopenTest, setReopenTest] = useState(false)
+  const testReturn = reopenTest && testId ? { testId, date, time } : null
   const data = query.data
   const stepNow = useRef(step)
 
@@ -77,6 +80,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   useEffect(() => {
     const onPop = (event: PopStateEvent) => {
       const previous = event.state?.bookingStep as BookingStep | undefined
+      setReopenTest(stepNow.current === 'details' && !previous)
       // A sent booking is not reopened: going back from it returns to the clinic page.
       setStep(stepNow.current === 'done' || !previous ? 'landing' : previous)
     }
@@ -208,6 +212,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
     setDate(nextDate)
     setTime(nextTime)
     setScreening(null)
+    setReopenTest(false)
     setStep('details')
     window.scrollTo({ top: 0 })
   }
@@ -262,7 +267,10 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
 
   function goBack() {
     if (window.history.state?.bookingStep) window.history.back()
-    else setStep('landing')
+    else {
+      setReopenTest(step === 'details')
+      setStep('landing')
+    }
   }
 
   const isGoldClinic = Boolean(data && data.clinic.status !== 'suspended' && clinicBrand(data.clinic) === 'gold')
@@ -282,6 +290,8 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
         onSpecialty={startSpecialty}
         onDoctor={startDoctor}
         onTest={startTest}
+        testReturn={testReturn}
+        onTestClose={() => setReopenTest(false)}
       />
     )
   }

@@ -65,6 +65,12 @@ test('a test booked from the site: no clinician picked, clinic hours, one visito
   assert.equal(booked.json.data.appointment.startTime, '11:00')
   assert.equal(booked.json.data.appointment.doctorId, doctor.json.data.id)
   assert.ok(booked.json.data.reference)
+  // The clinician has no account here, so the owner is told about it.
+  const notice = (await request('/notifications', owner)).json.data.find((item) => item.type === 'test-booked')
+  assert.ok(notice)
+  assert.equal(notice.serviceName, 'IQ test')
+  assert.equal(notice.patientName, 'Visitor Tested')
+  assert.equal(notice.visitTime, '11:00')
 
   // The same test at the same time is taken; other times stay open.
   assert.equal((await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('+201000000984', '11:00') })).status, 409)

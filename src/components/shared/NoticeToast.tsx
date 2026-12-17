@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CalendarCheck, CalendarX, CheckCircle2, LogIn, UserCheck, X, type LucideIcon } from 'lucide-react'
+import { CalendarCheck, CalendarX, CheckCircle2, ClipboardCheck, LogIn, UserCheck, X, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { AppNotification } from '../../types/common.types.ts'
 import { cn } from '../../utils/cn.ts'
@@ -33,6 +33,10 @@ const tones: Record<AppNotification['type'], { icon: LucideIcon; tile: string }>
   'doctor-back': {
     icon: CalendarCheck,
     tile: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200',
+  },
+  'test-booked': {
+    icon: ClipboardCheck,
+    tile: 'bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-200',
   },
 }
 

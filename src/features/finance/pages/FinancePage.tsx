@@ -309,16 +309,13 @@ function StaffCutsForm({ onDone }: { onDone: () => void }) {
   const members = useStaffCuts()
   const save = useSaveStaffCuts()
   const [amounts, setAmounts] = useState<Record<string, number>>({})
-  const [online, setOnline] = useState<Record<string, number>>({})
   const amountOf = (member: StaffCut) => amounts[member.userId] ?? member.amount
-  const onlineOf = (member: StaffCut) => online[member.userId] ?? member.onlineAmount
   const [fromOwner, setFromOwner] = useState<Record<string, number>>({})
   const ownerOf = (member: StaffCut) => (isClinician(member) ? 0 : (fromOwner[member.userId] ?? member.ownerAmount ?? 0))
   const list = members.data ?? []
   const total = list.reduce((sum, member) => sum + amountOf(member), 0)
-  const onlineTotal = list.reduce((sum, member) => sum + onlineOf(member), 0)
   const ownerTotal = list.reduce((sum, member) => sum + ownerOf(member), 0)
-  const valid = list.every((member) => amountOf(member) >= 0 && onlineOf(member) >= 0 && ownerOf(member) >= 0)
+  const valid = list.every((member) => amountOf(member) >= 0 && ownerOf(member) >= 0)
 
   return (
     <QueryState isLoading={members.isLoading} isError={members.isError} onRetry={() => void members.refetch()}>
@@ -332,7 +329,7 @@ function StaffCutsForm({ onDone }: { onDone: () => void }) {
             event.preventDefault()
             if (!valid) return
             save.mutate(
-              list.map((member) => ({ userId: member.userId, amount: amountOf(member), onlineAmount: onlineOf(member), ownerAmount: ownerOf(member) })),
+              list.map((member) => ({ userId: member.userId, amount: amountOf(member), onlineAmount: 0, ownerAmount: ownerOf(member) })),
               {
                 onSuccess: () => {
                   toast.success(t('finance.staffCutsSaved'))
@@ -345,7 +342,7 @@ function StaffCutsForm({ onDone }: { onDone: () => void }) {
         >
           <div className="space-y-3">
             {list.map((member) => (
-              <div key={member.userId} className="grid grid-cols-[1fr_6.5rem_6.5rem] items-end gap-2 sm:gap-3">
+              <div key={member.userId} className="grid grid-cols-[1fr_6.5rem] items-end gap-2 sm:gap-3">
                 <div className="min-w-0 pb-2">
                   <p className="truncate text-sm font-medium">{member.name}</p>
                   <p className="text-xs text-slate-500">{t(`audit.roles.${member.role}`, { defaultValue: member.role })}</p>
@@ -358,19 +355,10 @@ function StaffCutsForm({ onDone }: { onDone: () => void }) {
                   placeholder="0"
                   onChange={(event) => setAmounts({ ...amounts, [member.userId]: Math.max(0, Number(event.target.value)) })}
                 />
-                <Input
-                  label={t('finance.cutPerOnline')}
-                  type="number"
-                  min={0}
-                  value={onlineOf(member) || ''}
-                  placeholder="0"
-                  onChange={(event) => setOnline({ ...online, [member.userId]: Math.max(0, Number(event.target.value)) })}
-                />
               </div>
             ))}
           </div>
           <p className="text-sm font-semibold">{t('finance.cutsTotal', { amount: formatMoney(total, i18n.language) })}</p>
-          <p className="text-sm font-semibold">{t('finance.cutsOnlineTotal', { amount: formatMoney(onlineTotal, i18n.language) })}</p>
           <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
             <h3 className="text-sm font-semibold">{t('finance.fromOwnerSessions')}</h3>
             {list.filter((member) => !isClinician(member)).map((member) => (
@@ -681,7 +669,6 @@ export function FinancePage() {
                             <span className="ms-2 text-xs text-slate-500">
                               {t(`audit.roles.${row.role}`, { defaultValue: row.role })}
                               {row.amount > 0 ? ` · ${t('finance.perSession', { amount: money(row.amount) })}` : ''}
-                              {row.onlineAmount > 0 ? ` · ${t('finance.perOnline', { amount: money(row.onlineAmount) })}` : ''}
                             </span>
                           </span>
                           <span className="flex items-center gap-2">
