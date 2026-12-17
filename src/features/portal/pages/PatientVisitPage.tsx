@@ -229,7 +229,7 @@ export function PatientVisitPage() {
         </section>
       ) : null}
 
-      {!cancelled ? (
+      {!cancelled && !data.detailsLocked ? (
         <section className={cn(card, 'space-y-3')}>
           <h2 className="text-base font-semibold">{t('visitPage.detailsTitle')}</h2>
           <p className="text-sm text-slate-500">{t('visitPage.detailsHint')}</p>

@@ -153,7 +153,15 @@ export async function getVisit(token) {
     queue,
     dayTurn,
     bills,
-    patient: {
+    // A site booking on a file already on record: its details stay out of this page.
+    detailsLocked: Boolean(appointment.detailsLocked),
+    patient: appointment.detailsLocked ? {
+      firstName: patient?.firstName ?? '',
+      email: '',
+      address: '',
+      dateOfBirth: '',
+      emergencyContact: { name: '', relationship: '', phone: '' },
+    } : {
       firstName: patient?.firstName ?? '',
       email: patient?.email ?? '',
       address: patient?.address ?? '',
@@ -187,6 +195,7 @@ export async function cancelVisit(token) {
 /** The patient fills in or corrects their contact details before coming in. */
 export async function updateDetails(token, input) {
   const { appointment } = await findVisit(token)
+  if (appointment.detailsLocked) throw new ApiError(403, 'These details can only be changed at the clinic')
   const patient = await Patient.findOne({ _id: appointment.patientId, clinicId: appointment.clinicId })
   if (!patient) throw new ApiError(404, 'This link is not valid')
   for (const key of ['email', 'address', 'dateOfBirth']) {
