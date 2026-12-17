@@ -1,4 +1,4 @@
-import { DEPARTMENTS } from '../../constants/roles.js'
+import { CLINIC_ROLE, DEPARTMENTS } from '../../constants/roles.js'
 import { sendSuccess } from '../../utils/response.js'
 import * as specialtyService from './specialty.service.js'
 
@@ -18,10 +18,15 @@ export async function update(req, res) {
 }
 
 export async function remove(req, res) {
-  const data = await specialtyService.deleteSpecialty(req.clinicId, req.params.specialtyId)
+  const data = await specialtyService.deleteSpecialty(req.clinicId, req.params.specialtyId, { force: isOwner(req) })
   return sendSuccess(res, { message: 'Specialty deleted successfully', data })
 }
 
 function departmentFilter(value) {
   return DEPARTMENTS.includes(value) ? value : undefined
+}
+
+// Only the clinic owner can delete one that is in use.
+function isOwner(req) {
+  return req.membership?.role === CLINIC_ROLE.OWNER
 }

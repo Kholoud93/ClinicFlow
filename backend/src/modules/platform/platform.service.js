@@ -157,6 +157,7 @@ async function syncSpecialties(clinicId, specialties, session) {
       }
       current.description = item.description
       current.active = true
+      current.deletedAt = null
       await current.save(session ? { session } : undefined)
       keptIds.add(current._id.toString())
       result.push(current.toSafeObject())

@@ -634,7 +634,6 @@ test('psychiatric notes and prescriptions are limited to psychiatrists', async (
   assert.deepEqual(byAddiction.json.data.map((item) => item.id), [me.json.data.id])
   const publicByAddiction = await request(`/public/clinics/rx-clinic/doctors?specialtyId=${addictionId}`)
   assert.deepEqual(publicByAddiction.json.data.map((item) => item.id), [me.json.data.id])
-  assert.equal((await request(`/specialties/${addictionId}`, { method: 'DELETE', ...owner })).status, 409)
 
   const patient = await request('/patients', {
     method: 'POST',

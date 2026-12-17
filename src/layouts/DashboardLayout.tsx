@@ -20,7 +20,7 @@ export function DashboardLayout() {
   const clinic = useCurrentClinic()
   const location = useLocation()
   const specialties = useSpecialties()
-  useClinicLook(clinicLook(clinic.data?.name, specialties.data))
+  useClinicLook(clinicLook(clinic.data?.name, specialties.data?.filter((item) => !item.deleted)))
   useClinicBrand(clinic.data)
   const myRole = clinic.data?.myRole
   const section = navItemFor(location.pathname)

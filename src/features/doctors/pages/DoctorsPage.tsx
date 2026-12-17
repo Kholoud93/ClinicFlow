@@ -37,7 +37,7 @@ export function DoctorsPage() {
   // specialty; list the specialties where that is missing.
   function unbookableSpecialties(doctor: Doctor) {
     return (specialties.data ?? [])
-      .filter((item) => doctor.specialtyIds.includes(item.id))
+      .filter((item) => !item.deleted && doctor.specialtyIds.includes(item.id))
       .filter((item) => !(services.data ?? []).some((service) => service.active && service.specialtyId === item.id && doctor.serviceIds.includes(service.id)))
       .map((item) => contentText(t, item.nameKey, item.name))
       .join(i18n.language.startsWith('ar') ? '، ' : ', ')

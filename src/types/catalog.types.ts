@@ -10,6 +10,8 @@ export type Specialty = {
   descriptionKey: string
   description: string
   active: boolean
+  // Deleted by the clinic owner; kept only so old visits still show its name.
+  deleted?: boolean
 }
 
 export type SpecialtyFormValues = {
@@ -41,6 +43,8 @@ export type ClinicService = {
   /** Charged by the pulse (laser): 0 means a flat-price service. */
   pricePerPulse: number
   active: boolean
+  // Deleted by the clinic owner; kept only so old visits still show its name.
+  deleted?: boolean
 }
 
 export type ServiceFormValues = {
