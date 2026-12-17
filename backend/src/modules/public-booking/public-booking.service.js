@@ -4,7 +4,7 @@ import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicNow } from '../../utils/clinic-time.js'
 import { openHours } from '../../utils/hours.js'
-import { createAppointment, getAvailability, getBookingByReference } from '../appointments/appointment.service.js'
+import { createAppointment, createTestAppointment, getAvailability, getBookingByReference, getTestAvailability } from '../appointments/appointment.service.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { getPublicClinicBySlug } from '../clinics/clinic.service.js'
 import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
@@ -67,6 +67,45 @@ export async function createPublicBooking(slug, input) {
   if (hasPassed(clinic, input.date, lastTime)) {
     throw new ApiError(400, 'This time has already passed; choose a later one')
   }
+  return bookVisit(clinic, input, (patientId) => createAppointment(
+    clinic._id,
+    {
+      patientId,
+      doctorId: input.doctorId,
+      specialtyId: input.specialtyId,
+      serviceId: input.serviceId,
+      date: input.date,
+      startTime: input.startTime,
+      notes: input.reason || '',
+      status: APPOINTMENT_STATUS.PENDING,
+    },
+    {
+      createdBy: null,
+      source: BOOKING_SOURCE.ONLINE,
+    },
+  ))
+}
+
+export async function getPublicTestSlots(slug, query) {
+  const clinic = await getPublicClinicBySlug(slug)
+  const slots = await getTestAvailability(clinic._id, query)
+  return slots.filter((slot) => !hasPassed(clinic, query.date, slot.time))
+}
+
+export async function createPublicTestBooking(slug, input) {
+  const clinic = await getPublicClinicBySlug(slug)
+  if (hasPassed(clinic, input.date, input.startTime)) {
+    throw new ApiError(400, 'This time has already passed; choose a later one')
+  }
+  return bookVisit(clinic, input, (patientId) => createTestAppointment(
+    clinic._id,
+    { patientId, serviceId: input.serviceId, date: input.date, startTime: input.startTime, notes: input.reason || '' },
+    { source: BOOKING_SOURCE.ONLINE },
+  ))
+}
+
+/** Opens (or finds) the visitor's file, books the visit, and answers with only what the visitor typed. */
+async function bookVisit(clinic, input, book) {
   const patient = await findOrCreateOnlinePatient(clinic._id, {
     firstName: input.firstName,
     lastName: input.lastName,
@@ -78,23 +117,7 @@ export async function createPublicBooking(slug, input) {
 
   let appointment
   try {
-    appointment = await createAppointment(
-      clinic._id,
-      {
-        patientId: patient._id.toString(),
-        doctorId: input.doctorId,
-        specialtyId: input.specialtyId,
-        serviceId: input.serviceId,
-        date: input.date,
-        startTime: input.startTime,
-        notes: input.reason || '',
-        status: APPOINTMENT_STATUS.PENDING,
-      },
-      {
-        createdBy: null,
-        source: BOOKING_SOURCE.ONLINE,
-      },
-    )
+    appointment = await book(patient._id.toString())
   } catch (error) {
     // A refused booking (slot just taken, outside hours) leaves no new file behind.
     if (patient.$locals.justCreated) await Patient.deleteOne({ _id: patient._id, clinicId: clinic._id })

@@ -40,3 +40,13 @@ export async function getConfirmation(req, res) {
   const data = await publicBookingService.getPublicBookingConfirmation(req.params.reference)
   return sendSuccess(res, { message: 'Booking confirmation', data })
 }
+
+export async function getTestSlots(req, res) {
+  const data = await publicBookingService.getPublicTestSlots(req.params.slug, req.query)
+  return sendSuccess(res, { message: 'Available test times', data })
+}
+
+export async function createTestBooking(req, res) {
+  const data = await publicBookingService.createPublicTestBooking(req.params.slug, req.body)
+  return sendSuccess(res, { status: 201, message: 'Test booking request created successfully', data })
+}

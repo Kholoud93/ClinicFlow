@@ -142,6 +142,92 @@ export async function getAvailability(clinicId, { doctorId, date, serviceId }) {
   return buildSlots(doctor.workingHours, date, durationMinutes, busyRanges)
 }
 
+/** A test the clinic offers on its site (a service of the "test" kind). */
+async function loadTest(clinicId, serviceId) {
+  const service = mongoose.isValidObjectId(serviceId)
+    ? await Service.findOne({ _id: serviceId, clinicId, active: true, visitType: 'test' })
+    : null
+  if (!service) throw new ApiError(404, 'Test not found')
+  return service
+}
+
+/** The times a test can be booked: the clinic's own hours, one visitor per test at a time. */
+export async function getTestAvailability(clinicId, { serviceId, date }) {
+  const [clinic, service] = await Promise.all([Clinic.findById(clinicId).select('workingHours'), loadTest(clinicId, serviceId)])
+  const booked = await Appointment.find({
+    clinicId,
+    serviceId: service._id,
+    date,
+    status: { $ne: APPOINTMENT_STATUS.CANCELLED },
+  }).select('startTime endTime')
+  const busyRanges = booked.map((item) => ({ start: item.startTime, end: item.endTime }))
+  return buildSlots(clinic?.workingHours ?? [], date, service.durationMinutes, busyRanges)
+}
+
+/**
+ * A test booked from the clinic's site. The visitor picks the test, day and time, not a
+ * clinician: the visit is filed under a clinician who offers the test, and the clinic can
+ * move it to whoever runs it.
+ */
+export async function createTestAppointment(clinicId, input, { source } = {}) {
+  const service = await loadTest(clinicId, input.serviceId)
+  const [clinic, specialty, patient, doctors] = await Promise.all([
+    Clinic.findById(clinicId).select('workingHours'),
+    Specialty.findOne({ _id: service.specialtyId, clinicId, active: true }),
+    Patient.findOne({ _id: input.patientId, clinicId, deletedAt: null }),
+    Doctor.find({ clinicId, status: 'active', serviceIds: service._id }).sort({ createdAt: 1 }),
+  ])
+  const doctor = doctors.find((item) => item.hasSpecialty(service.specialtyId))
+  if (!patient) throw new ApiError(400, 'Patient does not belong to this clinic')
+  if (!specialty || !doctor) throw new ApiError(400, 'This test cannot be booked online')
+
+  const startTime = input.startTime
+  const endTime = computeEndTime(startTime, service.durationMinutes)
+  if (!isWithinWorkingHours(clinic?.workingHours ?? [], input.date, startTime, endTime)) {
+    throw new ApiError(400, 'Selected time is outside the clinic working hours')
+  }
+  const billing = await resolvePayer(clinicId, { patient, doctorId: doctor._id, service, date: input.date })
+  const startAt = combineDateTime(input.date, startTime)
+  const endAt = combineDateTime(input.date, endTime)
+  const payload = {
+    clinicId,
+    patientId: patient._id,
+    doctorId: doctor._id,
+    specialtyId: specialty._id,
+    serviceId: service._id,
+    department: specialty.department,
+    date: input.date,
+    startTime,
+    endTime,
+    startAt,
+    endAt,
+    byArrival: false,
+    status: APPOINTMENT_STATUS.PENDING,
+    arrivedAt: null,
+    source: source || BOOKING_SOURCE.ONLINE,
+    notes: input.notes || '',
+    mode: service.mode || APPOINTMENT_MODE.IN_PERSON,
+    visitType: 'test',
+    meetingUrl: '',
+    seriesId: null,
+    ...billing,
+    bookingReference: bookingReference(),
+    createdBy: null,
+  }
+
+  return withDoctorLock(clinicId, doctor._id, async () => {
+    const taken = await Appointment.exists({
+      clinicId,
+      serviceId: service._id,
+      status: { $ne: APPOINTMENT_STATUS.CANCELLED },
+      startAt: { $lt: endAt },
+      endAt: { $gt: startAt },
+    })
+    if (taken) throw new ApiError(409, 'This test is already booked at this time')
+    return Appointment.create(payload)
+  })
+}
+
 // A new visit starts booked, confirmed or (a walk-in) arrived. Going in and finishing
 // happen on the visit itself, where the role rules, package use and visit times apply.
 const NEW_VISIT_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED, APPOINTMENT_STATUS.ARRIVED]

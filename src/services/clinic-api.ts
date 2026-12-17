@@ -981,6 +981,49 @@ export const bookingApi = {
       visitToken: raw.visitToken ?? null,
     }
   },
+
+  /** Times a test can be booked: the clinic's hours, not a clinician's. */
+  async testSlots(slug: string, serviceId: string, date: string) {
+    return unwrapList(await api.get<ApiEnvelope<Array<{ time: string; end?: string; available: boolean }>>>(`/public/clinics/${slug}/test-slots`, {
+      params: { serviceId, date },
+    }))
+  },
+
+  async createTest(input: {
+    slug: string
+    serviceId: string
+    date: string
+    time: string
+    firstName: string
+    lastName: string
+    phone: string
+    email: string
+    gender: 'female' | 'male'
+    dateOfBirth: string
+    reason: string
+  }) {
+    const raw = unwrapData(await api.post<ApiEnvelope<{
+      reference: string
+      visitToken?: string | null
+      appointment: Record<string, unknown>
+    }>>(`/public/clinics/${input.slug}/test-bookings`, {
+      serviceId: input.serviceId,
+      date: input.date,
+      startTime: input.time,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      phone: input.phone,
+      email: input.email,
+      gender: input.gender,
+      dateOfBirth: input.dateOfBirth,
+      reason: input.reason,
+    }))
+    return {
+      appointment: mapAppointment(raw.appointment),
+      reference: raw.reference,
+      visitToken: raw.visitToken ?? null,
+    }
+  },
 }
 
 /** The questionnaire link a patient opens without signing in. */
