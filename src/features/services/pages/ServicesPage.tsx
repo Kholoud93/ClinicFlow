@@ -17,6 +17,7 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
+import { useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useSaveService, useServices, useSpecialties } from '../../../hooks/use-clinic.ts'
 import { appointmentModes } from '../../../types/appointment.types.ts'
@@ -24,14 +25,13 @@ import type { ClinicService, ServiceFormValues } from '../../../types/catalog.ty
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
-import { ServiceImportModal } from '../components/ServiceImportModal.tsx'
 import { matchesSearch } from '../../../utils/search-text.ts'
 
 const schema = z.object({
   specialtyId: z.string().min(1, 'required'),
   name: z.string().trim().min(2, 'min'),
-  durationMinutes: z.number().min(10, 'required'),
-  price: z.number().min(0, 'required'),
+  durationMinutes: z.number({ error: 'required' }).min(10, 'required'),
+  price: z.number({ error: 'required' }).min(0, 'required'),
   mode: z.enum(appointmentModes),
   currency: z.enum(['EGP', 'USD']),
   visitType: z.enum(['', 'first', 'follow-up', 'session']),
@@ -53,8 +53,9 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
     defaultValues: {
       specialtyId: service?.specialtyId ?? liveSpecialties[0]?.id ?? '',
       name: service ? contentText(t, service.nameKey, service.name) : '',
-      durationMinutes: service?.durationMinutes ?? 30,
-      price: service?.price ?? 150,
+      // A new service starts empty: the clinic types its own length and price.
+      durationMinutes: service?.durationMinutes ?? (undefined as unknown as number),
+      price: service?.price ?? (undefined as unknown as number),
       mode: service?.mode ?? 'in-person',
       currency: service?.currency ?? 'EGP',
       visitType: service?.visitType ?? '',
@@ -64,6 +65,10 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
     },
   })
   const byPulse = useWatch({ control: form.control, name: 'pricePerPulse' }) > 0
+  // Pulse pricing is for laser clinics and the operation flag for surgical ones;
+  // a service that already has either keeps the field so it can be changed.
+  const showPulse = useSpecialtyTool('laser') || (service?.pricePerPulse ?? 0) > 0
+  const showSurgery = useSpecialtyTool('surgery') || Boolean(service?.surgery)
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: service?.id }, { onSuccess: () => { toast.success(t('services.saved')); onDone() } }))} noValidate>
@@ -100,13 +105,17 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
           {...form.register('visitType')}
         />
       </div>
-      <div className="sm:col-span-2">
-        <Input label={t('services.pricePerPulse')} type="number" min={0} step="0.01" error={fieldError(t, form.formState.errors.pricePerPulse?.message)} {...form.register('pricePerPulse', { valueAsNumber: true })} />
-      </div>
-      <label className="flex items-start gap-2 text-sm sm:col-span-2">
-        <input type="checkbox" className="mt-1" {...form.register('surgery')} />
-        <span>{t('services.surgery')}</span>
-      </label>
+      {showPulse ? (
+        <div className="sm:col-span-2">
+          <Input label={t('services.pricePerPulse')} type="number" min={0} step="0.01" error={fieldError(t, form.formState.errors.pricePerPulse?.message)} {...form.register('pricePerPulse', { valueAsNumber: true })} />
+        </div>
+      ) : null}
+      {showSurgery ? (
+        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" className="mt-1" {...form.register('surgery')} />
+          <span>{t('services.surgery')}</span>
+        </label>
+      ) : null}
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
         <input type="checkbox" {...form.register('active')} />
         {t('common.active')}
@@ -127,7 +136,6 @@ export function ServicesPage() {
   const [department, setDepartment] = useState<DepartmentFilterValue>('all')
   const [editing, setEditing] = useState<ClinicService | null>(null)
   const [creating, setCreating] = useState(false)
-  const [importing, setImporting] = useState(false)
   const remove = useRecordDelete(undefined, t('services.deactivatedInstead'))
   const servicePrice = (item: ClinicService) => item.pricePerPulse > 0
     ? t('services.perPulse', { price: formatMoney(item.pricePerPulse, i18n.language) })
@@ -136,7 +144,7 @@ export function ServicesPage() {
 
   return (
     <QueryState isLoading={services.isLoading || specialties.isLoading} isError={services.isError} onRetry={() => void services.refetch()}>
-      <PageHeader title={t('services.title')} description={t('services.description')} actions={<><Button variant="secondary" onClick={() => setImporting(true)}>{t('serviceImport.open')}</Button><Button onClick={() => setCreating(true)}>{t('services.add')}</Button></>} />
+      <PageHeader title={t('services.title')} description={t('services.description')} actions={<Button onClick={() => setCreating(true)}>{t('services.add')}</Button>} />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full max-w-md"><SearchInput label={t('services.search')} value={search} onChange={setSearch} /></div>
         <DepartmentFilter value={department} onChange={setDepartment} />
@@ -181,7 +189,6 @@ export function ServicesPage() {
           </MobileCards>
         </>
       )}
-      <ServiceImportModal open={importing} onClose={() => setImporting(false)} />
       <Modal open={creating || Boolean(editing)} title={editing ? t('services.edit') : t('services.add')} onClose={() => { setCreating(false); setEditing(null) }}>
         {creating || editing ? <ServiceForm key={editing?.id ?? 'new'} service={editing ?? undefined} onDone={() => { setCreating(false); setEditing(null) }} /> : null}
       </Modal>

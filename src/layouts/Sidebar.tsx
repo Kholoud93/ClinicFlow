@@ -75,7 +75,7 @@ export function Sidebar({ items = clinicNav, tone = 'light', eyebrow, title, log
           <p className={cn('font-logo text-lg font-bold leading-tight', tone === 'ink' ? 'text-teal-200' : 'text-teal-700 dark:text-teal-300')}>
             {eyebrow}
           </p>
-          <p className={cn('truncate text-sm', tone === 'ink' ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400')}>{title}</p>
+          {title ? <p className={cn('truncate text-sm', tone === 'ink' ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400')}>{title}</p> : null}
         </div>
       </div>
       <SideNav items={items} tone={tone} />
