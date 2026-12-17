@@ -59,7 +59,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const [specialtyId, setSpecialtyId] = useState('')
   const [doctorId, setDoctorId] = useState('')
   const [date, setDate] = useState('')
-  const [time, setTime] = useState('')
+  const [pickedTime, setTime] = useState('')
   const [reference, setReference] = useState('')
   const [visitToken, setVisitToken] = useState<string | null>(null)
   const [patient, setPatient] = useState<BookingPatientValues | null>(null)
@@ -67,7 +67,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const [testId, setTestId] = useState('')
   // Back from a test's details reopens the test picker with what was chosen.
   const [reopenTest, setReopenTest] = useState(false)
-  const testReturn = reopenTest && testId ? { testId, date, time } : null
+  const testReturn = reopenTest && testId ? { testId, date, time: pickedTime } : null
   const data = query.data
   const stepNow = useRef(step)
 
@@ -148,6 +148,9 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
     available: item.available,
     byArrival: Boolean(item.byArrival),
   }))
+  // A clinician seen in arrival order has one place a day: it is taken for the visitor, with no time to pick.
+  const arrivalTime = !test && doctor?.byArrival ? slots.find((item) => item.byArrival && item.available)?.time ?? '' : ''
+  const time = arrivalTime || pickedTime
 
   const specialtyGroups = useMemo(() => {
     const list = (data?.specialties ?? []).filter((item) => !department || item.department === department)
@@ -433,7 +436,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                         setTime('')
                       }}
                     />
-                    {date ? (
+                    {date && !arrivalTime ? (
                       slotsQuery.isLoading ? (
                         <p className="text-sm text-slate-500">{t('common.loading')}</p>
                       ) : (
