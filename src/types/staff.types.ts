@@ -10,6 +10,8 @@ export type StaffStatus = 'active' | 'invited'
 
 export type StaffMember = {
   id: string
+  /** The person's account; finance rows name staff by it. */
+  userId?: string
   clinicId: string
   firstName: string
   lastName: string

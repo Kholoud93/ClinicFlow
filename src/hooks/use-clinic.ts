@@ -301,8 +301,8 @@ export function useSaveRolePermissions() {
   })
 }
 
-export function useStaff() {
-  return useQuery({ queryKey: ['staff'], queryFn: () => clinicApi.staff() })
+export function useStaff(enabled = true) {
+  return useQuery({ queryKey: ['staff'], queryFn: () => clinicApi.staff(), enabled })
 }
 
 export function useSaveStaff() {

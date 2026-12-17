@@ -35,7 +35,7 @@ const schema = z.object({
   password: z.string().optional(),
 })
 
-function StaffForm({ member, onDone }: { member?: StaffMember; onDone: () => void }) {
+export function StaffForm({ member, onDone }: { member?: StaffMember; onDone: () => void }) {
   const { t } = useTranslation()
   const save = useSaveStaff()
   const clinic = useCurrentClinic()

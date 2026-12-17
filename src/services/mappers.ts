@@ -526,6 +526,7 @@ export function fromApiStaffRole(role: string): StaffRole {
 export function mapStaff(raw: Record<string, unknown>): StaffMember {
   return {
     id: String(raw.id),
+    userId: raw.userId ? String(raw.userId) : undefined,
     clinicId: String(raw.clinicId),
     firstName: String(raw.firstName ?? ''),
     lastName: String(raw.lastName ?? ''),

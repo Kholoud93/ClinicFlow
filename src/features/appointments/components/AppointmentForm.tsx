@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -17,6 +18,7 @@ import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { fullName } from '../../../utils/people.ts'
 import { buildSlots } from '../../../utils/slots.ts'
+import { isTestService } from '../../../utils/service-kind.ts'
 import { formatDate, formatMoney, formatTime } from '../../../utils/formatDate.ts'
 
 const schema = z.object({
@@ -115,7 +117,14 @@ export function AppointmentForm({
   const repeatCount = useWatch({ control: form.control, name: 'repeatCount' })
   const depositAmount = useWatch({ control: form.control, name: 'depositAmount' })
   const doctor = doctors.find((item) => item.id === doctorId)
-  const doctorServices = services.filter((service) => doctor?.serviceIds.includes(service.id))
+  const allDoctorServices = services.filter((service) => doctor?.serviceIds.includes(service.id) && (!service.deleted || service.id === appointment?.serviceId))
+  // When the clinician offers both visits and psychological tests, the kind is chosen first.
+  const splitKinds = allDoctorServices.some((service) => isTestService(service.name)) && allDoctorServices.some((service) => !isTestService(service.name))
+  const [kind, setKind] = useState<'visit' | 'test'>(() => {
+    const current = services.find((service) => service.id === appointment?.serviceId)
+    return current && isTestService(current.name) ? 'test' : 'visit'
+  })
+  const doctorServices = splitKinds ? allDoctorServices.filter((service) => isTestService(service.name) === (kind === 'test')) : allDoctorServices
   const slots = doctor && date ? buildSlots(doctor.workingHours, appointments, doctor.id, date, appointment?.id) : []
   const coverage = useCoverage(contractId, doctorId, serviceId, date)
   const notCovered = Boolean(contractId && coverage.data && !coverage.data.covered)
@@ -166,6 +175,19 @@ export function AppointmentForm({
         },
       })} />
       <Select label={t('common.doctor')} options={doctors.map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.doctorId?.message)} {...form.register('doctorId')} />
+      {splitKinds ? (
+        <Select
+          label={t('appointments.serviceKind')}
+          value={kind}
+          options={[{ value: 'visit', label: t('appointments.kinds.visit') }, { value: 'test', label: t('appointments.kinds.test') }]}
+          onChange={(event) => {
+            const next = event.target.value === 'test' ? 'test' : 'visit'
+            setKind(next)
+            const chosen = services.find((item) => item.id === serviceId)
+            if (chosen && isTestService(chosen.name) !== (next === 'test')) form.setValue('serviceId', '')
+          }}
+        />
+      ) : null}
       <Select label={t('common.service')} options={doctorServices.map((service) => ({ value: service.id, label: `${contentText(t, service.nameKey, service.name)} · ${formatMoney(service.price, i18n.language, service.currency)} · ${t(`appointments.modes.${service.mode}`)}` }))} error={fieldError(t, form.formState.errors.serviceId?.message)} {...form.register('serviceId', {
         // An online service makes an online visit, and an in-clinic one an in-person visit.
         onChange: (event) => {
