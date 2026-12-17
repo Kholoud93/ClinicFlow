@@ -217,19 +217,19 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
 
   // Under the clinician's booking lock, so two bookings can't both find the slot free.
   return withDoctorLock(clinicId, doctor._id, async () => {
+    // Arrival-order days take any number of visits: nothing to check, so no transaction.
+    if (byArrival) return finishPastVisit(clinicId, await Appointment.create(payload))
     const session = await mongoose.startSession()
     let appointment
     try {
       session.startTransaction()
-      if (!byArrival) {
-        await assertNoOverlap({
-          clinicId,
-          doctorId: doctor._id,
-          startAt,
-          endAt,
-          session,
-        })
-      }
+      await assertNoOverlap({
+        clinicId,
+        doctorId: doctor._id,
+        startAt,
+        endAt,
+        session,
+      })
       ;[appointment] = await Appointment.create([payload], { session })
       await session.commitTransaction()
     } catch (error) {
@@ -237,14 +237,12 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
       if (!(error.message?.includes('Transaction numbers are only allowed') || error.codeName === 'IllegalOperation')) {
         throw error
       }
-      if (!byArrival) {
-        await assertNoOverlap({
-          clinicId,
-          doctorId: doctor._id,
-          startAt,
-          endAt,
-        })
-      }
+      await assertNoOverlap({
+        clinicId,
+        doctorId: doctor._id,
+        startAt,
+        endAt,
+      })
       appointment = await Appointment.create(payload)
     } finally {
       session.endSession()
