@@ -48,7 +48,7 @@ export function DayOffDialog({ open, onClose, doctors }: { open: boolean; onClos
               label={t('appointments.dayOff.doctor')}
               value={doctorId}
               searchable
-              options={[{ value: '', label: t('appointments.dayOff.chooseDoctor') }, ...doctors.map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}
+              options={[{ value: '', label: t('appointments.dayOff.chooseDoctor') }, ...doctors.filter((doctor) => !doctor.deleted).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}
               onChange={(event) => setDoctorId(event.target.value)}
             />
           )}

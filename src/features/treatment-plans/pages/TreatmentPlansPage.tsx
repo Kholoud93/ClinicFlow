@@ -11,7 +11,7 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useDoctors, useMyClinicianProfile, usePatients, useTreatmentPlans } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useMyClinicianProfile, useMyClinicRole, usePatients, useTreatmentPlans } from '../../../hooks/use-clinic.ts'
 import type { TreatmentPlan } from '../../../types/treatment-plan.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
@@ -29,6 +29,8 @@ export function TreatmentPlansPage() {
   const [editing, setEditing] = useState<TreatmentPlan | null>(null)
   const remove = useRecordDelete()
   const canWrite = me.data?.department === 'therapy'
+  const myRole = useMyClinicRole()
+  const canManage = canWrite || myRole === 'owner' || myRole === 'admin'
   const filtered = (plans.data ?? []).filter((plan) => {
     const label = `${findName(patients.data, plan.patientId)} ${plan.focus}`.toLowerCase()
     return matchesSearch(label, search)
@@ -68,7 +70,7 @@ export function TreatmentPlansPage() {
                   <Td>
                     <div className="flex items-center gap-2">
                       <Link className="text-sm font-medium text-teal-700" to={`/app/treatment-plans/${plan.id}`}>{t('common.view')}</Link>
-                      {canWrite ? <RecordActions onEdit={() => setEditing(plan)} onDelete={() => remove(`/treatment-plans/${plan.id}`)} /> : null}
+                      {canManage ? <RecordActions onEdit={() => setEditing(plan)} onDelete={() => remove(`/treatment-plans/${plan.id}`)} /> : null}
                     </div>
                   </Td>
                 </tr>
@@ -81,7 +83,7 @@ export function TreatmentPlansPage() {
                 key={plan.id}
                 title={findName(patients.data, plan.patientId)}
                 meta={<p>{plan.focus}</p>}
-                action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/treatment-plans/${plan.id}`}>{t('common.view')}</Link>{canWrite ? <RecordActions onEdit={() => setEditing(plan)} onDelete={() => remove(`/treatment-plans/${plan.id}`)} /> : null}</div>}
+                action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/treatment-plans/${plan.id}`}>{t('common.view')}</Link>{canManage ? <RecordActions onEdit={() => setEditing(plan)} onDelete={() => remove(`/treatment-plans/${plan.id}`)} /> : null}</div>}
               />
             ))}
           </MobileCards>

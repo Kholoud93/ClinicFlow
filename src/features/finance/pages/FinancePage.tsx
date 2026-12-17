@@ -595,7 +595,7 @@ export function FinancePage() {
                             <Td>
                               <div className="flex items-center gap-1">
                                 {canEdit && !row.isOwner ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}
-                                {canManage && !row.isOwner && doctors.data?.some((doctor) => doctor.id === row.doctorId) ? <RecordActions onDelete={() => remove(`/doctors/${row.doctorId}`)} /> : null}
+                                {canManage && !row.isOwner && doctors.data?.some((doctor) => doctor.id === row.doctorId && !doctor.deleted) ? <RecordActions onDelete={() => remove(`/doctors/${row.doctorId}`)} /> : null}
                               </div>
                             </Td>
                           </tr>
@@ -617,7 +617,7 @@ export function FinancePage() {
                           action={!row.isOwner && (canEdit || canManage) ? (
                             <div className="flex items-center gap-1">
                               {canEdit ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}
-                              {canManage && doctors.data?.some((doctor) => doctor.id === row.doctorId) ? <RecordActions onDelete={() => remove(`/doctors/${row.doctorId}`)} /> : null}
+                              {canManage && doctors.data?.some((doctor) => doctor.id === row.doctorId && !doctor.deleted) ? <RecordActions onDelete={() => remove(`/doctors/${row.doctorId}`)} /> : null}
                             </div>
                           ) : undefined}
                         />

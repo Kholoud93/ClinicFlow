@@ -79,7 +79,8 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
   const special = (patients.data ?? []).find((item) => item.id === watchedPatient)?.specialDiscount
   const discountLabel = useSpecialDiscountLabel()
   // Only the owner gives discounts; anyone else sees the patient's standing one, applied for them.
-  const canDiscount = useMyClinicRole() === 'owner'
+  const myRole = useMyClinicRole()
+  const canDiscount = myRole === 'owner' || myRole === 'admin'
   const standing = specialDiscountAmount(special, subtotal)
   const { setValue } = form
   useEffect(() => {

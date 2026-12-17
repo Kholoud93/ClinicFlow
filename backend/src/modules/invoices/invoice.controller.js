@@ -2,7 +2,7 @@ import { sendSuccess } from '../../utils/response.js'
 import * as invoiceService from './invoice.service.js'
 
 // Discounts are the owner's call alone.
-const discountRights = (req) => ({ canDiscount: req.membership?.role === 'owner' })
+const discountRights = (req) => ({ canDiscount: ['owner', 'admin'].includes(req.membership?.role) })
 
 export async function create(req, res) {
   const data = await invoiceService.createInvoice(req.clinicId, req.body, discountRights(req))

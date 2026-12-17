@@ -1,3 +1,4 @@
+import { CLINIC_ROLE } from '../../constants/roles.js'
 import { sendSuccess } from '../../utils/response.js'
 import * as doctorService from './doctor.service.js'
 import { importDoctors } from './doctor-import.js'
@@ -29,7 +30,8 @@ export async function update(req, res) {
 }
 
 export async function remove(req, res) {
-  const data = await doctorService.deleteDoctor(req.clinicId, req.params.doctorId)
+  const force = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN].includes(req.membership?.role)
+  const data = await doctorService.deleteDoctor(req.clinicId, req.params.doctorId, { force })
   return sendSuccess(res, { message: 'Doctor deleted', data })
 }
 

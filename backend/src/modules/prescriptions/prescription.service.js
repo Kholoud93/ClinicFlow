@@ -106,10 +106,10 @@ export async function getPrescription(clinicId, scope, prescriptionId) {
   return prescription.toSafeObject()
 }
 
-export async function cancelPrescription(clinicId, user, prescriptionId, { reason } = {}) {
-  const doctor = await requirePrescriber(clinicId, user)
+export async function cancelPrescription(clinicId, user, prescriptionId, { reason } = {}, { oversight = false } = {}) {
+  const doctor = oversight ? null : await requirePrescriber(clinicId, user)
   const prescription = await findScoped(clinicId, prescriptionId)
-  if (prescription.doctorId.toString() !== doctor._id.toString()) {
+  if (doctor && prescription.doctorId.toString() !== doctor._id.toString()) {
     throw new ApiError(403, 'Only the prescribing doctor can cancel this prescription')
   }
   if (prescription.status === PRESCRIPTION_STATUS.CANCELLED) {
@@ -122,10 +122,11 @@ export async function cancelPrescription(clinicId, user, prescriptionId, { reaso
   return prescription.toSafeObject()
 }
 
-export async function deletePrescription(clinicId, user, prescriptionId) {
-  const doctor = await requirePrescriber(clinicId, user)
+export async function deletePrescription(clinicId, user, prescriptionId, { oversight = false } = {}) {
+  // The prescribing doctor, or the clinic owner or an admin.
+  const doctor = oversight ? null : await requirePrescriber(clinicId, user)
   const prescription = await findScoped(clinicId, prescriptionId)
-  if (prescription.doctorId.toString() !== doctor._id.toString()) {
+  if (doctor && prescription.doctorId.toString() !== doctor._id.toString()) {
     throw new ApiError(403, 'Only the prescribing doctor can delete this prescription')
   }
   const patientId = prescription.patientId.toString()

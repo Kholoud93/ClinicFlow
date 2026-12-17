@@ -29,15 +29,16 @@ treatmentPlanRouter.get(
   validate(planIdSchema),
   asyncHandler(planController.getById),
 )
+// The therapist who wrote it, or the owner or an admin (the service checks which).
 treatmentPlanRouter.patch(
   '/:planId',
-  requireClinicRoles(CLINIC_ROLE.THERAPIST),
+  requireClinicRoles(CLINIC_ROLE.THERAPIST, CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN),
   validate(updatePlanSchema),
   asyncHandler(planController.update),
 )
 treatmentPlanRouter.delete(
   '/:planId',
-  requireClinicRoles(CLINIC_ROLE.THERAPIST),
+  requireClinicRoles(CLINIC_ROLE.THERAPIST, CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN),
   validate(planIdSchema),
   asyncHandler(planController.remove),
 )

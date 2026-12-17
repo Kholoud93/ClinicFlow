@@ -58,7 +58,9 @@ function present(record, ctx) {
   return {
     ...record.toSafeObject({ includePrivate: author }),
     permissions: {
-      canEdit: draft && author,
+      // The owner or an admin can change or remove any note, signed or not.
+      canEdit: (draft && author) || Boolean(ctx.scope.all),
+      canDelete: (draft && author) || Boolean(ctx.scope.all),
       canSign: draft && author,
       canAddAddendum: !draft && Boolean(ctx.scope.doctor),
     },
@@ -239,10 +241,11 @@ export async function getRecord(ctx, recordId) {
 
 export async function updateRecord(ctx, recordId, input) {
   const record = await findReadable(ctx, recordId)
-  if (!isAuthor(record, ctx)) {
+  const oversight = Boolean(ctx.scope.all)
+  if (!isAuthor(record, ctx) && !oversight) {
     throw new ApiError(403, 'Only the clinician who wrote this note can edit it')
   }
-  if (record.status === RECORD_STATUS.SIGNED) {
+  if (record.status === RECORD_STATUS.SIGNED && !oversight) {
     throw new ApiError(409, 'Signed notes cannot be edited. Add an addendum instead.')
   }
   if (input.doctorId && input.doctorId !== record.doctorId.toString()) {
@@ -279,19 +282,22 @@ export async function updateRecord(ctx, recordId, input) {
 
 export async function deleteRecord(ctx, recordId) {
   const record = await findReadable(ctx, recordId)
-  if (!isAuthor(record, ctx)) {
+  const oversight = Boolean(ctx.scope.all)
+  if (!isAuthor(record, ctx) && !oversight) {
     throw new ApiError(403, 'Only the clinician who wrote this note can delete it')
   }
-  if (record.status === RECORD_STATUS.SIGNED) {
+  if (record.status === RECORD_STATUS.SIGNED && !oversight) {
     throw new ApiError(409, 'Signed notes cannot be deleted')
   }
   if (record.patientPackageId) {
     throw new ApiError(409, 'This note used a package session')
   }
   const prescriptions = await Prescription.countDocuments({ clinicId: ctx.clinicId, recordId: record._id })
-  if (prescriptions > 0) {
+  if (prescriptions > 0 && !oversight) {
     throw new ApiError(409, 'This note has a prescription')
   }
+  // The owner or an admin removing a note keeps its prescriptions, no longer tied to it.
+  if (prescriptions > 0) await Prescription.updateMany({ clinicId: ctx.clinicId, recordId: record._id }, { $set: { recordId: null } })
   const patientId = record.patientId.toString()
   await record.deleteOne()
   return { id: recordId, patientId }

@@ -25,7 +25,7 @@ clinicRouter.patch(
 )
 
 // A full copy of the clinic's data (patients, records, money, photos), for the owner only.
-clinicRouter.get('/current/export', requireClinicContext, requireClinicRoles(CLINIC_ROLE.OWNER), asyncHandler(clinicController.exportAll))
+clinicRouter.get('/current/export', requireClinicContext, requireClinicRoles(CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN), asyncHandler(clinicController.exportAll))
 
 // Who may do what. Managed by owners and admins only, so nobody can grant themselves access.
 clinicRouter.get(

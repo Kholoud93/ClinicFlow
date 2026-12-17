@@ -84,7 +84,7 @@ export function AppointmentForm({
     resolver: zodResolver(schema),
     defaultValues: {
       patientId: appointment?.patientId ?? initialPatientId ?? patients[0]?.id ?? '',
-      doctorId: appointment?.doctorId ?? initialDoctorId ?? doctors[0]?.id ?? '',
+      doctorId: appointment?.doctorId ?? initialDoctorId ?? doctors.find((item) => !item.deleted)?.id ?? '',
       serviceId: appointment?.serviceId ?? '',
       date: appointment?.date ?? initialDate ?? '',
       time: appointment?.time ?? '',
@@ -174,7 +174,7 @@ export function AppointmentForm({
           if (!appointment) form.setValue('contractId', patients.find((item) => item.id === event.target.value)?.contractId ?? '')
         },
       })} />
-      <Select label={t('common.doctor')} options={doctors.map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.doctorId?.message)} {...form.register('doctorId')} />
+      <Select label={t('common.doctor')} options={doctors.filter((item) => !item.deleted || item.id === appointment?.doctorId).map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.doctorId?.message)} {...form.register('doctorId')} />
       {splitKinds ? (
         <Select
           label={t('appointments.serviceKind')}

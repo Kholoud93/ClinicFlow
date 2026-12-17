@@ -370,7 +370,7 @@ export function DayAppointments() {
           onChange={(event) => setChosenDoctor(event.target.value)}
           options={[
             { value: '', label: t('dayBoard.allDoctors') },
-            ...(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) })),
+            ...(doctors.data ?? []).filter((doctor) => !doctor.deleted).map((doctor) => ({ value: doctor.id, label: fullName(doctor) })),
           ]}
         />}
       </div>

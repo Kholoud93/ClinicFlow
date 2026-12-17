@@ -199,7 +199,7 @@ export function AppointmentImportPage() {
                     error={item.doctorId ? undefined : t('recordImport.chooseDoctor')}
                     disabled={busy !== ''}
                     onChange={(event) => choose(item.name, { doctorId: event.target.value || null, serviceId: null })}
-                    options={(doctors.data ?? []).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))}
+                    options={(doctors.data ?? []).filter((doctor) => !doctor.deleted).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))}
                   />
                   <Select
                     label={t('appointmentImport.serviceFor', { name: item.name })}

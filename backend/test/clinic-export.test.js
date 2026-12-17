@@ -85,8 +85,8 @@ test('the owner downloads the whole clinic as one ZIP; nobody else can', async (
   const photo = await request(`/specialty-tools/photos?${new URLSearchParams({ patientId, stage: 'before', takenOn: '2026-01-05', area: 'Face' })}`, { method: 'POST', ...owner, raw: jpeg, contentType: 'image/jpeg' })
   assert.equal(photo.status, 201)
 
-  // Only the owner: not an admin, not the front desk.
-  assert.equal((await request('/clinics/current/export', admin)).status, 403)
+  // The owner or an admin: not the front desk.
+  assert.equal((await request('/clinics/current/export', admin)).status, 200)
   assert.equal((await request('/clinics/current/export', desk)).status, 403)
 
   const download = await request('/clinics/current/export', owner)

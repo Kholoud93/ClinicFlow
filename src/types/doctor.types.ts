@@ -25,6 +25,8 @@ export type Doctor = {
   email: string
   phone: string
   status: DoctorStatus
+  /** Removed by the owner or an admin; kept only so old visits show the name. */
+  deleted?: boolean
   yearsExperience: number
   bioKey: string
   bio: string

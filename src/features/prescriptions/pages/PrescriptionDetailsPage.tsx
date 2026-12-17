@@ -18,6 +18,7 @@ import {
   useCurrentClinic,
   useDoctors,
   useMyClinicianProfile,
+  useMyClinicRole,
   usePadImage,
   usePatients,
   usePrescription,
@@ -56,7 +57,10 @@ export function PrescriptionDetailsPage() {
   const current = prescription.data
   const patient = patients.data?.find((item) => item.id === current?.patientId)
   const prescriber = doctors.data?.find((item) => item.id === current?.doctorId)
-  const canCancel = current?.status === 'active' && me.data?.id === current.doctorId
+  const myRole = useMyClinicRole()
+  const oversight = myRole === 'owner' || myRole === 'admin'
+  const canCancel = current?.status === 'active' && (oversight || me.data?.id === current.doctorId)
+  const canDelete = Boolean(current) && (oversight || (current?.status === 'active' && me.data?.id === current?.doctorId))
   const patientAge = patient ? age(patient.dateOfBirth) : null
   const pad = usePrescriptionPad()
   const padBackground = usePadImage('background', pad.data?.background)
@@ -88,7 +92,7 @@ export function PrescriptionDetailsPage() {
           <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
             {current.recordId ? <Link className="me-auto text-sm font-medium text-teal-700" to={`/app/records/${current.recordId}`}>{t('prescriptions.openRecord')}</Link> : null}
             {canCancel ? <Button variant="secondary" onClick={() => setCancelling(true)}>{t('prescriptions.cancel')}</Button> : null}
-            {canCancel ? <RecordActions onDelete={() => remove(`/prescriptions/${current.id}`)} /> : null}
+            {canDelete && current ? <RecordActions onDelete={() => remove(`/prescriptions/${current.id}`)} /> : null}
             <Button onClick={() => window.print()} disabled={current.status === 'cancelled'}>
               <Printer className="size-4" aria-hidden />
               {t('prescriptions.print')}

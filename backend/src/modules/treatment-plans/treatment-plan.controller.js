@@ -1,6 +1,6 @@
 import { sendSuccess } from '../../utils/response.js'
 import { audit } from '../audit-logs/audit-log.service.js'
-import { clinicalScope } from '../clinical-access/clinical-access.js'
+import { OVERSIGHT_ROLES, clinicalScope } from '../clinical-access/clinical-access.js'
 import * as planService from './treatment-plan.service.js'
 
 export async function create(req, res) {
@@ -24,7 +24,7 @@ export async function getById(req, res) {
 }
 
 export async function remove(req, res) {
-  const data = await planService.deletePlan(req.clinicId, req.user, req.params.planId)
+  const data = await planService.deletePlan(req.clinicId, req.user, req.params.planId, { oversight: OVERSIGHT_ROLES.includes(req.membership?.role) })
   await audit(req, 'plan.delete', { entityId: data.id, patientId: data.patientId })
   return sendSuccess(res, { message: 'Treatment plan deleted', data })
 }
