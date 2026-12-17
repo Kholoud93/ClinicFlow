@@ -14,7 +14,7 @@ import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
-import { useCan, useEarnings, useExpenses, useInvoices, usePatients, usePayments, useProfit, useSaveExpense, useSaveOnlineShare, useSaveShare, useSaveStaffCuts, useStaffCuts, useYearSummary } from '../../../hooks/use-clinic.ts'
+import { useCan, useDoctors, useMyClinicRole, useServices, useSpecialties, useStaff, useEarnings, useExpenses, useInvoices, usePatients, usePayments, useProfit, useSaveExpense, useSaveOnlineShare, useSaveShare, useSaveStaffCuts, useStaffCuts, useYearSummary } from '../../../hooks/use-clinic.ts'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import {
@@ -32,6 +32,8 @@ import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatMoney, formatMonth, formatNumber, todayIso } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { UsdAccounts } from '../components/UsdAccounts.tsx'
+import { DoctorForm } from '../../doctors/components/DoctorForm.tsx'
+import { StaffForm } from '../../staff/pages/StaffPage.tsx'
 
 /** First and last day of a 'YYYY-MM' month. */
 function monthRange(month: string) {
@@ -397,6 +399,16 @@ export function FinancePage() {
   const [editingExpense, setEditingExpense] = useState<Expense | 'new' | null>(null)
   const [editingShare, setEditingShare] = useState<ClinicianEarnings | null>(null)
   const [editingCuts, setEditingCuts] = useState(false)
+  // The owner (or an admin) adds and removes clinicians and desk staff right here.
+  const myRole = useMyClinicRole()
+  const canManage = myRole === 'owner' || myRole === 'admin'
+  const staffList = useStaff(canManage)
+  const specialties = useSpecialties()
+  const services = useServices()
+  const doctors = useDoctors()
+  const [addingClinician, setAddingClinician] = useState(false)
+  const [addingStaff, setAddingStaff] = useState(false)
+  const membershipOf = (userId: string) => staffList.data?.find((member) => member.userId === userId)
   const money = (value: number) => formatMoney(value, i18n.language)
   const shareLabel = (share: ClinicianShare) =>
     share.type === 'percent' ? `${formatNumber(share.value, i18n.language)}%` : share.type === 'fixed'
@@ -542,6 +554,11 @@ export function FinancePage() {
                   <StatCard tone="amber" label={t('finance.totalStaff')} value={money(earnings.data.totalStaff)} />
                   <StatCard tone="violet" label={t('finance.clinicNetTotal')} value={money(earnings.data.clinicNet)} />
                 </div>
+                {canManage ? (
+                  <div className="flex justify-end">
+                    <Button variant="secondary" onClick={() => setAddingClinician(true)}>{t('finance.addClinician')}</Button>
+                  </div>
+                ) : null}
                 {earnings.data.clinicians.length === 0 ? (
                   <EmptyState title={t('common.emptyTitle')} description={t('finance.noEarnings')} />
                 ) : (
@@ -575,7 +592,12 @@ export function FinancePage() {
                             <Td className={cn('font-semibold', row.clinicNet < 0 ? 'text-rose-600' : 'text-emerald-700')}>
                               {money(row.clinicNet)}
                             </Td>
-                            <Td>{canEdit && !row.isOwner ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}</Td>
+                            <Td>
+                              <div className="flex items-center gap-1">
+                                {canEdit && !row.isOwner ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}
+                                {canManage && !row.isOwner && doctors.data?.some((doctor) => doctor.id === row.doctorId) ? <RecordActions onDelete={() => remove(`/doctors/${row.doctorId}`)} /> : null}
+                              </div>
+                            </Td>
                           </tr>
                         ))}
                       </tbody>
@@ -592,7 +614,12 @@ export function FinancePage() {
                               <p className="font-semibold text-emerald-700">{t('finance.clinicNet')}: {money(row.clinicNet)}</p>
                             </>
                           }
-                          action={canEdit && !row.isOwner ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : undefined}
+                          action={!row.isOwner && (canEdit || canManage) ? (
+                            <div className="flex items-center gap-1">
+                              {canEdit ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}
+                              {canManage && doctors.data?.some((doctor) => doctor.id === row.doctorId) ? <RecordActions onDelete={() => remove(`/doctors/${row.doctorId}`)} /> : null}
+                            </div>
+                          ) : undefined}
                         />
                       ))}
                     </MobileCards>
@@ -601,7 +628,10 @@ export function FinancePage() {
                 <section className={cn(cardClass, 'space-y-3 p-5')}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-base font-semibold">{t('finance.staffTitle')}</h2>
-                    {canEdit ? <Button variant="secondary" onClick={() => setEditingCuts(true)}>{t('finance.editStaffCuts')}</Button> : null}
+                    <div className="flex flex-wrap gap-2">
+                      {canManage ? <Button variant="secondary" onClick={() => setAddingStaff(true)}>{t('finance.addStaff')}</Button> : null}
+                      {canEdit ? <Button variant="secondary" onClick={() => setEditingCuts(true)}>{t('finance.editStaffCuts')}</Button> : null}
+                    </div>
                   </div>
                   {earnings.data.staff.length === 0 ? (
                     <p className="text-sm text-slate-500">{t('finance.noStaffCuts')}</p>
@@ -617,9 +647,12 @@ export function FinancePage() {
                               {row.onlineAmount > 0 ? ` · ${t('finance.perOnline', { amount: money(row.onlineAmount) })}` : ''}
                             </span>
                           </span>
-                          <span>
-                            <span className="me-2 text-xs text-slate-500">{t('finance.sessionsCount', { count: row.sessions })}</span>
+                          <span className="flex items-center gap-2">
+                            <span className="text-xs text-slate-500">{t('finance.sessionsCount', { count: row.sessions })}</span>
                             <span className="font-semibold">{money(row.earned)}</span>
+                            {canManage && row.role !== 'owner' && membershipOf(row.userId) ? (
+                              <RecordActions onDelete={() => remove(`/staff/${membershipOf(row.userId)?.id}`)} />
+                            ) : null}
                           </span>
                         </li>
                       ))}
@@ -645,6 +678,12 @@ export function FinancePage() {
       </Modal>
       <Modal open={Boolean(editingShare)} title={editingShare ? t('finance.shareTitle', { name: editingShare.name }) : ''} onClose={() => setEditingShare(null)}>
         {editingShare ? <ShareForm key={editingShare.doctorId} row={editingShare} onDone={() => setEditingShare(null)} /> : null}
+      </Modal>
+      <Modal wide open={addingClinician} title={t('finance.addClinician')} onClose={() => setAddingClinician(false)}>
+        {addingClinician ? <DoctorForm specialties={specialties.data ?? []} services={services.data ?? []} onSaved={() => setAddingClinician(false)} onCancel={() => setAddingClinician(false)} /> : null}
+      </Modal>
+      <Modal open={addingStaff} title={t('finance.addStaff')} onClose={() => setAddingStaff(false)}>
+        {addingStaff ? <StaffForm onDone={() => setAddingStaff(false)} /> : null}
       </Modal>
       <Modal open={editingCuts} title={t('finance.staffCutsTitle')} onClose={() => setEditingCuts(false)}>
         {editingCuts ? <StaffCutsForm onDone={() => setEditingCuts(false)} /> : null}

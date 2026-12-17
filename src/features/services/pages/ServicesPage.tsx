@@ -4,6 +4,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { isTestService } from '../../../utils/service-kind.ts'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { SearchInput } from '../../../components/common/SearchInput.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
@@ -42,12 +43,6 @@ const schema = z.object({
   // A flat-price service needs its price; one charged by the pulse may have none.
   if (!(value.pricePerPulse > 0) && !(value.price >= 1)) ctx.addIssue({ code: 'custom', message: 'required', path: ['price'] })
 })
-
-// Psychological tests (MMPI-2, Conners, Stanford-Binet…) are told apart by their names.
-const testName = /assessment|\btests?\b|scales?\b|inventory|اختبار|مقياس|مقاييس|تقييم/i
-function isTestService(name: string) {
-  return testName.test(name)
-}
 
 function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () => void }) {
   const { t } = useTranslation()

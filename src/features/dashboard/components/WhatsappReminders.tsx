@@ -13,7 +13,9 @@ import { formatDateTime, formatTime, formatTimestamp, parseDateOnly, todayIso } 
 import { visitUrl } from '../../../utils/visit-link.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
 
-type Day = 'today' | 'tomorrow'
+type Day = 'today' | 'tomorrow' | 'afterTomorrow'
+
+const DAY_OFFSET: Record<Day, number> = { today: 0, tomorrow: 1, afterTomorrow: 2 }
 
 /** The same reminder text as the one on the appointment page, ready to send on WhatsApp. */
 function reminderText(t: ReturnType<typeof useTranslation>['t'], language: string, item: DayAppointment, clinic: Clinic) {
@@ -45,7 +47,7 @@ export function WhatsappReminders() {
   const { t, i18n } = useTranslation()
   const clinic = useCurrentClinic().data
   const [day, setDay] = useState<Day>('tomorrow')
-  const date = day === 'today' ? todayIso() : format(addDays(parseDateOnly(todayIso()), 1), 'yyyy-MM-dd')
+  const date = format(addDays(parseDateOnly(todayIso()), DAY_OFFSET[day]), 'yyyy-MM-dd')
   const appointments = useDayAppointments(date)
   const mark = useMarkWhatsappReminded()
 
@@ -68,7 +70,7 @@ export function WhatsappReminders() {
           {t('whatsappReminders.title')}
         </h2>
         <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium dark:bg-slate-800" role="group" aria-label={t('whatsappReminders.title')}>
-          {(['today', 'tomorrow'] as const).map((value) => (
+          {(['today', 'tomorrow', 'afterTomorrow'] as const).map((value) => (
             <button
               key={value}
               type="button"
