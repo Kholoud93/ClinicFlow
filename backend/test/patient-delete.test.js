@@ -60,10 +60,10 @@ test('deleting a patient with history: refused for desk staff, owner or admin ch
     const future = new Date(Date.now() + 7 * 86400000)
     const past = new Date(Date.now() - 7 * 86400000)
     await db.collection('appointments').insertMany([
-      { clinicId, patientId: id, startAt: future, endAt: future, status: 'confirmed' },
-      { clinicId, patientId: id, startAt: past, endAt: past, status: 'completed' },
+      { clinicId, patientId: id, startAt: future, endAt: future, status: 'confirmed', bookingReference: `F-${patientId}` },
+      { clinicId, patientId: id, startAt: past, endAt: past, status: 'completed', bookingReference: `P-${patientId}` },
     ])
-    const invoice = await db.collection('invoices').insertOne({ clinicId, patientId: id, total: 300 })
+    const invoice = await db.collection('invoices').insertOne({ clinicId, patientId: id, total: 300, number: `INV-${patientId}` })
     await db.collection('payments').insertOne({ clinicId, invoiceId: invoice.insertedId, amount: 300 })
   }
 
