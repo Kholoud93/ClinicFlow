@@ -655,9 +655,6 @@ export function HamzaClinicSite({
                 {copy('bookTest')}
               </button>
             ) : null}
-            <Link to="/login" className="hidden whitespace-nowrap rounded-full border border-[#e6d7a8] px-3 py-1.5 text-xs font-medium text-[#1c1608] transition hover:border-[#e6b422] lg:inline-flex">
-              {copy('login')}
-            </Link>
             <button
               type="button"
               className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#e6d7a8] text-[#1c1608] lg:hidden"

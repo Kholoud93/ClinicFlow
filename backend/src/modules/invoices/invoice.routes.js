@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { authenticate } from '../../middleware/authenticate.js'
-import { requireAreaAccess, requireClinicContext, requirePermission } from '../../middleware/clinic-context.js'
+import { requireAreaAccess, requireClinicContext, requireClinicRoles, requirePermission } from '../../middleware/clinic-context.js'
+import { CLINIC_ROLE } from '../../constants/roles.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler } from '../../utils/async-handler.js'
 import * as invoiceController from './invoice.controller.js'
@@ -30,3 +31,10 @@ invoiceRouter.post(
   asyncHandler(invoiceController.voidInvoice),
 )
 invoiceRouter.delete('/:invoiceId', requirePermission('billing.refund'), validate(invoiceIdSchema), asyncHandler(invoiceController.remove))
+// Only the owner or an admin wipes an invoice together with the money recorded on it.
+invoiceRouter.delete(
+  '/:invoiceId/with-payments',
+  requireClinicRoles(CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN),
+  validate(invoiceIdSchema),
+  asyncHandler(invoiceController.removeWithPayments),
+)

@@ -5,7 +5,9 @@ import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useUsdLedger } from '../../../hooks/use-clinic.ts'
+import { useMyClinicRole, useUsdLedger } from '../../../hooks/use-clinic.ts'
+import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
+import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatMoney } from '../../../utils/formatDate.ts'
 
@@ -16,6 +18,13 @@ export function UsdAccounts({ from, to }: { from: string; to: string }) {
   const dollars = (value: number) => formatMoney(value, i18n.language, 'USD')
   const date = (value: string) => (value ? formatDate(value, i18n.language) : '—')
   const data = ledger.data
+  // The owner (or an admin) clears a dollar invoice entered by mistake, with its payments.
+  const myRole = useMyClinicRole()
+  const canWipe = myRole === 'owner' || myRole === 'admin'
+  const remove = useRecordDelete()
+  const wipe = (invoiceId: string) => (
+    <RecordActions deleteMessage={t('finance.deleteInvoiceAll')} onDelete={() => remove(`/invoices/${invoiceId}/with-payments`)} />
+  )
 
   return (
     <div className="space-y-6">
@@ -63,6 +72,7 @@ export function UsdAccounts({ from, to }: { from: string; to: string }) {
                             <Th>{t('common.amount')}</Th>
                             <Th>{t('usdAccounts.paid')}</Th>
                             <Th>{t('usdAccounts.due')}</Th>
+                            {canWipe ? <Th>{t('common.actions')}</Th> : null}
                           </tr>
                         </THead>
                         <tbody>
@@ -81,6 +91,7 @@ export function UsdAccounts({ from, to }: { from: string; to: string }) {
                               <Td className="font-semibold">{dollars(row.total)}</Td>
                               <Td>{dollars(row.paid)}</Td>
                               <Td className={row.due > 0 ? 'text-rose-600' : ''}>{dollars(row.due)}</Td>
+                              {canWipe ? <Td>{wipe(row.invoiceId)}</Td> : null}
                             </tr>
                           ))}
                         </tbody>
@@ -97,7 +108,7 @@ export function UsdAccounts({ from, to }: { from: string; to: string }) {
                                 <p>{t('usdAccounts.paid')}: {dollars(row.paid)} · {t('usdAccounts.due')}: <span className={row.due > 0 ? 'text-rose-600' : ''}>{dollars(row.due)}</span></p>
                               </>
                             }
-                            action={<span className="font-semibold">{dollars(row.total)}</span>}
+                            action={<span className="flex items-center gap-1"><span className="font-semibold">{dollars(row.total)}</span>{canWipe ? wipe(row.invoiceId) : null}</span>}
                           />
                         ))}
                       </MobileCards>
@@ -109,7 +120,7 @@ export function UsdAccounts({ from, to }: { from: string; to: string }) {
                   <section className="space-y-3">
                     <h2 className="text-base font-semibold">{t('usdAccounts.payments')}</h2>
                     <DataTable>
-                      <THead><tr><Th>{t('common.date')}</Th><Th>{t('finance.invoice')}</Th><Th>{t('finance.patient')}</Th><Th>{t('common.method')}</Th><Th>{t('common.amount')}</Th></tr></THead>
+                      <THead><tr><Th>{t('common.date')}</Th><Th>{t('finance.invoice')}</Th><Th>{t('finance.patient')}</Th><Th>{t('common.method')}</Th><Th>{t('common.amount')}</Th>{canWipe ? <Th>{t('common.actions')}</Th> : null}</tr></THead>
                       <tbody>
                         {data.payments.map((row) => (
                           <tr key={row.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
@@ -118,6 +129,7 @@ export function UsdAccounts({ from, to }: { from: string; to: string }) {
                             <Td>{row.patientName}</Td>
                             <Td>{t(`methods.${row.method}`)}{row.kind === 'refund' ? ` · ${t('usdAccounts.refund')}` : ''}</Td>
                             <Td className={row.amount < 0 ? 'text-rose-600' : 'font-semibold'}>{dollars(row.amount)}</Td>
+                            {canWipe ? <Td>{row.invoiceId ? wipe(row.invoiceId) : <RecordActions onDelete={() => remove(`/payments/${row.id}`)} />}</Td> : null}
                           </tr>
                         ))}
                       </tbody>

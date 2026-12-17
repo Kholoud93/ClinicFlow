@@ -373,6 +373,19 @@ export async function voidInvoice(clinicId, invoiceId, reason) {
   return invoice.toSafeObject()
 }
 
+/**
+ * The owner clearing an invoice entered by mistake (or to try the system out): the invoice
+ * and every payment and refund on it go. Package sales stay protected.
+ */
+export async function deleteInvoiceWithPayments(clinicId, invoiceId) {
+  const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
+  if (!invoice) throw new ApiError(404, 'Invoice not found')
+  if (await PatientPackage.exists({ clinicId, invoiceId })) throw new ApiError(409, 'Invoice is in use')
+  const { deletedCount } = await Payment.deleteMany({ clinicId, invoiceId })
+  await invoice.deleteOne()
+  return { id: invoiceId, payments: deletedCount }
+}
+
 export async function deleteInvoice(clinicId, invoiceId) {
   const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
   if (!invoice) {
