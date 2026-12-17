@@ -1941,6 +1941,8 @@ export const ar = {
     pricePerPulse: 'سعر النبضة',
     perPulse: '{{price}} / نبضة',
     surgery: 'عملية جراحية',
+    onSite: 'يظهر في الحجز من الموقع',
+    offSite: 'مش على الموقع',
     mode: 'نوع الجلسة',
     currency: 'العملة',
     currencies: { EGP: 'جنيه مصري', USD: 'دولار أمريكي' },

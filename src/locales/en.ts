@@ -1935,6 +1935,8 @@ export const en = {
     pricePerPulse: 'Price per pulse',
     perPulse: '{{price}} / pulse',
     surgery: 'Operation',
+    onSite: 'Shown on the booking site',
+    offSite: 'Not on the site',
     mode: 'Session type',
     currency: 'Currency',
     currencies: { EGP: 'Egyptian pound', USD: 'US dollar' },

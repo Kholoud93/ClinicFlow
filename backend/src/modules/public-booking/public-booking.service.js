@@ -47,7 +47,7 @@ export async function getPublicDoctor(slug, doctorId) {
 
 export async function getPublicServices(slug) {
   const clinic = await getPublicClinicBySlug(slug)
-  const services = await Service.find({ clinicId: clinic._id, active: true }).sort({ name: 1 })
+  const services = await Service.find({ clinicId: clinic._id, active: true, onSite: { $ne: false } }).sort({ name: 1 })
   return services.map((item) => item.toSafeObject())
 }
 
@@ -61,8 +61,17 @@ export async function getPublicSlots(slug, query) {
   return slots.filter((slot) => !hasPassed(clinic, query.date, slot.byArrival ? slot.closes : slot.time))
 }
 
+/** A service the clinic took off its site can't be booked from it. */
+async function assertOnSite(clinic, serviceId) {
+  if (!mongoose.isValidObjectId(serviceId)) return
+  if (await Service.exists({ _id: serviceId, clinicId: clinic._id, onSite: false })) {
+    throw new ApiError(404, 'Service not found')
+  }
+}
+
 export async function createPublicBooking(slug, input) {
   const clinic = await getPublicClinicBySlug(slug)
+  await assertOnSite(clinic, input.serviceId)
   const doctor = mongoose.isValidObjectId(input.doctorId) ? await Doctor.findOne({ _id: input.doctorId, clinicId: clinic._id }).select('byArrival workingHours') : null
   const lastTime = doctor?.byArrival ? openHours(doctor.workingHours, input.date)?.close ?? input.startTime : input.startTime
   if (hasPassed(clinic, input.date, lastTime)) {
@@ -95,6 +104,7 @@ export async function getPublicTestSlots(slug, query) {
 
 export async function createPublicTestBooking(slug, input) {
   const clinic = await getPublicClinicBySlug(slug)
+  await assertOnSite(clinic, input.serviceId)
   if (hasPassed(clinic, input.date, input.startTime)) {
     throw new ApiError(400, 'This time has already passed; choose a later one')
   }

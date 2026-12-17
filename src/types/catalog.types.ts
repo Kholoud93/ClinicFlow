@@ -43,6 +43,8 @@ export type ClinicService = {
   /** Charged by the pulse (laser): 0 means a flat-price service. */
   pricePerPulse: number
   active: boolean
+  /** Offered on the clinic's booking site. */
+  onSite?: boolean
   // Deleted by the clinic owner; kept only so old visits still show its name.
   deleted?: boolean
 }
@@ -59,4 +61,5 @@ export type ServiceFormValues = {
   surgery: boolean
   pricePerPulse: number
   active: boolean
+  onSite: boolean
 }

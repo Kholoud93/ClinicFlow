@@ -102,4 +102,16 @@ test('staff book a test without a clinician; a test told apart by its name count
   assert.equal(booked.json.data.status, 'confirmed')
   // A visit that is not a test still needs its clinician.
   assert.equal((await request('/appointments', { method: 'POST', ...owner, body: { patientId, specialtyId, serviceId: visitId, date: '2027-01-04', startTime: '13:00' } })).status, 404)
+
+  // Taken off the site: gone from the site's list and refused from it, still booked by staff.
+  assert.equal((await request(`/doctors/${doctorId}`, { method: 'PATCH', ...owner, body: { serviceIds: [conners.id, visitId] } })).status, 200)
+  const hidden = await request(`/services/${visitId}`, { method: 'PATCH', ...owner, body: { onSite: false } })
+  assert.equal(hidden.status, 200)
+  assert.equal(hidden.json.data.onSite, false)
+  const onSite = (await request('/public/clinics/tests-clinic/services')).json.data
+  assert.equal(onSite.some((item) => item.id === visitId), false)
+  assert.equal(onSite.some((item) => item.id === conners.id), true)
+  const fromSite = await request('/public/clinics/tests-clinic/bookings', { method: 'POST', body: { doctorId, specialtyId, serviceId: visitId, date: '2027-01-04', startTime: '10:00', firstName: 'Off', lastName: 'Site', phone: '+201000000988', dateOfBirth: '1990-01-01', gender: 'male' } })
+  assert.equal(fromSite.status, 404)
+  assert.equal((await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: visitId, date: '2027-01-05', startTime: '13:00' } })).status, 201)
 })

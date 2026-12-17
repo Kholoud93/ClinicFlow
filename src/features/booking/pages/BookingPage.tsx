@@ -444,12 +444,15 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                     </div>
                   </div>
                   <div className="space-y-4">
-                    <div className={cn(cardClass, 'depth-panel p-5')}>
-                      <h2 className="text-base font-semibold">{bt('doctorHours')}</h2>
-                      <div className="mt-4">
-                        <WorkingHoursList hours={doctor.workingHours} />
+                    {/* A clinician seen by arrival order has no set times to show. */}
+                    {doctor.byArrival ? null : (
+                      <div className={cn(cardClass, 'depth-panel p-5')}>
+                        <h2 className="text-base font-semibold">{bt('doctorHours')}</h2>
+                        <div className="mt-4">
+                          <WorkingHoursList hours={doctor.workingHours} />
+                        </div>
                       </div>
-                    </div>
+                    )}
                     {specialty && date && time ? (
                       <BookingSummary
                         clinicName={data.clinic.name}
