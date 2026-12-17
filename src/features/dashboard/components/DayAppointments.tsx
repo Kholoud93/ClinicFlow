@@ -1,6 +1,6 @@
 import { addDays, differenceInMinutes, format } from 'date-fns'
 import { useNow } from '../../../hooks/use-now.ts'
-import { CalendarDays, ChevronLeft, ChevronRight, MessageCircle, MoreVertical, Pencil, Plus } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, MessageCircle, MoreVertical, Pencil, Plus, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -32,6 +32,7 @@ import { visitUrl } from '../../../utils/visit-link.ts'
 import { VisitTypeBadge } from '../../appointments/components/VisitTypeBadge.tsx'
 import { VISIT_TYPE_EDGE } from '../../../utils/visit-type.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
+import { AddPatientModal, BookAppointmentModal } from './QuickBooking.tsx'
 
 /**
  * What the day view shows: the stored status, plus two for a booked patient who
@@ -288,6 +289,9 @@ export function DayAppointments() {
   const me = useMyClinicianProfile()
   const doctors = useDoctors()
   const canEdit = useCan('appointments.edit')
+  const canAddPatient = useCan('patients.edit')
+  const [booking, setBooking] = useState(false)
+  const [addingPatient, setAddingPatient] = useState(false)
   const canFinish = useIsClinicalRole()
   // A clinician only ever sees their own visits, so they get no clinician filter.
   const ownOnly = useSeesOwnOnly()
@@ -320,10 +324,16 @@ export function DayAppointments() {
         </h2>
         <div className="flex flex-wrap items-center gap-2">
           {canEdit ? (
-            <Link to="/app/appointments" className="inline-flex items-center gap-1 text-sm font-medium text-teal-700 dark:text-teal-300">
+            <button type="button" onClick={() => setBooking(true)} className="inline-flex items-center gap-1 text-sm font-medium text-teal-700 dark:text-teal-300">
               <Plus className="h-4 w-4" />
               {t('dayBoard.book')}
-            </Link>
+            </button>
+          ) : null}
+          {canAddPatient ? (
+            <button type="button" onClick={() => setAddingPatient(true)} className="inline-flex items-center gap-1 text-sm font-medium text-teal-700 dark:text-teal-300">
+              <UserPlus className="h-4 w-4" />
+              {t('dayBoard.addPatient')}
+            </button>
           ) : null}
           <Link to="/app/appointments" className="text-sm font-medium text-teal-700 dark:text-teal-300">
             {t('dashboard.viewAll')}
@@ -411,6 +421,8 @@ export function DayAppointments() {
           ))}
         </ul>
       )}
+      <BookAppointmentModal open={booking} date={date} onClose={() => setBooking(false)} />
+      <AddPatientModal open={addingPatient} onClose={() => setAddingPatient(false)} />
     </section>
   )
 }
