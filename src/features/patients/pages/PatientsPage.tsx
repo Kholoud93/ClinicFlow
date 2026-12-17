@@ -17,6 +17,7 @@ import { PatientExportMenu } from '../components/PatientExportMenu.tsx'
 import { PatientFilters } from '../components/PatientFilters.tsx'
 import { PatientForm } from '../components/PatientForm.tsx'
 import { PatientsTable } from '../components/PatientsTable.tsx'
+import { AddPatientFlow } from '../../dashboard/components/QuickBooking.tsx'
 import { matchesSearch as textMatches } from '../../../utils/search-text.ts'
 
 export function PatientsPage() {
@@ -29,6 +30,7 @@ export function PatientsPage() {
   const [status, setStatus] = useState('all')
   const [editing, setEditing] = useState<Patient | null>(null)
   const [creating, setCreating] = useState(false)
+  const [createTitle, setCreateTitle] = useState('')
   const { remove, dialog: deleteDialog } = usePatientDelete()
   const canDelete = useCanDelete('patients')
   const filtered = (query.data ?? []).filter((patient) => !patient.deleted).filter((patient) => {
@@ -114,13 +116,16 @@ export function PatientsPage() {
           <Pagination page={page.page} pages={page.pages} onPage={page.setPage} />
         </>
       )}
-      <Modal wide open={creating || Boolean(editing)} title={editing ? t('patients.edit') : t('patients.add')} onClose={() => { setCreating(false); setEditing(null) }}>
-        {creating || editing ? (
+      <Modal wide open={creating} title={createTitle || t('patients.add')} onClose={() => { setCreating(false); setCreateTitle('') }}>
+        {creating ? <AddPatientFlow onClose={() => { setCreating(false); setCreateTitle('') }} onTitle={setCreateTitle} /> : null}
+      </Modal>
+      <Modal wide open={Boolean(editing)} title={t('patients.edit')} onClose={() => setEditing(null)}>
+        {editing ? (
           <PatientForm
-            key={editing?.id ?? 'new'}
-            patient={editing ?? undefined}
-            onCancel={() => { setCreating(false); setEditing(null) }}
-            onSaved={() => { setCreating(false); setEditing(null) }}
+            key={editing.id}
+            patient={editing}
+            onCancel={() => setEditing(null)}
+            onSaved={() => setEditing(null)}
           />
         ) : null}
       </Modal>

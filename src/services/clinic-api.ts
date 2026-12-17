@@ -141,6 +141,11 @@ export const clinicApi = {
     }
   },
 
+  async saveCareTeam(id: string, team: { primaryDoctorId: string; primaryTherapistId: string }) {
+    const body = { primaryDoctorId: team.primaryDoctorId || null, primaryTherapistId: team.primaryTherapistId || null }
+    return mapPatient(unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/patients/${id}`, body)))
+  },
+
   async savePatient(values: PatientFormValues, id?: string) {
     const payload = {
       firstName: values.firstName,

@@ -81,6 +81,12 @@ export function usePatient(id: string) {
   return useQuery({ queryKey: ['patients', id], queryFn: () => clinicApi.patient(id) })
 }
 
+export function useSaveCareTeam() {
+  return useMutation({
+    mutationFn: ({ id, ...team }: { id: string; primaryDoctorId: string; primaryTherapistId: string }) => saved(() => clinicApi.saveCareTeam(id, team)),
+  })
+}
+
 export function useSavePatient() {
   return useMutation({
     mutationFn: ({ values, id }: { values: PatientFormValues; id?: string }) => saved(() => clinicApi.savePatient(values, id)),

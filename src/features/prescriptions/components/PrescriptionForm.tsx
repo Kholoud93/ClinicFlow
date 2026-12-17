@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -45,12 +46,14 @@ const schema = z.object({
 type PrescriptionFormProps = {
   patientId?: string
   recordId?: string
+  /** Runs first and gives the record to attach it to, e.g. saving a new session note. */
+  beforeSave?: () => Promise<string>
   onDone: (saved?: Prescription) => void
 }
 
 // Issues a new prescription. The prescriber is always the signed-in
 // doctor; the server rejects anyone else.
-export function PrescriptionForm({ patientId, recordId, onDone }: PrescriptionFormProps) {
+export function PrescriptionForm({ patientId, recordId, beforeSave, onDone }: PrescriptionFormProps) {
   const { t } = useTranslation()
   const patients = usePatients()
   const issue = useIssuePrescription()
@@ -76,7 +79,20 @@ export function PrescriptionForm({ patientId, recordId, onDone }: PrescriptionFo
   const growth = useGrowth(chosenPatient, growthOn)
   const weightKg = growthOn ? ([...(growth.data?.entries ?? [])].reverse().find((entry) => entry.weightKg != null)?.weightKg ?? null) : null
 
-  function onSubmit(values: PrescriptionFormValues) {
+  const [preparing, setPreparing] = useState(false)
+
+  async function onSubmit(values: PrescriptionFormValues) {
+    if (beforeSave) {
+      setPreparing(true)
+      try {
+        values = { ...values, recordId: await beforeSave() }
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, t('common.errorMessage')))
+        return
+      } finally {
+        setPreparing(false)
+      }
+    }
     issue.mutate(values, {
       onSuccess: (saved) => {
         toast.success(t('prescriptions.saved'))
@@ -167,7 +183,7 @@ export function PrescriptionForm({ patientId, recordId, onDone }: PrescriptionFo
 
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={() => onDone()}>{t('common.cancel')}</Button>
-        <Button type="submit" disabled={issue.isPending}>{issue.isPending ? t('common.saving') : t('prescriptions.issue')}</Button>
+        <Button type="submit" disabled={issue.isPending || preparing}>{issue.isPending || preparing ? t('common.saving') : t('prescriptions.issue')}</Button>
       </div>
     </form>
   )
