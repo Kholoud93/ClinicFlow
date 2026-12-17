@@ -1868,6 +1868,7 @@ export const ar = {
   departments: {
     label: 'القسم',
     all: 'الكل',
+    tests: 'الاختبارات',
     general: 'عام',
     psychiatry: 'الطب النفسي',
     therapy: 'العلاج النفسي',

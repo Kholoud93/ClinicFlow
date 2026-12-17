@@ -1862,6 +1862,7 @@ export const en = {
   departments: {
     label: 'Department',
     all: 'All',
+    tests: 'Tests',
     general: 'General',
     psychiatry: 'Psychiatry',
     therapy: 'Therapy',
