@@ -80,7 +80,7 @@ test('the owner and an admin edit and delete anything: signed notes, other docto
   assert.equal((await request(`/prescriptions/${another.id}`, { method: 'DELETE', ...admin })).status, 200)
 
   // The admin sets a special discount, like the owner.
-  assert.equal((await request(`/patients/${patientId}/special-discount`, { method: 'PUT', ...admin, body: { kind: 'vip', type: 'percent', value: 10 } })).status, 200)
+  assert.equal((await request(`/patients/${patientId}/special-discount`, { method: 'PUT', ...admin, body: { kind: 'colleague', type: 'percent', value: 10, note: 'Colleague' } })).status, 200)
 
   // A clinician with visits: the admin removes them; history stays, coming bookings are cancelled.
   const visit = (when, reference) => ({
