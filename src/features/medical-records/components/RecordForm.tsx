@@ -198,14 +198,14 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Select label={t('common.patient')} disabled={Boolean(appointmentId)} options={(patients.data ?? []).filter((patient) => !patient.deleted || patient.id === form.getValues('patientId')).map((patient) => ({ value: patient.id, label: fullName(patient) }))} {...form.register('patientId')} />
+      <Select label={t('common.patient')} disabled={Boolean(appointmentId)} options={(patients.data ?? []).filter((patient) => !patient.deleted || patient.id === form.getValues('patientId')).map((patient) => ({ value: patient.id, label: fullName(patient) }))} required {...form.register('patientId')} />
       <Input
         label={t('records.clinician')}
         readOnly
         value={doctor ? `${fullName(doctor)} · ${t(`departments.${doctor.department}`)}` : ''}
       />
       <Select label={t('records.noteType')} options={options} {...form.register('type')} />
-      <Input label={t('common.date')} type="date" error={fieldError(t, errors.date?.message)} {...form.register('date')} />
+      <Input label={t('common.date')} type="date" error={fieldError(t, errors.date?.message)} required {...form.register('date')} />
 
       <div className={cn('relative', assessment ? undefined : 'sm:col-span-2')}>
         <span className="absolute end-0 top-0"><VoiceButton field={t('records.chiefComplaint')} onText={appendTo('reason')} /></span>
@@ -213,7 +213,7 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
           label={therapy ? t('records.sessionFocus') : assessment ? t('records.complaintPatient') : t('records.chiefComplaint')}
           rows={assessment ? 3 : 2}
           error={fieldError(t, errors.reason?.message)}
-          {...form.register('reason')}
+          required {...form.register('reason')}
         />
       </div>
       {assessment ? (
@@ -295,7 +295,7 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
           list={diagnosisListId}
           autoComplete="off"
           error={fieldError(t, errors.diagnosis?.message)}
-          {...form.register('diagnosis', {
+          required {...form.register('diagnosis', {
             // Fill in the code this doctor usually writes for the diagnosis.
             onChange: (event) => {
               const code = learned.codeFor(event.target.value)

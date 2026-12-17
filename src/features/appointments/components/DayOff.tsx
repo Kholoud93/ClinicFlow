@@ -12,7 +12,7 @@ import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import type { DayOffVisit } from '../../../types/front-desk.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { clinicTodayIso, formatDate, formatTime } from '../../../utils/formatDate.ts'
+import { clinicTodayIso, formatTime, formatVisitDate } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
 
@@ -58,7 +58,7 @@ export function DayOffDialog({ open, onClose, doctors }: { open: boolean; onClos
           </label>
           {chosen && date && preview.data ? (
             <p className={cn('rounded-xl px-3 py-2 text-sm font-medium', openCount ? 'bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100' : 'bg-slate-50 text-slate-700 dark:bg-slate-800 dark:text-slate-200')}>
-              {openCount ? t('appointments.dayOff.willCancel', { count: openCount, date: formatDate(date, i18n.language) }) : t('appointments.dayOff.nothing')}
+              {openCount ? t('appointments.dayOff.willCancel', { count: openCount, date: formatVisitDate(date, i18n.language) }) : t('appointments.dayOff.nothing')}
             </p>
           ) : null}
           <DaysOffList myDoctorId={me?.id} enabled={open} />
@@ -94,7 +94,7 @@ function DaysOffList({ myDoctorId, enabled }: { myDoctorId?: string; enabled: bo
           <li key={`${item.doctorId}:${item.date}`} className="flex min-w-0 items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{item.doctorName}</p>
-              <p className="text-xs text-slate-500">{formatDate(item.date, i18n.language)} · {t('appointments.dayOff.cancelledCount', { count: item.count })}</p>
+              <p className="text-xs text-slate-500">{formatVisitDate(item.date, i18n.language)} · {t('appointments.dayOff.cancelledCount', { count: item.count })}</p>
             </div>
             {item.doctorId === myDoctorId ? (
               <Button
@@ -142,7 +142,7 @@ function DayOffList({ items }: { items: DayOffVisit[] }) {
       name: item.patientName.split(' ')[0] ?? '',
       doctor: item.doctorName,
       clinic: clinic?.name ?? '',
-      date: formatDate(item.date, i18n.language),
+      date: formatVisitDate(item.date, i18n.language),
       time: formatTime(item.startTime, i18n.language),
       link: bookLink,
       phone: clinic?.phone ?? '',
@@ -224,7 +224,7 @@ function DayOffList({ items }: { items: DayOffVisit[] }) {
                 <div className="min-w-0">
                   <p className="truncate font-medium">{item.patientName}</p>
                   <p className="text-xs text-slate-500" dir="auto">
-                    <span dir="ltr">{formatTime(item.startTime, i18n.language)}</span> · {formatDate(item.date, i18n.language)} · {item.doctorName}
+                    <span dir="ltr">{formatTime(item.startTime, i18n.language)}</span> · {formatVisitDate(item.date, i18n.language)} · {item.doctorName}
                   </p>
                 </div>
               </div>

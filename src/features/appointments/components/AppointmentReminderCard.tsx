@@ -19,21 +19,23 @@ export function AppointmentReminderCard({ appointment, patient, clinician }: { a
   const remind = useRemindAppointment()
   const markWhatsapp = useMarkWhatsappReminded()
   const online = appointment.mode === 'online'
+  // Patients always get it in Arabic, whatever language the desk uses.
+  const ar = i18n.getFixedT('ar')
   const message = patient && clinic
     ? [
-        t('appointments.reminder.whatsappMessage', {
+        ar('appointments.reminder.whatsappMessage', {
           name: patient.firstName,
           clinic: clinic.name,
-          when: visitWhen(t, appointment, i18n.language),
+          when: visitWhen(ar, appointment, 'ar'),
           clinician,
         }),
         online
           ? appointment.meetingUrl
-            ? t('appointments.reminder.whatsappOnline', { link: appointment.meetingUrl })
-            : t('appointments.reminder.whatsappOnlineNoLink')
-          : t('appointments.reminder.whatsappAddress', { address: clinic.address }),
-        ...(appointment.visitToken ? [t('visitPage.reminderLink', { link: visitUrl(appointment.visitToken) })] : []),
-      ].join('\n')
+            ? ar('appointments.reminder.whatsappOnline', { link: appointment.meetingUrl })
+            : ar('appointments.reminder.whatsappOnlineNoLink')
+          : '',
+        ...(appointment.visitToken ? [ar('visitPage.reminderLink', { link: visitUrl(appointment.visitToken) })] : []),
+      ].filter(Boolean).join('\n')
     : ''
   const whatsapp = patient?.phone ? whatsappLink(patient.phone, message) : null
 

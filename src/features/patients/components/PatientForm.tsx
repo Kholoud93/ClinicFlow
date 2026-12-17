@@ -180,11 +180,11 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
           options={[{ value: '', label: '—' }, ...patientTitles.map((value) => ({ value, label: t(`patients.honorifics.${value}`) }))]}
           {...form.register('title')}
         />
-        <Input label={t('patients.firstName')} error={fieldError(t, errors.firstName?.message)} {...form.register('firstName')} />
-        <Input label={t('patients.lastName')} error={fieldError(t, errors.lastName?.message)} {...form.register('lastName')} />
-        <Input label={t('common.phone')} dir="ltr" error={fieldError(t, errors.phone?.message)} {...form.register('phone')} />
+        <Input label={t('patients.firstName')} error={fieldError(t, errors.firstName?.message)} required {...form.register('firstName')} />
+        <Input label={t('patients.lastName')} error={fieldError(t, errors.lastName?.message)} required {...form.register('lastName')} />
+        <Input label={t('common.phone')} dir="ltr" error={fieldError(t, errors.phone?.message)} required {...form.register('phone')} />
         <Input label={t('patients.secondPhone')} dir="ltr" error={fieldError(t, errors.secondPhone?.message)} {...form.register('secondPhone')} />
-        <Input label={t('patients.dateOfBirth')} type="date" confirmDate error={fieldError(t, errors.dateOfBirth?.message)} {...form.register('dateOfBirth')} />
+        <Input label={t('patients.dateOfBirth')} type="date" confirmDate error={fieldError(t, errors.dateOfBirth?.message)} required {...form.register('dateOfBirth')} />
         <Select
           label={t('common.gender')}
           options={[
@@ -193,7 +193,7 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
             { value: 'male', label: t('common.male') },
           ]}
           error={fieldError(t, errors.gender?.message)}
-          {...form.register('gender')}
+          required {...form.register('gender')}
         />
         <Input label={t('common.email')} type="email" dir="ltr" error={fieldError(t, errors.email?.message)} {...form.register('email')} />
         <Input label={t('patients.nationality')} {...form.register('nationality')} />

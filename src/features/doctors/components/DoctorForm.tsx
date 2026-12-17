@@ -131,10 +131,10 @@ export function DoctorForm({ doctor, specialties: allSpecialties, services, onSa
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Input label={t('patients.firstName')} error={fieldError(t, form.formState.errors.firstName?.message)} {...form.register('firstName')} />
-      <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} {...form.register('lastName')} />
-      <Input label={t('common.email')} type="email" autoComplete="off" error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
-      <Input label={t('common.phone')} autoComplete="off" error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
+      <Input label={t('patients.firstName')} error={fieldError(t, form.formState.errors.firstName?.message)} required {...form.register('firstName')} />
+      <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} required {...form.register('lastName')} />
+      <Input label={t('common.email')} type="email" autoComplete="off" error={fieldError(t, form.formState.errors.email?.message)} required {...form.register('email')} />
+      <Input label={t('common.phone')} autoComplete="off" error={fieldError(t, form.formState.errors.phone?.message)} required {...form.register('phone')} />
       {departmentOptions.length > 1 ? (
         <Select label={t('departments.label')} value={department} onChange={(event) => changeDepartment(event.target.value as Department)} options={departmentOptions.map((value) => ({ value, label: t(`departments.${value}`) }))} />
       ) : null}
@@ -149,7 +149,7 @@ export function DoctorForm({ doctor, specialties: allSpecialties, services, onSa
       />
       <Select label={t('common.status')} options={[{ value: 'active', label: t('status.active') }, { value: 'on-leave', label: t('status.on-leave') }]} {...form.register('status')} />
       <fieldset className="sm:col-span-2">
-        <legend className="text-sm font-medium">{t('doctors.specialties')}</legend>
+        <legend className="text-sm font-medium">{t('doctors.specialties')}<span className="ms-0.5 text-rose-600" aria-hidden>*</span></legend>
         <p className="mt-1 text-xs text-slate-500">{t('doctors.specialtiesHint')}</p>
         {departmentSpecialties.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">

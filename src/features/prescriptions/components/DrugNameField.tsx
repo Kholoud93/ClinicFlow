@@ -49,6 +49,7 @@ export function DrugNameField({ form, index }: Props) {
     <div className="relative">
       <Input
         label={t('prescriptions.drugName')}
+        required
         autoComplete="off"
         role="combobox"
         aria-expanded={matches.length > 0}

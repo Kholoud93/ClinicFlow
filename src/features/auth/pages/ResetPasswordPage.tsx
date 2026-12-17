@@ -59,14 +59,14 @@ export function ResetPasswordPage() {
             type="password"
             autoComplete="new-password"
             error={fieldError(t, form.formState.errors.password?.message)}
-            {...form.register('password')}
+            required {...form.register('password')}
           />
           <Input
             label={t('auth.confirmPassword')}
             type="password"
             autoComplete="new-password"
             error={fieldError(t, form.formState.errors.confirmPassword?.message)}
-            {...form.register('confirmPassword')}
+            required {...form.register('confirmPassword')}
           />
           {error ? (
             <p className="text-sm text-rose-600">

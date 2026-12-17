@@ -92,7 +92,7 @@ export function Select({
   return (
     <label className={cn('flex w-full flex-col gap-1.5 text-sm', className)} htmlFor={selectId}>
       <span className={cn('font-medium text-slate-700 dark:text-slate-200', hideLabel && 'sr-only')}>
-        {label}
+        {label}{required ? <span className="ms-0.5 text-rose-600" aria-hidden>*</span> : null}
       </span>
       <div className="relative w-full">
         <select

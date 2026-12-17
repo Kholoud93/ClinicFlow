@@ -53,7 +53,7 @@ function SpecialtyForm({ specialty, onDone }: { specialty?: Specialty; onDone: (
       {departmentOptions.length > 1 ? (
         <Select label={t('departments.label')} options={departmentOptions.map((value) => ({ value, label: t(`departments.${value}`) }))} {...form.register('department')} />
       ) : null}
-      <Input label={t('specialties.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
+      <Input label={t('specialties.name')} error={fieldError(t, form.formState.errors.name?.message)} required {...form.register('name')} />
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" {...form.register('active')} />
         {t('common.active')}

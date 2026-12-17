@@ -150,7 +150,7 @@ export function ProfileSettings() {
         </div>
       </div>
       <form className="mt-4 space-y-4" onSubmit={profileForm.handleSubmit(saveProfile)} noValidate>
-        <Input label={t('settings.yourName')} error={fieldError(t, profileForm.formState.errors.name?.message)} {...profileForm.register('name')} />
+        <Input label={t('settings.yourName')} error={fieldError(t, profileForm.formState.errors.name?.message)} required {...profileForm.register('name')} />
         <Input label={t('common.email')} type="email" value={session?.email ?? ''} readOnly disabled hint={t('settings.emailHint')} dir="ltr" />
         <Button type="submit" disabled={profileForm.formState.isSubmitting}>{t('common.save')}</Button>
       </form>

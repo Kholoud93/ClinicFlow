@@ -1,9 +1,9 @@
 import type { TFunction } from 'i18next'
-import { formatDate, formatDateTime, formatTime } from './formatDate.ts'
+import { formatTime, formatVisitDate } from './formatDate.ts'
 
-/** A visit's day and hour, or its day and "by arrival" for a clinician who sees patients in arrival order. */
+/** A visit's weekday, date and hour, or "by arrival" for a clinician who sees patients in arrival order. */
 export function visitWhen(t: TFunction, visit: { date: string; time: string; byArrival?: boolean }, language: string): string {
-  return visit.byArrival ? `${formatDate(visit.date, language)}، ${t('appointments.byArrival')}` : formatDateTime(visit.date, visit.time, language)
+  return `${formatVisitDate(visit.date, language)}، ${visitHour(t, visit, language)}`
 }
 
 /** Just the hour, or "by arrival". */

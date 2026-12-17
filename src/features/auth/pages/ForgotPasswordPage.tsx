@@ -61,7 +61,7 @@ export function ForgotPasswordPage() {
           type="email"
           autoComplete="username"
           error={fieldError(t, form.formState.errors.email?.message)}
-          {...form.register('email')}
+          required {...form.register('email')}
         />
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
         <div className="flex items-center justify-between gap-3">

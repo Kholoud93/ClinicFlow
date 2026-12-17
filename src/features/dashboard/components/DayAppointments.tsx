@@ -25,7 +25,7 @@ import {
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { AppointmentStatus, DayAppointment } from '../../../types/appointment.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, formatTime, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
+import { formatTime, formatVisitDate, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
 import { turnIsSoon } from '../../../utils/queue-soon.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
@@ -407,7 +407,7 @@ export function DayAppointments() {
       </div>
 
       <p className="mt-3 text-sm text-slate-500">
-        {formatDate(date, i18n.language)} · {t('dayBoard.count', { count: list.filter((item) => item.status !== 'cancelled').length })}
+        {formatVisitDate(date, i18n.language)} · {t('dayBoard.count', { count: list.filter((item) => item.status !== 'cancelled').length })}
       </p>
 
       {day.isLoading ? (

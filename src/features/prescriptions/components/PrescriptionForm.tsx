@@ -116,10 +116,10 @@ export function PrescriptionForm({ patientId, recordId, beforeSave, onDone }: Pr
             searchable
             searchLabel={t('prescriptions.searchPatient')}
             options={(patients.data ?? []).filter((patient) => !patient.deleted).map((patient) => ({ value: patient.id, label: fullName(patient) }))}
-            {...form.register('patientId')}
+            required {...form.register('patientId')}
           />
         )}
-        <Input label={t('common.date')} type="date" error={fieldError(t, errors.date?.message)} {...form.register('date')} />
+        <Input label={t('common.date')} type="date" error={fieldError(t, errors.date?.message)} required {...form.register('date')} />
         <div className="sm:col-span-2">
           <Input label={t('prescriptions.diagnosis')} dir="auto" maxLength={300} {...form.register('diagnosis')} />
         </div>
@@ -150,7 +150,7 @@ export function PrescriptionForm({ patientId, recordId, beforeSave, onDone }: Pr
             </div>
             <Input label={t('prescriptions.form')} placeholder={t('prescriptions.formHint')} {...form.register(`items.${index}.form`)} />
             <div className="sm:col-span-2">
-              <Input label={t('prescriptions.dose')} placeholder={t('prescriptions.doseHint')} error={fieldError(t, errors.items?.[index]?.dose?.message)} {...form.register(`items.${index}.dose`)} />
+              <Input label={t('prescriptions.dose')} placeholder={t('prescriptions.doseHint')} error={fieldError(t, errors.items?.[index]?.dose?.message)} required {...form.register(`items.${index}.dose`)} />
             </div>
             {weightKg != null ? (
               <div className="sm:col-span-6">
@@ -158,10 +158,10 @@ export function PrescriptionForm({ patientId, recordId, beforeSave, onDone }: Pr
               </div>
             ) : null}
             <div className="sm:col-span-2">
-              <Input label={t('prescriptions.frequency')} placeholder={t('prescriptions.frequencyHint')} error={fieldError(t, errors.items?.[index]?.frequency?.message)} {...form.register(`items.${index}.frequency`)} />
+              <Input label={t('prescriptions.frequency')} placeholder={t('prescriptions.frequencyHint')} error={fieldError(t, errors.items?.[index]?.frequency?.message)} required {...form.register(`items.${index}.frequency`)} />
             </div>
             <div className="sm:col-span-2">
-              <Input label={t('prescriptions.duration')} placeholder={t('prescriptions.durationHint')} error={fieldError(t, errors.items?.[index]?.duration?.message)} {...form.register(`items.${index}.duration`)} />
+              <Input label={t('prescriptions.duration')} placeholder={t('prescriptions.durationHint')} error={fieldError(t, errors.items?.[index]?.duration?.message)} required {...form.register(`items.${index}.duration`)} />
             </div>
             <div className="sm:col-span-5">
               <Input label={t('prescriptions.instructions')} {...form.register(`items.${index}.instructions`)} />

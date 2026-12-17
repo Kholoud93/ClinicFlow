@@ -75,21 +75,21 @@ export function SettingsPage() {
                   onSubmit={form.handleSubmit((values) => saveProfile.mutate(values, { onSuccess: () => toast.success(t('settings.clinicSaved')) }))}
                   noValidate
                 >
-                  <div className="sm:col-span-2"><Input label={t('settings.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} /></div>
-                  <Input label={t('common.phone')} error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
-                  <Input label={t('common.email')} error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
-                  <Input label={t('common.city')} {...form.register('city')} />
+                  <div className="sm:col-span-2"><Input label={t('settings.name')} error={fieldError(t, form.formState.errors.name?.message)} required {...form.register('name')} /></div>
+                  <Input label={t('common.phone')} error={fieldError(t, form.formState.errors.phone?.message)} required {...form.register('phone')} />
+                  <Input label={t('common.email')} error={fieldError(t, form.formState.errors.email?.message)} required {...form.register('email')} />
+                  <Input label={t('common.city')} required {...form.register('city')} />
                   <Select
                     label={t('common.country')}
                     options={[{ value: 'Egypt', label: t('countries.egypt') }]}
-                    {...form.register('country')}
+                    required {...form.register('country')}
                   />
-                  <div className="sm:col-span-2"><Input label={t('common.address')} {...form.register('address')} /></div>
+                  <div className="sm:col-span-2"><Input label={t('common.address')} required {...form.register('address')} /></div>
                   <div className="sm:col-span-2">
                     <Select
                       label={t('settings.timezone')}
                       options={[{ value: 'Africa/Cairo', label: t('timezones.cairo') }]}
-                      {...form.register('timezone')}
+                      required {...form.register('timezone')}
                     />
                   </div>
                   <div className="sm:col-span-2"><Textarea label={t('common.description')} {...form.register('description')} /></div>
