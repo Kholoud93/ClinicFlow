@@ -194,7 +194,8 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     approvalNumber: String(raw.approvalNumber ?? ''),
     deposit: mapDeposit(raw.deposit),
     mode: raw.mode === 'online' ? 'online' : 'in-person',
-    visitType: (['first', 'follow-up', 'session'] as string[]).includes(String(raw.visitType)) ? (raw.visitType as VisitType) : '',
+    visitType: (['first', 'follow-up', 'session', 'test'] as string[]).includes(String(raw.visitType)) ? (raw.visitType as VisitType) : '',
+    byArrival: Boolean(raw.byArrival),
     meetingUrl: String(raw.meetingUrl ?? ''),
     seriesId: raw.seriesId ? String(raw.seriesId) : null,
     reminderSentAt: raw.reminderSentAt ? String(raw.reminderSentAt) : null,
@@ -273,6 +274,7 @@ export function mapDoctor(raw: Record<string, unknown>): Doctor {
     bio: String(raw.bio ?? ''),
     serviceIds: Array.isArray(raw.serviceIds) ? raw.serviceIds.map(String) : [],
     workingHours: (raw.workingHours as Doctor['workingHours']) ?? [],
+    byArrival: Boolean(raw.byArrival),
   }
 }
 
@@ -301,7 +303,7 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
     durationMinutes: Number(raw.durationMinutes ?? 30),
     price: Number(raw.price ?? 0),
     mode: raw.mode === 'online' ? 'online' : 'in-person',
-    visitType: (['first', 'follow-up', 'session'] as string[]).includes(String(raw.visitType)) ? (raw.visitType as VisitType) : '',
+    visitType: (['first', 'follow-up', 'session', 'test'] as string[]).includes(String(raw.visitType)) ? (raw.visitType as VisitType) : '',
     currency: raw.currency === 'USD' ? 'USD' : 'EGP',
     surgery: Boolean(raw.surgery),
     pricePerPulse: Number(raw.pricePerPulse ?? 0),

@@ -213,6 +213,7 @@ export const en = {
     pickDate: 'Choose a date',
     clear: 'Clear',
     today: 'Today',
+    confirmDate: 'Confirm',
     enabled: 'Enabled',
     start: 'Start',
     end: 'End',
@@ -1683,6 +1684,7 @@ export const en = {
     },
   },
   appointments: {
+    byArrival: 'By arrival',
     serviceKind: 'Service type',
     kinds: { visit: 'Visit', test: 'Test' },
     bookOn: 'Book on this day',
@@ -1812,6 +1814,7 @@ export const en = {
     },
   },
   doctors: {
+    byArrival: 'Booked by arrival order (no set hour)',
     title: 'Psychiatrists & therapists',
     description: 'Clinicians in the Psychiatry and Therapy departments, with their specialties and hours.',
     generalTitle: 'Clinicians',
@@ -2333,7 +2336,7 @@ export const en = {
   visitTypes: {
     label: 'Visit type',
     auto: 'Automatic (first visit for a new patient)',
-    types: { first: 'First visit', 'follow-up': 'Follow-up', session: 'Session' },
+    types: { first: 'First visit', 'follow-up': 'Follow-up', session: 'Session', test: 'Test' },
     serviceLabel: 'Usual visit type for this service',
   },
   myEarnings: {
@@ -2453,8 +2456,6 @@ export const en = {
     clinicNetTotal: 'Clinic net from sessions',
     totalStaff: 'Total to staff',
     staffTitle: 'Reception and staff split',
-    addClinician: 'Add doctor or therapist',
-    addStaff: 'Add staff member',
     staffHint: 'Each staff member takes a fixed amount from every invoiced session, whether a clinician’s session or the owner’s own.',
     editStaffCuts: 'Edit the split',
     staffCutsTitle: 'Staff cuts per session',

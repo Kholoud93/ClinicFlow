@@ -51,17 +51,17 @@ export function PatientInformationForm({ pending, onBack, onSubmit }: PatientInf
       <Input
         label={t('patients.firstName')}
         error={fieldError(t, form.formState.errors.firstName?.message)}
-        {...form.register('firstName')}
+        required {...form.register('firstName')}
       />
       <Input
         label={t('patients.lastName')}
         error={fieldError(t, form.formState.errors.lastName?.message)}
-        {...form.register('lastName')}
+        required {...form.register('lastName')}
       />
       <Input
         label={t('common.phone')}
         error={fieldError(t, form.formState.errors.phone?.message)}
-        {...form.register('phone')}
+        required {...form.register('phone')}
       />
       <Input
         label={t('booking.emailOptional')}
@@ -75,13 +75,14 @@ export function PatientInformationForm({ pending, onBack, onSubmit }: PatientInf
           { value: 'female', label: t('common.female') },
           { value: 'male', label: t('common.male') },
         ]}
-        {...form.register('gender')}
+        required {...form.register('gender')}
       />
       <Input
         label={t('patients.dateOfBirth')}
         type="date"
+        confirmDate
         error={fieldError(t, form.formState.errors.dateOfBirth?.message)}
-        {...form.register('dateOfBirth')}
+        required {...form.register('dateOfBirth')}
       />
       <div className="sm:col-span-2">
         <Textarea label={bt('reasonOptional')} {...form.register('reason')} />

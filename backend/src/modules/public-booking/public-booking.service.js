@@ -1,7 +1,9 @@
+import mongoose from 'mongoose'
 import { visitToken } from '../../utils/visit-token.js'
 import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicNow } from '../../utils/clinic-time.js'
+import { openHours } from '../../utils/hours.js'
 import { createAppointment, getAvailability, getBookingByReference } from '../appointments/appointment.service.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { getPublicClinicBySlug } from '../clinics/clinic.service.js'
@@ -54,12 +56,15 @@ const hasPassed = (clinic, date, time) => new Date(`${date}T${time}:00.000Z`) <=
 export async function getPublicSlots(slug, query) {
   const clinic = await getPublicClinicBySlug(slug)
   const slots = await getAvailability(clinic._id, query)
-  return slots.filter((slot) => !hasPassed(clinic, query.date, slot.time))
+  // An arrival-order day stays open until the clinic closes.
+  return slots.filter((slot) => !hasPassed(clinic, query.date, slot.byArrival ? slot.closes : slot.time))
 }
 
 export async function createPublicBooking(slug, input) {
   const clinic = await getPublicClinicBySlug(slug)
-  if (hasPassed(clinic, input.date, input.startTime)) {
+  const doctor = mongoose.isValidObjectId(input.doctorId) ? await Doctor.findOne({ _id: input.doctorId, clinicId: clinic._id }).select('byArrival workingHours') : null
+  const lastTime = doctor?.byArrival ? openHours(doctor.workingHours, input.date)?.close ?? input.startTime : input.startTime
+  if (hasPassed(clinic, input.date, lastTime)) {
     throw new ApiError(400, 'This time has already passed; choose a later one')
   }
   const patient = await findOrCreateOnlinePatient(clinic._id, {

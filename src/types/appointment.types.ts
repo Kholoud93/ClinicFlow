@@ -2,7 +2,7 @@ import type { PaymentMethod } from './billing.types.ts'
 import type { Department } from './department.types.ts'
 
 /** First visit, follow-up or treatment session ('' on visits booked before this existed). */
-export const visitTypes = ['first', 'follow-up', 'session'] as const
+export const visitTypes = ['first', 'follow-up', 'session', 'test'] as const
 export type VisitType = (typeof visitTypes)[number]
 
 export type AppointmentStatus =
@@ -47,6 +47,8 @@ export type Appointment = {
   deposit: AppointmentDeposit | null
   mode: AppointmentMode
   visitType: VisitType | ''
+  /** Booked for the day with a clinician who sees patients in arrival order (no set hour). */
+  byArrival?: boolean
   meetingUrl: string
   seriesId: string | null
   reminderSentAt: string | null
@@ -93,6 +95,8 @@ export type AppointmentFormValues = {
   reason: string
   mode: AppointmentMode
   visitType: VisitType | ''
+  /** Booked for the day with a clinician who sees patients in arrival order (no set hour). */
+  byArrival?: boolean
   meetingUrl: string
   repeatEvery: RepeatEvery
   repeatCount: number

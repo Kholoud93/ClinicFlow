@@ -31,6 +31,8 @@ const doctorSchema = new mongoose.Schema(
     status: { type: String, enum: ['active', 'on-leave'], default: 'active' },
     // Removed by the owner or an admin while their visits remain: hidden, history kept.
     deletedAt: { type: Date, default: null },
+    // Seen by arrival order: visits are booked for a day, not an hour.
+    byArrival: { type: Boolean, default: false },
     yearsExperience: { type: Number, default: 0, min: 0 },
     bio: { type: String, default: '' },
     serviceIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Service' }],
@@ -92,6 +94,7 @@ doctorSchema.methods.toSafeObject = function toSafeObject() {
     bio: this.bio,
     serviceIds: this.serviceIds.map((id) => id.toString()),
     workingHours: this.workingHours,
+    byArrival: Boolean(this.byArrival),
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   }
@@ -111,6 +114,7 @@ doctorSchema.methods.toPublicObject = function toPublicObject() {
     bio: this.bio,
     serviceIds: this.serviceIds.map((id) => id.toString()),
     workingHours: this.workingHours,
+    byArrival: Boolean(this.byArrival),
   }
 }
 

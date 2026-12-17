@@ -33,7 +33,7 @@ export function TimeSlotSelector({ slots, value, onChange }: TimeSlotSelectorPro
             )}
             onClick={() => onChange(slot.time)}
           >
-            {formatTime(slot.time, i18n.language)}
+            {slot.byArrival ? t('appointments.byArrival') : formatTime(slot.time, i18n.language)}
           </button>
         ))}
       </div>

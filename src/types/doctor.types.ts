@@ -32,6 +32,8 @@ export type Doctor = {
   bio: string
   serviceIds: string[]
   workingHours: WorkingHours[]
+  /** Sees patients in arrival order: visits are booked for a day, not an hour. */
+  byArrival?: boolean
 }
 
 export type DoctorFormValues = {
@@ -45,6 +47,8 @@ export type DoctorFormValues = {
   bio: string
   serviceIds: string[]
   workingHours: WorkingHours[]
+  /** Sees patients in arrival order: visits are booked for a day, not an hour. */
+  byArrival?: boolean
 }
 
 /** Columns a clinician spreadsheet may carry; the specialty column is matched to an id in the app. */

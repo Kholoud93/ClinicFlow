@@ -19,6 +19,8 @@ type DateFieldProps = {
   disabled?: boolean
   required?: boolean
   clearable?: boolean
+  /** Picking a day only marks it; a Confirm button sets it (for birth dates, after choosing the year). */
+  confirm?: boolean
   placeholder?: string
   className?: string
   error?: boolean
@@ -38,6 +40,7 @@ export function DateField({
   disabled,
   required,
   clearable = true,
+  confirm = false,
   placeholder,
   className,
   error,
@@ -51,9 +54,11 @@ export function DateField({
   const controlled = value !== undefined
   const inputRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
+  const [pending, setPending] = useState('')
   const [inner, setInner] = useState(defaultValue ?? '')
   const current = controlled ? value : inner
-  const parsed = current ? parseDateOnly(current) : undefined
+  const shown = confirm && pending ? pending : current
+  const parsed = shown ? parseDateOnly(shown) : undefined
   const selected = parsed && !Number.isNaN(parsed.getTime()) ? parsed : undefined
   const today = todayIso()
   const todayAllowed = (!min || today >= min) && (!max || today <= max)
@@ -96,7 +101,7 @@ export function DateField({
 
   return (
     <div className={className ? className : 'w-full'}>
-      <Popover.Root modal open={open} onOpenChange={setOpen}>
+      <Popover.Root modal open={open} onOpenChange={(next) => { setOpen(next); setPending('') }}>
         <input
           ref={assignRef}
           tabIndex={-1}
@@ -145,7 +150,7 @@ export function DateField({
               mode="single"
               required
               selected={selected}
-              onSelect={(day) => choose(isoDate(day))}
+              onSelect={(day) => (confirm ? setPending(isoDate(day)) : choose(isoDate(day)))}
               locale={locale}
               dir={i18n.dir()}
               numerals="latn"
@@ -178,6 +183,16 @@ export function DateField({
               >
                 {t('common.today')}
               </button>
+              {confirm ? (
+                <button
+                  type="button"
+                  disabled={!pending && !current}
+                  className="rounded-lg bg-teal-700 px-3 py-1 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  onClick={() => choose(pending || current)}
+                >
+                  {t('common.confirmDate')}
+                </button>
+              ) : null}
             </div>
           </Popover.Content>
         </Popover.Portal>

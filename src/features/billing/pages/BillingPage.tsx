@@ -10,6 +10,9 @@ import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { SearchInput } from '../../../components/common/SearchInput.tsx'
 import { Pagination } from '../../../components/shared/Pagination.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
+import { TrendChart } from '../../../components/shared/TrendChart.tsx'
+import { cardClass } from '../../../components/ui/styles.ts'
+import { cn } from '../../../utils/cn.ts'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
@@ -20,7 +23,7 @@ import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useCan, useCanDelete, useMyClinicRole, useInvoices, usePatientBalance, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
+import { useCan, useCanDelete, useDashboard, useMyClinicRole, useInvoices, usePatientBalance, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
 import { paymentSources, type Invoice, type InvoiceFormValues, type PaymentFormValues } from '../../../types/billing.types.ts'
 import { contentText } from '../../../utils/content.ts'
@@ -109,10 +112,10 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
 
   return (
     <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: invoice?.id, canDiscount }, { onSuccess: () => { toast.success(t('billing.savedInvoice')); onDone() }, onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))) }))} noValidate>
-      <Select label={t('common.patient')} disabled={Boolean(invoice)} options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).filter((patient) => !patient.deleted || patient.id === invoice?.patientId).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} {...form.register('patientId')} />
+      <Select label={t('common.patient')} disabled={Boolean(invoice)} options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).filter((patient) => !patient.deleted || patient.id === invoice?.patientId).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} required {...form.register('patientId')} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Input label={t('billing.issued')} type="date" disabled={Boolean(invoice)} {...form.register('issuedOn')} />
-        <Input label={t('common.due')} type="date" {...form.register('dueOn')} />
+        <Input label={t('billing.issued')} type="date" disabled={Boolean(invoice)} required {...form.register('issuedOn')} />
+        <Input label={t('common.due')} type="date" required {...form.register('dueOn')} />
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="flex-1">
@@ -124,9 +127,9 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
       <ul className="space-y-2">
         {lines.fields.map((line, index) => (
           <li key={line.id} className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1fr_90px_120px_auto] dark:border-slate-700">
-            <Input label={t('common.description')} {...form.register(`items.${index}.description`)} />
-            <Input label={t('billing.quantity')} type="number" min={1} {...form.register(`items.${index}.quantity`, { valueAsNumber: true })} />
-            <Input label={t('billing.unitPrice')} type="number" min={1} {...form.register(`items.${index}.unitPrice`, { valueAsNumber: true })} />
+            <Input label={t('common.description')} required {...form.register(`items.${index}.description`)} />
+            <Input label={t('billing.quantity')} type="number" min={1} required {...form.register(`items.${index}.quantity`, { valueAsNumber: true })} />
+            <Input label={t('billing.unitPrice')} type="number" min={1} required {...form.register(`items.${index}.unitPrice`, { valueAsNumber: true })} />
             <Button variant="ghost" onClick={() => lines.remove(index)}>{t('billing.remove')}</Button>
           </li>
         ))}
@@ -218,7 +221,7 @@ function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreate
           })),
         ]}
         error={fieldError(t, form.formState.errors.invoiceId?.message)}
-        {...form.register('invoiceId', {
+        required {...form.register('invoiceId', {
           onChange: (event) => {
             const invoice = openInvoices.find((item) => item.id === event.target.value)
             if (invoice) {
@@ -233,7 +236,7 @@ function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreate
         min={1}
         max={selectedBalance || undefined}
         error={fieldError(t, form.formState.errors.amount?.message)}
-        {...form.register('amount', { valueAsNumber: true })}
+        required {...form.register('amount', { valueAsNumber: true })}
       />
       {/* The balance is kept in pounds, so a dollar invoice is paid directly. */}
       <Select label={t('common.method')} options={paymentSources.filter((item) => item !== 'balance' || selectedInvoice?.currency !== 'USD').map((item) => ({ value: item, label: t(`methods.${item}`) }))} {...form.register('method')} />
@@ -242,7 +245,7 @@ function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreate
           {t('balance.available', { amount: formatMoney(credit.data.balance, i18n.language) })}
         </p>
       ) : null}
-      <Input label={t('common.date')} type="date" {...form.register('paidOn')} />
+      <Input label={t('common.date')} type="date" required {...form.register('paidOn')} />
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
         <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
@@ -269,6 +272,8 @@ export function BillingPage() {
     return matchesSearch(label, search)
   })
   const page = usePagedItems(filteredInvoices, search)
+  // Revenue over the last months (only for those who see the clinic's finances).
+  const revenueTrend = useDashboard().data?.revenueTrend
 
   return (
     <QueryState isLoading={invoices.isLoading || payments.isLoading || patients.isLoading} isError={invoices.isError || payments.isError} onRetry={() => void invoices.refetch()}>
@@ -282,6 +287,13 @@ export function BillingPage() {
           </>
         ) : undefined}
       />
+      {revenueTrend ? (
+        <section className={cn(cardClass, 'depth-panel mb-6 p-5')}>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{t('dashboard.revenueChart')}</h2>
+          <p className="mb-3 text-sm text-slate-500">{t('dashboard.revenueChartHint')}</p>
+          <TrendChart data={revenueTrend} language={i18n.language} kind="month" variant="bar" />
+        </section>
+      ) : null}
       <Tabs
         label={t('billing.title')}
         value={tab}

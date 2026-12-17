@@ -14,7 +14,7 @@ import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
-import { useCan, useDoctors, useMyClinicRole, useServices, useSpecialties, useStaff, useEarnings, useExpenses, useInvoices, usePatients, usePayments, useProfit, useSaveExpense, useSaveOnlineShare, useSaveShare, useSaveStaffCuts, useStaffCuts, useYearSummary } from '../../../hooks/use-clinic.ts'
+import { useCan, useDoctors, useMyClinicRole, useStaff, useEarnings, useExpenses, useInvoices, usePatients, usePayments, useProfit, useSaveExpense, useSaveOnlineShare, useSaveShare, useSaveStaffCuts, useStaffCuts, useYearSummary } from '../../../hooks/use-clinic.ts'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import {
@@ -27,13 +27,12 @@ import {
   type Expense,
   type ExpenseFormValues,
   type StaffCut,
+  type StaffEarnings,
 } from '../../../types/billing.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatMoney, formatMonth, formatNumber, todayIso } from '../../../utils/formatDate.ts'
-import { findName } from '../../../utils/people.ts'
+import { findName, fullName } from '../../../utils/people.ts'
 import { UsdAccounts } from '../components/UsdAccounts.tsx'
-import { DoctorForm } from '../../doctors/components/DoctorForm.tsx'
-import { StaffForm } from '../../staff/pages/StaffPage.tsx'
 
 /** First and last day of a 'YYYY-MM' month. */
 function monthRange(month: string) {
@@ -403,12 +402,37 @@ export function FinancePage() {
   const myRole = useMyClinicRole()
   const canManage = myRole === 'owner' || myRole === 'admin'
   const staffList = useStaff(canManage)
-  const specialties = useSpecialties()
-  const services = useServices()
   const doctors = useDoctors()
-  const [addingClinician, setAddingClinician] = useState(false)
-  const [addingStaff, setAddingStaff] = useState(false)
+  const allCuts = useStaffCuts(canEdit || canManage)
   const membershipOf = (userId: string) => staffList.data?.find((member) => member.userId === userId)
+  // Everyone already in the clinic is listed, so their pay can be set before their first session.
+  const report = earnings.data
+  const clinicianRows: ClinicianEarnings[] = !report ? [] : mode !== 'all' ? report.clinicians : [
+    ...report.clinicians,
+    ...(doctors.data ?? [])
+      .filter((doctor) => !doctor.deleted && !report.clinicians.some((row) => row.doctorId === doctor.id))
+      .map((doctor) => ({
+        doctorId: doctor.id,
+        name: fullName(doctor),
+        share: { type: 'none' as const, value: 0 },
+        onlineShare: { type: 'same' as const, value: 0, valueUsd: 0 },
+        isOwner: false,
+        sessions: 0,
+        onlineSessions: 0,
+        unbilledSessions: 0,
+        revenue: 0,
+        earned: 0,
+        staffCuts: 0,
+        clinicNet: 0,
+        usd: { sessions: 0, onlineSessions: 0, revenue: 0, earned: 0, clinicNet: 0 },
+      })),
+  ]
+  const staffRows: StaffEarnings[] = !report ? [] : mode !== 'all' ? report.staff : [
+    ...report.staff,
+    ...(allCuts.data ?? [])
+      .filter((cut) => !['doctor', 'psychiatrist', 'therapist'].includes(cut.role) && !report.staff.some((row) => row.userId === cut.userId))
+      .map((cut) => ({ ...cut, sessions: 0, earned: 0 })),
+  ]
   const money = (value: number) => formatMoney(value, i18n.language)
   const shareLabel = (share: ClinicianShare) =>
     share.type === 'percent' ? `${formatNumber(share.value, i18n.language)}%` : share.type === 'fixed'
@@ -554,12 +578,7 @@ export function FinancePage() {
                   <StatCard tone="amber" label={t('finance.totalStaff')} value={money(earnings.data.totalStaff)} />
                   <StatCard tone="violet" label={t('finance.clinicNetTotal')} value={money(earnings.data.clinicNet)} />
                 </div>
-                {canManage ? (
-                  <div className="flex justify-end">
-                    <Button variant="secondary" onClick={() => setAddingClinician(true)}>{t('finance.addClinician')}</Button>
-                  </div>
-                ) : null}
-                {earnings.data.clinicians.length === 0 ? (
+                {clinicianRows.length === 0 ? (
                   <EmptyState title={t('common.emptyTitle')} description={t('finance.noEarnings')} />
                 ) : (
                   <section className="space-y-3">
@@ -571,7 +590,7 @@ export function FinancePage() {
                         </tr>
                       </THead>
                       <tbody>
-                        {earnings.data.clinicians.map((row) => (
+                        {clinicianRows.map((row) => (
                           <tr key={row.doctorId} className={cn('border-b border-slate-100 last:border-0 dark:border-slate-800', row.isOwner && 'bg-teal-50/60 dark:bg-teal-950/30')}>
                             <Td className="font-medium">
                               {row.name}
@@ -603,7 +622,7 @@ export function FinancePage() {
                       </tbody>
                     </DataTable>
                     <MobileCards>
-                      {earnings.data.clinicians.map((row) => (
+                      {clinicianRows.map((row) => (
                         <RecordCard
                           key={row.doctorId}
                           title={row.isOwner ? `${row.name} · ${t('finance.you')}` : row.name}
@@ -629,15 +648,14 @@ export function FinancePage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-base font-semibold">{t('finance.staffTitle')}</h2>
                     <div className="flex flex-wrap gap-2">
-                      {canManage ? <Button variant="secondary" onClick={() => setAddingStaff(true)}>{t('finance.addStaff')}</Button> : null}
                       {canEdit ? <Button variant="secondary" onClick={() => setEditingCuts(true)}>{t('finance.editStaffCuts')}</Button> : null}
                     </div>
                   </div>
-                  {earnings.data.staff.length === 0 ? (
+                  {staffRows.length === 0 ? (
                     <p className="text-sm text-slate-500">{t('finance.noStaffCuts')}</p>
                   ) : (
                     <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
-                      {earnings.data.staff.map((row) => (
+                      {staffRows.map((row) => (
                         <li key={row.userId} className="flex flex-wrap items-center justify-between gap-2 py-2">
                           <span>
                             <span className="font-medium">{row.name}</span>
@@ -678,12 +696,6 @@ export function FinancePage() {
       </Modal>
       <Modal open={Boolean(editingShare)} title={editingShare ? t('finance.shareTitle', { name: editingShare.name }) : ''} onClose={() => setEditingShare(null)}>
         {editingShare ? <ShareForm key={editingShare.doctorId} row={editingShare} onDone={() => setEditingShare(null)} /> : null}
-      </Modal>
-      <Modal wide open={addingClinician} title={t('finance.addClinician')} onClose={() => setAddingClinician(false)}>
-        {addingClinician ? <DoctorForm specialties={specialties.data ?? []} services={services.data ?? []} onSaved={() => setAddingClinician(false)} onCancel={() => setAddingClinician(false)} /> : null}
-      </Modal>
-      <Modal open={addingStaff} title={t('finance.addStaff')} onClose={() => setAddingStaff(false)}>
-        {addingStaff ? <StaffForm onDone={() => setAddingStaff(false)} /> : null}
       </Modal>
       <Modal open={editingCuts} title={t('finance.staffCutsTitle')} onClose={() => setEditingCuts(false)}>
         {editingCuts ? <StaffCutsForm onDone={() => setEditingCuts(false)} /> : null}

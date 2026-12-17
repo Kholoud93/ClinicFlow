@@ -37,6 +37,7 @@ const schema = z.object({
     start: z.string().regex(/^\d{2}:\d{2}$/, 'time'),
     end: z.string().regex(/^\d{2}:\d{2}$/, 'time'),
   })),
+  byArrival: z.boolean(),
 })
 
 function defaults(doctor: Doctor | undefined, translate: TFunction, liveSpecialtyIds: Set<string>, clinicHours?: DoctorFormValues['workingHours']): DoctorFormValues {
@@ -53,6 +54,7 @@ function defaults(doctor: Doctor | undefined, translate: TFunction, liveSpecialt
     serviceIds: doctor?.serviceIds ?? [],
     // A new clinician starts on the clinic's own hours.
     workingHours: doctor?.workingHours ?? (clinicHours?.length === 7 ? clinicHours : defaultWorkingHours()),
+    byArrival: doctor?.byArrival ?? false,
   }
 }
 
@@ -129,10 +131,10 @@ export function DoctorForm({ doctor, specialties: allSpecialties, services, onSa
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Input label={t('patients.firstName')} error={fieldError(t, form.formState.errors.firstName?.message)} {...form.register('firstName')} />
-      <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} {...form.register('lastName')} />
-      <Input label={t('common.email')} type="email" autoComplete="off" error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
-      <Input label={t('common.phone')} autoComplete="off" error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
+      <Input label={t('patients.firstName')} error={fieldError(t, form.formState.errors.firstName?.message)} required {...form.register('firstName')} />
+      <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} required {...form.register('lastName')} />
+      <Input label={t('common.email')} type="email" autoComplete="off" error={fieldError(t, form.formState.errors.email?.message)} required {...form.register('email')} />
+      <Input label={t('common.phone')} autoComplete="off" error={fieldError(t, form.formState.errors.phone?.message)} required {...form.register('phone')} />
       {departmentOptions.length > 1 ? (
         <Select label={t('departments.label')} value={department} onChange={(event) => changeDepartment(event.target.value as Department)} options={departmentOptions.map((value) => ({ value, label: t(`departments.${value}`) }))} />
       ) : null}
@@ -147,7 +149,7 @@ export function DoctorForm({ doctor, specialties: allSpecialties, services, onSa
       />
       <Select label={t('common.status')} options={[{ value: 'active', label: t('status.active') }, { value: 'on-leave', label: t('status.on-leave') }]} {...form.register('status')} />
       <fieldset className="sm:col-span-2">
-        <legend className="text-sm font-medium">{t('doctors.specialties')}</legend>
+        <legend className="text-sm font-medium">{t('doctors.specialties')}<span className="ms-0.5 text-rose-600" aria-hidden>*</span></legend>
         <p className="mt-1 text-xs text-slate-500">{t('doctors.specialtiesHint')}</p>
         {departmentSpecialties.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">
@@ -193,6 +195,10 @@ export function DoctorForm({ doctor, specialties: allSpecialties, services, onSa
         <p className="mb-2 text-sm font-medium">{t('common.hours')}</p>
         <WorkingHoursEditor value={hours} onChange={(value) => form.setValue('workingHours', value, { shouldValidate: true })} />
         {form.formState.errors.workingHours ? <p className="mt-1 text-xs text-rose-600">{t('validation.time')}</p> : null}
+        <label className="mt-3 flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" className="h-4 w-4 accent-teal-700" {...form.register('byArrival')} />
+          {t('doctors.byArrival')}
+        </label>
       </div>
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button variant="secondary" onClick={onCancel}>{t('common.cancel')}</Button>

@@ -10,10 +10,12 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   error?: string
   hint?: string
   hideLabel?: boolean
+  /** Date fields only: pick a day, then press Confirm. */
+  confirmDate?: boolean
   ref?: Ref<HTMLInputElement>
 }
 
-export function Input({ label, error, hint, id, hideLabel = false, className, type, ref, ...props }: InputProps) {
+export function Input({ label, error, hint, id, hideLabel = false, confirmDate = false, className, type, ref, ...props }: InputProps) {
   const { t } = useTranslation()
   const [revealed, setRevealed] = useState(false)
   const inputId = id ?? props.name
@@ -22,7 +24,7 @@ export function Input({ label, error, hint, id, hideLabel = false, className, ty
   if (type === 'date') {
     return (
       <label className="flex flex-col gap-1.5 text-sm" htmlFor={inputId}>
-        <span className={cn('font-medium text-slate-700 dark:text-slate-200', hideLabel && 'sr-only')}>{label}</span>
+        <span className={cn('font-medium text-slate-700 dark:text-slate-200', hideLabel && 'sr-only')}>{label}{props.required ? <span className="ms-0.5 text-rose-600" aria-hidden>*</span> : null}</span>
         <DateField
           id={inputId}
           name={typeof props.name === 'string' ? props.name : undefined}
@@ -37,6 +39,7 @@ export function Input({ label, error, hint, id, hideLabel = false, className, ty
           onChange={props.onChange}
           onBlur={props.onBlur}
           error={Boolean(error)}
+          confirm={confirmDate}
           className={className}
         />
         {error ? <span className="text-xs text-rose-600">{error}</span> : hint ? <span className="text-xs text-slate-500">{hint}</span> : null}
@@ -62,7 +65,7 @@ export function Input({ label, error, hint, id, hideLabel = false, className, ty
   return (
     <label className="flex flex-col gap-1.5 text-sm" htmlFor={inputId}>
       <span className={cn('font-medium text-slate-700 dark:text-slate-200', hideLabel && 'sr-only')}>
-        {label}
+        {label}{props.required ? <span className="ms-0.5 text-rose-600" aria-hidden>*</span> : null}
       </span>
       {isPassword ? (
         <span className="relative">

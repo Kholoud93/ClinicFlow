@@ -14,6 +14,7 @@ type Line = { id: number; from: 'bot' | 'me'; body: ReactNode }
 type Field = 'name' | 'phone' | 'dob' | null
 
 type Draft = {
+  byArrival?: boolean
   doctor?: Doctor
   specialtyId?: string
   service?: ClinicService
@@ -226,9 +227,10 @@ export function HamzaBookingChat({ slug, clinic, specialties, doctors, services,
       ask(c('whichTime', { date: formatDate(date, language) }), [
         ...slots.slice(0, 18).map((slot) => ({
           id: slot.time,
-          label: formatTime(slot.time, language),
-          run: pick(formatTime(slot.time, language), () => {
+          label: slot.byArrival ? t('appointments.byArrival') : formatTime(slot.time, language),
+          run: pick(slot.byArrival ? t('appointments.byArrival') : formatTime(slot.time, language), () => {
             draft.current.time = slot.time
+            draft.current.byArrival = Boolean(slot.byArrival)
             ask(c('yourName'), [], 'name')
           }),
         })),
@@ -290,7 +292,7 @@ export function HamzaBookingChat({ slug, clinic, specialties, doctors, services,
         <p className="font-semibold">{c('reviewTitle')}</p>
         <ul className="mt-1 space-y-0.5">
           <li>{nameOf(d.doctor)} · {serviceName(d.service)}</li>
-          <li>{formatDate(d.date, language)} · <span dir="ltr">{formatTime(d.time, language)}</span></li>
+          <li>{formatDate(d.date, language)} · {d.byArrival ? t('appointments.byArrival') : <span dir="ltr">{formatTime(d.time, language)}</span>}</li>
           <li>{formatMoney(d.service.price, language, d.service.currency)}</li>
           <li>{d.name} · <span dir="ltr">{d.phone}</span></li>
         </ul>

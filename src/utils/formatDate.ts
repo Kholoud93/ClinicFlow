@@ -37,6 +37,15 @@ export function formatDate(value: string, language = 'en'): string {
   return format(date, 'd MMM yyyy', { locale: dateLocale(language) })
 }
 
+/** A visit's date with its weekday, e.g. «الخميس 17 ديسمبر 2026». */
+export function formatVisitDate(value: string, language = 'en'): string {
+  const date = parseDateOnly(value)
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
+  return format(date, 'EEEE d MMM yyyy', { locale: dateLocale(language) })
+}
+
 export function formatAgo(value: string, language = 'en'): string {
   const date = parseDateOnly(value)
   if (Number.isNaN(date.getTime())) {

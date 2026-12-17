@@ -64,6 +64,7 @@ export type PatientVisit = {
   visit: {
     date: string
     startTime: string
+    byArrival?: boolean
     endTime: string
     status: string
     mode: 'in-person' | 'online'

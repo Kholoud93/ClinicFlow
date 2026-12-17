@@ -1,6 +1,7 @@
 import { addDays, format } from 'date-fns'
 import { CheckCircle2, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { cardClass } from '../../../components/ui/styles.ts'
@@ -9,33 +10,36 @@ import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { DayAppointment } from '../../../types/appointment.types.ts'
 import type { Clinic } from '../../../types/clinic.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDateTime, formatTime, formatTimestamp, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
+import { formatTimestamp, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
+import { visitHour, visitWhen } from '../../../utils/visit-when.ts'
 
 type Day = 'today' | 'tomorrow' | 'afterTomorrow'
 
 const DAY_OFFSET: Record<Day, number> = { today: 0, tomorrow: 1, afterTomorrow: 2 }
 
 /** The same reminder text as the one on the appointment page, ready to send on WhatsApp. */
-function reminderText(t: ReturnType<typeof useTranslation>['t'], language: string, item: DayAppointment, clinic: Clinic) {
+function reminderText(t: TFunction, item: DayAppointment, clinic: Clinic) {
+  // Patients always get it in Arabic, whatever language the desk uses.
+  const language = 'ar'
   const firstName = item.patientName.split(' ')[0] ?? item.patientName
   const lines = [
     t('appointments.reminder.whatsappMessage', {
       name: firstName,
       clinic: clinic.name,
-      when: formatDateTime(item.date, item.time, language),
+      when: visitWhen(t, item, language),
       clinician: item.doctorName,
     }),
     item.mode === 'online'
       ? item.meetingUrl
         ? t('appointments.reminder.whatsappOnline', { link: item.meetingUrl })
         : t('appointments.reminder.whatsappOnlineNoLink')
-      : t('appointments.reminder.whatsappAddress', { address: clinic.address }),
+      : '',
     t('whatsappReminders.changeLine', { phone: clinic.phone }),
     ...(item.visitToken ? [t('visitPage.reminderLink', { link: visitUrl(item.visitToken) })] : []),
   ]
-  return lines.join('\n')
+  return lines.filter(Boolean).join('\n')
 }
 
 /**
@@ -56,7 +60,7 @@ export function WhatsappReminders() {
 
   function send(item: DayAppointment) {
     if (!clinic) return
-    const link = whatsappLink(item.patientPhone, reminderText(t, i18n.language, item, clinic))
+    const link = whatsappLink(item.patientPhone, reminderText(i18n.getFixedT('ar'), item, clinic))
     if (!link) return
     window.open(link, '_blank', 'noopener,noreferrer')
     mark.mutate(item.id, { onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))) })
@@ -100,7 +104,7 @@ export function WhatsappReminders() {
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-50">{item.patientName}</span>
                   <span className="block text-xs text-slate-500">
-                    <span dir="ltr">{formatTime(item.time, i18n.language)}</span> · {item.doctorName}
+                    <span dir="ltr">{visitHour(t, item, i18n.language)}</span> · {item.doctorName}
                   </span>
                   {item.whatsappRemindedAt ? (
                     <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">

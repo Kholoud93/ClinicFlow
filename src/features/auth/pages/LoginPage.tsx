@@ -189,8 +189,8 @@ export function LoginPage() {
       </h1>
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t('auth.loginDescription')}</p>
       <form className="mt-6 space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-        <Input label={t('common.email')} type="email" autoComplete="username" error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
-        <Input label={t('common.password')} type="password" autoComplete="current-password" error={fieldError(t, form.formState.errors.password?.message)} {...form.register('password')} />
+        <Input label={t('common.email')} type="email" autoComplete="username" error={fieldError(t, form.formState.errors.email?.message)} required {...form.register('email')} />
+        <Input label={t('common.password')} type="password" autoComplete="current-password" error={fieldError(t, form.formState.errors.password?.message)} required {...form.register('password')} />
         {submitError ? <p className="text-sm text-rose-600">{submitError}</p> : null}
         <div className="flex items-center justify-between gap-3">
           <Link to="/forgot-password" className="text-sm font-medium text-teal-700 hover:underline">

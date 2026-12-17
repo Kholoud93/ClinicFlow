@@ -79,11 +79,11 @@ export function StaffForm({ member, onDone }: { member?: StaffMember; onDone: ()
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Input label={t('patients.firstName')} error={fieldError(t, form.formState.errors.firstName?.message)} {...form.register('firstName')} />
-      <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} {...form.register('lastName')} />
-      <Input label={t('common.email')} type="email" error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
-      <Input label={t('common.phone')} error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
-      <Select label={t('common.role')} options={roles.map((role) => ({ value: role, label: t(`roles.${role}.name`) }))} {...form.register('role')} />
+      <Input label={t('patients.firstName')} error={fieldError(t, form.formState.errors.firstName?.message)} required {...form.register('firstName')} />
+      <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} required {...form.register('lastName')} />
+      <Input label={t('common.email')} type="email" error={fieldError(t, form.formState.errors.email?.message)} required {...form.register('email')} />
+      <Input label={t('common.phone')} error={fieldError(t, form.formState.errors.phone?.message)} required {...form.register('phone')} />
+      <Select label={t('common.role')} options={roles.map((role) => ({ value: role, label: t(`roles.${role}.name`) }))} required {...form.register('role')} />
       <Select label={t('common.status')} options={[{ value: 'active', label: t('status.active') }, { value: 'invited', label: t('status.invited') }]} {...form.register('status')} />
       {member ? null : (
         <div className="sm:col-span-2">

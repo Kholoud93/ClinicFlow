@@ -19,7 +19,7 @@ import { useContracts } from '../../../hooks/use-contracts.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDateTime, formatMoney } from '../../../utils/formatDate.ts'
+import { formatMoney } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
 import { VisitTypeBadge } from '../components/VisitTypeBadge.tsx'
@@ -33,6 +33,7 @@ import { AppointmentReminderCard } from '../components/AppointmentReminderCard.t
 import { FollowUpCard } from '../components/FollowUpCard.tsx'
 import { PulsesCard } from '../components/PulsesCard.tsx'
 import { pulseCharge, pulsesLeft } from '../../../utils/pulses.ts'
+import { visitWhen } from '../../../utils/visit-when.ts'
 
 const actions: Array<{ status: AppointmentStatus; label: string }> = [
   { status: 'pending', label: 'appointments.markPending' },
@@ -144,7 +145,7 @@ export function AppointmentDetailsPage() {
                 <VisitTypeBadge type={current.visitType} />
                 <SpecialDiscountBadge discount={patients.data?.find((item) => item.id === current.patientId)?.specialDiscount} withNote />
               </h1>
-              <p className="mt-1 text-sm text-slate-500">{formatDateTime(current.date, current.time, i18n.language)}</p>
+              <p className="mt-1 text-sm text-slate-500">{visitWhen(t, current, i18n.language)}</p>
             </div>
             <RecordActions onEdit={canEditAppointment ? () => setEditing(true) : undefined} onDelete={canDelete ? () => remove(`/appointments/${current.id}`) : undefined} />
           </div>

@@ -263,21 +263,21 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
             />
             <p className="mt-1 text-xs text-slate-500">{t('clinicTypes.hint')}</p>
           </div>
-          <Input label={t('admin.clinicName')} autoComplete="organization" error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
+          <Input label={t('admin.clinicName')} autoComplete="organization" error={fieldError(t, form.formState.errors.name?.message)} required {...form.register('name')} />
           <div>
             <Input
               label={t('admin.clinicSlug')}
               autoComplete="off"
               error={fieldError(t, form.formState.errors.slug?.message)}
-              {...form.register('slug', { onChange: () => setSlugTouched(true) })}
+              required {...form.register('slug', { onChange: () => setSlugTouched(true) })}
             />
             <p className="mt-1 text-xs text-slate-500">{t('admin.slugHint')}</p>
             {slugValue ? (
               <p className="mt-1 text-xs text-teal-700 dark:text-teal-300" dir="ltr">{`${window.location.host}/book/${slugValue}`}</p>
             ) : null}
           </div>
-          <Input label={t('common.phone')} autoComplete="off" error={fieldError(t, form.formState.errors.phone?.message)} {...form.register('phone')} />
-          <Input label={t('common.email')} type="email" autoComplete="off" error={fieldError(t, form.formState.errors.email?.message)} {...form.register('email')} />
+          <Input label={t('common.phone')} autoComplete="off" error={fieldError(t, form.formState.errors.phone?.message)} required {...form.register('phone')} />
+          <Input label={t('common.email')} type="email" autoComplete="off" error={fieldError(t, form.formState.errors.email?.message)} required {...form.register('email')} />
           <Input label={t('admin.website')} autoComplete="off" {...form.register('website')} />
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -321,18 +321,18 @@ export function ClinicForm({ mode, initial, pending = false, errorMessage, onSub
           <Select
             label={t('common.country')}
             options={[{ value: 'Egypt', label: t('countries.egypt') }]}
-            {...form.register('country')}
+            required {...form.register('country')}
           />
           <Select
             label={t('admin.governorate')}
             options={[{ value: '', label: t('admin.pickGovernorate') }, ...cityOptions]}
             error={fieldError(t, form.formState.errors.city?.message)}
-            {...form.register('city')}
+            required {...form.register('city')}
           />
           <Input label={t('admin.area')} {...form.register('area')} />
           <Input label={t('admin.buildingNumber')} {...form.register('buildingNumber')} />
           <div className="md:col-span-2">
-            <Input label={t('common.address')} error={fieldError(t, form.formState.errors.address?.message)} {...form.register('address')} />
+            <Input label={t('common.address')} error={fieldError(t, form.formState.errors.address?.message)} required {...form.register('address')} />
           </div>
           <div className="md:col-span-2">
             <Input label={t('admin.mapsUrl')} {...form.register('mapsUrl')} />

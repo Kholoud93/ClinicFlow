@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -125,7 +125,13 @@ export function AppointmentForm({
     return current && isTestService(current.name) ? 'test' : 'visit'
   })
   const doctorServices = splitKinds ? allDoctorServices.filter((service) => isTestService(service.name) === (kind === 'test')) : allDoctorServices
-  const slots = doctor && date ? buildSlots(doctor.workingHours, appointments, doctor.id, date, appointment?.id) : []
+  // A clinician who sees patients in arrival order is booked for the day: no hour to pick.
+  const byArrival = Boolean(doctor?.byArrival)
+  const slots = doctor && date ? buildSlots(doctor.workingHours, byArrival ? [] : appointments, doctor.id, date, appointment?.id) : []
+  const arrivalTime = byArrival ? slots[0] ?? '' : ''
+  useEffect(() => {
+    if (arrivalTime && form.getValues('time') !== arrivalTime) form.setValue('time', arrivalTime, { shouldValidate: true })
+  }, [arrivalTime, form])
   const coverage = useCoverage(contractId, doctorId, serviceId, date)
   const notCovered = Boolean(contractId && coverage.data && !coverage.data.covered)
   const pending = save.isPending || createSeries.isPending
@@ -168,13 +174,13 @@ export function AppointmentForm({
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Select searchable label={t('common.patient')} options={patients.filter((item) => !item.deleted || item.id === appointment?.patientId).map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.patientId?.message)} {...form.register('patientId', {
+      <Select searchable label={t('common.patient')} options={patients.filter((item) => !item.deleted || item.id === appointment?.patientId).map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.patientId?.message)} required {...form.register('patientId', {
         // A patient on a contract is booked through it unless the desk changes it.
         onChange: (event) => {
           if (!appointment) form.setValue('contractId', patients.find((item) => item.id === event.target.value)?.contractId ?? '')
         },
       })} />
-      <Select label={t('common.doctor')} options={doctors.filter((item) => !item.deleted || item.id === appointment?.doctorId).map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.doctorId?.message)} {...form.register('doctorId')} />
+      <Select label={t('common.doctor')} options={doctors.filter((item) => !item.deleted || item.id === appointment?.doctorId).map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.doctorId?.message)} required {...form.register('doctorId')} />
       {splitKinds ? (
         <Select
           label={t('appointments.serviceKind')}
@@ -185,21 +191,27 @@ export function AppointmentForm({
             setKind(next)
             const chosen = services.find((item) => item.id === serviceId)
             if (chosen && isTestService(chosen.name) !== (next === 'test')) form.setValue('serviceId', '')
+            if (next === 'test') form.setValue('visitType', 'test', { shouldDirty: true })
+            else if (form.getValues('visitType') === 'test') form.setValue('visitType', '', { shouldDirty: true })
           }}
         />
       ) : null}
-      <Select label={t('common.service')} options={doctorServices.map((service) => ({ value: service.id, label: `${contentText(t, service.nameKey, service.name)} · ${formatMoney(service.price, i18n.language, service.currency)} · ${t(`appointments.modes.${service.mode}`)}` }))} error={fieldError(t, form.formState.errors.serviceId?.message)} {...form.register('serviceId', {
+      <Select label={t('common.service')} options={doctorServices.map((service) => ({ value: service.id, label: `${contentText(t, service.nameKey, service.name)} · ${formatMoney(service.price, i18n.language, service.currency)} · ${t(`appointments.modes.${service.mode}`)}` }))} error={fieldError(t, form.formState.errors.serviceId?.message)} required {...form.register('serviceId', {
         // An online service makes an online visit, and an in-clinic one an in-person visit.
         onChange: (event) => {
           const chosen = services.find((item) => item.id === event.target.value)
           if (chosen) form.setValue('mode', chosen.mode)
         },
       })} />
-      <Input label={t('common.date')} type="date" error={fieldError(t, form.formState.errors.date?.message)} {...form.register('date')} />
+      <Input label={t('common.date')} type="date" error={fieldError(t, form.formState.errors.date?.message)} required {...form.register('date')} />
       <div className="sm:col-span-2">
-        <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{t('appointments.slot')}</p>
+        <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{t('appointments.slot')}<span className="ms-0.5 text-rose-600" aria-hidden>*</span></p>
         {slots.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">{t('appointments.noSlots')}</p>
+        ) : byArrival ? (
+          <div className="mt-2">
+            <span className="inline-block rounded-xl border border-teal-700 bg-teal-700 px-3 py-1.5 text-sm text-white">{t('appointments.byArrival')}</span>
+          </div>
         ) : (
           <div className="mt-2 flex flex-wrap gap-2">
             {slots.map((slot) => (

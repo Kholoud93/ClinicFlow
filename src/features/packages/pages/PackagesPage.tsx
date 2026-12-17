@@ -99,10 +99,10 @@ function PackageForm({ item, onDone }: { item?: SessionPackage; onDone: () => vo
         <Input key="sessions" label={t('packages.sessions')} type="number" min={1} error={fieldError(t, form.formState.errors.sessionCount?.message)} {...form.register('sessionCount', { valueAsNumber: true })} />
       )}
       <div className="sm:col-span-2">
-        <Input label={t('common.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
+        <Input label={t('common.name')} error={fieldError(t, form.formState.errors.name?.message)} required {...form.register('name')} />
       </div>
-      <Input label={t('common.price')} type="number" min={0} {...form.register('price', { valueAsNumber: true })} />
-      <Input label={t('packages.validity')} type="number" min={1} {...form.register('validityDays', { valueAsNumber: true })} />
+      <Input label={t('common.price')} type="number" min={0} required {...form.register('price', { valueAsNumber: true })} />
+      <Input label={t('packages.validity')} type="number" min={1} required {...form.register('validityDays', { valueAsNumber: true })} />
       <fieldset className="sm:col-span-2">
         <legend className="mb-1 text-sm font-medium">{t('packages.coversServices')}</legend>
         <p className="mb-2 text-xs text-slate-500">{byPulse ? t('packages.coversHintPulses') : therapyClinic ? t('packages.coversHintTherapy') : t('packages.coversHint')}</p>
@@ -154,9 +154,9 @@ function AssignForm({ onDone }: { onDone: () => void }) {
       }))}
       noValidate
     >
-      <Select label={t('packages.title')} options={available.map((item) => ({ value: item.id, label: item.name }))} error={fieldError(t, form.formState.errors.packageId?.message)} {...form.register('packageId')} />
-      <Select label={t('common.patient')} options={(patients.data ?? []).filter((patient) => !patient.deleted).map((patient) => ({ value: patient.id, label: fullName(patient) }))} {...form.register('patientId')} />
-      <Input label={t('common.date')} type="date" {...form.register('purchasedOn')} />
+      <Select label={t('packages.title')} options={available.map((item) => ({ value: item.id, label: item.name }))} error={fieldError(t, form.formState.errors.packageId?.message)} required {...form.register('packageId')} />
+      <Select label={t('common.patient')} options={(patients.data ?? []).filter((patient) => !patient.deleted).map((patient) => ({ value: patient.id, label: fullName(patient) }))} required {...form.register('patientId')} />
+      <Input label={t('common.date')} type="date" required {...form.register('purchasedOn')} />
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
         <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>

@@ -12,7 +12,7 @@ export function Textarea({ label, error, id, className, ...props }: TextareaProp
 
   return (
     <label className="flex flex-col gap-1.5 text-sm" htmlFor={inputId}>
-      <span className="font-medium text-slate-700 dark:text-slate-200">{label}</span>
+      <span className="font-medium text-slate-700 dark:text-slate-200">{label}{props.required ? <span className="ms-0.5 text-rose-600" aria-hidden>*</span> : null}</span>
       <textarea
         id={inputId}
         className={cn(controlClass, 'min-h-24 resize-y', error && 'border-rose-500 focus:border-rose-500 focus:ring-rose-100', className)}

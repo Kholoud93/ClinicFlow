@@ -7,9 +7,10 @@ import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
 import type { Patient } from '../../../types/patient.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDateTime, formatTimestamp } from '../../../utils/formatDate.ts'
+import { formatTimestamp } from '../../../utils/formatDate.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
+import { visitWhen } from '../../../utils/visit-when.ts'
 
 /** Reminder status for an upcoming visit, with email and WhatsApp shortcuts. */
 export function AppointmentReminderCard({ appointment, patient, clinician }: { appointment: Appointment; patient?: Patient; clinician: string }) {
@@ -18,21 +19,23 @@ export function AppointmentReminderCard({ appointment, patient, clinician }: { a
   const remind = useRemindAppointment()
   const markWhatsapp = useMarkWhatsappReminded()
   const online = appointment.mode === 'online'
+  // Patients always get it in Arabic, whatever language the desk uses.
+  const ar = i18n.getFixedT('ar')
   const message = patient && clinic
     ? [
-        t('appointments.reminder.whatsappMessage', {
+        ar('appointments.reminder.whatsappMessage', {
           name: patient.firstName,
           clinic: clinic.name,
-          when: formatDateTime(appointment.date, appointment.time, i18n.language),
+          when: visitWhen(ar, appointment, 'ar'),
           clinician,
         }),
         online
           ? appointment.meetingUrl
-            ? t('appointments.reminder.whatsappOnline', { link: appointment.meetingUrl })
-            : t('appointments.reminder.whatsappOnlineNoLink')
-          : t('appointments.reminder.whatsappAddress', { address: clinic.address }),
-        ...(appointment.visitToken ? [t('visitPage.reminderLink', { link: visitUrl(appointment.visitToken) })] : []),
-      ].join('\n')
+            ? ar('appointments.reminder.whatsappOnline', { link: appointment.meetingUrl })
+            : ar('appointments.reminder.whatsappOnlineNoLink')
+          : '',
+        ...(appointment.visitToken ? [ar('visitPage.reminderLink', { link: visitUrl(appointment.visitToken) })] : []),
+      ].filter(Boolean).join('\n')
     : ''
   const whatsapp = patient?.phone ? whatsappLink(patient.phone, message) : null
 

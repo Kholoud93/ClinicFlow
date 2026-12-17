@@ -119,6 +119,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const slots = (slotsQuery.data ?? []).map((item) => ({
     time: item.time,
     available: item.available,
+    byArrival: Boolean(item.byArrival),
   }))
 
   const specialtyGroups = useMemo(() => {
@@ -392,6 +393,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                         doctorName={fullName(doctor)}
                         date={date}
                         time={time}
+                        byArrival={doctor?.byArrival}
                         service={service}
                       />
                     ) : null}
@@ -425,6 +427,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                     doctorName={fullName(doctor)}
                     date={date}
                     time={time}
+                    byArrival={doctor?.byArrival}
                     service={service}
                   />
                 </section>
@@ -437,6 +440,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                   doctorName={fullName(doctor)}
                   date={date}
                   time={time}
+                  byArrival={doctor?.byArrival}
                   patientName={`${patient.firstName} ${patient.lastName}`.trim()}
                   phone={patient.phone}
                   reference={reference}

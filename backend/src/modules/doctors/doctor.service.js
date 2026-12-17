@@ -61,6 +61,7 @@ export async function createDoctor(clinicId, input) {
       yearsExperience: input.yearsExperience || 0,
       bio: input.bio || '',
       serviceIds: input.serviceIds || [],
+      byArrival: Boolean(input.byArrival),
       deletedAt: null,
     })
     if (input.workingHours) removed.workingHours = input.workingHours
@@ -81,6 +82,7 @@ export async function createDoctor(clinicId, input) {
     bio: input.bio || '',
     serviceIds: input.serviceIds || [],
     workingHours: input.workingHours,
+    byArrival: Boolean(input.byArrival),
   })
   return doctor.toSafeObject()
 }

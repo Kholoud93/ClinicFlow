@@ -1,8 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '../../../components/common/PageHeader.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
-import { TrendChart } from '../../../components/shared/TrendChart.tsx'
-import { cardClass } from '../../../components/ui/styles.ts'
 import { useCan, useDashboard, useIsClinicalRole } from '../../../hooks/use-clinic.ts'
 import { cn } from '../../../utils/cn.ts'
 import { DashboardStats } from '../components/DashboardStats.tsx'
@@ -15,7 +13,7 @@ import { ToolsDue } from '../components/ToolsDue.tsx'
 import { MyEarningsCard } from '../components/MyEarningsCard.tsx'
 
 export function DashboardPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const query = useDashboard()
   const seesAppointments = useCan('appointments.view')
   const seesBilling = useCan('billing.view')
@@ -50,20 +48,6 @@ export function DashboardPage() {
               ) : null}
             </div>
           ) : null}
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <section className={cn(cardClass, 'depth-panel p-5')}>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{t('dashboard.appointmentsChart')}</h2>
-              <p className="mb-3 text-sm text-slate-500">{t('dashboard.appointmentsChartHint')}</p>
-              <TrendChart data={query.data.appointmentTrend} language={i18n.language} kind="day" />
-            </section>
-            {query.data.revenueTrend ? (
-              <section className={cn(cardClass, 'depth-panel p-5')}>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{t('dashboard.revenueChart')}</h2>
-                <p className="mb-3 text-sm text-slate-500">{t('dashboard.revenueChartHint')}</p>
-                <TrendChart data={query.data.revenueTrend} language={i18n.language} kind="month" variant="bar" />
-              </section>
-            ) : null}
-          </div>
         </div>
       ) : null}
     </QueryState>

@@ -25,14 +25,14 @@ import {
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { AppointmentStatus, DayAppointment } from '../../../types/appointment.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, formatTime, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
+import { formatTime, formatVisitDate, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
 import { turnIsSoon } from '../../../utils/queue-soon.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
 import { VisitTypeBadge } from '../../appointments/components/VisitTypeBadge.tsx'
 import { VISIT_TYPE_EDGE } from '../../../utils/visit-type.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
-import { AddPatientModal, BookAppointmentModal } from './QuickBooking.tsx'
+import { AddPatientModal, BookAppointmentModal, EditAppointmentModal } from './QuickBooking.tsx'
 
 /**
  * What the day view shows: the stored status, plus two for a booked patient who
@@ -69,6 +69,8 @@ const startOf = (item: DayAppointment) => new Date(`${item.date}T${item.time}:00
 const endOf = (item: DayAppointment) => (item.endTime ? new Date(`${item.date}T${item.endTime}:00`) : new Date(startOf(item).getTime() + 30 * 60_000))
 
 function boardStatus(item: DayAppointment, now: Date): BoardStatus {
+  // A day booked by arrival order has no hour to be late for.
+  if (item.byArrival) return item.status
   if (item.status === 'pending' || item.status === 'confirmed') {
     if (now.getTime() >= endOf(item).getTime()) return 'missed'
     if (differenceInMinutes(now, startOf(item)) > LATE_AFTER_MINUTES) return 'late'
@@ -88,6 +90,7 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
   const setStatus = useAppointmentStatus()
   const cancel = useCancelAppointment()
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [editing, setEditing] = useState(false)
   const status = boardStatus(item, now)
   const busy = setStatus.isPending || cancel.isPending
 
@@ -149,36 +152,37 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
 
   return (
     <li className={cn('status-label rounded-xl p-3 text-white shadow-sm', COLORS[status], item.visitType ? VISIT_TYPE_EDGE[item.visitType] : '')}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-56">
           <Link to={`/app/patients/${item.patientId}`} className="block truncate text-base font-semibold hover:underline">
             {item.patientFileNumber ? <span className="me-1 text-xs font-normal opacity-80">#{item.patientFileNumber}</span> : null}
             {item.patientName}
           </Link>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <VisitTypeBadge type={item.visitType} />
             <span className="inline-block rounded-md bg-white/20 px-2 py-0.5 text-xs font-medium">{item.doctorName}</span>
+            {item.serviceName ? <span className="text-xs opacity-80">{item.serviceName}</span> : null}
           </div>
-          {item.serviceName ? <span className="ms-2 text-xs opacity-80">{item.serviceName}</span> : null}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="shrink-0">
+          <p className="text-sm font-semibold" dir={item.byArrival ? undefined : 'ltr'}>
+            {item.byArrival ? t('appointments.byArrival') : formatTime(item.time, i18n.language)}
+            {item.endTime && !item.byArrival ? ` - ${formatTime(item.endTime, i18n.language)}` : ''}
+          </p>
+          {progress ? <p className="text-xs font-medium opacity-90">{progress}</p> : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <VisitTypeBadge type={item.visitType} />
           <span className="rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-slate-800">{t(`dayBoard.status.${status}`)}</span>
-          <Link
-            to={`/app/appointments/${item.id}`}
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
             className="rounded-md p-1 hover:bg-white/20"
             aria-label={t('dayBoard.openAppointment')}
             title={t('dayBoard.openAppointment')}
           >
             <Pencil className="h-4 w-4" />
-          </Link>
+          </button>
         </div>
-      </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium" dir="ltr">
-          {formatTime(item.time, i18n.language)}
-          {item.endTime ? ` - ${formatTime(item.endTime, i18n.language)}` : ''}
-        </p>
-        {progress ? <p className="text-xs font-medium opacity-90">{progress}</p> : null}
       </div>
       {showQueue && item.queue ? (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/15 px-2.5 py-1.5">
@@ -255,6 +259,7 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
           ) : null}
         </div>
       ) : null}
+      <EditAppointmentModal id={editing ? item.id : ''} onClose={() => setEditing(false)} />
       <ConfirmDialog
         open={confirmCancel}
         title={t('dayBoard.cancelTitle')}
@@ -402,7 +407,7 @@ export function DayAppointments() {
       </div>
 
       <p className="mt-3 text-sm text-slate-500">
-        {formatDate(date, i18n.language)} · {t('dayBoard.count', { count: list.filter((item) => item.status !== 'cancelled').length })}
+        {formatVisitDate(date, i18n.language)} · {t('dayBoard.count', { count: list.filter((item) => item.status !== 'cancelled').length })}
       </p>
 
       {day.isLoading ? (
@@ -415,7 +420,7 @@ export function DayAppointments() {
       ) : visible.length === 0 ? (
         <p className="py-6 text-center text-sm text-slate-500">{t('dayBoard.empty')}</p>
       ) : (
-        <ul className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <ul className="mt-3 flex flex-col gap-3">
           {visible.map((item) => (
             <AppointmentCard key={item.id} item={item} now={now} canEdit={canEdit} canFinish={canFinish} />
           ))}

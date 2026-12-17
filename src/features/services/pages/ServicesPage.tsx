@@ -35,7 +35,7 @@ const schema = z.object({
   price: z.number({ error: 'required' }).min(0, 'required'),
   mode: z.enum(appointmentModes),
   currency: z.enum(['EGP', 'USD']),
-  visitType: z.enum(['', 'first', 'follow-up', 'session']),
+  visitType: z.enum(['', 'first', 'follow-up', 'session', 'test']),
   surgery: z.boolean(),
   pricePerPulse: z.number().min(0, 'required'),
   active: z.boolean(),
@@ -74,7 +74,7 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: service?.id }, { onSuccess: () => { toast.success(t('services.saved')); onDone() } }))} noValidate>
       <div className="sm:col-span-2">
-        <Select label={t('common.specialty')} options={liveSpecialties.map((item) => ({ value: item.id, label: `${contentText(t, item.nameKey, item.name)} · ${t(`departments.${item.department}`)}` }))} {...form.register('specialtyId')} />
+        <Select label={t('common.specialty')} options={liveSpecialties.map((item) => ({ value: item.id, label: `${contentText(t, item.nameKey, item.name)} · ${t(`departments.${item.department}`)}` }))} required {...form.register('specialtyId')} />
       </div>
       <div className="sm:col-span-2">
         <Select
@@ -84,10 +84,10 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
         />
       </div>
       <div className="sm:col-span-2">
-        <Input label={t('services.name')} error={fieldError(t, form.formState.errors.name?.message)} {...form.register('name')} />
+        <Input label={t('services.name')} error={fieldError(t, form.formState.errors.name?.message)} required {...form.register('name')} />
       </div>
-      <Input label={t('common.duration')} type="number" min={10} error={fieldError(t, form.formState.errors.durationMinutes?.message)} {...form.register('durationMinutes', { valueAsNumber: true })} />
-      <Input label={byPulse ? t('services.sessionFee') : t('common.price')} type="number" min={0} error={fieldError(t, form.formState.errors.price?.message)} {...form.register('price', { valueAsNumber: true })} />
+      <Input label={t('common.duration')} type="number" min={10} error={fieldError(t, form.formState.errors.durationMinutes?.message)} required {...form.register('durationMinutes', { valueAsNumber: true })} />
+      <Input label={byPulse ? t('services.sessionFee') : t('common.price')} type="number" min={0} error={fieldError(t, form.formState.errors.price?.message)} required {...form.register('price', { valueAsNumber: true })} />
       <div className="sm:col-span-2">
         <Select
           label={t('services.currency')}
@@ -102,6 +102,7 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
             { value: '', label: t('visitTypes.types.follow-up') },
             { value: 'session', label: t('visitTypes.types.session') },
             { value: 'first', label: t('visitTypes.types.first') },
+            { value: 'test', label: t('visitTypes.types.test') },
           ]}
           {...form.register('visitType')}
         />
