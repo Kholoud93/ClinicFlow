@@ -81,6 +81,8 @@ test('a deposit taken at booking sits in the balance, then pays part of the visi
   // A deposit that can't be taken leaves no visit behind.
   const usdId = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, name: 'Online', durationMinutes: 45, price: 50, currency: 'USD' } })).json.data.id
   await request(`/doctors/${doctorId}`, { method: 'PATCH', ...owner, body: { serviceIds: [serviceId, usdId] } })
+  // The visit holding a pound deposit can't move to the dollar service.
+  assert.equal((await request(`/appointments/${appointmentId}`, { method: 'PATCH', ...owner, body: { serviceId: usdId } })).status, 409)
   const before = (await request('/appointments', owner)).json.data.length
   const refused = await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: usdId, date: '2027-06-16', startTime: '10:00', status: 'confirmed', deposit: { amount: 100, method: 'cash' } } })
   assert.equal(refused.status, 400)

@@ -165,6 +165,7 @@ export function AppointmentForm({
       createSeries.mutate(values, {
         onSuccess: (result) => {
           toast.success(t('appointments.seriesBooked', { count: result.created.length }))
+          if (result.depositRefused) toast.warning(t('appointments.depositNotTaken'), { duration: 10_000 })
           if (result.skipped.length > 0) {
             toast.warning(
               t('appointments.seriesSkipped', {
@@ -182,8 +183,9 @@ export function AppointmentForm({
     save.mutate(
       { values, id: appointment?.id },
       {
-        onSuccess: () => {
+        onSuccess: (result) => {
           toast.success(t('appointments.saved'))
+          if (result.depositRefused) toast.warning(t('appointments.depositNotTaken'), { duration: 10_000 })
           onSaved()
         },
         onError: (error) => toast.error(getApiErrorMessage(error, t('appointments.noSlots'))),

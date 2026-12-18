@@ -176,6 +176,7 @@ function mapDeposit(raw: unknown): Appointment['deposit'] {
 
 export function mapAppointment(raw: Record<string, unknown>): Appointment {
   return {
+    ...(raw.depositRefused ? { depositRefused: true } : {}),
     id: String(raw.id),
     clinicId: String(raw.clinicId),
     patientId: String(raw.patientId),

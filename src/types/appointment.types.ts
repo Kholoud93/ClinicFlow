@@ -25,6 +25,8 @@ export type RepeatEvery = (typeof repeatOptions)[number]
 
 export type Appointment = {
   id: string
+  /** Booked, but the deposit given at booking could not be recorded. */
+  depositRefused?: boolean
   clinicId: string
   patientId: string
   doctorId: string
@@ -111,4 +113,6 @@ export type AppointmentFormValues = {
 export type SeriesResult = {
   created: Appointment[]
   skipped: Array<{ date: string; reason: string }>
+  /** Some sessions stayed booked, but the deposit could not be recorded. */
+  depositRefused?: boolean
 }

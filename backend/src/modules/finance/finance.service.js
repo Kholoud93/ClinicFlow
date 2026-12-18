@@ -253,8 +253,9 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       row.usd.revenue += value
       if (share.type === 'percent') row.usd.earned += (value * share.value) / 100
       // A fixed amount in pounds says nothing about dollars: without a dollar amount
-      // (the in-clinic share has none) the session is settled by hand, never paid in full or zeroed.
-      const hasUsd = typeof share.valueUsd === 'number'
+      // (the in-clinic share has none; an online one left at 0) the session is settled
+      // by hand, never paid in full or zeroed.
+      const hasUsd = share.valueUsd > 0
       if (share.type === 'fixed' && hasUsd) row.usd.earned += share.valueUsd
       if (share.type === 'clinic-fixed' && hasUsd) row.usd.earned += Math.max(0, value - share.valueUsd)
       continue

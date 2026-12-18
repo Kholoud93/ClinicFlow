@@ -741,6 +741,10 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
   if (billed && (next.patientId !== appointment.patientId.toString() || next.serviceId !== appointment.serviceId.toString())) {
     throw new ApiError(409, 'This visit is already billed; cancel its invoice before changing the patient or the service')
   }
+  // A deposit is in pounds: a visit holding one can't move to a service priced in dollars.
+  if (appointment.deposit?.amount > 0 && next.serviceId !== appointment.serviceId.toString() && service.currency === 'USD') {
+    throw new ApiError(409, 'This visit has a deposit in pounds; remove it before moving to a service priced in dollars')
+  }
   // A package session, a deposit or a session note already belong to this patient.
   if (next.patientId !== appointment.patientId.toString()) {
     if (appointment.patientPackageId) throw new ApiError(409, 'This visit used a session from the patient package; it cannot move to another patient')
