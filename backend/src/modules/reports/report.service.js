@@ -3,6 +3,7 @@ import { Appointment } from '../appointments/appointment.model.js'
 import { Expense } from '../finance/expense.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Patient } from '../patients/patient.model.js'
+import { CreditEntry } from '../payments/credit.model.js'
 import { Payment } from '../payments/payment.model.js'
 import { Service } from '../services/service.model.js'
 import { addDays, clinicNow, clinicToday } from '../../utils/clinic-time.js'
@@ -104,11 +105,16 @@ export async function daySummary(clinic, date) {
   const dayStart = startOfClinicDay(clinic.timezone, date)
   const dayEnd = startOfClinicDay(clinic.timezone, tomorrow)
 
-  const [visits, money, expenses, newPatients, next] = await Promise.all([
+  const [visits, money, credits, expenses, newPatients, next] = await Promise.all([
     Appointment.find({ clinicId, date }).select('status doctorId').populate('doctorId', 'firstName lastName'),
     Payment.aggregate([
       { $match: { clinicId, paidOn: date, method: { $in: PAYMENT_METHODS }, ...IN_POUNDS } },
       { $group: { _id: '$method', value: { $sum: SIGNED_AMOUNT } } },
+    ]),
+    // Deposits taken (and given back) at the desk are money in too, as the cash drawer counts them.
+    CreditEntry.aggregate([
+      { $match: { clinicId, date } },
+      { $group: { _id: '$method', value: { $sum: { $cond: [{ $eq: ['$kind', 'deposit'] }, '$amount', { $multiply: ['$amount', -1] }] } } } },
     ]),
     Expense.aggregate([{ $match: { clinicId, paidOn: date } }, { $group: { _id: null, value: { $sum: '$amount' } } }]),
     Patient.countDocuments({ clinicId, deletedAt: null, createdAt: { $gte: dayStart, $lt: dayEnd } }),
@@ -126,7 +132,9 @@ export async function daySummary(clinic, date) {
     perDoctor.set(key, row)
   }
   const byMethod = Object.fromEntries(PAYMENT_METHODS.map((method) => [method, 0]))
-  for (const row of money) byMethod[row._id] = Math.round(row.value * 100) / 100
+  for (const row of [...money, ...credits]) {
+    if (row._id in byMethod) byMethod[row._id] = Math.round((byMethod[row._id] + row.value) * 100) / 100
+  }
   const income = Math.round(Object.values(byMethod).reduce((sum, value) => sum + value, 0) * 100) / 100
   const spent = expenses[0]?.value ?? 0
 
