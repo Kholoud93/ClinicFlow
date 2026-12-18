@@ -127,7 +127,7 @@ medicalRecordSchema.index({ clinicId: 1, patientId: 1, date: -1 })
 // The clinic's notes page, newest first, a page at a time.
 medicalRecordSchema.index({ clinicId: 1, date: -1, createdAt: -1 })
 
-// `options.includePrivate` is set only when the viewer wrote the record.
+// `options.includePrivate` is set only for the record's author and the clinic's owner or admins.
 medicalRecordSchema.methods.toSafeObject = function toSafeObject(options = {}) {
   return {
     id: this._id.toString(),

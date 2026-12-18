@@ -81,4 +81,27 @@ test('care team: the following doctor and specialist see each other on the patie
   assert.equal((await request(`/patients/${patientId}`, outsider)).status, 200)
   const cleared = await request(`/patients/${patientId}`, { method: 'PATCH', ...owner, body: { primaryTherapistId: null } })
   assert.equal(cleared.json.data.primaryTherapistId, null)
+
+  // An online booking under a clinician doesn't open the file until the clinic confirms it.
+  const { Appointment } = await import('../src/modules/appointments/appointment.model.js')
+  assert.equal((await request(`/patients/${patientId}`, outsider)).status, 404)
+  const online = await Appointment.create({
+    clinicId: owner.clinicId,
+    patientId,
+    doctorId: outsider.id,
+    specialtyId: therapyId,
+    serviceId: new mongoose.Types.ObjectId(),
+    department: 'therapy',
+    date: '2026-12-20',
+    startTime: '10:00',
+    endTime: '10:50',
+    startAt: new Date('2026-12-20T08:00:00.000Z'),
+    endAt: new Date('2026-12-20T08:50:00.000Z'),
+    status: 'pending',
+    source: 'online',
+    bookingReference: 'TEAM-0001',
+  })
+  assert.equal((await request(`/patients/${patientId}`, outsider)).status, 404)
+  await Appointment.updateOne({ _id: online._id }, { $set: { status: 'confirmed' } })
+  assert.equal((await request(`/patients/${patientId}`, outsider)).status, 200)
 })
