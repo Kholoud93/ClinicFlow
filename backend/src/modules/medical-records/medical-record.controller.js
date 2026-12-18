@@ -16,9 +16,8 @@ export async function create(req, res) {
 
 export async function list(req, res) {
   const result = await medicalRecordService.listRecords(await context(req), req.query)
-  if (req.query.patientId) {
-    await audit(req, 'record.list', { patientId: req.query.patientId })
-  }
+  // Every read of notes is logged, the clinic-wide list too.
+  await audit(req, req.query.patientId ? 'record.list' : 'record.list-all', { patientId: req.query.patientId || null })
   return sendSuccess(res, { message: 'Medical records retrieved', data: result.items, meta: result.meta })
 }
 

@@ -12,6 +12,7 @@ export const auditActions = [
   'appointment.undo-day-off',
   'screening.list',
   'record.list',
+  'record.list-all',
   'record.view',
   'record.create',
   'record.update',

@@ -257,6 +257,11 @@ export async function updateRecord(ctx, recordId, input) {
   if (input.patientId && input.patientId !== record.patientId.toString()) {
     assertCanReadPatient(ctx.scope, input.patientId, 'Patient not found')
   }
+  // A note that drew a package session stays with that patient and visit.
+  const movesVisit = input.appointmentId !== undefined && String(input.appointmentId ?? '') !== String(record.appointmentId ?? '')
+  if (record.patientPackageId && ((input.patientId && input.patientId !== record.patientId.toString()) || movesVisit)) {
+    throw new ApiError(409, 'This note used a package session')
+  }
   const next = {
     patientId: input.patientId || record.patientId.toString(),
     doctorId: record.doctorId.toString(),
@@ -266,6 +271,8 @@ export async function updateRecord(ctx, recordId, input) {
   await assertLinks(ctx.clinicId, next)
   const { mentalStatus, organicHistory, risk, session, doctorId, patientPackageId, ...rest } = input
   if (next.type !== RECORD_TYPE.THERAPY_SESSION) {
+    // Private notes only belong on a therapy session: never drop ones already written.
+    if (record.privateNotes) throw new ApiError(409, 'This session has private notes; it stays a therapy session')
     rest.privateNotes = ''
   }
   Object.assign(record, rest)

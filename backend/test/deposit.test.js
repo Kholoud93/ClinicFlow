@@ -65,6 +65,9 @@ test('a deposit taken at booking sits in the balance, then pays part of the visi
   const balance = async () => (await request(`/payments/balances/${patientId}`, owner)).json.data
   assert.equal((await balance()).balance, 100)
   assert.equal((await balance()).history[0].appointmentId, appointmentId)
+  // The deposit is this patient's money: the visit can't move to someone else.
+  const otherId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Other', lastName: 'Test', phone: '+201000000804', dateOfBirth: '1990-01-01', gender: 'female' } })).json.data.id
+  assert.equal((await request(`/appointments/${appointmentId}`, { method: 'PATCH', ...owner, body: { patientId: otherId } })).status, 409)
 
   // Corrected to 150 by InstaPay.
   const changed = await request(`/appointments/${appointmentId}/deposit`, { method: 'PUT', ...owner, body: { amount: 150, method: 'instapay' } })
