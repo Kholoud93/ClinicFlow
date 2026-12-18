@@ -717,6 +717,11 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
   }
 
   // Past dollar visits stay editable; the owner-only rule applies when the clinician or service changes.
+  // A deposit is in pounds: a visit holding one can't move to a service priced in dollars.
+  if (appointment.deposit?.amount > 0 && next.serviceId !== appointment.serviceId.toString()
+    && (await Service.findOne({ _id: next.serviceId, clinicId }).select('currency'))?.currency === 'USD') {
+    throw new ApiError(409, 'This visit has a deposit in pounds; remove it before moving to a service priced in dollars')
+  }
   const rebooked = next.doctorId !== appointment.doctorId.toString() || next.serviceId !== appointment.serviceId.toString()
   const kept = !rebooked && next.specialtyId === appointment.specialtyId.toString()
   const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, next, { checkDollars: rebooked, kept })

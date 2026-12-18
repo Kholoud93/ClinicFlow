@@ -197,6 +197,7 @@ export const serverErrorsAr: Record<string, string> = {
   'This note has a prescription': 'الكشف ده عليه روشتة.',
   'This visit used a session from the patient package; it cannot move to another patient': 'الزيارة دي اتخصمت من جلسة في باقة المريض، فمينفعش تتنقل لمريض تاني.',
   'This visit has a deposit; it cannot move to another patient': 'الزيارة دي عليها عربون، فمينفعش تتنقل لمريض تاني.',
+  'This visit has a deposit in pounds; remove it before moving to a service priced in dollars': 'الزيارة دي عليها عربون بالجنيه، شيله الأول قبل ما تغيّرها لخدمة بالدولار.',
   'This visit has a session note; it cannot move to another patient': 'الزيارة دي عليها كشف مكتوب، فمينفعش تتنقل لمريض تاني.',
   'This session has private notes; it stays a therapy session': 'الجلسة دي عليها ملاحظات خاصة، فلازم تفضل جلسة علاج نفسي.',
   'This note is already signed': 'الكشف ده متوقّع بالفعل.',

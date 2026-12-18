@@ -153,8 +153,24 @@ export async function createInvoice(clinicId, input, { canDiscount = true } = {}
 /** A visit booked with a deposit: its new invoice starts paid by that much. */
 async function withDeposit(clinicId, invoice) {
   if (!invoice.appointmentId) return invoice.toSafeObject()
-  await applyDeposit(clinicId, invoice._id)
+  await applyDepositSafely(clinicId, invoice._id)
   return (await Invoice.findById(invoice._id)).toSafeObject()
+}
+
+/**
+ * The invoice is already saved: a deposit that can't go in now (another payment for the
+ * patient being saved, say) is tried once more, then left for the desk, never failing the save.
+ */
+async function applyDepositSafely(clinicId, invoiceId) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await applyDeposit(clinicId, invoiceId)
+      return
+    } catch (error) {
+      if (attempt === 1) console.error(`[invoice] could not apply the deposit to ${invoiceId}: ${error.message}`)
+      else await new Promise((resolve) => setTimeout(resolve, 500))
+    }
+  }
 }
 
 /**
@@ -299,7 +315,7 @@ export async function updateInvoice(clinicId, invoiceId, input, options = {}) {
   // Under the patient's money lock, so a payment saved meanwhile can't slip past the paid check.
   await withPatientLock(clinicId, found.patientId, () => updateInvoiceLocked(clinicId, invoiceId, input, options))
   // Issuing a draft lets the visit's deposit pay into it (it takes the lock itself).
-  await applyDeposit(clinicId, invoiceId)
+  await applyDepositSafely(clinicId, invoiceId)
   return (await Invoice.findById(invoiceId)).toSafeObject()
 }
 

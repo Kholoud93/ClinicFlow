@@ -5,6 +5,7 @@ import { ApiError } from '../../utils/api-error.js'
 import { sendSuccess } from '../../utils/response.js'
 import { memberPermissions } from '../../middleware/clinic-context.js'
 import { canReadPatient, clinicalScope } from '../clinical-access/clinical-access.js'
+import { CreditEntry } from '../payments/credit.model.js'
 import { setAppointmentDeposit } from '../payments/deposit.service.js'
 import { Service } from '../services/service.model.js'
 import { sendReminder } from '../reminders/reminder.service.js'
@@ -79,7 +80,11 @@ async function undoBooking(req, visits) {
   const kept = []
   for (const visit of visits) {
     try {
-      if (visit.deposit?.amount > 0) await takeDeposit(req, visit.id, { amount: 0, method: visit.deposit.method })
+      // By what the balance holds for the visit, not the visit's copy: the deposit may have
+      // been written before the step that failed.
+      if (await CreditEntry.exists({ clinicId: req.clinicId, appointmentId: visit.id })) {
+        await takeDeposit(req, visit.id, { amount: 0, method: visit.deposit?.method ?? 'cash' })
+      }
       await appointmentService.deleteAppointment(req.clinicId, visit.id)
     } catch (error) {
       console.error(`[booking] could not undo ${visit.id} after a refused deposit: ${error.message}`)
@@ -89,8 +94,9 @@ async function undoBooking(req, visits) {
   return kept
 }
 
+// Under the visit's locks, so the visit can't move to another patient while its deposit is saved.
 const takeDeposit = (req, appointmentId, deposit) =>
-  setAppointmentDeposit(req.clinicId, appointmentId, deposit, clinicToday(req.clinic.timezone))
+  appointmentService.runOnVisit(req.clinicId, appointmentId, () => setAppointmentDeposit(req.clinicId, appointmentId, deposit, clinicToday(req.clinic.timezone)))
 
 /** Therapists run their own sessions but don't book new ones: the front desk does. */
 function assertMayBook(req) {
@@ -112,7 +118,7 @@ export async function create(req, res) {
     } catch (error) {
       // Booked but couldn't be undone: say so, rather than an error that invites booking again.
       if ((await undoBooking(req, [data])).length) {
-        return sendSuccess(res, { status: 201, message: `Appointment created; the deposit was not taken: ${error.message}`, data })
+        return sendSuccess(res, { status: 201, message: `Appointment created; the deposit was not taken: ${error.message}`, data: { ...data, depositRefused: true } })
       }
       throw error
     }
@@ -136,8 +142,10 @@ export async function createSeries(req, res) {
         data.created[index] = await takeDeposit(req, session.id, req.body.deposit)
       }
     } catch (error) {
-      await undoBooking(req, data.created)
-      throw error
+      const kept = await undoBooking(req, data.created)
+      if (!kept.length) throw error
+      // Some sessions couldn't be undone: they stand, without the deposit.
+      return sendSuccess(res, { status: 201, message: `Booked ${kept.length} sessions; the deposit was not taken: ${error.message}`, data: { created: kept, skipped: data.skipped, depositRefused: true } })
     }
   }
   const message = data.skipped.length

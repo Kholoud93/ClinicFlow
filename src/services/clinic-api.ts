@@ -249,13 +249,13 @@ export const clinicApi = {
       throw new Error('slot')
     }
     const raw = unwrapData(
-      await api.post<ApiEnvelope<{ created: Record<string, unknown>[]; skipped: SeriesResult['skipped'] }>>('/appointments/series', {
+      await api.post<ApiEnvelope<{ created: Record<string, unknown>[]; skipped: SeriesResult['skipped']; depositRefused?: boolean }>>('/appointments/series', {
         ...appointmentPayload(values, specialtyId),
         ...depositPayload(values),
         repeat: { every: values.repeatEvery, count: values.repeatCount },
       }),
     )
-    return { created: raw.created.map((item) => mapAppointment(item)), skipped: raw.skipped }
+    return { created: raw.created.map((item) => mapAppointment(item)), skipped: raw.skipped, ...(raw.depositRefused ? { depositRefused: true } : {}) }
   },
 
   async saveDeposit(appointmentId: string, amount: number, method: PaymentMethod) {

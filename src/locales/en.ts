@@ -1741,6 +1741,7 @@ export const en = {
     repeatCountHint: 'Same day and time each time. Taken slots are skipped.',
     partOfSeries: 'Part of a recurring series',
     seriesBooked: 'Sessions booked: {{count}}.',
+    depositNotTaken: 'Booked, but the deposit was not recorded. Record it from the visit page.',
     seriesSkipped: 'These dates were already taken and were not booked: {{dates}}',
     seriesCancelled: 'Sessions cancelled: {{count}}.',
     seriesKept: 'Sessions still booked: {{count}}. They are billed for their pulses or were being changed; open them to cancel.',
