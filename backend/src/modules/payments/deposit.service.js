@@ -28,14 +28,19 @@ async function depositUsed(clinicId, appointmentId) {
 }
 
 /** Pays the visit's invoice from its booking deposit, once. Call while holding the patient's lock. */
-async function applyDepositLocked(clinicId, invoice, appointment) {
+async function applyDepositLocked(clinicId, invoice, appointment, { changed = false } = {}) {
   if (!invoice?.appointmentId || [INVOICE_STATUS.DRAFT, INVOICE_STATUS.VOID].includes(invoice.status)) return
   // The deposit is in pounds; a dollar invoice is paid directly.
   if (invoice.currency === 'USD') return
   if (!(appointment?.deposit?.amount > 0)) return
-  // Paid in once is enough: a refund of it later was the desk's choice, not a reason to pay it again.
-  const live = (await liveInvoices(clinicId, appointment._id)).map((item) => item._id)
-  if (await Payment.exists({ clinicId, depositFor: appointment._id, kind: 'payment', invoiceId: { $in: live } })) return
+  // Paid in once is enough: a refund of it later was the desk's choice, not a reason to pay it
+  // again. The desk changing the deposit after that refund is the reason: it goes in again.
+  if (changed) {
+    if (await depositUsed(clinicId, appointment._id)) return
+  } else {
+    const live = (await liveInvoices(clinicId, appointment._id)).map((item) => item._id)
+    if (await Payment.exists({ clinicId, depositFor: appointment._id, kind: 'payment', invoiceId: { $in: live } })) return
+  }
   const paid = await paidBySource(clinicId, invoice._id)
   const due = invoiceTotals(invoice).total - (invoice.contractShare ?? 0) - paid.patient
   const amount = round(Math.min(appointment.deposit.amount, due, await balanceOf(clinicId, invoice.patientId)))
@@ -114,7 +119,7 @@ export async function setAppointmentDeposit(clinicId, appointmentId, input, toda
     await appointment.save()
     // Already billed: the deposit goes onto the open invoice now.
     const [invoice] = await liveInvoices(clinicId, appointment._id)
-    if (invoice) await applyDepositLocked(clinicId, invoice, appointment)
+    if (invoice) await applyDepositLocked(clinicId, invoice, appointment, { changed: true })
     return appointment.toSafeObject()
   })
 }

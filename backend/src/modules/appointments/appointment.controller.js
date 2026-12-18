@@ -94,6 +94,12 @@ async function undoBooking(req, visits) {
   return kept
 }
 
+/** Whether the patient's balance still holds a deposit for this visit (an undo that couldn't withdraw it). */
+async function holdsDeposit(req, visitId) {
+  const entries = await CreditEntry.find({ clinicId: req.clinicId, appointmentId: visitId }).select('kind amount')
+  return entries.reduce((sum, item) => sum + (item.kind === 'deposit' ? item.amount : -item.amount), 0) > 0.005
+}
+
 // Under the visit's locks, so the visit can't move to another patient while its deposit is saved.
 const takeDeposit = (req, appointmentId, deposit) =>
   appointmentService.runOnVisit(req.clinicId, appointmentId, () => setAppointmentDeposit(req.clinicId, appointmentId, deposit, clinicToday(req.clinic.timezone)))
@@ -118,7 +124,10 @@ export async function create(req, res) {
     } catch (error) {
       // Booked but couldn't be undone: say so, rather than an error that invites booking again.
       if ((await undoBooking(req, [data])).length) {
-        return sendSuccess(res, { status: 201, message: `Appointment created; the deposit was not taken: ${error.message}`, data: { ...data, depositRefused: true } })
+        // Kept with its deposit still in the balance: nothing for the desk to record again.
+        const refused = !(await holdsDeposit(req, data.id))
+        const visit = await appointmentService.getAppointment(req.clinicId, data.id)
+        return sendSuccess(res, { status: 201, message: refused ? `Appointment created; the deposit was not taken: ${error.message}` : 'Appointment created successfully', data: refused ? { ...visit, depositRefused: true } : visit })
       }
       throw error
     }
@@ -144,8 +153,11 @@ export async function createSeries(req, res) {
     } catch (error) {
       const kept = await undoBooking(req, data.created)
       if (!kept.length) throw error
-      // Some sessions couldn't be undone: they stand, without the deposit.
-      return sendSuccess(res, { status: 201, message: `Booked ${kept.length} sessions; the deposit was not taken: ${error.message}`, data: { created: kept, skipped: data.skipped, depositRefused: true } })
+      // Some sessions couldn't be undone and stand: the desk is told only about those left without a deposit.
+      const created = await Promise.all(kept.map((visit) => appointmentService.getAppointment(req.clinicId, visit.id)))
+      const missing = (await Promise.all(kept.map((visit) => holdsDeposit(req, visit.id)))).filter((held) => !held).length
+      const message = missing ? `Booked ${kept.length} sessions; the deposit was not taken on ${missing}: ${error.message}` : `Booked ${kept.length} sessions`
+      return sendSuccess(res, { status: 201, message, data: { created, skipped: data.skipped, ...(missing ? { depositRefused: true } : {}) } })
     }
   }
   const message = data.skipped.length
