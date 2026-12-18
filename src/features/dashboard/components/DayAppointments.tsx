@@ -14,6 +14,7 @@ import { cardClass } from '../../../components/ui/styles.ts'
 import {
   useAppointmentStatus,
   useCan,
+  useCanBook,
   useCancelAppointment,
   useDayAppointments,
   useDoctors,
@@ -294,6 +295,7 @@ export function DayAppointments() {
   const me = useMyClinicianProfile()
   const doctors = useDoctors()
   const canEdit = useCan('appointments.edit')
+  const canBook = useCanBook()
   const canAddPatient = useCan('patients.edit')
   const [booking, setBooking] = useState(false)
   const [addingPatient, setAddingPatient] = useState(false)
@@ -328,7 +330,7 @@ export function DayAppointments() {
           {t('dayBoard.title')}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          {canEdit ? (
+          {canBook ? (
             <button type="button" onClick={() => setBooking(true)} className="inline-flex items-center gap-1 text-sm font-medium text-teal-700 dark:text-teal-300">
               <Plus className="h-4 w-4" />
               {t('dayBoard.book')}

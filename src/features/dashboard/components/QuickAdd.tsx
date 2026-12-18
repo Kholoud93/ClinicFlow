@@ -3,14 +3,14 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Menu, MenuItem } from '../../../components/ui/Menu.tsx'
-import { useCan } from '../../../hooks/use-clinic.ts'
+import { useCan, useCanBook } from '../../../hooks/use-clinic.ts'
 import { todayIso } from '../../../utils/formatDate.ts'
 import { AddPatientModal, BookAppointmentModal } from './QuickBooking.tsx'
 
 /** The header's plus: a new appointment or a new patient from any page. */
 export function QuickAdd() {
   const { t } = useTranslation()
-  const canBook = useCan('appointments.edit')
+  const canBook = useCanBook()
   const canAddPatient = useCan('patients.edit')
   const [open, setOpen] = useState<'' | 'visit' | 'patient'>('')
   if (!canBook && !canAddPatient) return null

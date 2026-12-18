@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { Spinner } from '../../../components/ui/Spinner.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
-import { useAppointment, useAppointmentStatus, useAppointments, useCan, useDoctors, useIsClinicalRole, usePatients, useServices } from '../../../hooks/use-clinic.ts'
+import { useAppointment, useAppointmentStatus, useAppointments, useCan, useCanBook, useDoctors, useIsClinicalRole, usePatients, useServices } from '../../../hooks/use-clinic.ts'
 import { toast } from 'sonner'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
@@ -86,6 +86,7 @@ function EditAppointmentBody({ id, onDone }: { id: string; onDone: () => void })
   const setStatus = useAppointmentStatus()
   const canFinish = useIsClinicalRole()
   const canEdit = useCan('appointments.edit')
+  const canBook = useCanBook()
   const [view, setView] = useState<'card' | 'edit' | 'book'>('card')
   const current = appointment.data
   if (!current || !patients.data || !doctors.data || !services.data) return <Spinner />
@@ -140,7 +141,7 @@ function EditAppointmentBody({ id, onDone }: { id: string; onDone: () => void })
         {chat ? (
           <a href={chat} target="_blank" rel="noreferrer" className={action}><MessageCircle className="h-4 w-4" aria-hidden />{t('dayBoard.whatsapp')}</a>
         ) : null}
-        {canEdit ? (
+        {canBook ? (
           <button type="button" className={action} onClick={() => setView('book')}>
             <CalendarPlus className="h-4 w-4" aria-hidden />{t('dayBoard.newVisit')}
           </button>
@@ -199,7 +200,7 @@ function EditAppointmentBody({ id, onDone }: { id: string; onDone: () => void })
  */
 export function AddPatientFlow({ onClose, onTitle }: { onClose: () => void; onTitle: (title: string) => void }) {
   const { t } = useTranslation()
-  const canBook = useCan('appointments.edit')
+  const canBook = useCanBook()
   const [added, setAdded] = useState<Patient | null>(null)
   const [booking, setBooking] = useState(false)
 
