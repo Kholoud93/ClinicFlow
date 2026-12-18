@@ -1,0 +1,8 @@
+**/node_modules
+backend
+dist
+docs
+.git
+deploy/hostinger/transfer
+deploy/hostinger/backups
+deploy/hostinger/.env

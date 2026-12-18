@@ -1,0 +1,27 @@
+name: Hostinger images
+
+# Builds the single-clinic server's images whenever their recipe changes,
+# so a broken Dockerfile shows up here and not on the server.
+on:
+  push:
+    paths:
+      - deploy/hostinger/**
+      - package-lock.json
+      - backend/package-lock.json
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build API and web images
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy/hostinger
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the compose file
+        run: |
+          cp .env.example .env
+          sed -i 's/^MONGO_PASSWORD=/MONGO_PASSWORD=ci/; s/^JWT_SECRET=/JWT_SECRET=ci/' .env
+          docker compose config --quiet
+      - run: docker compose build api web
