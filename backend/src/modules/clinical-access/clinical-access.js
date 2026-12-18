@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { APPOINTMENT_STATUS, CLINIC_ROLE } from '../../constants/roles.js'
+import { APPOINTMENT_STATUS, BOOKING_SOURCE, CLINIC_ROLE } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { findClinicianForUser } from '../doctors/doctor.service.js'
@@ -29,7 +29,8 @@ export const OWN_PATIENTS_ROLES = [CLINIC_ROLE.DOCTOR, CLINIC_ROLE.PSYCHIATRIST,
  * and treatment plans, whoever wrote them.
  *
  * A clinician is on a patient's care team when they have a non-cancelled
- * appointment with the patient, or have written a note, treatment plan or
+ * appointment with the patient (an online booking once the clinic confirms
+ * it), or have written a note, treatment plan or
  * prescription for them, added the patient themselves, or is the patient's
  * primary clinician.
  */
@@ -49,7 +50,13 @@ export async function clinicalScope(req) {
     } else {
       const byDoctor = { clinicId: req.clinicId, doctorId: doctor._id }
       const lists = await Promise.all([
-        Appointment.distinct('patientId', { ...byDoctor, status: { $ne: APPOINTMENT_STATUS.CANCELLED } }),
+        // An online booking nobody at the clinic has confirmed yet doesn't count:
+        // anyone could book an existing patient under any clinician from the site.
+        Appointment.distinct('patientId', {
+          ...byDoctor,
+          status: { $ne: APPOINTMENT_STATUS.CANCELLED },
+          $nor: [{ source: BOOKING_SOURCE.ONLINE, status: APPOINTMENT_STATUS.PENDING }],
+        }),
         MedicalRecord.distinct('patientId', byDoctor),
         TreatmentPlan.distinct('patientId', byDoctor),
         Prescription.distinct('patientId', byDoctor),

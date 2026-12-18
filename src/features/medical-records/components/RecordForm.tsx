@@ -325,7 +325,8 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
         <span className="absolute end-0 top-0"><VoiceButton field={t('records.clinicalNotes')} onText={appendTo('notes')} /></span>
         <Textarea label={therapy ? t('records.sessionNotes') : t('records.clinicalNotes')} {...form.register('notes')} />
       </div>
-      {therapy ? (
+      {/* Private notes are the author's alone: someone else editing the note never sees them. */}
+      {therapy && record?.privateNotes !== null ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:col-span-2 dark:border-amber-900 dark:bg-amber-950/30">
           <Textarea label={t('records.privateNotes')} {...form.register('privateNotes')} />
           <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">{t('records.privateNotesHint')}</p>

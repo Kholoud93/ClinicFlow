@@ -846,9 +846,13 @@ test('clinical notes: authorship, care team access, signing, private notes and a
   assert.equal(ownerView.json.data.privateNotes, undefined)
   assert.equal(ownerView.json.data.hasPrivateNotes, true)
   assert.equal(ownerView.json.data.permissions.canEdit, true)
-  const ownerEdit = await request(`/medical-records/${note.id}`, { method: 'PATCH', ...owner, body: { notes: 'Changed' } })
+  const ownerEdit = await request(`/medical-records/${note.id}`, { method: 'PATCH', ...owner, body: { notes: 'Changed', privateNotes: '' } })
   assert.equal(ownerEdit.status, 200)
   assert.equal(ownerEdit.json.data.privateNotes, undefined)
+  // The owner's edit leaves the private notes and the authorship alone.
+  const afterOwner = await request(`/medical-records/${note.id}`, mariam)
+  assert.equal(afterOwner.json.data.privateNotes, noteBody.privateNotes)
+  assert.equal(afterOwner.json.data.permissions.canSign, true)
 
   // Once Omar has an appointment with the patient he joins the care team (still no private notes).
   await Appointment.create({

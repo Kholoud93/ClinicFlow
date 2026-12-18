@@ -242,7 +242,8 @@ export async function getRecord(ctx, recordId) {
 export async function updateRecord(ctx, recordId, input) {
   const record = await findReadable(ctx, recordId)
   const oversight = Boolean(ctx.scope.all)
-  if (!isAuthor(record, ctx) && !oversight) {
+  const author = isAuthor(record, ctx)
+  if (!author && !oversight) {
     throw new ApiError(403, 'Only the clinician who wrote this note can edit it')
   }
   if (record.status === RECORD_STATUS.SIGNED && !oversight) {
@@ -265,13 +266,17 @@ export async function updateRecord(ctx, recordId, input) {
   const { mentalStatus, organicHistory, risk, session, doctorId, patientPackageId, ...rest } = input
   if (next.type !== RECORD_TYPE.THERAPY_SESSION) {
     rest.privateNotes = ''
+  } else if (!author) {
+    // Only the author ever sees the private notes, so an owner's edit never changes them.
+    delete rest.privateNotes
   }
   Object.assign(record, rest)
   if (mentalStatus) record.mentalStatus = { ...record.toSafeObject().mentalStatus, ...mentalStatus }
   if (organicHistory) record.organicHistory = { ...record.toSafeObject().organicHistory, ...organicHistory }
   if (risk) record.risk = { ...record.toSafeObject().risk, ...risk }
   if (session) record.session = { ...record.toSafeObject().session, ...session }
-  if (!record.authorUserId) record.authorUserId = ctx.user._id
+  // An older note without a stored author keeps its clinician: an owner's edit doesn't take it over.
+  if (!record.authorUserId && author) record.authorUserId = ctx.user._id
   await record.save()
   ctx.scope.patientIds?.add(record.patientId.toString())
   if (record.type !== RECORD_TYPE.GENERAL && (risk || input.date)) {
