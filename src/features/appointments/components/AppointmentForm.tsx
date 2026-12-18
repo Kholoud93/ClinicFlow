@@ -192,7 +192,7 @@ export function AppointmentForm({
   }
 
   return (
-    <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+    <form className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0" onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <Select searchable label={t('common.patient')} options={patients.filter((item) => !item.deleted || item.id === appointment?.patientId).map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.patientId?.message)} required {...form.register('patientId', {
         // A patient on a contract is booked through it unless the desk changes it.
         onChange: (event) => {
