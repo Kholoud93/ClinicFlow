@@ -159,9 +159,6 @@ export function AppointmentForm({
   const visitPrice = chosenService
     ? contractId && coverage.data?.covered ? coverage.data.price - coverage.data.contractShare : chosenService.price
     : null
-  // What is left to pay, typed by the desk: it sets the deposit to the rest of the price.
-  const [remaining, setRemaining] = useState('')
-  const depositField = form.register('depositAmount', { setValueAs: (value) => (value === '' ? 0 : Number(value)) })
 
   function onSubmit(values: AppointmentFormValues) {
     if (!appointment && values.repeatEvery && !testOnly) {
@@ -363,12 +360,7 @@ export function AppointmentForm({
             placeholder="0"
             hint={repeatEvery && depositAmount > 0 ? t('deposit.seriesHint', { count: repeatCount, total: formatMoney(depositAmount * repeatCount, i18n.language) }) : t('deposit.hint')}
             error={fieldError(t, form.formState.errors.depositAmount?.message)}
-            {...depositField}
-            onChange={(event) => {
-              void depositField.onChange(event)
-              const paid = Number(event.target.value) || 0
-              setRemaining(paid > 0 && visitPrice !== null ? String(Math.max(visitPrice - paid, 0)) : '')
-            }}
+            {...form.register('depositAmount', { setValueAs: (value) => (value === '' ? 0 : Number(value)) })}
           />
           <Select
             label={t('deposit.method')}
@@ -378,16 +370,9 @@ export function AppointmentForm({
           {visitPrice !== null ? (
             <Input
               label={t('deposit.remaining')}
-              type="number"
-              min={0}
-              max={visitPrice}
-              value={remaining}
-              onChange={(event) => {
-                const left = event.target.value
-                setRemaining(left)
-                const paid = left === '' ? 0 : Math.max(visitPrice - Math.min(Number(left) || 0, visitPrice), 0)
-                form.setValue('depositAmount', paid, { shouldDirty: true, shouldValidate: true })
-              }}
+              value={formatMoney(Math.max(visitPrice - (depositAmount || 0), 0), i18n.language)}
+              readOnly
+              tabIndex={-1}
             />
           ) : null}
         </>
