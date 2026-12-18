@@ -9,13 +9,16 @@ import { Notification } from './notification.model.js'
 
 const name = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
 
-/** The member account behind a clinician profile: its link, or a member with the same email. */
+/**
+ * The member account behind a clinician profile: its link, or a member with the same email.
+ * An invited member who has not signed in yet still gets the notice, to read on first sign-in.
+ */
 async function clinicianUserId(clinicId, doctor) {
   if (doctor.userId) return doctor.userId
   if (!doctor.email) return null
   const user = await User.findOne({ email: doctor.email.toLowerCase() }).select('_id')
   if (!user) return null
-  const member = await Membership.exists({ clinicId, userId: user._id, status: MEMBERSHIP_STATUS.ACTIVE })
+  const member = await Membership.exists({ clinicId, userId: user._id, status: { $in: [MEMBERSHIP_STATUS.ACTIVE, MEMBERSHIP_STATUS.INVITED] } })
   return member ? user._id : null
 }
 
