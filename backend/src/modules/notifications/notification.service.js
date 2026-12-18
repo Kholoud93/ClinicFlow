@@ -192,6 +192,42 @@ export async function notifyTestBooked(clinicId, appointment) {
   }
 }
 
+const ASSIGNED_TEXT = {
+  ar: (patient, by) => ['مريض جديد ليك', by ? `${by} بعتلك ${patient} على فريق علاجه.` : `اتضاف ${patient} لفريقك العلاجي.`],
+  en: (patient, by) => ['New patient for you', by ? `${by} added ${patient} to your care.` : `${patient} was added to your care.`],
+}
+
+/**
+ * A patient was put in a clinician's care (their primary doctor or therapist): tells
+ * that clinician. The member who made the change is not told about their own choice.
+ */
+export async function notifyPatientAssigned(clinicId, { patientId, doctorIds, actorId }) {
+  try {
+    const ids = [...new Set(doctorIds.filter(Boolean).map(String))]
+    if (!ids.length) return
+    const [patient, doctors, actor] = await Promise.all([
+      Patient.findOne({ _id: patientId, clinicId }).select('firstName lastName'),
+      Doctor.find({ _id: { $in: ids }, clinicId }).select('firstName lastName userId email'),
+      actorId ? User.findById(actorId).select('fullName') : null,
+    ])
+    if (!patient) return
+    const users = await Promise.all(doctors.map((doctor) => clinicianUserId(clinicId, doctor)))
+    const recipients = [...new Set(users.filter(Boolean).map(String))].filter((id) => id !== String(actorId ?? ''))
+    if (!recipients.length) return
+    const by = actor?.fullName ?? ''
+    await Notification.insertMany(
+      recipients.map((userId) => ({ clinicId, userId, type: 'patient-assigned', patientId: patient._id, patientName: name(patient), byName: by })),
+    )
+    void sendPush(recipients, (language) => {
+      const [title, body] = (ASSIGNED_TEXT[language] ?? ASSIGNED_TEXT.ar)(name(patient), by)
+      return { title, body, url: `/app/patients/${patient._id}`, tag: `patient-assigned:${patient._id}` }
+    })
+  } catch (error) {
+    // A missed notice must never undo the change to the file.
+    console.error(`[notifications] could not save the new patient notice: ${error.message}`)
+  }
+}
+
 /**
  * A clinician called off a day: tells the front desk (owner and admins when there
  * is none) so they message the patients. The clinician who did it is not told.

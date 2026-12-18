@@ -3771,6 +3771,7 @@ export const ar = {
     'doctor-absent': '{{doctor}} اعتذر عن يوم {{date}} واتلغى {{count}} ميعاد. ابعت للمرضى.',
     'patient-cancelled': '{{patient}} لغى ميعاده مع {{doctor}} يوم {{date}} الساعة {{time}}.',
     'test-booked': '{{patient}} حجز {{test}} من الموقع يوم {{date}} الساعة {{time}}.',
+    'patient-assigned': '{{by}} بعتلك مريض جديد: {{patient}}.',
     openFile: 'افتح الملف',
     packageEnded: 'باقته خلصت، اعرض عليه باقة جديدة',
     pulsesLeft: '{{name}}: فاضل {{value}} نبضة',

@@ -3765,6 +3765,7 @@ export const en = {
     'doctor-absent': '{{doctor}} called off {{date}}; {{count}} visits were cancelled. Message the patients.',
     'patient-cancelled': '{{patient}} cancelled their visit with {{doctor}} on {{date}} at {{time}}.',
     'test-booked': '{{patient}} booked {{test}} from the website on {{date}} at {{time}}.',
+    'patient-assigned': '{{by}} sent you a new patient: {{patient}}.',
     openFile: 'Open file',
     packageEnded: 'Their package has run out; offer them a new one',
     pulsesLeft: '{{name}}: {{value}} pulses left',

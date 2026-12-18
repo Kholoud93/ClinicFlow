@@ -4,6 +4,8 @@ import { sendSuccess } from '../../utils/response.js'
 import { audit } from '../audit-logs/audit-log.service.js'
 import { canReadPatient, clinicalScope } from '../clinical-access/clinical-access.js'
 import * as patientService from './patient.service.js'
+import { Patient } from './patient.model.js'
+import { notifyPatientAssigned } from '../notifications/notification.service.js'
 
 // Clinicians only reach their own patients. A 404 avoids
 // telling them that the patient exists.
@@ -27,6 +29,7 @@ export async function create(req, res) {
   }
   let data = await patientService.createPatient(req.clinicId, input, view(req), req.user._id)
   await audit(req, 'patient.create', { entityId: data.id, patientId: data.id })
+  await notifyPatientAssigned(req.clinicId, { patientId: data.id, doctorIds: [input.primaryDoctorId, input.primaryTherapistId], actorId: req.user._id })
   if (specialDiscount?.kind) {
     data = await patientService.setSpecialDiscount(req.clinicId, data.id, req.user, specialDiscount, view(req))
     await audit(req, 'patient.special-discount', { entityId: data.id, patientId: data.id })
@@ -63,8 +66,15 @@ export async function getById(req, res) {
 
 export async function update(req, res) {
   await assertOwnPatient(req)
+  const before = await Patient.findOne({ _id: req.params.patientId, clinicId: req.clinicId }).select('primaryDoctorId primaryTherapistId')
   const data = await patientService.updatePatient(req.clinicId, req.params.patientId, req.body, view(req))
   await audit(req, 'patient.update', { entityId: data.id, patientId: data.id })
+  // Only a clinician newly put in charge of the patient is told.
+  const added = [
+    req.body.primaryDoctorId && req.body.primaryDoctorId !== String(before?.primaryDoctorId ?? '') ? req.body.primaryDoctorId : null,
+    req.body.primaryTherapistId && req.body.primaryTherapistId !== String(before?.primaryTherapistId ?? '') ? req.body.primaryTherapistId : null,
+  ]
+  await notifyPatientAssigned(req.clinicId, { patientId: data.id, doctorIds: added, actorId: req.user._id })
   return sendSuccess(res, { message: 'Patient updated successfully', data })
 }
 

@@ -19,13 +19,15 @@ export type SessionUser = {
 
 export type AppNotification = {
   id: string
-  type: 'patient-arrived' | 'session-started' | 'session-finished' | 'patient-confirmed' | 'patient-cancelled' | 'doctor-absent' | 'doctor-back' | 'test-booked'
+  type: 'patient-arrived' | 'session-started' | 'session-finished' | 'patient-confirmed' | 'patient-cancelled' | 'doctor-absent' | 'doctor-back' | 'test-booked' | 'patient-assigned'
   appointmentId: string | null
   patientId: string | null
   patientName: string
   doctorName: string
   /** The booked test's name, on a test booked from the site. */
   serviceName?: string
+  /** Who made the change (a patient handed to a clinician). */
+  byName?: string
   /** The visit's day and time, on notices about a booking. */
   visitDate: string
   visitTime: string

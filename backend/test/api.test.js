@@ -2326,6 +2326,17 @@ test('visit flow: check-in, session start and finish, day board, notifications a
   // With a front desk account, the owner is not told about sessions.
   assert.equal((await request('/notifications', owner)).json.data.some((item) => item.type === 'session-finished'), false)
 
+  // Putting a patient in a clinician's care tells that clinician, once, and not the member who did it.
+  const second = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Nour', lastName: 'Sami', phone: '+201000000706', dateOfBirth: '1991-01-01', gender: 'female' } })).json.data.id
+  assert.equal((await request(`/patients/${second}`, { method: 'PATCH', ...owner, body: { primaryTherapistId: doctorId } })).status, 200)
+  assert.equal((await request(`/patients/${second}`, { method: 'PATCH', ...owner, body: { primaryTherapistId: doctorId } })).status, 200)
+  const assigned = (await request('/notifications', therapist)).json.data.filter((item) => item.type === 'patient-assigned')
+  assert.equal(assigned.length, 1)
+  assert.equal(assigned[0].patientName, 'Nour Sami')
+  assert.equal(assigned[0].patientId, second)
+  assert.ok(assigned[0].byName)
+  assert.equal((await request('/notifications', owner)).json.data.some((item) => item.type === 'patient-assigned'), false)
+
   // A finished visit stays as it is for the front desk; the clinician can reopen it,
   // and going back to booked clears the visit times.
   assert.equal((await setStatus(desk, 'confirmed')).status, 403)
