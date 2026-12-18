@@ -59,10 +59,15 @@ export async function createPayment(clinicId, input) {
     throw new ApiError(409, 'Issue this draft invoice before recording a payment')
   }
   // Checking what is left and saving the payment happen under the patient's lock.
-  return withPatientLock(clinicId, invoice.patientId, () => savePayment(clinicId, invoice, input))
+  return withPatientLock(clinicId, invoice.patientId, () => savePayment(clinicId, invoice._id, input))
 }
 
-async function savePayment(clinicId, invoice, input) {
+async function savePayment(clinicId, invoiceId, input) {
+  // Read again under the lock: the invoice may have been cancelled or repriced meanwhile.
+  const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
+  if (!invoice || invoice.status === INVOICE_STATUS.VOID) {
+    throw new ApiError(409, 'This invoice is cancelled')
+  }
   // On a contract invoice the patient pays only their share; the rest is claimed from the contract.
   const paid = await paidBySource(clinicId, invoice._id)
   const balance = invoiceTotals(invoice).total - (invoice.contractShare ?? 0) - paid.patient

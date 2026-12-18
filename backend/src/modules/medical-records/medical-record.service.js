@@ -9,7 +9,7 @@ import { APPOINTMENT_STATUS, DEPARTMENT, INVOICE_STATUS } from '../../constants/
 import { Invoice } from '../invoices/invoice.model.js'
 import { assertClinicRecordType } from '../clinics/clinic-type.js'
 import { consumeEnrollment } from '../packages/package.service.js'
-import { syncRiskFlagFromRecord } from '../patients/patient.service.js'
+import { refreshRiskFlagAfterNoteLeft, syncRiskFlagFromRecord } from '../patients/patient.service.js'
 import { assertCanReadPatient, scopeFilter } from '../clinical-access/clinical-access.js'
 import { Prescription } from '../prescriptions/prescription.model.js'
 import { MedicalRecord, PSYCHIATRIC_RECORD_TYPES, RECORD_STATUS, RECORD_TYPE } from './medical-record.model.js'
@@ -269,6 +269,7 @@ export async function updateRecord(ctx, recordId, input) {
     type: input.type || record.type,
   }
   await assertLinks(ctx.clinicId, next)
+  const previousPatientId = record.patientId.toString()
   const { mentalStatus, organicHistory, risk, session, doctorId, patientPackageId, ...rest } = input
   if (next.type !== RECORD_TYPE.THERAPY_SESSION) {
     // Private notes only belong on a therapy session: never drop ones already written.
@@ -284,8 +285,14 @@ export async function updateRecord(ctx, recordId, input) {
   if (!record.authorUserId && author) record.authorUserId = ctx.user._id
   await record.save()
   ctx.scope.patientIds?.add(record.patientId.toString())
-  if (record.type !== RECORD_TYPE.GENERAL && (risk || input.date)) {
+  // A note moved to another patient takes its risk with it.
+  const movedFrom = previousPatientId !== record.patientId.toString() ? previousPatientId : null
+  if (movedFrom) await refreshRiskFlagAfterNoteLeft(ctx.clinicId, movedFrom, record._id, ctx.user)
+  if (record.type !== RECORD_TYPE.GENERAL && (risk || input.date || movedFrom)) {
     await syncRiskFlagFromRecord(ctx.clinicId, record, ctx.user)
+  } else if (record.type === RECORD_TYPE.GENERAL) {
+    // Now a general note: it no longer sets the flag.
+    await refreshRiskFlagAfterNoteLeft(ctx.clinicId, record.patientId, record._id, ctx.user)
   }
   return present(record, ctx)
 }
@@ -310,6 +317,7 @@ export async function deleteRecord(ctx, recordId) {
   if (prescriptions > 0) await Prescription.updateMany({ clinicId: ctx.clinicId, recordId: record._id }, { $set: { recordId: null } })
   const patientId = record.patientId.toString()
   await record.deleteOne()
+  await refreshRiskFlagAfterNoteLeft(ctx.clinicId, patientId, record._id, ctx.user)
   return { id: recordId, patientId }
 }
 

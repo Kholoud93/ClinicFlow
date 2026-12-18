@@ -69,6 +69,28 @@ test('a deposit taken at booking sits in the balance, then pays part of the visi
   const otherId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Other', lastName: 'Test', phone: '+201000000804', dateOfBirth: '1990-01-01', gender: 'female' } })).json.data.id
   assert.equal((await request(`/appointments/${appointmentId}`, { method: 'PATCH', ...owner, body: { patientId: otherId } })).status, 409)
 
+  // A visit moved to another patient: the link sent to the first one stops working, the new one works.
+  const plain = (await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId, date: '2027-06-08', startTime: '10:00', status: 'confirmed' } })).json.data
+  assert.equal((await request(`/public/visits/${plain.visitToken}`)).status, 200)
+  const moved = await request(`/appointments/${plain.id}`, { method: 'PATCH', ...owner, body: { patientId: otherId } })
+  assert.equal(moved.status, 200)
+  assert.equal((await request(`/public/visits/${plain.visitToken}`)).status, 404)
+  assert.notEqual(moved.json.data.visitToken, plain.visitToken)
+  assert.equal((await request(`/public/visits/${moved.json.data.visitToken}`)).status, 200)
+
+  // A deposit that can't be taken leaves no visit behind.
+  const usdId = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, name: 'Online', durationMinutes: 45, price: 50, currency: 'USD' } })).json.data.id
+  await request(`/doctors/${doctorId}`, { method: 'PATCH', ...owner, body: { serviceIds: [serviceId, usdId] } })
+  const before = (await request('/appointments', owner)).json.data.length
+  const refused = await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: usdId, date: '2027-06-09', startTime: '10:00', status: 'confirmed', deposit: { amount: 100, method: 'cash' } } })
+  assert.equal(refused.status, 400)
+  assert.equal((await request('/appointments', owner)).json.data.length, before)
+
+  // A clinician who stopped working keeps their past visits editable.
+  await request(`/doctors/${doctorId}`, { method: 'PATCH', ...owner, body: { status: 'on-leave' } })
+  assert.equal((await request(`/appointments/${moved.json.data.id}`, { method: 'PATCH', ...owner, body: { notes: 'Fixed later' } })).status, 200)
+  await request(`/doctors/${doctorId}`, { method: 'PATCH', ...owner, body: { status: 'active' } })
+
   // Corrected to 150 by InstaPay.
   const changed = await request(`/appointments/${appointmentId}/deposit`, { method: 'PUT', ...owner, body: { amount: 150, method: 'instapay' } })
   assert.equal(changed.status, 200)

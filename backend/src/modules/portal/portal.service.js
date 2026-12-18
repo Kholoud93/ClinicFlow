@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import { APPOINTMENT_STATUS, INVOICE_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicNow, clinicToday } from '../../utils/clinic-time.js'
-import { appointmentIdFromToken } from '../../utils/visit-token.js'
+import { appointmentIdFromToken, visitTokenMatches } from '../../utils/visit-token.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { cancelAppointment, confirmPendingVisit } from '../appointments/appointment.service.js'
 import { notifyPatientChoice } from '../notifications/notification.service.js'
@@ -71,7 +71,7 @@ export async function queueDisplay(token) {
 async function findVisit(token) {
   const id = appointmentIdFromToken(token)
   const appointment = id ? await Appointment.findById(id) : null
-  if (!appointment) throw new ApiError(404, 'This link is not valid')
+  if (!appointment || !visitTokenMatches(token, id, appointment.linkVersion ?? 0)) throw new ApiError(404, 'This link is not valid')
   const clinic = await Clinic.findById(appointment.clinicId)
   if (!clinic) throw new ApiError(404, 'This link is not valid')
   const lastDay = new Date(`${appointment.date}T00:00:00Z`).getTime() + LINK_DAYS_AFTER_VISIT * 86_400_000

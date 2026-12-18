@@ -42,18 +42,23 @@ function bookingReference() {
   return `CF-${crypto.randomBytes(4).toString('hex').toUpperCase()}`
 }
 
-async function loadScopedEntities(clinicId, input, { checkDollars = true } = {}) {
+/**
+ * `kept`: the visit keeps its clinician, specialty and service, so they are only
+ * loaded: a clinician or service stopped since then doesn't block editing the visit.
+ */
+async function loadScopedEntities(clinicId, input, { checkDollars = true, kept = false } = {}) {
   const [patient, doctor, specialty, service] = await Promise.all([
     Patient.findOne({ _id: input.patientId, clinicId, deletedAt: null }),
     Doctor.findOne({ _id: input.doctorId, clinicId }),
-    Specialty.findOne({ _id: input.specialtyId, clinicId, active: true }),
-    Service.findOne({ _id: input.serviceId, clinicId, active: true }),
+    Specialty.findOne({ _id: input.specialtyId, clinicId, ...(kept ? {} : { active: true }) }),
+    Service.findOne({ _id: input.serviceId, clinicId, ...(kept ? {} : { active: true }) }),
   ])
 
   if (!patient) throw new ApiError(400, 'Patient does not belong to this clinic')
-  if (!doctor || doctor.status !== 'active') throw new ApiError(400, 'Doctor is not available')
+  if (!doctor || (!kept && doctor.status !== 'active')) throw new ApiError(400, 'Doctor is not available')
   if (!specialty) throw new ApiError(400, 'Specialty does not belong to this clinic')
   if (!service) throw new ApiError(400, 'Service does not belong to this clinic')
+  if (kept) return { patient, doctor, specialty, service }
   if (!doctor.hasSpecialty(specialty._id)) {
     throw new ApiError(400, 'Doctor does not belong to the selected specialty')
   }
@@ -713,7 +718,10 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
 
   // Past dollar visits stay editable; the owner-only rule applies when the clinician or service changes.
   const rebooked = next.doctorId !== appointment.doctorId.toString() || next.serviceId !== appointment.serviceId.toString()
-  const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, next, { checkDollars: rebooked })
+  const kept = !rebooked && next.specialtyId === appointment.specialtyId.toString()
+  const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, next, { checkDollars: rebooked, kept })
+  // Only a change to who, what or when is checked against today's hours and bookings.
+  const rescheduled = !kept || next.date !== appointment.date || next.startTime !== appointment.startTime
   // Coverage is checked again only when something it depends on changes, so a
   // contract stopped later doesn't block updating its past visits.
   const same = (a, b) => String(a ?? '') === String(b ?? '')
@@ -745,10 +753,10 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
   if (pulsesSettled) {
     throw new ApiError(409, 'Pulses are recorded for this visit; clear them before changing the patient, the service or who pays')
   }
-  const byArrival = Boolean(doctor.byArrival)
-  if (byArrival) next.startTime = arrivalStart(doctor, next.date)
-  const endTime = computeEndTime(next.startTime, service.durationMinutes)
-  if (!byArrival && !isWithinWorkingHours(doctor.workingHours, next.date, next.startTime, endTime)) {
+  const byArrival = rescheduled ? Boolean(doctor.byArrival) : Boolean(appointment.byArrival)
+  if (rescheduled && byArrival) next.startTime = arrivalStart(doctor, next.date)
+  const endTime = rescheduled ? computeEndTime(next.startTime, service.durationMinutes) : appointment.endTime
+  if (rescheduled && !byArrival && !isWithinWorkingHours(doctor.workingHours, next.date, next.startTime, endTime)) {
     throw new ApiError(400, 'Selected time is outside the doctor working hours')
   }
 
@@ -756,7 +764,7 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
   const endAt = combineDateTime(next.date, endTime)
   // Under the clinician's booking lock, so the slot can't be taken between the check and the save.
   return withDoctorLock(clinicId, doctor._id, async () => {
-    if (!byArrival) {
+    if (rescheduled && !byArrival) {
       await assertNoOverlap({
         clinicId,
         doctorId: doctor._id,
@@ -767,6 +775,7 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
     }
     appointment.byArrival = byArrival
 
+    if (next.patientId !== appointment.patientId.toString()) appointment.linkVersion = (appointment.linkVersion ?? 0) + 1
     appointment.patientId = next.patientId
     appointment.doctorId = doctor._id
     appointment.specialtyId = specialty._id
