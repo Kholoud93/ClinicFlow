@@ -56,7 +56,8 @@ function present(record, ctx) {
   const author = isAuthor(record, ctx)
   const draft = (record.status || RECORD_STATUS.DRAFT) === RECORD_STATUS.DRAFT
   return {
-    ...record.toSafeObject({ includePrivate: author }),
+    // Private notes: the author, and the owner or an admin who oversee the clinic.
+    ...record.toSafeObject({ includePrivate: author || Boolean(ctx.scope.all) }),
     permissions: {
       // The owner or an admin can change or remove any note, signed or not.
       canEdit: (draft && author) || Boolean(ctx.scope.all),
@@ -266,9 +267,6 @@ export async function updateRecord(ctx, recordId, input) {
   const { mentalStatus, organicHistory, risk, session, doctorId, patientPackageId, ...rest } = input
   if (next.type !== RECORD_TYPE.THERAPY_SESSION) {
     rest.privateNotes = ''
-  } else if (!author) {
-    // Only the author ever sees the private notes, so an owner's edit never changes them.
-    delete rest.privateNotes
   }
   Object.assign(record, rest)
   if (mentalStatus) record.mentalStatus = { ...record.toSafeObject().mentalStatus, ...mentalStatus }

@@ -1969,8 +1969,8 @@ export const en = {
     descriptionClinician: 'Notes for the patients on your care team.',
     clinicianOnly: 'Only clinicians write clinical notes. Link your account to a clinician profile with the same email to start writing notes.',
     privateNotes: 'Private process notes',
-    privateNotesHint: 'Only you can ever see these. They are not shown to other clinicians, clinic managers or the patient file.',
-    privateNotesHidden: 'This session also has private process notes that only its author can see.',
+    privateNotesHint: 'Only you and the clinic management can see these. They are not shown to other clinicians or the patient file.',
+    privateNotesHidden: 'This session also has private process notes that only its author and the clinic management can see.',
     status: {
       draft: 'Draft',
       signed: 'Signed',
