@@ -320,6 +320,12 @@ export function useCan(permission: string) {
   return useCurrentClinic().data?.myPermissions?.includes(permission) ?? false
 }
 
+/** Booking new visits: therapists see and run their sessions but leave booking to the desk. */
+export function useCanBook() {
+  const clinic = useCurrentClinic().data
+  return Boolean(clinic?.myPermissions?.includes('appointments.edit')) && clinic?.myRole !== 'therapist'
+}
+
 const DELETE_PERMISSION = {
   patients: 'patients.delete',
   appointments: 'appointments.delete',

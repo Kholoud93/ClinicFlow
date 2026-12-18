@@ -10,7 +10,7 @@ import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useAppointments, useCan, useCanDelete, useDoctors, usePatients, useServices } from '../../../hooks/use-clinic.ts'
+import { useAppointments, useCan, useCanBook, useCanDelete, useDoctors, usePatients, useServices } from '../../../hooks/use-clinic.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -43,6 +43,7 @@ export function AppointmentsPage() {
   const remove = useRecordDelete()
   const canDelete = useCanDelete('appointments')
   const canEdit = useCan('appointments.edit')
+  const canBook = useCanBook()
   const isLoading = appointments.isLoading || patients.isLoading || doctors.isLoading || services.isLoading
   const isError = appointments.isError || patients.isError || doctors.isError || services.isError
   const filtered = (appointments.data ?? []).filter((item) => {
@@ -70,7 +71,7 @@ export function AppointmentsPage() {
         actions={canEdit ? (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setDayOff(true)}>{t('appointments.dayOff.button')}</Button>
-            <Button onClick={() => { setBookOn(undefined); setParams({}); setCreating(true) }}>{t('appointments.add')}</Button>
+            {canBook ? <Button onClick={() => { setBookOn(undefined); setParams({}); setCreating(true) }}>{t('appointments.add')}</Button> : null}
           </div>
         ) : undefined}
       />
@@ -121,7 +122,7 @@ export function AppointmentsPage() {
                 setDate(value)
                 setTab('list')
               }}
-              onBook={canEdit ? (value) => { setBookOn(value); setCreating(true) } : undefined}
+              onBook={canBook ? (value) => { setBookOn(value); setCreating(true) } : undefined}
             />
           </section>
         </TabPanel>

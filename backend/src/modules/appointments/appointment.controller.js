@@ -1,4 +1,4 @@
-import { BOOKING_SOURCE } from '../../constants/roles.js'
+import { BOOKING_SOURCE, CLINIC_ROLE } from '../../constants/roles.js'
 import { clinicToday } from '../../utils/clinic-time.js'
 import mongoose from 'mongoose'
 import { ApiError } from '../../utils/api-error.js'
@@ -64,7 +64,13 @@ function assertCanTakeDeposit(req, deposit) {
 const takeDeposit = (req, appointmentId, deposit) =>
   setAppointmentDeposit(req.clinicId, appointmentId, deposit, clinicToday(req.clinic.timezone))
 
+/** Therapists run their own sessions but don't book new ones: the front desk does. */
+function assertMayBook(req) {
+  if (req.membership?.role === CLINIC_ROLE.THERAPIST) throw new ApiError(403, 'Therapists cannot book new visits')
+}
+
 export async function create(req, res) {
+  assertMayBook(req)
   await assertClinicianBooking(req, req.body, { creating: true })
   assertCanTakeDeposit(req, req.body.deposit)
   let data = await appointmentService.createAppointment(req.clinicId, req.body, {
@@ -77,6 +83,7 @@ export async function create(req, res) {
 }
 
 export async function createSeries(req, res) {
+  assertMayBook(req)
   await assertClinicianBooking(req, req.body, { creating: true })
   assertCanTakeDeposit(req, req.body.deposit)
   const data = await appointmentService.createSeries(req.clinicId, req.body, {

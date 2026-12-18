@@ -2400,6 +2400,10 @@ test('moving from another system: patients keep file numbers, notes follow them,
   })).json.data.id
   const therapist = await addStaff('therapist', 'aya@move.test', '+201000000804')
   const desk = await addStaff('receptionist', 'desk@move.test', '+201000000805')
+  // A therapist runs their sessions but leaves booking new ones to the desk.
+  const ayaVisit = { patientId: aya, doctorId: aya, specialtyId: therapyId, serviceId: aya, date: '2030-01-07', startTime: '10:00' }
+  assert.equal((await request('/appointments', { method: 'POST', ...therapist, body: ayaVisit })).status, 403)
+  assert.equal((await request('/appointments/series', { method: 'POST', ...therapist, body: { ...ayaVisit, repeat: { every: 'week', count: 2 } } })).status, 403)
 
   // One patient already here holds file number 1.
   await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Old', lastName: 'Patient', phone: '+201000000806', dateOfBirth: '1990-01-01', gender: 'male' } })
