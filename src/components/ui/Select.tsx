@@ -90,11 +90,11 @@ export function Select({
   const shown = searchable ? options.filter((option) => matches(option.label, search)) : options
 
   return (
-    <label className={cn('flex w-full flex-col gap-1.5 text-sm', className)} htmlFor={selectId}>
+    <label className={cn('flex w-full min-w-0 flex-col gap-1.5 text-sm', className)} htmlFor={selectId}>
       <span className={cn('font-medium text-slate-700 dark:text-slate-200', hideLabel && 'sr-only')}>
         {label}{required ? <span className="ms-0.5 text-rose-600" aria-hidden>*</span> : null}
       </span>
-      <div className="relative w-full">
+      <div className="relative w-full min-w-0">
         <select
           ref={assignRef}
           tabIndex={-1}
@@ -143,7 +143,7 @@ export function Select({
                 error && 'border-rose-500 focus:border-rose-500 focus:ring-rose-100',
               )}
             >
-              <span className="min-w-0 flex-1 truncate">{display || '—'}</span>
+              <span className="line-clamp-2 min-w-0 flex-1 break-words">{display || '—'}</span>
               <ChevronDown
                 className={cn('h-4 w-4 shrink-0 text-teal-700 transition duration-200 dark:text-teal-300', open && 'rotate-180')}
                 aria-hidden

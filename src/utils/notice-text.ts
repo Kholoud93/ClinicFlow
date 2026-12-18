@@ -6,5 +6,5 @@ import { formatDate, formatTime } from './formatDate.ts'
 export function noticeText(t: TFunction, item: AppNotification, language: string) {
   const date = item.visitDate ? formatDate(item.visitDate, language) : ''
   const time = item.visitTime ? formatTime(item.visitTime, language) : ''
-  return t(`notifications.${item.type}`, { patient: item.patientName, doctor: item.doctorName, test: item.serviceName ?? '', date, time, count: item.count ?? 0 })
+  return t(`notifications.${item.type}`, { patient: item.patientName, doctor: item.doctorName, test: item.serviceName ?? '', by: item.byName ?? '', date, time, count: item.count ?? 0 })
 }

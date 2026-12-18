@@ -27,7 +27,7 @@ export function VisitPopups({ items, onDismiss }: VisitPopupsProps) {
           <NoticeToast
             item={item}
             onView={item.appointmentId || item.patientId ? () => { onDismiss(item.id); navigate(noticeLink(item)) } : undefined}
-            viewLabel={finished(item) ? t('notifications.openFile') : undefined}
+            viewLabel={finished(item) || item.type === 'patient-assigned' ? t('notifications.openFile') : undefined}
             extra={finished(item) && item.patientId ? <PackageHint patientId={item.patientId} /> : undefined}
             onClose={() => onDismiss(item.id)}
           />
