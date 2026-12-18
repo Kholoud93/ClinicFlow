@@ -149,21 +149,24 @@ const TWO_FACTOR_FIELDS = '+twoFactor.secret +twoFactor.pendingSecret +twoFactor
  * Checks an authenticator code, or a recovery code (used up on success).
  * Saves the account when it changes; returns whether the code was right.
  */
+// Each code is used up in one atomic update, so two requests sent together can't both use it.
 async function checkSecondFactor(account, code) {
   const step = verifyTotp(decryptSecret(account.twoFactor.secret), code, account.twoFactor.lastStep ?? -1)
   if (step !== null) {
+    const used = await User.updateOne(
+      { _id: account._id, $or: [{ 'twoFactor.lastStep': { $lt: step } }, { 'twoFactor.lastStep': null }] },
+      { $set: { 'twoFactor.lastStep': step } },
+    )
+    if (used.modifiedCount !== 1) return false
     account.twoFactor.lastStep = step
-    await account.save()
     return true
   }
   const hash = hashRecoveryCode(String(code))
-  const index = account.twoFactor.recoveryCodes.indexOf(hash)
-  if (index !== -1) {
-    account.twoFactor.recoveryCodes.splice(index, 1)
-    await account.save()
-    return true
-  }
-  return false
+  if (!account.twoFactor.recoveryCodes.includes(hash)) return false
+  const used = await User.updateOne({ _id: account._id, 'twoFactor.recoveryCodes': hash }, { $pull: { 'twoFactor.recoveryCodes': hash } })
+  if (used.modifiedCount !== 1) return false
+  account.twoFactor.recoveryCodes = account.twoFactor.recoveryCodes.filter((item) => item !== hash)
+  return true
 }
 
 export async function completeTwoFactorLogin({ challengeToken, code }) {

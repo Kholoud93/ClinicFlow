@@ -475,6 +475,33 @@ export async function syncRiskFlagFromRecord(clinicId, record, user) {
 }
 
 /**
+ * A note that set the patient's flag moved to another patient or was deleted:
+ * the flag follows the patient's latest remaining note, or clears if none is left.
+ * A flag set by hand or by a questionnaire stays.
+ */
+export async function refreshRiskFlagAfterNoteLeft(clinicId, patientId, recordId, user) {
+  const patient = await Patient.findOne({ _id: patientId, clinicId })
+  if (!patient || String(patient.riskFlag?.sourceRecordId ?? '') !== String(recordId)) {
+    return
+  }
+  const latest = await MedicalRecord.findOne({ clinicId, patientId, type: { $ne: 'general' }, _id: { $ne: recordId } }).sort({ date: -1, createdAt: -1 })
+  if (latest) {
+    patient.riskFlag = {
+      level: highestRisk(latest.risk),
+      note: latest.risk?.notes || '',
+      source: 'note',
+      sourceRecordId: latest._id,
+      sourceDate: latest.date,
+      updatedAt: new Date(),
+      updatedByName: user.fullName,
+    }
+  } else {
+    patient.riskFlag = { level: 'none', note: '', source: '', sourceRecordId: null, sourceDate: '', updatedAt: new Date(), updatedByName: user.fullName }
+  }
+  await patient.save()
+}
+
+/**
  * Raises (never lowers) the flag after a positive answer on a questionnaire's
  * self-harm item, so the care team reviews it. A clinician can lower it later.
  */

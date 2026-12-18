@@ -6,6 +6,7 @@ import { sendSuccess } from '../../utils/response.js'
 import { memberPermissions } from '../../middleware/clinic-context.js'
 import { canReadPatient, clinicalScope } from '../clinical-access/clinical-access.js'
 import { setAppointmentDeposit } from '../payments/deposit.service.js'
+import { Service } from '../services/service.model.js'
 import { sendReminder } from '../reminders/reminder.service.js'
 import { Appointment } from './appointment.model.js'
 import * as appointmentService from './appointment.service.js'
@@ -54,10 +55,26 @@ async function assertClinicianBooking(req, { patientId, doctorId }, { creating =
   }
 }
 
-/** Taking a deposit is handling money, so it needs billing rights as well as booking. */
-function assertCanTakeDeposit(req, deposit) {
-  if (deposit?.amount > 0 && !memberPermissions(req).includes('billing.edit')) {
+/**
+ * Taking a deposit is handling money, so it needs billing rights as well as booking.
+ * Checked before booking, so a deposit that can't be taken never leaves a visit behind.
+ */
+async function assertCanTakeDeposit(req, deposit, serviceId) {
+  if (!(deposit?.amount > 0)) return
+  if (!memberPermissions(req).includes('billing.edit')) {
     throw new ApiError(403, 'Insufficient clinic permissions')
+  }
+  const service = serviceId ? await Service.findOne({ _id: serviceId, clinicId: req.clinicId }).select('currency') : null
+  if (service?.currency === 'USD') {
+    throw new ApiError(400, 'A deposit is taken in pounds; this session is priced in dollars')
+  }
+}
+
+/** A deposit refused after booking (the patient's money busy, say): the new visits go too, with any deposit already taken. */
+async function undoBooking(req, visits) {
+  for (const visit of visits) {
+    if (visit.deposit?.amount > 0) await takeDeposit(req, visit.id, { amount: 0, method: visit.deposit.method })
+    await Appointment.deleteOne({ _id: visit.id, clinicId: req.clinicId })
   }
 }
 
@@ -72,29 +89,41 @@ function assertMayBook(req) {
 export async function create(req, res) {
   assertMayBook(req)
   await assertClinicianBooking(req, req.body, { creating: true })
-  assertCanTakeDeposit(req, req.body.deposit)
+  await assertCanTakeDeposit(req, req.body.deposit, req.body.serviceId)
   let data = await appointmentService.createAppointment(req.clinicId, req.body, {
     createdBy: req.user._id,
     source: req.body.source || BOOKING_SOURCE.RECEPTION,
     role: req.membership?.role,
   })
-  if (req.body.deposit?.amount > 0) data = await takeDeposit(req, data.id, req.body.deposit)
+  if (req.body.deposit?.amount > 0) {
+    try {
+      data = await takeDeposit(req, data.id, req.body.deposit)
+    } catch (error) {
+      await undoBooking(req, [data]).catch((undo) => console.error(`[booking] could not undo after a refused deposit: ${undo.message}`))
+      throw error
+    }
+  }
   return sendSuccess(res, { status: 201, message: 'Appointment created successfully', data })
 }
 
 export async function createSeries(req, res) {
   assertMayBook(req)
   await assertClinicianBooking(req, req.body, { creating: true })
-  assertCanTakeDeposit(req, req.body.deposit)
+  await assertCanTakeDeposit(req, req.body.deposit, req.body.serviceId)
   const data = await appointmentService.createSeries(req.clinicId, req.body, {
     createdBy: req.user._id,
     source: req.body.source || BOOKING_SOURCE.RECEPTION,
     role: req.membership?.role,
   })
-  // Each session of a series is paid its own deposit.
+  // Each session of a series is paid its own deposit; one refused undoes the whole booking.
   if (req.body.deposit?.amount > 0) {
-    for (const [index, session] of data.created.entries()) {
-      data.created[index] = await takeDeposit(req, session.id, req.body.deposit)
+    try {
+      for (const [index, session] of data.created.entries()) {
+        data.created[index] = await takeDeposit(req, session.id, req.body.deposit)
+      }
+    } catch (error) {
+      await undoBooking(req, data.created).catch((undo) => console.error(`[booking] could not undo after a refused deposit: ${undo.message}`))
+      throw error
     }
   }
   const message = data.skipped.length

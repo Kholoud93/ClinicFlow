@@ -5,19 +5,27 @@ import { env } from '../config/env.js'
 // shown to staff at any time without being stored, and nobody can guess another.
 const key = () => `${env.jwtSecret}:visit-link`
 
-function signature(id) {
-  return crypto.createHmac('sha256', key()).update(String(id)).digest('base64url').slice(0, 22)
+// A visit moved to another patient gets a new version, so the link sent to the
+// first patient stops working. Version 0 keeps the links already sent valid.
+function signature(id, version = 0) {
+  const input = version ? `${id}:${version}` : String(id)
+  return crypto.createHmac('sha256', key()).update(input).digest('base64url').slice(0, 22)
 }
 
-export function visitToken(id) {
-  return `${id}.${signature(id)}`
+export function visitToken(id, version = 0) {
+  return `${id}.${signature(id, version)}`
 }
 
-/** The appointment id a token stands for, or null if it was not issued by us. */
+/** The appointment id a token names, before checking it (see visitTokenMatches). */
 export function appointmentIdFromToken(token) {
   const [id, sig] = String(token ?? '').split('.')
-  if (!/^[a-f\d]{24}$/i.test(id ?? '') || !sig) return null
-  const expected = signature(id)
-  if (sig.length !== expected.length) return null
-  return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected)) ? id : null
+  return /^[a-f\d]{24}$/i.test(id ?? '') && sig ? id : null
+}
+
+/** Whether the token was issued by us for this visit at its current link version. */
+export function visitTokenMatches(token, id, version = 0) {
+  const sig = String(token ?? '').split('.')[1] ?? ''
+  const expected = signature(id, version)
+  if (sig.length !== expected.length) return false
+  return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))
 }

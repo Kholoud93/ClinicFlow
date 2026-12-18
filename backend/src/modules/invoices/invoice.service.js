@@ -291,7 +291,19 @@ export async function getInvoice(clinicId, invoiceId) {
   return invoice.toSafeObject()
 }
 
-export async function updateInvoice(clinicId, invoiceId, input, { canDiscount = true } = {}) {
+export async function updateInvoice(clinicId, invoiceId, input, options = {}) {
+  const found = await Invoice.findOne({ _id: invoiceId, clinicId }).select('patientId')
+  if (!found) {
+    throw new ApiError(404, 'Invoice not found')
+  }
+  // Under the patient's money lock, so a payment saved meanwhile can't slip past the paid check.
+  await withPatientLock(clinicId, found.patientId, () => updateInvoiceLocked(clinicId, invoiceId, input, options))
+  // Issuing a draft lets the visit's deposit pay into it (it takes the lock itself).
+  await applyDeposit(clinicId, invoiceId)
+  return (await Invoice.findById(invoiceId)).toSafeObject()
+}
+
+async function updateInvoiceLocked(clinicId, invoiceId, input, { canDiscount = true } = {}) {
   const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
   if (!invoice) {
     throw new ApiError(404, 'Invoice not found')
@@ -345,9 +357,6 @@ export async function updateInvoice(clinicId, invoiceId, input, { canDiscount = 
   await invoice.save()
   // A discount or price change can settle or reopen the invoice.
   await refreshInvoiceStatus(clinicId, invoice._id)
-  // Issuing a draft lets the visit's deposit pay into it.
-  await applyDeposit(clinicId, invoice._id)
-  return (await Invoice.findById(invoice._id)).toSafeObject()
 }
 
 /**
@@ -355,6 +364,15 @@ export async function updateInvoice(clinicId, invoiceId, input, { canDiscount = 
  * reused) but no longer counts as owed. Money paid must be refunded first.
  */
 export async function voidInvoice(clinicId, invoiceId, reason) {
+  const found = await Invoice.findOne({ _id: invoiceId, clinicId }).select('patientId')
+  if (!found) {
+    throw new ApiError(404, 'Invoice not found')
+  }
+  // Under the patient's money lock, so a payment saved meanwhile can't land on a cancelled invoice.
+  return withPatientLock(clinicId, found.patientId, () => voidInvoiceLocked(clinicId, invoiceId, reason))
+}
+
+async function voidInvoiceLocked(clinicId, invoiceId, reason) {
   const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
   if (!invoice) {
     throw new ApiError(404, 'Invoice not found')

@@ -47,6 +47,8 @@ const appointmentSchema = new mongoose.Schema(
     // Booked from the site onto a file already on record: its visit page link never shows
     // or edits that file's details, since anyone can type a known phone number.
     detailsLocked: { type: Boolean, default: false },
+    // Raised when the visit moves to another patient: the link sent before stops working.
+    linkVersion: { type: Number, default: 0 },
     absenceMessagedAt: { type: Date, default: null },
     // The status the visit had before the day was called off (to bring it back), and when the desk closed its message.
     absencePrevStatus: { type: String, default: '' },
@@ -151,7 +153,7 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     deposit: this.deposit?.amount ? { amount: this.deposit.amount, method: this.deposit.method, paidOn: this.deposit.paidOn } : null,
     bookingReference: this.bookingReference,
     // For the patient's own page about this visit (/v/<token>).
-    visitToken: visitToken(this._id),
+    visitToken: visitToken(this._id, this.linkVersion ?? 0),
     createdBy: this.createdBy ? this.createdBy.toString() : null,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
