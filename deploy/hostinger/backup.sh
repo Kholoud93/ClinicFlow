@@ -29,7 +29,14 @@ chmod 600 "$file"
 echo "$(date -u +%FT%TZ) backup written: $file ($(du -h "$file" | cut -f1))"
 
 if [ -n "${BACKUP_REMOTE:-}" ]; then
-  rclone copy "$file" "$BACKUP_REMOTE" && echo "$(date -u +%FT%TZ) copied to $BACKUP_REMOTE"
+  # The weekly server report reads this to say whether the copy off the server worked.
+  if rclone copy "$file" "$BACKUP_REMOTE"; then
+    echo "ok $(date -u +%FT%TZ)" > backups/offsite-status
+    echo "$(date -u +%FT%TZ) copied to $BACKUP_REMOTE"
+  else
+    echo "failed $(date -u +%FT%TZ)" > backups/offsite-status
+    echo "$(date -u +%FT%TZ) copy to $BACKUP_REMOTE FAILED"
+  fi
 fi
 
 find backups -name 'clinicflow-*.archive.gz' -mtime +"$KEEP_DAYS" -delete

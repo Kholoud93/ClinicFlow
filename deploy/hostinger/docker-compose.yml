@@ -45,6 +45,8 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      DOMAIN: ${DOMAIN}
+      REPORT_EMAIL: ${REPORT_EMAIL:-}
     volumes:
       # Where clinic transfer files are written and read.
       - ./transfer:/transfer

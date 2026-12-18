@@ -171,6 +171,23 @@ crontab -e
 - **جرّبي الاسترجاع مرة** وقت البروفة: `./restore.sh backups/clinicflow-YYYY-MM-DD.archive.gz`.
 - Hostinger كمان عندها snapshots أسبوعية للـ VPS. سيبيها شغالة.
 
+## 8.5) إيميل حالة السيرفر
+
+- **كل سبت:** إيميل بحالة السيرفر: النسخ الاحتياطية، والمساحة، والذاكرة، والخدمات، وعدد الحجوزات والفواتير في الأسبوع.
+- **كل يوم:** فحص سريع، وبيبعت إيميل **بس لو في مشكلة**. مثلًا: مفيش نسخة احتياطية جديدة، أو المساحة عدّت 80%، أو خدمة واقفة، أو Ubuntu محتاج إعادة تشغيل.
+
+1. اكتبي إيميلك في `.env`: `REPORT_EMAIL=you@example.com`، وبعدين `docker compose up -d`.
+2. جرّبيه مرة بإيدك: `./server-report.sh`. لازم يوصلك إيميل.
+3. ضيفي السطرين دول في `crontab -e`:
+
+```
+7 9 * * 6 /home/deploy/ClinicFlow/deploy/hostinger/server-report.sh >> /home/deploy/report.log 2>&1
+47 9 * * * /home/deploy/ClinicFlow/deploy/hostinger/server-report.sh --only-problems >> /home/deploy/report.log 2>&1
+```
+
+> لو الإيميل عنوانه فيه ⚠️، افتحيه: هتلاقي المشكلة مكتوبة في أوله.
+> لو السيرفر كله وقع، الإيميل ده مش هيتبعت. علشان كده UptimeRobot لسه مهم.
+
 ## 9) التحديث التلقائي
 
 كل ما حاجة تتدمج في main ويعدّي الـ CI، السيرفر بيسحب الكود ويعيد البناء لوحده.
