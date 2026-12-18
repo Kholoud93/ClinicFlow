@@ -733,6 +733,12 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
   if (billed && (next.patientId !== appointment.patientId.toString() || next.serviceId !== appointment.serviceId.toString())) {
     throw new ApiError(409, 'This visit is already billed; cancel its invoice before changing the patient or the service')
   }
+  // A package session, a deposit or a session note already belong to this patient.
+  if (next.patientId !== appointment.patientId.toString()) {
+    if (appointment.patientPackageId) throw new ApiError(409, 'This visit used a session from the patient package; it cannot move to another patient')
+    if (appointment.deposit?.amount) throw new ApiError(409, 'This visit has a deposit; it cannot move to another patient')
+    if (await MedicalRecord.exists({ clinicId, appointmentId: appointment._id })) throw new ApiError(409, 'This visit has a session note; it cannot move to another patient')
+  }
   // Recorded pulses came out of this patient's packages for this service.
   const pulsesSettled = appointment.pulses != null
     && (next.patientId !== appointment.patientId.toString() || next.serviceId !== appointment.serviceId.toString() || billing.payer !== current.payer)

@@ -849,6 +849,11 @@ test('clinical notes: authorship, care team access, signing, private notes and a
   const ownerEdit = await request(`/medical-records/${note.id}`, { method: 'PATCH', ...owner, body: { notes: 'Changed', privateNotes: noteBody.privateNotes } })
   assert.equal(ownerEdit.status, 200)
   assert.equal(ownerEdit.json.data.privateNotes, noteBody.privateNotes)
+  // A session with private notes stays a therapy session, so they're never dropped.
+  assert.equal((await request(`/medical-records/${note.id}`, { method: 'PATCH', ...owner, body: { type: 'general' } })).status, 409)
+  // Reading the clinic's notes without naming a patient is logged too.
+  assert.equal((await request('/medical-records', owner)).status, 200)
+  assert.ok(await AuditLog.exists({ action: 'record.list-all' }))
   // The owner's edit leaves the private notes and the authorship alone.
   const afterOwner = await request(`/medical-records/${note.id}`, mariam)
   assert.equal(afterOwner.json.data.privateNotes, noteBody.privateNotes)

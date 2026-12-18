@@ -3696,6 +3696,7 @@ export const ar = {
       'appointment.cancel-day': 'إلغاء مواعيد يوم لاعتذار الدكتور',
       'appointment.undo-day-off': 'تراجع الدكتور عن اعتذاره عن يوم',
       'record.list': 'عرض ملاحظات مريض',
+      'record.list-all': 'عرض ملاحظات العيادة',
       'record.view': 'فتح ملاحظة علاجية',
       'record.create': 'كتابة ملاحظة علاجية',
       'record.update': 'تعديل ملاحظة علاجية',

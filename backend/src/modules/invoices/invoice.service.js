@@ -8,7 +8,9 @@ import { Appointment, pulsesFromPackages } from '../appointments/appointment.mod
 import { contractTermsForVisit } from '../contracts/contract.service.js'
 import { PatientPackage } from '../packages/package.model.js'
 import { Patient, specialDiscountAmount } from '../patients/patient.model.js'
+import { assertBalanceCovers } from '../payments/credit.service.js'
 import { applyDeposit } from '../payments/deposit.service.js'
+import { withPatientLock } from '../payments/patient-lock.js'
 import { Payment } from '../payments/payment.model.js'
 import { netPaid, paidBySource, refreshInvoiceStatus } from '../payments/payment.service.js'
 import { Service } from '../services/service.model.js'
@@ -381,9 +383,15 @@ export async function deleteInvoiceWithPayments(clinicId, invoiceId) {
   const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
   if (!invoice) throw new ApiError(404, 'Invoice not found')
   if (await PatientPackage.exists({ clinicId, invoiceId })) throw new ApiError(409, 'Invoice is in use')
-  const { deletedCount } = await Payment.deleteMany({ clinicId, invoiceId })
-  await invoice.deleteOne()
-  return { id: invoiceId, payments: deletedCount }
+  // Under the patient's lock: refunds to the balance that were already spent can't be taken back.
+  return withPatientLock(clinicId, invoice.patientId, async () => {
+    const fromBalance = await Payment.find({ clinicId, invoiceId, method: 'balance' }).select('kind amount')
+    const balanceLoss = fromBalance.reduce((sum, item) => sum + (item.kind === 'refund' ? item.amount : -item.amount), 0)
+    if (balanceLoss > 0) await assertBalanceCovers(clinicId, invoice.patientId, balanceLoss)
+    const { deletedCount } = await Payment.deleteMany({ clinicId, invoiceId })
+    await invoice.deleteOne()
+    return { id: invoiceId, payments: deletedCount }
+  })
 }
 
 export async function deleteInvoice(clinicId, invoiceId) {

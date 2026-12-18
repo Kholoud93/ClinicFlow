@@ -3690,6 +3690,7 @@ export const en = {
       'appointment.cancel-day': "Cancelled a clinician's day",
       'appointment.undo-day-off': 'Clinician took back a day off',
       'record.list': 'Listed patient notes',
+      'record.list-all': 'Listed clinic notes',
       'record.view': 'Opened clinical note',
       'record.create': 'Wrote clinical note',
       'record.update': 'Edited clinical note',
