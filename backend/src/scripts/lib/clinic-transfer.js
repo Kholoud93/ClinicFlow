@@ -156,11 +156,15 @@ function moveImageAddress(name, doc, publicUrl) {
   doc[field] = doc[field].replace(IMAGE_ADDRESS, publicUrl.replace(/\/$/, ''))
 }
 
+/**
+ * Documents come back with their exact number types (canonical), while the
+ * header and the end marker are read as plain numbers.
+ */
 async function* readLines(file) {
   const input = fs.createReadStream(file).pipe(zlib.createGunzip())
   const reader = readline.createInterface({ input, crlfDelay: Infinity })
   for await (const line of reader) {
-    if (line) yield EJSON.parse(line, { relaxed: false })
+    if (line) yield EJSON.parse(line, { relaxed: !line.startsWith('{"m":') })
   }
 }
 
@@ -235,7 +239,7 @@ export async function importClinic(db, file, { replace = false, activate = false
     const list = batches.get(line.m) ?? []
     list.push(line.d)
     batches.set(line.m, list)
-    ;(ids[line.m] ??= []).push(line.d._id)
+    ;(ids[line.m] ??= []).push(line.m === 'RevokedSession' ? line.d.tokenHash : line.d._id)
     // Few at a time: a batch of uploaded files can be large.
     if (list.length >= 200) await flush(line.m)
   }
@@ -247,7 +251,9 @@ export async function importClinic(db, file, { replace = false, activate = false
   for (const name of ['User', ...USER_KEYED]) {
     found[name] = await db.collection(collectionOf(name)).countDocuments({ _id: { $in: ids[name] ?? [] } })
   }
-  const mismatched = Object.keys(found).filter((name) => found[name] !== counts[name])
+  found.RevokedSession = await db.collection(collectionOf('RevokedSession')).countDocuments({ tokenHash: { $in: ids.RevokedSession ?? [] } })
+  // Logged-out sign-ins may expire and be cleared in the meantime; that is fine.
+  const mismatched = Object.keys(found).filter((name) => name !== 'RevokedSession' && found[name] !== counts[name])
   if (mismatched.length) {
     throw new Error(`Counts differ after import: ${mismatched.map((name) => `${name} ${found[name]}/${counts[name]}`).join(', ')}`)
   }
