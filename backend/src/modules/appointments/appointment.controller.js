@@ -70,12 +70,23 @@ async function assertCanTakeDeposit(req, deposit, serviceId) {
   }
 }
 
-/** A deposit refused after booking (the patient's money busy, say): the new visits go too, with any deposit already taken. */
+/**
+ * A deposit refused after booking (the patient's money busy, say): the new visits go too,
+ * with any deposit already taken. Deleting gives back a package session a visit used;
+ * a visit already in use (a past visit billed on booking) stays. Returns the visits kept.
+ */
 async function undoBooking(req, visits) {
+  const kept = []
   for (const visit of visits) {
-    if (visit.deposit?.amount > 0) await takeDeposit(req, visit.id, { amount: 0, method: visit.deposit.method })
-    await Appointment.deleteOne({ _id: visit.id, clinicId: req.clinicId })
+    try {
+      if (visit.deposit?.amount > 0) await takeDeposit(req, visit.id, { amount: 0, method: visit.deposit.method })
+      await appointmentService.deleteAppointment(req.clinicId, visit.id)
+    } catch (error) {
+      console.error(`[booking] could not undo ${visit.id} after a refused deposit: ${error.message}`)
+      kept.push(visit)
+    }
   }
+  return kept
 }
 
 const takeDeposit = (req, appointmentId, deposit) =>
@@ -99,7 +110,10 @@ export async function create(req, res) {
     try {
       data = await takeDeposit(req, data.id, req.body.deposit)
     } catch (error) {
-      await undoBooking(req, [data]).catch((undo) => console.error(`[booking] could not undo after a refused deposit: ${undo.message}`))
+      // Booked but couldn't be undone: say so, rather than an error that invites booking again.
+      if ((await undoBooking(req, [data])).length) {
+        return sendSuccess(res, { status: 201, message: `Appointment created; the deposit was not taken: ${error.message}`, data })
+      }
       throw error
     }
   }
@@ -122,7 +136,7 @@ export async function createSeries(req, res) {
         data.created[index] = await takeDeposit(req, session.id, req.body.deposit)
       }
     } catch (error) {
-      await undoBooking(req, data.created).catch((undo) => console.error(`[booking] could not undo after a refused deposit: ${undo.message}`))
+      await undoBooking(req, data.created)
       throw error
     }
   }
@@ -223,6 +237,7 @@ export async function whatsappReminded(req, res) {
 }
 
 export async function deposit(req, res) {
+  await assertOwnAppointment(req)
   const data = await takeDeposit(req, req.params.appointmentId, req.body)
   return sendSuccess(res, { message: 'Deposit saved', data })
 }

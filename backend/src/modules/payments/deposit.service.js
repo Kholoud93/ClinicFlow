@@ -51,7 +51,13 @@ export async function applyDeposit(clinicId, invoiceId) {
   if (!invoice?.appointmentId) return
   const appointment = await Appointment.findOne({ _id: invoice.appointmentId, clinicId }).select('deposit')
   if (!(appointment?.deposit?.amount > 0)) return
-  await withPatientLock(clinicId, invoice.patientId, () => applyDepositLocked(clinicId, invoice, appointment))
+  await withPatientLock(clinicId, invoice.patientId, async () => {
+    // Read again under the lock: the invoice may have been cancelled or repriced meanwhile.
+    const current = await Invoice.findOne({ _id: invoiceId, clinicId })
+    if (!current || current.status === INVOICE_STATUS.VOID) return
+    const visit = await Appointment.findOne({ _id: invoice.appointmentId, clinicId }).select('deposit')
+    await applyDepositLocked(clinicId, current, visit)
+  })
 }
 
 /**

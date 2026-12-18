@@ -195,9 +195,10 @@ test('front desk: drawer closing, follow-ups due and the end-of-day summary', as
   assert.equal((await request('/reports/day-summary', desk)).status, 403)
   const summary = await request(`/reports/day-summary?date=${today}`, owner)
   assert.equal(summary.status, 200)
-  // 400 cash + 200 InstaPay - 100 refunded + 100 cash after the closing; the balance payment is not income.
-  assert.equal(summary.json.data.income, 600)
-  assert.equal(summary.json.data.byMethod.cash, 400)
+  // 400 cash + 200 InstaPay - 100 refunded + 100 cash after the closing, and the 300 cash deposit
+  // less 50 given back, as the drawer counts them; the balance payment is not income.
+  assert.equal(summary.json.data.income, 850)
+  assert.equal(summary.json.data.byMethod.cash, 650)
   assert.equal(summary.json.data.newPatients, 1)
   assert.equal(summary.json.data.tomorrow.date, addDays(today, 1))
 
