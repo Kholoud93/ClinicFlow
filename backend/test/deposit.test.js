@@ -66,11 +66,11 @@ test('a deposit taken at booking sits in the balance, then pays part of the visi
   assert.equal((await balance()).balance, 100)
   assert.equal((await balance()).history[0].appointmentId, appointmentId)
   // The deposit is this patient's money: the visit can't move to someone else.
-  const otherId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Other', lastName: 'Test', phone: '+201000000804', dateOfBirth: '1990-01-01', gender: 'female' } })).json.data.id
+  const otherId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Other', lastName: 'Test', phone: '+201000000809', dateOfBirth: '1990-01-01', gender: 'female' } })).json.data.id
   assert.equal((await request(`/appointments/${appointmentId}`, { method: 'PATCH', ...owner, body: { patientId: otherId } })).status, 409)
 
   // A visit moved to another patient: the link sent to the first one stops working, the new one works.
-  const plain = (await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId, date: '2027-06-08', startTime: '10:00', status: 'confirmed' } })).json.data
+  const plain = (await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId, date: '2027-06-15', startTime: '10:00', status: 'confirmed' } })).json.data
   assert.equal((await request(`/public/visits/${plain.visitToken}`)).status, 200)
   const moved = await request(`/appointments/${plain.id}`, { method: 'PATCH', ...owner, body: { patientId: otherId } })
   assert.equal(moved.status, 200)
@@ -82,7 +82,7 @@ test('a deposit taken at booking sits in the balance, then pays part of the visi
   const usdId = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, name: 'Online', durationMinutes: 45, price: 50, currency: 'USD' } })).json.data.id
   await request(`/doctors/${doctorId}`, { method: 'PATCH', ...owner, body: { serviceIds: [serviceId, usdId] } })
   const before = (await request('/appointments', owner)).json.data.length
-  const refused = await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: usdId, date: '2027-06-09', startTime: '10:00', status: 'confirmed', deposit: { amount: 100, method: 'cash' } } })
+  const refused = await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: usdId, date: '2027-06-16', startTime: '10:00', status: 'confirmed', deposit: { amount: 100, method: 'cash' } } })
   assert.equal(refused.status, 400)
   assert.equal((await request('/appointments', owner)).json.data.length, before)
 
