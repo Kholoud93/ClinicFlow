@@ -60,6 +60,9 @@ const appointmentSchema = new mongoose.Schema(
     followUpClosedAt: { type: Date, default: null },
     // When the patient checked in, went in and came out (clinic visit flow).
     arrivedAt: { type: Date, default: null },
+    // Seen in arrival order: the patient's number on the clinician's day, given once
+    // on arrival and kept, so the number they were told never changes.
+    arrivalNumber: { type: Number, default: null },
     startedAt: { type: Date, default: null },
     finishedAt: { type: Date, default: null },
     patientPackageId: { type: mongoose.Schema.Types.ObjectId, ref: 'PatientPackage', default: null },
@@ -110,6 +113,7 @@ appointmentSchema.index({ clinicId: 1, createdAt: -1 })
 appointmentSchema.index({ clinicId: 1, status: 1, reminderSentAt: 1, startAt: 1 })
 appointmentSchema.index({ clinicId: 1, absenceCancelledAt: 1, date: 1 }, { partialFilterExpression: { absenceCancelledAt: { $type: 'date' } } })
 appointmentSchema.index({ clinicId: 1, followUpOn: 1 }, { partialFilterExpression: { followUpOn: { $gt: '' } } })
+appointmentSchema.index({ clinicId: 1, doctorId: 1, date: 1, arrivalNumber: -1 }, { partialFilterExpression: { arrivalNumber: { $type: 'number' } } })
 appointmentSchema.index({ clinicId: 1, sourceId: 1 }, { unique: true, partialFilterExpression: { sourceId: { $type: 'string' } } })
 
 appointmentSchema.methods.toSafeObject = function toSafeObject() {
