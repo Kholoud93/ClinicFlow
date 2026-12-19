@@ -10,7 +10,7 @@ import { Clinic } from '../clinics/clinic.model.js'
 import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { paidBySource } from '../payments/payment.service.js'
-import { buildQueues } from '../queue/queue.service.js'
+import { arrivalNumbers, buildQueues } from '../queue/queue.service.js'
 
 const { PENDING, CONFIRMED, ARRIVED, IN_SESSION } = APPOINTMENT_STATUS
 const hash = (token) => crypto.createHash('sha256').update(token).digest('hex')
@@ -50,7 +50,9 @@ export async function queueDisplay(token) {
     .populate('patientId', 'firstName lastName fileNumber')
     .populate('doctorId', 'firstName lastName')
   const { byDoctor, positions } = buildQueues(visits, clinicNow(clinic.timezone))
-  const label = (item) => ({ name: shortName(item.patientId), fileNumber: item.patientId?.fileNumber ?? null })
+  // Arrival numbers count those already seen too, so each patient keeps theirs.
+  const numbers = arrivalNumbers(await Appointment.find({ clinicId: clinic._id, date, byArrival: true, arrivedAt: { $ne: null } }).select('doctorId byArrival arrivedAt'))
+  const label = (item) => ({ name: shortName(item.patientId), fileNumber: item.patientId?.fileNumber ?? null, turnNumber: numbers.get(String(item._id)) ?? null })
   return {
     clinic: { name: clinic.name, logo: clinic.logo },
     date,
@@ -112,7 +114,12 @@ export async function getVisit(token) {
   // The patient's expected turn among the clinician's visits that day: by visit time, or for a
   // clinician seen in arrival order (every visit sharing the day's opening time), by when it was booked.
   let dayTurn = null
-  if ([PENDING, CONFIRMED, ARRIVED].includes(appointment.status)) {
+  if (appointment.byArrival && appointment.arrivedAt && appointment.status === ARRIVED) {
+    // At the clinic: their number by when they arrived, the one the front desk calls.
+    const arrived = await Appointment.find({ clinicId: clinic._id, doctorId: appointment.doctorId?._id ?? appointment.doctorId, date: appointment.date, byArrival: true, arrivedAt: { $ne: null } }).select('doctorId byArrival arrivedAt')
+    const number = arrivalNumbers(arrived).get(String(appointment._id))
+    if (number) dayTurn = { number, total: arrived.length, arrived: true }
+  } else if ([PENDING, CONFIRMED, ARRIVED].includes(appointment.status)) {
     const day = await Appointment.find({
       clinicId: clinic._id,
       doctorId: appointment.doctorId?._id ?? appointment.doctorId,

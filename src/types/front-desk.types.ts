@@ -37,7 +37,7 @@ export type OpenShift = {
   ownerPhone: string
 }
 
-export type QueueScreenPatient = { name: string; fileNumber: number | null }
+export type QueueScreenPatient = { name: string; fileNumber: number | null; turnNumber?: number | null }
 
 /** The waiting-room screen: per clinician, who is in and who is next. */
 export type QueueScreen = {
@@ -77,7 +77,8 @@ export type PatientVisit = {
     doctorOff?: boolean
   }
   queue: { ahead: number; waitMinutes: number; inSession: boolean; booked?: boolean } | null
-  dayTurn?: { number: number; total: number } | null
+  /** `arrived`: their number by arrival, for a clinician seen in arrival order. */
+  dayTurn?: { number: number; total: number; arrived?: boolean } | null
   /** Booked from the site on a file already on record: the details form is left out. */
   detailsLocked?: boolean
   bills: Array<{ number: string; issuedOn: string; total: number; paid: number; remaining: number }>

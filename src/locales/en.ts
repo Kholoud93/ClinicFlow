@@ -615,6 +615,7 @@ export const en = {
     messageNoTime_two: 'Hello {{name}}, there are {{count}} patients before you with {{clinician}}.',
     messageNoTime_other: 'Hello {{name}}, there are {{count}} patients before you with {{clinician}}.',
     messageLink: 'Follow your turn here: {{link}}',
+    yourNumber: 'Your number in line: *{{number}}*',
     soon: 'Turn coming up',
     sendSoon: 'Send "almost your turn"',
     soonTitle: 'Hello {{name}} 👋\n⏰ *Your turn is coming up* with {{clinician}}!',
@@ -631,6 +632,7 @@ export const en = {
     comeEarly: 'Please get to the clinic a little before then 🙏',
     screen: {
       title: 'Waiting-room screen',
+      number: 'No.',
       hint: 'Open the link on a TV or screen at reception to show, for each clinician, who is in and who is next. Only first names are shown.',
       on: 'The screen is on. If you need the link again, make a new one (the old one stops working).',
       off: 'The screen is off.',
@@ -1202,6 +1204,7 @@ export const en = {
   visitPage: {
     dayTurn: 'Your expected turn that day',
     dayTurnOf: 'of {{total}}',
+    arrivalTurn: 'Your number in line',
     doctorOff: "We're sorry: {{doctor}} can't be in that day, so your visit was cancelled. Would you like another time?",
     bookAgain: 'Book another time',
     hello: 'Hello {{name}} 👋',
@@ -1301,6 +1304,7 @@ export const en = {
     missedHint: 'The slot has passed with no check-in',
     waiting_one: 'Waiting 1 min',
     waiting_other: 'Waiting {{count}} min',
+    arrivalNumber: 'Number in line: {{number}}',
     inside_one: 'In session 1 min',
     inside_other: 'In session {{count}} min',
     lasted_one: 'Session took 1 min',

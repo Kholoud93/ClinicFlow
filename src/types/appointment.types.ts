@@ -84,6 +84,8 @@ export type DayAppointment = Appointment & {
   serviceName: string
   /** For a patient waiting today: how many are before them and roughly how long. */
   queue: { ahead: number; waitMinutes: number; booked?: boolean } | null
+  /** By arrival order: the patient's number on the day, from when they reached the clinic. */
+  arrivalNumber?: number | null
 }
 
 export type AppointmentFormValues = {

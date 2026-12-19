@@ -58,6 +58,27 @@ export function buildQueues(visits, now = new Date(), realNow = new Date()) {
   return { byDoctor, positions }
 }
 
+/**
+ * For clinicians seen in arrival order: each patient's number on the day, 1 for
+ * whoever reached the clinic first, per clinician. Everyone who arrived keeps
+ * their number after going in or leaving, so the numbers stay put all day;
+ * undoing an arrival takes it back.
+ */
+export function arrivalNumbers(visits) {
+  const byDoctor = new Map()
+  for (const visit of visits) {
+    if (!visit.byArrival || !visit.arrivedAt) continue
+    const key = String(visit.doctorId?._id ?? visit.doctorId)
+    byDoctor.set(key, [...(byDoctor.get(key) ?? []), visit])
+  }
+  const numbers = new Map()
+  for (const list of byDoctor.values()) {
+    list.sort((a, b) => a.arrivedAt - b.arrivedAt || String(a._id).localeCompare(String(b._id)))
+    list.forEach((visit, index) => numbers.set(String(visit._id), index + 1))
+  }
+  return numbers
+}
+
 /** The queue position of every patient waiting at the clinic on a day, and of those due soon. */
 export async function queuePositions(clinicId, date, now = new Date()) {
   const visits = await Appointment.find({ clinicId, date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId department status startAt endAt arrivedAt startedAt')

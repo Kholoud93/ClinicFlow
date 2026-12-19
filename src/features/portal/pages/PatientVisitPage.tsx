@@ -168,10 +168,10 @@ export function PatientVisitPage() {
 
       {data.dayTurn && !queue?.inSession ? (
         <section className={cn(card, 'flex items-center justify-between gap-4')}>
-          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{t('visitPage.dayTurn')}</p>
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{t(data.dayTurn.arrived ? 'visitPage.arrivalTurn' : 'visitPage.dayTurn')}</p>
           <p className="text-end">
             <span className="text-3xl font-bold text-teal-800 dark:text-teal-200">{data.dayTurn.number}</span>
-            <span className="ms-1 text-sm text-slate-500">{t('visitPage.dayTurnOf', { total: data.dayTurn.total })}</span>
+            {data.dayTurn.arrived ? null : <span className="ms-1 text-sm text-slate-500">{t('visitPage.dayTurnOf', { total: data.dayTurn.total })}</span>}
           </p>
         </section>
       ) : null}

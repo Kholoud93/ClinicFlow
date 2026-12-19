@@ -5,8 +5,10 @@ import { useClinicBrand } from '../../../hooks/use-clinic-brand.ts'
 import { useQueueScreen } from '../../../hooks/use-clinic.ts'
 import type { QueueScreenPatient } from '../../../types/front-desk.types.ts'
 
-function label(patient: QueueScreenPatient) {
-  return patient.fileNumber ? `#${patient.fileNumber} · ${patient.name}` : patient.name
+function label(patient: QueueScreenPatient, numberWord: string) {
+  const name = patient.fileNumber ? `#${patient.fileNumber} · ${patient.name}` : patient.name
+  // Seen in arrival order: the number the patient was given at the desk comes first.
+  return patient.turnNumber ? `${numberWord} ${patient.turnNumber} · ${name}` : name
 }
 
 /**
@@ -55,7 +57,7 @@ export function QueueScreenPage() {
               <h2 className="text-2xl font-bold">{doctor.name}</h2>
               <div className="mt-4 rounded-2xl bg-emerald-500/90 p-4">
                 <p className="text-sm font-medium opacity-90">{t('queue.screen.inNow')}</p>
-                <p className="mt-1 text-3xl font-bold">{doctor.inSession.length ? doctor.inSession.map(label).join('، ') : '—'}</p>
+                <p className="mt-1 text-3xl font-bold">{doctor.inSession.length ? doctor.inSession.map((patient) => label(patient, t('queue.screen.number'))).join('، ') : '—'}</p>
               </div>
               <p className="mt-5 text-sm font-medium opacity-80">{t('queue.screen.next')}</p>
               {doctor.waiting.length === 0 ? (
@@ -66,7 +68,7 @@ export function QueueScreenPage() {
                     <li key={`${patient.name}-${index}`} className="flex items-center justify-between gap-3 rounded-xl bg-white/5 px-4 py-3">
                       <span className="flex items-center gap-3 text-xl font-semibold">
                         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-base">{index + 1}</span>
-                        {label(patient)}
+                        {label(patient, t('queue.screen.number'))}
                       </span>
                       {patient.waitMinutes > 0 ? <span className="text-sm opacity-75">{t('queue.screen.about', { count: patient.waitMinutes })}</span> : null}
                     </li>
