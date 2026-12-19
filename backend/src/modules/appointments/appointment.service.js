@@ -927,8 +927,9 @@ function needsArrivalNumber(appointment, status) {
 async function settleArrivalNumber(clinicId, appointment, { moved = false } = {}) {
   if (!appointment.byArrival || !appointment.arrivedAt) {
     appointment.arrivalNumber = null
-  } else if (moved || (!appointment.arrivalNumber && appointment.isModified('arrivedAt'))) {
-    // Arriving now, or moved to another line: the next number there.
+  } else if (moved || appointment.isModified('byArrival') || (!appointment.arrivalNumber && appointment.isModified('arrivedAt'))) {
+    // Arriving now, or joining another line (another clinician or day, or now
+    // seen in arrival order): the next number there.
     appointment.arrivalNumber = await nextArrivalNumber(clinicId, appointment.doctorId, appointment.date, appointment._id)
   } else if (!appointment.arrivalNumber) {
     // Arrived before numbers were kept: keep the number already shown for them.

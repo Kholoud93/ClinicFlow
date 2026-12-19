@@ -8,7 +8,7 @@ const { default: mongoose } = await import('mongoose')
 const { createApp } = await import('../src/app.js')
 const { connectDatabase } = await import('../src/config/database.js')
 const { env } = await import('../src/config/env.js')
-const { buildQueues } = await import('../src/modules/queue/queue.service.js')
+const { arrivalNumbers, buildQueues } = await import('../src/modules/queue/queue.service.js')
 
 let server
 let baseUrl
@@ -102,6 +102,10 @@ test('by arrival order, the front desk sees each patient numbered by when they r
   await status(a, 'arrived')
   await status(d, 'arrived')
   assert.deepEqual(await board(), [[c, 1], [a, 2], [d, 3], [b, null]])
+  // Booked first but not here yet: told the number they would get if they came now.
+  const bToken = (await request(`/appointments/${b}`, owner)).json.data.visitToken
+  const bPage = (await request(`/public/visits/${bToken}`)).json.data
+  assert.deepEqual([bPage.dayTurn.number, bPage.dayTurn.total, Boolean(bPage.dayTurn.arrived)], [4, 4, false])
 
   // Going in and coming out keeps the numbers; someone arriving later gets the next one.
   await status(c, 'in-session')
@@ -200,4 +204,11 @@ test('the waiting line keeps arrival numbers in order beside visits with a set t
   for (const list of [visits, [...visits].reverse(), [visits[1], visits[2], visits[0]], [visits[2], visits[0], visits[1]]]) {
     assert.deepEqual(order(list), ['b', 'a', 't'])
   }
+})
+
+test('a visit without a kept number never takes one another patient holds', () => {
+  const at = (minute) => new Date(`2027-01-06T09:${minute}:00`)
+  const visit = (id, minute, arrivalNumber = null) => ({ _id: id, doctorId: 'd1', byArrival: true, arrivedAt: at(minute), arrivalNumber })
+  const numbers = arrivalNumbers([visit('x', '00'), visit('a', '05', 1), visit('b', '10', 2), visit('c', '15', 3)])
+  assert.deepEqual(['x', 'a', 'b', 'c'].map((id) => numbers.get(id)), [4, 1, 2, 3])
 })

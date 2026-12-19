@@ -112,13 +112,26 @@ export async function getVisit(token) {
   }
 
   // The patient's expected turn among the clinician's visits that day: by visit time, or for a
-  // clinician seen in arrival order (every visit sharing the day's opening time), by when it was booked.
+  // clinician seen in arrival order, the number they would get if they came now.
   let dayTurn = null
   if (appointment.byArrival && appointment.arrivedAt && appointment.status === ARRIVED) {
     // At the clinic: their number by when they arrived, the one the front desk calls.
     const arrived = await Appointment.find({ clinicId: clinic._id, doctorId: appointment.doctorId?._id ?? appointment.doctorId, date: appointment.date, byArrival: true, arrivedAt: { $ne: null } }).select('doctorId byArrival arrivedAt arrivalNumber')
     const number = arrivalNumbers(arrived).get(String(appointment._id))
     if (number) dayTurn = { number, total: arrived.length, arrived: true }
+  } else if (appointment.byArrival && [PENDING, CONFIRMED].includes(appointment.status)) {
+    // Not here yet: after everyone who has already arrived, then in the order of booking.
+    const day = await Appointment.find({
+      clinicId: clinic._id,
+      doctorId: appointment.doctorId?._id ?? appointment.doctorId,
+      date: appointment.date,
+      byArrival: true,
+    }).select('arrivedAt arrivalNumber status createdAt').sort({ createdAt: 1, _id: 1 })
+    const arrived = day.filter((item) => item.arrivedAt)
+    const given = Math.max(arrived.length, ...arrived.map((item) => item.arrivalNumber ?? 0))
+    const coming = day.filter((item) => !item.arrivedAt && [PENDING, CONFIRMED].includes(item.status))
+    const index = coming.findIndex((item) => String(item._id) === String(appointment._id))
+    if (index >= 0) dayTurn = { number: given + index + 1, total: given + coming.length }
   } else if ([PENDING, CONFIRMED, ARRIVED].includes(appointment.status)) {
     const day = await Appointment.find({
       clinicId: clinic._id,

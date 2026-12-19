@@ -80,7 +80,17 @@ export function arrivalNumbers(visits) {
   }
   for (const list of byDoctor.values()) {
     list.sort((a, b) => a.arrivedAt - b.arrivedAt || String(a._id).localeCompare(String(b._id)))
-    list.forEach((visit, index) => numbers.set(String(visit._id), visit.arrivalNumber || index + 1))
+    const used = new Set(list.map((visit) => visit.arrivalNumber).filter(Boolean))
+    list.forEach((visit, index) => {
+      let number = visit.arrivalNumber
+      if (!number) {
+        // Their place in arrival order, unless someone already holds it: then the next free one.
+        number = index + 1
+        if (used.has(number)) number = Math.max(...used) + 1
+        used.add(number)
+      }
+      numbers.set(String(visit._id), number)
+    })
   }
   return numbers
 }
