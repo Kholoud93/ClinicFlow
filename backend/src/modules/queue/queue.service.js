@@ -36,8 +36,12 @@ export function buildQueues(visits, now = new Date(), realNow = new Date()) {
     byDoctor.set(key, row)
   }
   const positions = new Map()
+  const numbers = arrivalNumbers(visits)
   for (const row of byDoctor.values()) {
-    row.waiting.sort((a, b) => a.startAt - b.startAt || (a.arrivedAt ?? 0) - (b.arrivedAt ?? 0))
+    // Seen in arrival order: by the number each was given, whatever time they were filed under.
+    row.waiting.sort((a, b) => (a.byArrival && b.byArrival && numbers.has(String(a._id)) && numbers.has(String(b._id))
+      ? numbers.get(String(a._id)) - numbers.get(String(b._id))
+      : a.startAt - b.startAt || (a.arrivedAt ?? 0) - (b.arrivedAt ?? 0)))
     let wait = row.inSession.reduce((sum, item) => {
       const elapsed = item.startedAt ? (realNow - item.startedAt) / MINUTE : 0
       return sum + Math.max(0, minutesOf(item) - elapsed)
@@ -59,20 +63,23 @@ export function buildQueues(visits, now = new Date(), realNow = new Date()) {
 }
 
 /**
- * For clinicians seen in arrival order: each patient's number on the day, 1 for
- * whoever reached the clinic first, per clinician. Everyone who arrived keeps
- * their number after going in or leaving, so the numbers stay put all day;
- * undoing an arrival takes it back.
+ * For clinicians seen in arrival order: each patient's number on the day, the
+ * one given when they arrived and kept since. Visits that arrived before
+ * numbers were kept are counted by when they arrived.
  */
 export function arrivalNumbers(visits) {
-  const byDoctor = new Map()
+  const numbers = new Map()
+  const unnumbered = new Map()
   for (const visit of visits) {
     if (!visit.byArrival || !visit.arrivedAt) continue
+    if (visit.arrivalNumber) {
+      numbers.set(String(visit._id), visit.arrivalNumber)
+      continue
+    }
     const key = String(visit.doctorId?._id ?? visit.doctorId)
-    byDoctor.set(key, [...(byDoctor.get(key) ?? []), visit])
+    unnumbered.set(key, [...(unnumbered.get(key) ?? []), visit])
   }
-  const numbers = new Map()
-  for (const list of byDoctor.values()) {
+  for (const list of unnumbered.values()) {
     list.sort((a, b) => a.arrivedAt - b.arrivedAt || String(a._id).localeCompare(String(b._id)))
     list.forEach((visit, index) => numbers.set(String(visit._id), index + 1))
   }
@@ -81,6 +88,6 @@ export function arrivalNumbers(visits) {
 
 /** The queue position of every patient waiting at the clinic on a day, and of those due soon. */
 export async function queuePositions(clinicId, date, now = new Date()) {
-  const visits = await Appointment.find({ clinicId, date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId department status startAt endAt arrivedAt startedAt')
+  const visits = await Appointment.find({ clinicId, date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId department status startAt endAt arrivedAt startedAt byArrival arrivalNumber')
   return buildQueues(visits, now).positions
 }

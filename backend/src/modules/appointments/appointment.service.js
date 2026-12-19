@@ -317,7 +317,10 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
   // Under the clinician's booking lock, so two bookings can't both find the slot free.
   return withDoctorLock(clinicId, doctor._id, async () => {
     // Arrival-order days take any number of visits: nothing to check, so no transaction.
-    if (byArrival) return finishPastVisit(clinicId, await Appointment.create(payload))
+    if (byArrival) {
+      if (payload.arrivedAt) payload.arrivalNumber = await nextArrivalNumber(clinicId, doctor._id, payload.date)
+      return finishPastVisit(clinicId, await Appointment.create(payload))
+    }
     const session = await mongoose.startSession()
     let appointment
     try {
@@ -433,12 +436,19 @@ export async function dayBoard(clinicId, { date, doctorId, timezone }) {
     .populate('doctorId', 'firstName lastName')
     .populate('serviceId', 'name')
   const name = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
-  // Arrival-order days all share the opening time: those who came go first, by
-  // their number, then those not here yet, in the order they booked.
-  // Every visit of each clinician shown is here, so their numbers count everyone.
+  // An arrival-order clinician's visits stay together at their earliest opening
+  // time (hours may have changed since some were booked): those who came first,
+  // by their number, then those not here yet, in the order they booked.
   const numbers = arrivalNumbers(items)
   const numberOf = (item) => numbers.get(item._id.toString()) ?? null
-  items.sort((a, b) => a.startAt - b.startAt
+  const doctorKey = (item) => (item.doctorId?._id ?? item.doctorId).toString()
+  const opening = new Map()
+  for (const item of items) {
+    if (item.byArrival && !(opening.get(doctorKey(item)) <= item.startAt)) opening.set(doctorKey(item), item.startAt)
+  }
+  const placeOf = (item) => (item.byArrival ? opening.get(doctorKey(item)) : item.startAt)
+  items.sort((a, b) => placeOf(a) - placeOf(b)
+    || (a.byArrival && b.byArrival ? doctorKey(a).localeCompare(doctorKey(b)) : 0)
     || (numberOf(a) ?? Infinity) - (numberOf(b) ?? Infinity)
     || a.createdAt - b.createdAt)
   return items.map((item) => ({
@@ -787,6 +797,7 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
         ignoreId: appointment._id,
       })
     }
+    const movedDay = appointment.doctorId.toString() !== doctor._id.toString() || appointment.date !== next.date
     appointment.byArrival = byArrival
 
     if (next.patientId !== appointment.patientId.toString()) appointment.linkVersion = (appointment.linkVersion ?? 0) + 1
@@ -816,6 +827,7 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
     await syncPackageForStatus(clinicId, appointment, next.status)
     stampVisit(appointment, next.status)
     appointment.status = next.status
+    await settleArrivalNumber(clinicId, appointment, { moved: movedDay })
     await appointment.save()
     await returnHeldPulses(clinicId, appointment)
     if (newlyCancelled) notifyCancellation(clinicId, [appointment])
@@ -889,6 +901,39 @@ async function syncPackageForStatus(clinicId, appointment, nextStatus) {
 const OPEN_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED]
 
 /**
+ * The next arrival number on a clinician's day: after the highest given, and
+ * after everyone already there (visits that arrived before numbers were kept).
+ * Called under the clinician's booking lock, so two arrivals never share one.
+ */
+async function nextArrivalNumber(clinicId, doctorId, date, ignoreId = null) {
+  const filter = { clinicId, doctorId, date, byArrival: true, arrivedAt: { $ne: null } }
+  if (ignoreId) filter._id = { $ne: ignoreId }
+  const [top, count] = await Promise.all([
+    Appointment.findOne({ ...filter, arrivalNumber: { $type: 'number' } }).sort({ arrivalNumber: -1 }).select('arrivalNumber'),
+    Appointment.countDocuments(filter),
+  ])
+  return Math.max(top?.arrivalNumber ?? 0, count) + 1
+}
+
+/** Whether saving this visit would give it a new arrival number (so it needs the clinician's lock). */
+function needsArrivalNumber(appointment, status) {
+  return Boolean(appointment.byArrival) && !appointment.arrivalNumber && [APPOINTMENT_STATUS.ARRIVED, APPOINTMENT_STATUS.IN_SESSION].includes(status)
+}
+
+/**
+ * Keeps a visit's arrival number in step with its arrival: given on first
+ * arrival, kept while it stays, taken back when the arrival is undone, and a
+ * new one at the end of the line when the visit moves to another clinician or day.
+ */
+async function settleArrivalNumber(clinicId, appointment, { moved = false } = {}) {
+  if (!appointment.byArrival || !appointment.arrivedAt) {
+    appointment.arrivalNumber = null
+  } else if (!appointment.arrivalNumber || moved) {
+    appointment.arrivalNumber = await nextArrivalNumber(clinicId, appointment.doctorId, appointment.date, appointment._id)
+  }
+}
+
+/**
  * Records when the patient arrived, went in and came out. Moving back to an
  * earlier step clears the later times, so the front desk sees the visit as it is.
  */
@@ -948,14 +993,17 @@ async function changeAppointmentStatusNow(clinicId, appointmentId, status, actor
     await syncPackageForStatus(clinicId, appointment, status)
     stampVisit(appointment, status)
     appointment.status = status
+    await settleArrivalNumber(clinicId, appointment)
     await appointment.save()
     await returnHeldPulses(clinicId, appointment)
     if (newlyCancelled) notifyCancellation(clinicId, [appointment])
     if (statusChanged) await notifyVisitStep(clinicId, appointment, status, actorId)
     return appointment.toSafeObject()
   }
-  // Restoring a cancelled visit retakes its slot: under the clinician's booking lock.
-  return isRestored(appointment.status, status) ? withDoctorLock(clinicId, appointment.doctorId, apply) : apply()
+  // Restoring a cancelled visit retakes its slot, and an arrival takes the next
+  // number: both under the clinician's booking lock.
+  const locked = isRestored(appointment.status, status) || needsArrivalNumber(appointment, status)
+  return locked ? withDoctorLock(clinicId, appointment.doctorId, apply) : apply()
 }
 
 async function deleteAppointmentNow(clinicId, appointmentId) {

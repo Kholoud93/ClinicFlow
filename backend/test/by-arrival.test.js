@@ -117,7 +117,28 @@ test('by arrival order, the front desk sees each patient numbered by when they r
   assert.equal(page.dayTurn.number, 3)
   assert.equal(page.dayTurn.arrived, true)
 
-  // Undoing an arrival made by mistake takes the number back.
+  // Numbers never change once given: undoing a mistaken arrival takes that one
+  // back, and removing a visit leaves a gap. Arriving again joins the end of the line.
   await status(a, 'confirmed')
-  assert.deepEqual(await board(), [[c, 1], [d, 2], [b, 3], [a, null]])
+  assert.deepEqual(await board(), [[c, 1], [d, 3], [b, 4], [a, null]])
+  assert.equal((await request(`/appointments/${c}`, { method: 'DELETE', ...owner })).status, 200)
+  assert.deepEqual(await board(), [[d, 3], [b, 4], [a, null]])
+  await status(a, 'arrived')
+  assert.deepEqual(await board(), [[d, 3], [b, 4], [a, 5]])
+
+  // The clinician's hours change after some bookings, so the day holds two opening
+  // times: everyone still lines up by number.
+  const later = Array.from({ length: 7 }, (_, day) => ({ day, enabled: true, start: '11:00', end: '00:00' }))
+  assert.equal((await request(`/doctors/${doctorId}`, { method: 'PATCH', ...owner, body: { workingHours: later } })).status, 200)
+  const e = await visit(5)
+  assert.equal((await request(`/appointments/${e}`, owner)).json.data.startTime, '11:00')
+  await status(e, 'arrived')
+  const f = await visit(6)
+  assert.deepEqual(await board(), [[d, 3], [b, 4], [a, 5], [e, 6], [f, null]])
+  // And the waiting line follows the numbers too.
+  const waiting = (await request(`/appointments/day?date=2027-01-04&doctorId=${doctorId}`, owner)).json.data
+    .filter((item) => item.status === 'arrived')
+    .sort((x, y) => x.queue.ahead - y.queue.ahead)
+    .map((item) => item.arrivalNumber)
+  assert.deepEqual(waiting, [3, 4, 5, 6])
 })
