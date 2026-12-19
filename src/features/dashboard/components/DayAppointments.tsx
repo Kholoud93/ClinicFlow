@@ -148,12 +148,25 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
       link ? ar('queue.messageLink', { link }) : '',
     ]
   }
+  // At the clinic by arrival order: the message tells them the number the desk will call.
+  if (item.arrivalNumber && item.status === 'arrived' && lines.length) {
+    lines.splice(1, 0, ar('queue.yourNumber', { number: item.arrivalNumber }))
+  }
   const queueLink = queue ? whatsappLink(item.patientPhone, lines.filter(Boolean).join('\n')) : null
   const showQueue = Boolean(queue && (item.status === 'arrived' || (queue.booked && (item.status === 'pending' || item.status === 'confirmed'))))
 
   return (
     <li className={cn('status-label rounded-xl p-3 text-white shadow-sm', COLORS[status], item.visitType ? VISIT_TYPE_EDGE[item.visitType] : '')}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {item.arrivalNumber ? (
+          <span
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-xl font-bold text-slate-900 shadow"
+            title={t('dayBoard.arrivalNumber', { number: item.arrivalNumber })}
+            aria-label={t('dayBoard.arrivalNumber', { number: item.arrivalNumber })}
+          >
+            {item.arrivalNumber}
+          </span>
+        ) : null}
         <div className="min-w-0 flex-1 basis-56">
           <Link to={`/app/patients/${item.patientId}`} className="block truncate text-base font-semibold hover:underline">
             {item.patientFileNumber ? <span className="me-1 text-xs font-normal opacity-80">#{item.patientFileNumber}</span> : null}

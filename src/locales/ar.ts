@@ -621,6 +621,7 @@ export const ar = {
     messageNoTime_two: 'أهلًا {{name}}، دورك عند {{clinician}} بعد مريضين.',
     messageNoTime_other: 'أهلًا {{name}}، دورك عند {{clinician}} بعد {{count}} مرضى.',
     messageLink: 'تقدر تتابع دورك من هنا: {{link}}',
+    yourNumber: 'رقمك في الدور: *{{number}}*',
     soon: 'دوره قرب',
     sendSoon: 'ابعت «دورك قرب»',
     soonTitle: 'أهلًا {{name}} 👋\n⏰ *دورك قرب* عند {{clinician}}!',
@@ -637,6 +638,7 @@ export const ar = {
     comeEarly: 'ياريت توصل العيادة قبلها بشوية 🙏',
     screen: {
       title: 'شاشة الانتظار',
+      number: 'رقم',
       hint: 'افتح اللينك على تليفزيون أو شاشة في الاستقبال، وهتعرض لكل دكتور مين جوه ومين عليه الدور. بتظهر الأسماء الأولى بس.',
       on: 'الشاشة شغالة. لو محتاج اللينك تاني، اعمل لينك جديد (القديم هيبطل).',
       off: 'الشاشة مقفولة.',
@@ -1208,6 +1210,7 @@ export const ar = {
   visitPage: {
     dayTurn: 'رقم دورك المتوقع في اليوم ده',
     dayTurnOf: 'من {{total}}',
+    arrivalTurn: 'رقمك في الدور',
     doctorOff: 'نعتذر منك، {{doctor}} مش هيقدر يحضر اليوم ده واتلغى ميعادك. تحب تحجز ميعاد تاني؟',
     bookAgain: 'احجز ميعاد تاني',
     hello: 'أهلًا {{name}} 👋',
@@ -1307,6 +1310,7 @@ export const ar = {
     missedHint: 'معاد الجلسة عدّى ولسه ما اتسجلش وصول',
     waiting_one: 'منتظر من دقيقة',
     waiting_other: 'منتظر من {{count}} دقيقة',
+    arrivalNumber: 'رقمه في الدور: {{number}}',
     inside_one: 'في الجلسة من دقيقة',
     inside_other: 'في الجلسة من {{count}} دقيقة',
     lasted_one: 'الجلسة استمرت دقيقة',

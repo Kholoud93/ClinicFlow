@@ -18,7 +18,7 @@ import { notifyDoctorAbsent, notifyVisitStep } from '../notifications/notificati
 import { notifyCancellation, notifyDayOff } from '../reminders/reminder.service.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
-import { queuePositions } from '../queue/queue.service.js'
+import { arrivalNumbers, queuePositions } from '../queue/queue.service.js'
 import { withDoctorLock } from '../doctors/doctor-lock.js'
 import { assertDollarServicesAllowed } from '../doctors/owner-clinician.js'
 import { withRecordLock } from '../../utils/record-lock.js'
@@ -433,6 +433,14 @@ export async function dayBoard(clinicId, { date, doctorId, timezone }) {
     .populate('doctorId', 'firstName lastName')
     .populate('serviceId', 'name')
   const name = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
+  // Arrival-order days all share the opening time: those who came go first, by
+  // their number, then those not here yet, in the order they booked.
+  // Every visit of each clinician shown is here, so their numbers count everyone.
+  const numbers = arrivalNumbers(items)
+  const numberOf = (item) => numbers.get(item._id.toString()) ?? null
+  items.sort((a, b) => a.startAt - b.startAt
+    || (numberOf(a) ?? Infinity) - (numberOf(b) ?? Infinity)
+    || a.createdAt - b.createdAt)
   return items.map((item) => ({
     ...item.toSafeObject(),
     patientId: item.patientId?._id?.toString() ?? String(item.patientId),
@@ -444,6 +452,7 @@ export async function dayBoard(clinicId, { date, doctorId, timezone }) {
     doctorName: name(item.doctorId),
     serviceName: item.serviceId?.name ?? '',
     queue: queue.get(item._id.toString()) ?? null,
+    arrivalNumber: numberOf(item),
   }))
 }
 

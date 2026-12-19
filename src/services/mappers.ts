@@ -222,6 +222,7 @@ export function mapDayAppointment(raw: Record<string, unknown>): DayAppointment 
     doctorName: String(raw.doctorName ?? ''),
     serviceName: String(raw.serviceName ?? ''),
     queue: raw.queue && typeof raw.queue === 'object' ? (raw.queue as DayAppointment['queue']) : null,
+    arrivalNumber: typeof raw.arrivalNumber === 'number' ? raw.arrivalNumber : null,
   }
 }
 

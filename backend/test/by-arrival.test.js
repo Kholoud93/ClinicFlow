@@ -73,3 +73,51 @@ test('a clinician who sees patients by arrival: bookings are for the day, many a
   assert.equal((await request(`/doctors/${doctorId}`, { method: 'PATCH', ...owner, body: { byArrival: false } })).status, 200)
   assert.equal((await book(await patient('+201000000977'), '10:00')).status, 409)
 })
+
+test('by arrival order, the front desk sees each patient numbered by when they reached the clinic', async () => {
+  const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Owner', email: 'owner2@arrival.test', phone: '+201000000980', password: 'password123' } })).json.data.token }
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: { name: 'Numbers Clinic', slug: 'numbers-clinic', type: 'general', phone: '+201000000981', email: 'clinic@numbers.test', address: 'Street 9', city: 'Cairo', country: 'Egypt' },
+  })).json.data.clinic.id
+  const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Internal', department: 'general' } })).json.data.id
+  const service = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 30, name: 'Visit', price: 300 } })).json.data
+  const hours = Array.from({ length: 7 }, (_, day) => ({ day, enabled: true, start: '10:00', end: '00:00' }))
+  const doctorId = (await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Dr', lastName: 'Numbers', specialtyId, email: 'numbers@arrival.test', phone: '+201000000982', serviceIds: [service.id], workingHours: hours, byArrival: true } })).json.data.id
+  const visit = async (n) => {
+    const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: `P${n}`, lastName: 'Numbers', phone: `+20100000099${n}`, dateOfBirth: '1990-01-01', gender: 'male' } })).json.data.id
+    return (await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: service.id, date: '2027-01-04', startTime: '10:00', status: 'confirmed' } })).json.data.id
+  }
+  const [a, b, c, d] = [await visit(1), await visit(2), await visit(3), await visit(4)]
+  const status = async (id, next) => {
+    assert.equal((await request(`/appointments/${id}/status`, { method: 'PATCH', ...owner, body: { status: next } })).status, 200)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  const board = async () => (await request(`/appointments/day?date=2027-01-04&doctorId=${doctorId}`, owner)).json.data.map((item) => [item.id, item.arrivalNumber])
+
+  // Booked in order a, b, c, d; they arrive c, a, d. b is not here yet.
+  await status(c, 'arrived')
+  await status(a, 'arrived')
+  await status(d, 'arrived')
+  assert.deepEqual(await board(), [[c, 1], [a, 2], [d, 3], [b, null]])
+
+  // Going in and coming out keeps the numbers; someone arriving later gets the next one.
+  await status(c, 'in-session')
+  await status(c, 'completed')
+  await status(b, 'arrived')
+  assert.deepEqual(await board(), [[c, 1], [a, 2], [d, 3], [b, 4]])
+  // The same on the board of the whole clinic.
+  const all = (await request('/appointments/day?date=2027-01-04', owner)).json.data
+  assert.deepEqual(all.map((item) => item.arrivalNumber), [1, 2, 3, 4])
+
+  // The patient's own page shows the number they will be called by.
+  const token = (await request(`/appointments/${d}`, owner)).json.data.visitToken
+  const page = (await request(`/public/visits/${token}`)).json.data
+  assert.equal(page.dayTurn.number, 3)
+  assert.equal(page.dayTurn.arrived, true)
+
+  // Undoing an arrival made by mistake takes the number back.
+  await status(a, 'confirmed')
+  assert.deepEqual(await board(), [[c, 1], [d, 2], [b, 3], [a, null]])
+})
