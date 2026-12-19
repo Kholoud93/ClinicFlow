@@ -18,7 +18,7 @@ import { notifyDoctorAbsent, notifyVisitStep } from '../notifications/notificati
 import { notifyCancellation, notifyDayOff } from '../reminders/reminder.service.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
-import { arrivalNumbers, queuePositions } from '../queue/queue.service.js'
+import { arrivalNumbers, compareKeys, queuePositions } from '../queue/queue.service.js'
 import { withDoctorLock } from '../doctors/doctor-lock.js'
 import { assertDollarServicesAllowed } from '../doctors/owner-clinician.js'
 import { withRecordLock } from '../../utils/record-lock.js'
@@ -446,11 +446,10 @@ export async function dayBoard(clinicId, { date, doctorId, timezone }) {
   for (const item of items) {
     if (item.byArrival && !(opening.get(doctorKey(item)) <= item.startAt)) opening.set(doctorKey(item), item.startAt)
   }
-  const placeOf = (item) => (item.byArrival ? opening.get(doctorKey(item)) : item.startAt)
-  items.sort((a, b) => placeOf(a) - placeOf(b)
-    || (a.byArrival && b.byArrival ? doctorKey(a).localeCompare(doctorKey(b)) : 0)
-    || (numberOf(a) ?? Infinity) - (numberOf(b) ?? Infinity)
-    || a.createdAt - b.createdAt)
+  const keyOf = (item) => (item.byArrival
+    ? [opening.get(doctorKey(item)).getTime(), 0, doctorKey(item), numberOf(item) ?? Infinity, item.createdAt.getTime()]
+    : [item.startAt.getTime(), 1, '', 0, item.createdAt.getTime()])
+  items.sort((a, b) => compareKeys(keyOf(a), keyOf(b)))
   return items.map((item) => ({
     ...item.toSafeObject(),
     patientId: item.patientId?._id?.toString() ?? String(item.patientId),
@@ -928,8 +927,13 @@ function needsArrivalNumber(appointment, status) {
 async function settleArrivalNumber(clinicId, appointment, { moved = false } = {}) {
   if (!appointment.byArrival || !appointment.arrivedAt) {
     appointment.arrivalNumber = null
-  } else if (!appointment.arrivalNumber || moved) {
+  } else if (moved || (!appointment.arrivalNumber && appointment.isModified('arrivedAt'))) {
+    // Arriving now, or moved to another line: the next number there.
     appointment.arrivalNumber = await nextArrivalNumber(clinicId, appointment.doctorId, appointment.date, appointment._id)
+  } else if (!appointment.arrivalNumber) {
+    // Arrived before numbers were kept: keep the number already shown for them.
+    const day = await Appointment.find({ clinicId, doctorId: appointment.doctorId, date: appointment.date, byArrival: true, arrivedAt: { $ne: null } }).select('doctorId byArrival arrivedAt arrivalNumber')
+    appointment.arrivalNumber = arrivalNumbers(day).get(String(appointment._id)) ?? null
   }
 }
 

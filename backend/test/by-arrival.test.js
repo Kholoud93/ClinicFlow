@@ -8,6 +8,7 @@ const { default: mongoose } = await import('mongoose')
 const { createApp } = await import('../src/app.js')
 const { connectDatabase } = await import('../src/config/database.js')
 const { env } = await import('../src/config/env.js')
+const { buildQueues } = await import('../src/modules/queue/queue.service.js')
 
 let server
 let baseUrl
@@ -141,4 +142,62 @@ test('by arrival order, the front desk sees each patient numbered by when they r
     .sort((x, y) => x.queue.ahead - y.queue.ahead)
     .map((item) => item.arrivalNumber)
   assert.deepEqual(waiting, [3, 4, 5, 6])
+})
+
+test('patients who arrived before numbers were kept keep the number they were shown', async () => {
+  const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Owner', email: 'owner3@arrival.test', phone: '+201000000960', password: 'password123' } })).json.data.token }
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: { name: 'Legacy Clinic', slug: 'legacy-clinic', type: 'general', phone: '+201000000961', email: 'clinic@legacy.test', address: 'Street 9', city: 'Cairo', country: 'Egypt' },
+  })).json.data.clinic.id
+  const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'Internal', department: 'general' } })).json.data.id
+  const service = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 30, name: 'Visit', price: 300 } })).json.data
+  const hours = Array.from({ length: 7 }, (_, day) => ({ day, enabled: true, start: '10:00', end: '00:00' }))
+  const doctorId = (await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Dr', lastName: 'Legacy', specialtyId, email: 'legacy@arrival.test', phone: '+201000000962', serviceIds: [service.id], workingHours: hours, byArrival: true } })).json.data.id
+  const visit = async (n) => {
+    const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: `L${n}`, lastName: 'Legacy', phone: `+20100000095${n}`, dateOfBirth: '1990-01-01', gender: 'male' } })).json.data.id
+    return (await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: service.id, date: '2027-01-05', startTime: '10:00', status: 'confirmed' } })).json.data.id
+  }
+  const status = async (id, next) => {
+    assert.equal((await request(`/appointments/${id}/status`, { method: 'PATCH', ...owner, body: { status: next } })).status, 200)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  const board = async () => (await request(`/appointments/day?date=2027-01-05&doctorId=${doctorId}`, owner)).json.data.map((item) => [item.id, item.arrivalNumber])
+  const [a, b, c] = [await visit(1), await visit(2), await visit(3)]
+  await status(a, 'arrived')
+  await status(b, 'arrived')
+  await status(c, 'arrived')
+  // As saved before this release: arrived, with no number kept.
+  const ids = [a, b, c].map((id) => new mongoose.Types.ObjectId(id))
+  await mongoose.connection.db.collection('appointments').updateMany({ _id: { $in: ids } }, { $set: { arrivalNumber: null } })
+  assert.deepEqual(await board(), [[a, 1], [b, 2], [c, 3]])
+
+  // A newcomer takes the next number; the first one going in keeps theirs, and so does everyone else.
+  const d = await visit(4)
+  await status(d, 'arrived')
+  await status(a, 'in-session')
+  assert.deepEqual(await board(), [[a, 1], [b, 2], [c, 3], [d, 4]])
+  await status(b, 'in-session')
+  await status(a, 'completed')
+  assert.deepEqual(await board(), [[a, 1], [b, 2], [c, 3], [d, 4]])
+})
+
+test('the waiting line keeps arrival numbers in order beside visits with a set time', () => {
+  const at = (time) => new Date(`2027-01-06T${time}:00`)
+  const doctorId = 'd1'
+  const visit = (id, fields) => ({ _id: id, doctorId, department: 'general', status: 'arrived', ...fields, endAt: new Date(fields.startAt.getTime() + 30 * 60_000) })
+  const visits = [
+    visit('a', { byArrival: true, arrivalNumber: 2, startAt: at('09:00'), arrivedAt: at('09:20') }),
+    visit('b', { byArrival: true, arrivalNumber: 1, startAt: at('10:00'), arrivedAt: at('09:10') }),
+    visit('t', { byArrival: false, startAt: at('09:30'), arrivedAt: at('09:05') }),
+  ]
+  const order = (list) => {
+    const { positions } = buildQueues(list, at('09:30'), at('09:30'))
+    return ['a', 'b', 't'].sort((x, y) => positions.get(x).ahead - positions.get(y).ahead)
+  }
+  // The same order whatever order the visits come in.
+  for (const list of [visits, [...visits].reverse(), [visits[1], visits[2], visits[0]], [visits[2], visits[0], visits[1]]]) {
+    assert.deepEqual(order(list), ['b', 'a', 't'])
+  }
 })
