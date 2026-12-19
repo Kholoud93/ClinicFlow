@@ -112,6 +112,7 @@ function itemsOf(entry, from, to, today) {
   }
   if (entry.kind === 'contraception') return [{ type: 'contraception', date: data.changeOn, label: data.method }]
   if (entry.kind === 'pap') return [{ type: 'pap', date: data.nextOn, label: '' }]
+  if (entry.kind === 'inr') return [{ type: 'inr', date: data.nextOn, label: '' }]
   if (entry.kind === 'pregnancy') {
     const rhNegative = data.bloodGroup?.endsWith('-')
     const items = PREGNANCY_MILESTONES
@@ -130,7 +131,8 @@ function itemsOf(entry, from, to, today) {
  * What the front desk should call patients about this week: casts to take off,
  * stitches to remove, operations coming up, and for obstetrics and gynecology the
  * pregnancy checks whose week has come, due dates, IUDs and implants to change and
- * Pap smears to repeat (and any of them a week overdue).
+ * Pap smears to repeat, and the next INR test for patients on blood thinners
+ * (and any of them a week overdue).
  * Only for tools the clinic uses; a clinician sees their own patients only.
  */
 export async function dueItems(ctx, tools, today) {
@@ -150,21 +152,25 @@ export async function dueItems(ctx, tools, today) {
     // Ongoing pregnancies up to two weeks past the due date.
     or.push({ tool: 'pregnancy', kind: 'pregnancy', 'data.status': 'ongoing', 'data.lmp': { $gte: addDays(today, -294), $lte: today } })
   }
+  if (tools.includes('heart')) {
+    or.push({ tool: 'heart', kind: 'inr', 'data.nextOn': { $gte: from, $lte: to } })
+  }
   if (!or.length) return []
 
   const entries = await ToolEntry.find({ clinicId: ctx.clinicId, $or: or }).limit(300)
   let visible = entries.filter((entry) => !ctx.scope || canReadPatient(ctx.scope, entry.patientId))
 
-  // A Pap smear done since replaces the date the older one set.
-  const papPatients = visible.filter((entry) => entry.kind === 'pap').map((entry) => entry.patientId)
-  if (papPatients.length) {
+  // A newer Pap smear or INR reading replaces the date the older one set.
+  for (const [tool, kind] of [['pregnancy', 'pap'], ['heart', 'inr']]) {
+    const ids = visible.filter((entry) => entry.kind === kind).map((entry) => entry.patientId)
+    if (!ids.length) continue
     const latest = new Map()
-    const paps = await ToolEntry.find({ clinicId: ctx.clinicId, tool: 'pregnancy', kind: 'pap', patientId: { $in: papPatients } }).select('patientId takenOn')
-    paps.forEach((pap) => {
-      const key = pap.patientId.toString()
-      if (!latest.has(key) || pap.takenOn > latest.get(key)) latest.set(key, pap.takenOn)
+    const all = await ToolEntry.find({ clinicId: ctx.clinicId, tool, kind, patientId: { $in: ids } }).select('patientId takenOn')
+    all.forEach((item) => {
+      const key = item.patientId.toString()
+      if (!latest.has(key) || item.takenOn > latest.get(key)) latest.set(key, item.takenOn)
     })
-    visible = visible.filter((entry) => entry.kind !== 'pap' || entry.takenOn >= latest.get(entry.patientId.toString()))
+    visible = visible.filter((entry) => entry.kind !== kind || entry.takenOn >= latest.get(entry.patientId.toString()))
   }
 
   const patients = await Patient.find({ clinicId: ctx.clinicId, _id: { $in: visible.map((entry) => entry.patientId) } })

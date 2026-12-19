@@ -209,6 +209,17 @@ const echo = z.object({
   notes: text(),
 }).superRefine(anyOf(['ef', 'lvidd', 'la', 'pasp', 'wall', 'valves', 'effusion', 'notes'], 'Enter at least one finding'))
 
+// Blood thinner follow-up: the INR against the patient's target range, and the next test.
+const inr = z.object({
+  inr: z.number().min(0.5).max(15),
+  targetLow: z.number().min(1).max(5).optional().default(2),
+  targetHigh: z.number().min(1).max(6).optional().default(3),
+  drug: z.enum(['', 'warfarin', 'acenocoumarol']).optional().default(''),
+  weeklyDoseMg: num(0, 200),
+  nextOn: day.or(z.literal('')).optional().default(''),
+  notes: text(),
+}).refine((value) => value.targetLow < value.targetHigh, { message: 'The target range is the wrong way round', path: ['targetHigh'] })
+
 const neuroExam = z.object({
   consciousness: z.enum(['', 'alert', 'drowsy', 'stupor', 'coma']).optional().default(''),
   gcs: int(3, 15),
@@ -260,7 +271,7 @@ const vaccine = z.object({
 export const TOOL_KINDS = {
   growth: { vaccine },
   vitals: { reading: vitalsReading },
-  heart: { ecg, echo },
+  heart: { ecg, echo, inr },
   neuro: { exam: neuroExam, seizure, headache, stroke, eeg },
   pregnancy: { pregnancy, visit: pregnancyVisit, cycle, contraception, pap },
   surgery: { operation: surgery },

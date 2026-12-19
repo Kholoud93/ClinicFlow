@@ -22,7 +22,8 @@ export function ToolsDue() {
   const body = useSpecialtyTool('body')
   const surgery = useSpecialtyTool('surgery')
   const pregnancy = useSpecialtyTool('pregnancy')
-  const shown = Boolean(role) && role !== 'accountant' && (body || surgery || pregnancy)
+  const heart = useSpecialtyTool('heart')
+  const shown = Boolean(role) && role !== 'accountant' && (body || surgery || pregnancy || heart)
   const query = useToolsDue(shown)
   const today = isoDate(useNow())
   if (!shown) return null

@@ -271,6 +271,19 @@ export type Echo = {
   notes: string
 }
 
+export const inrDrugs = ['warfarin', 'acenocoumarol'] as const
+
+/** One INR reading for a patient on a blood thinner, against their target range. */
+export type Inr = {
+  inr: number
+  targetLow: number
+  targetHigh: number
+  drug: '' | (typeof inrDrugs)[number]
+  weeklyDoseMg: number | null
+  nextOn: string
+  notes: string
+}
+
 export const consciousnessLevels = ['alert', 'drowsy', 'stupor', 'coma'] as const
 export const pupilFindings = ['equal', 'unequal', 'fixed'] as const
 export const sensationFindings = ['normal', 'reduced', 'absent'] as const
@@ -322,7 +335,7 @@ export type Eeg = {
 /** Something the front desk should call a patient about this week. */
 export type ToolDueItem = {
   id: string
-  type: 'cast' | 'stitches' | 'surgery' | 'milestone' | 'edd' | 'contraception' | 'pap'
+  type: 'cast' | 'stitches' | 'surgery' | 'milestone' | 'edd' | 'contraception' | 'pap' | 'inr'
   date: string
   label: string
   time: string
