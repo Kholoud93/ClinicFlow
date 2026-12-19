@@ -38,10 +38,13 @@ export function buildQueues(visits, now = new Date(), realNow = new Date()) {
   const positions = new Map()
   const numbers = arrivalNumbers(visits)
   for (const row of byDoctor.values()) {
-    // Seen in arrival order: by the number each was given, whatever time they were filed under.
-    row.waiting.sort((a, b) => (a.byArrival && b.byArrival && numbers.has(String(a._id)) && numbers.has(String(b._id))
-      ? numbers.get(String(a._id)) - numbers.get(String(b._id))
-      : a.startAt - b.startAt || (a.arrivedAt ?? 0) - (b.arrivedAt ?? 0)))
+    // Seen in arrival order: together at the earliest time they were filed under
+    // (hours may have changed during the day), by the number each was given.
+    const opening = Math.min(...row.waiting.filter((item) => item.byArrival).map((item) => item.startAt.getTime()))
+    const keyOf = (item) => (item.byArrival
+      ? [opening, 0, numbers.get(String(item._id)) ?? Infinity, String(item._id)]
+      : [item.startAt.getTime(), 1, item.arrivedAt?.getTime() ?? 0, String(item._id)])
+    row.waiting.sort((a, b) => compareKeys(keyOf(a), keyOf(b)))
     let wait = row.inSession.reduce((sum, item) => {
       const elapsed = item.startedAt ? (realNow - item.startedAt) / MINUTE : 0
       return sum + Math.max(0, minutesOf(item) - elapsed)
@@ -64,26 +67,31 @@ export function buildQueues(visits, now = new Date(), realNow = new Date()) {
 
 /**
  * For clinicians seen in arrival order: each patient's number on the day, the
- * one given when they arrived and kept since. Visits that arrived before
- * numbers were kept are counted by when they arrived.
+ * one given when they arrived and kept since. A visit that arrived before
+ * numbers were kept counts its place among everyone who arrived that day.
  */
 export function arrivalNumbers(visits) {
   const numbers = new Map()
-  const unnumbered = new Map()
+  const byDoctor = new Map()
   for (const visit of visits) {
     if (!visit.byArrival || !visit.arrivedAt) continue
-    if (visit.arrivalNumber) {
-      numbers.set(String(visit._id), visit.arrivalNumber)
-      continue
-    }
     const key = String(visit.doctorId?._id ?? visit.doctorId)
-    unnumbered.set(key, [...(unnumbered.get(key) ?? []), visit])
+    byDoctor.set(key, [...(byDoctor.get(key) ?? []), visit])
   }
-  for (const list of unnumbered.values()) {
+  for (const list of byDoctor.values()) {
     list.sort((a, b) => a.arrivedAt - b.arrivedAt || String(a._id).localeCompare(String(b._id)))
-    list.forEach((visit, index) => numbers.set(String(visit._id), index + 1))
+    list.forEach((visit, index) => numbers.set(String(visit._id), visit.arrivalNumber || index + 1))
   }
   return numbers
+}
+
+/** Compares two sort keys (arrays) part by part; Infinity sorts last without NaN. */
+export function compareKeys(a, b) {
+  for (let index = 0; index < a.length; index += 1) {
+    if (a[index] < b[index]) return -1
+    if (a[index] > b[index]) return 1
+  }
+  return 0
 }
 
 /** The queue position of every patient waiting at the clinic on a day, and of those due soon. */
