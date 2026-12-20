@@ -146,6 +146,15 @@ test('by arrival order, the front desk sees each patient numbered by when they r
     .sort((x, y) => x.queue.ahead - y.queue.ahead)
     .map((item) => item.arrivalNumber)
   assert.deepEqual(waiting, [3, 4, 5, 6])
+
+  // The last number taken back is not given again: the next arrival gets a new one.
+  await status(e, 'confirmed')
+  await status(f, 'arrived')
+  assert.deepEqual(await board(), [[d, 3], [b, 4], [a, 5], [f, 7], [e, null]])
+  // A patient cancelled after arriving no longer shows a number to call.
+  assert.equal((await request(`/appointments/${d}/cancel`, { method: 'POST', ...owner, body: { scope: 'one' } })).status, 200)
+  const shown = (await request(`/appointments/day?date=2027-01-04&doctorId=${doctorId}`, owner)).json.data.find((item) => item.id === d)
+  assert.equal(shown.arrivalNumber, null)
 })
 
 test('patients who arrived before numbers were kept keep the number they were shown', async () => {
@@ -211,4 +220,14 @@ test('a visit without a kept number never takes one another patient holds', () =
   const visit = (id, minute, arrivalNumber = null) => ({ _id: id, doctorId: 'd1', byArrival: true, arrivedAt: at(minute), arrivalNumber })
   const numbers = arrivalNumbers([visit('x', '00'), visit('a', '05', 1), visit('b', '10', 2), visit('c', '15', 3)])
   assert.deepEqual(['x', 'a', 'b', 'c'].map((id) => numbers.get(id)), [4, 1, 2, 3])
+})
+
+test('patients booked by arrival order stay in line all day, in the order they booked', () => {
+  const at = (time) => new Date(`2027-01-06T${time}:00`)
+  const visit = (id, createdAt) => ({ _id: id, doctorId: 'd1', department: 'general', status: 'confirmed', byArrival: true, startAt: at('10:00'), endAt: at('10:30'), createdAt: at(createdAt) })
+  // Two hours after opening, long past the half hour a set time allows.
+  const { positions } = buildQueues([visit('late', '08:00'), visit('early', '07:00')], at('12:00'), at('12:00'))
+  assert.equal(positions.get('early').ahead, 0)
+  assert.equal(positions.get('late').ahead, 1)
+  assert.equal(positions.get('late').booked, true)
 })

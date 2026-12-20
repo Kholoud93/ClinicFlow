@@ -67,8 +67,9 @@ export function QueueScreenPage() {
                   {doctor.waiting.slice(0, 6).map((patient, index) => (
                     <li key={`${patient.name}-${index}`} className="flex items-center justify-between gap-3 rounded-xl bg-white/5 px-4 py-3">
                       <span className="flex items-center gap-3 text-xl font-semibold">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-base">{index + 1}</span>
-                        {label(patient, t('queue.screen.number'))}
+                        {/* By arrival order the circle holds the patient's own number, the one they were told. */}
+                        <span className="flex h-8 min-w-8 items-center justify-center rounded-full bg-white/15 px-1.5 text-base">{patient.turnNumber ?? index + 1}</span>
+                        {label({ ...patient, turnNumber: null }, t('queue.screen.number'))}
                       </span>
                       {patient.waitMinutes > 0 ? <span className="text-sm opacity-75">{t('queue.screen.about', { count: patient.waitMinutes })}</span> : null}
                     </li>

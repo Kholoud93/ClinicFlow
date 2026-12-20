@@ -19,6 +19,7 @@ import { notifyCancellation, notifyDayOff } from '../reminders/reminder.service.
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { arrivalNumbers, compareKeys, queuePositions } from '../queue/queue.service.js'
+import { ArrivalCounter } from './arrival-counter.model.js'
 import { withDoctorLock } from '../doctors/doctor-lock.js'
 import { assertDollarServicesAllowed } from '../doctors/owner-clinician.js'
 import { withRecordLock } from '../../utils/record-lock.js'
@@ -440,7 +441,9 @@ export async function dayBoard(clinicId, { date, doctorId, timezone }) {
   // time (hours may have changed since some were booked): those who came first,
   // by their number, then those not here yet, in the order they booked.
   const numbers = arrivalNumbers(items)
-  const numberOf = (item) => numbers.get(item._id.toString()) ?? null
+  // Shown only while the patient is, or was, seen: not on a visit cancelled after arriving.
+  const SEEN = [APPOINTMENT_STATUS.ARRIVED, APPOINTMENT_STATUS.IN_SESSION, APPOINTMENT_STATUS.COMPLETED]
+  const numberOf = (item) => (SEEN.includes(item.status) ? numbers.get(item._id.toString()) ?? null : null)
   const doctorKey = (item) => (item.doctorId?._id ?? item.doctorId).toString()
   const opening = new Map()
   for (const item of items) {
@@ -900,9 +903,10 @@ async function syncPackageForStatus(clinicId, appointment, nextStatus) {
 const OPEN_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED]
 
 /**
- * The next arrival number on a clinician's day: after the highest given, and
- * after everyone already there (visits that arrived before numbers were kept).
- * Called under the clinician's booking lock, so two arrivals never share one.
+ * The next arrival number on a clinician's day. A counter keeps the last one
+ * given, so a number taken back is never given again; it starts past every
+ * number already held and everyone already there (visits that arrived before
+ * numbers were kept). Called under the clinician's booking lock.
  */
 async function nextArrivalNumber(clinicId, doctorId, date, ignoreId = null) {
   const filter = { clinicId, doctorId, date, byArrival: true, arrivedAt: { $ne: null } }
@@ -911,7 +915,10 @@ async function nextArrivalNumber(clinicId, doctorId, date, ignoreId = null) {
     Appointment.findOne({ ...filter, arrivalNumber: { $type: 'number' } }).sort({ arrivalNumber: -1 }).select('arrivalNumber'),
     Appointment.countDocuments(filter),
   ])
-  return Math.max(top?.arrivalNumber ?? 0, count) + 1
+  const key = { clinicId, doctorId, date }
+  await ArrivalCounter.updateOne(key, { $max: { last: Math.max(top?.arrivalNumber ?? 0, count) } }, { upsert: true })
+  const counter = await ArrivalCounter.findOneAndUpdate(key, { $inc: { last: 1 } }, { new: true })
+  return counter.last
 }
 
 /** Whether saving this visit would give it a new arrival number (so it needs the clinician's lock). */
