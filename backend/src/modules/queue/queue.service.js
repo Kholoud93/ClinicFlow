@@ -29,7 +29,8 @@ export function buildQueues(visits, now = new Date(), realNow = new Date()) {
   for (const visit of visits) {
     const booked = [PENDING, CONFIRMED].includes(visit.status)
     if (!booked && ![ARRIVED, IN_SESSION].includes(visit.status)) continue
-    if (booked && (visit.startAt < now - BOOKED_GRACE || visit.startAt > now.getTime() + BOOKED_LOOKAHEAD)) continue
+    // Arrival order has no hour to be late for: booked patients stay in line all day.
+    if (booked && ((!visit.byArrival && visit.startAt < now - BOOKED_GRACE) || visit.startAt > now.getTime() + BOOKED_LOOKAHEAD)) continue
     const key = String(visit.doctorId?._id ?? visit.doctorId)
     const row = byDoctor.get(key) ?? { doctorId: key, doctor: visit.doctorId, inSession: [], waiting: [], booked: [] }
     row[booked ? 'booked' : visit.status === IN_SESSION ? 'inSession' : 'waiting'].push(visit)
@@ -54,7 +55,11 @@ export function buildQueues(visits, now = new Date(), realNow = new Date()) {
       positions.set(String(item._id), { ahead: row.inSession.length + index, waitMinutes: Math.round(wait) })
       wait += minutesOf(item)
     })
-    row.booked.sort((a, b) => a.startAt - b.startAt)
+    // Arrival order: those not here yet in the order they booked, as on the board.
+    const bookedKey = (item) => (item.byArrival
+      ? [0, item.createdAt?.getTime() ?? 0, String(item._id)]
+      : [1, item.startAt.getTime(), String(item._id)])
+    row.booked.sort((a, b) => compareKeys(bookedKey(a), bookedKey(b)))
     row.booked.forEach((item, index) => {
       const untilStart = Math.max(0, (item.startAt - now) / MINUTE)
       const ahead = row.inSession.length + row.waiting.length + index
@@ -106,6 +111,6 @@ export function compareKeys(a, b) {
 
 /** The queue position of every patient waiting at the clinic on a day, and of those due soon. */
 export async function queuePositions(clinicId, date, now = new Date()) {
-  const visits = await Appointment.find({ clinicId, date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId department status startAt endAt arrivedAt startedAt byArrival arrivalNumber')
+  const visits = await Appointment.find({ clinicId, date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId department status startAt endAt arrivedAt startedAt byArrival arrivalNumber createdAt')
   return buildQueues(visits, now).positions
 }

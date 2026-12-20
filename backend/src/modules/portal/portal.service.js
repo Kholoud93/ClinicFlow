@@ -11,6 +11,7 @@ import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { paidBySource } from '../payments/payment.service.js'
 import { arrivalNumbers, buildQueues } from '../queue/queue.service.js'
+import { ArrivalCounter } from '../appointments/arrival-counter.model.js'
 
 const { PENDING, CONFIRMED, ARRIVED, IN_SESSION } = APPOINTMENT_STATUS
 const hash = (token) => crypto.createHash('sha256').update(token).digest('hex')
@@ -105,14 +106,14 @@ export async function getVisit(token) {
     queue = { ahead: 0, waitMinutes: 0, inSession: true }
   } else if ([PENDING, CONFIRMED, ARRIVED].includes(appointment.status)) {
     // Booked patients see their turn too, once their visit is close.
-    const visits = await Appointment.find({ clinicId: clinic._id, date: appointment.date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId department status startAt endAt arrivedAt startedAt byArrival arrivalNumber')
+    const visits = await Appointment.find({ clinicId: clinic._id, date: appointment.date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId department status startAt endAt arrivedAt startedAt byArrival arrivalNumber createdAt')
     const place = buildQueues(visits, clinicNow(clinic.timezone)).positions.get(String(appointment._id))
     if (place) queue = { ...place, inSession: false }
     else if (appointment.status === ARRIVED) queue = { ahead: 0, waitMinutes: 0, inSession: false }
   }
 
   // The patient's expected turn among the clinician's visits that day: by visit time, or for a
-  // clinician seen in arrival order, the number they would get if they came now.
+  // clinician seen in arrival order, after everyone already there, then in the order of booking.
   let dayTurn = null
   if (appointment.byArrival && appointment.arrivedAt && appointment.status === ARRIVED) {
     // At the clinic: their number by when they arrived, the one the front desk calls.
@@ -128,7 +129,9 @@ export async function getVisit(token) {
       byArrival: true,
     }).select('arrivedAt arrivalNumber status createdAt').sort({ createdAt: 1, _id: 1 })
     const arrived = day.filter((item) => item.arrivedAt)
-    const given = Math.max(arrived.length, ...arrived.map((item) => item.arrivalNumber ?? 0))
+    // Numbers taken back are not given again, so count from the last one given.
+    const counter = await ArrivalCounter.findOne({ clinicId: clinic._id, doctorId: appointment.doctorId?._id ?? appointment.doctorId, date: appointment.date })
+    const given = Math.max(arrived.length, counter?.last ?? 0, ...arrived.map((item) => item.arrivalNumber ?? 0))
     const coming = day.filter((item) => !item.arrivedAt && [PENDING, CONFIRMED].includes(item.status))
     const index = coming.findIndex((item) => String(item._id) === String(appointment._id))
     if (index >= 0) dayTurn = { number: given + index + 1, total: given + coming.length }
@@ -138,7 +141,7 @@ export async function getVisit(token) {
       doctorId: appointment.doctorId?._id ?? appointment.doctorId,
       date: appointment.date,
       status: { $nin: [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW] },
-    }).select('_id').sort(appointment.byArrival ? { createdAt: 1, _id: 1 } : { startAt: 1, createdAt: 1, _id: 1 })
+    }).select('_id').sort({ startAt: 1, createdAt: 1, _id: 1 })
     const index = day.findIndex((item) => String(item._id) === String(appointment._id))
     if (index >= 0) dayTurn = { number: index + 1, total: day.length }
   }
