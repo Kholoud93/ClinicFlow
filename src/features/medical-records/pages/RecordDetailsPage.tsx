@@ -247,6 +247,7 @@ export function RecordDetailsPage() {
               <PrescriptionForm
                 patientId={current.patientId}
                 recordId={current.id}
+                diagnosis={contentText(t, current.diagnosisKey, current.diagnosis)}
                 onDone={(saved) => {
                   setPrescribing(false)
                   if (saved) navigate(`/app/prescriptions/${saved.id}`)
