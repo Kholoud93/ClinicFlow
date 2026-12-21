@@ -98,6 +98,13 @@ function assertOwnDiscount(requested, allowed) {
   }
 }
 
+/** Lowering the line prices is a discount too: refused below `floor` for anyone else. */
+function assertNotUnderpriced(items, floor) {
+  if (chargeTotal(items) < floor - 0.005) {
+    throw new ApiError(403, 'Only the clinic owner or an admin can lower the price')
+  }
+}
+
 export async function createInvoice(clinicId, input, { canDiscount = true } = {}) {
   if (input.status === INVOICE_STATUS.VOID) {
     throw new ApiError(400, 'Cancel an invoice from its page instead')
@@ -116,8 +123,11 @@ export async function createInvoice(clinicId, input, { canDiscount = true } = {}
       throw new ApiError(400, 'Appointment does not belong to this patient')
     }
     await assertBillable(clinicId, appointment)
+    const service = await Service.findOne({ _id: appointment.serviceId, clinicId })
     // A visit is billed in its service's currency.
-    currency = (await Service.findOne({ _id: appointment.serviceId, clinicId }).select('currency'))?.currency ?? 'EGP'
+    currency = service?.currency ?? 'EGP'
+    // Anyone else bills a visit at no less than its price.
+    if (!canDiscount && service) assertNotUnderpriced(input.items, chargeTotal(visitCharges(service, appointment)))
   }
   const subtotal = chargeTotal(input.items)
   // No discount given: the patient's standing discount (VIP, colleague) applies.
@@ -345,6 +355,8 @@ async function updateInvoiceLocked(clinicId, invoiceId, input, { canDiscount = t
   } else {
     assertOwnDiscount(input.discount, invoice.discount)
     if (input.items !== undefined) {
+      // Lines can be added or raised, never brought below what the invoice charged.
+      assertNotUnderpriced(input.items, chargeTotal(invoice.items))
       invoice.items = input.items
       // A standing percentage follows the new total; an owner's one-off discount stays as it was.
       const patient = await Patient.findOne({ _id: invoice.patientId, clinicId })
