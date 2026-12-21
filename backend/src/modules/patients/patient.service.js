@@ -22,6 +22,9 @@ import { TreatmentPlan } from '../treatment-plans/treatment-plan.model.js'
 import { nameWords, normalizeImportRow } from './patient-import.js'
 import { Patient, RISK_FLAG_LEVELS } from './patient.model.js'
 import { phoneDigits } from '../../utils/phone-digits.js'
+import { clinicNow, clinicToday } from '../../utils/clinic-time.js'
+import { stillUpcoming } from '../appointments/open-until.js'
+import { combineDateTime } from '../../utils/hours.js'
 
 function digits(value) {
   return phoneDigits(value)
@@ -555,10 +558,19 @@ export async function deletePatient(clinicId, patientId, { force = false, mode }
   }
 
   if (hasHistory && mode === 'archive') {
-    await Appointment.updateMany(
-      { ...filter, startAt: { $gte: new Date() }, status: { $in: [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED] } },
-      { $set: { status: APPOINTMENT_STATUS.CANCELLED } },
-    )
+    // The visits still to come, by the clinic's clock (visit times are clinic-local): a
+    // timed one not started yet, an arrival-order one while its day is still open.
+    const clinic = await Clinic.findById(clinicId).select('timezone')
+    const now = clinicNow(clinic?.timezone)
+    const open = await Appointment.find({ ...filter, startAt: { $gte: combineDateTime(clinicToday(clinic?.timezone), '00:00') }, status: { $in: [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED] } })
+      .select('_id doctorId date byArrival startAt endAt')
+    const upcoming = await stillUpcoming(clinicId, open, now)
+    if (upcoming.length) {
+      await Appointment.updateMany(
+        { ...filter, _id: { $in: upcoming.map((item) => item._id) }, status: { $in: [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED] } },
+        { $set: { status: APPOINTMENT_STATUS.CANCELLED } },
+      )
+    }
     await MeasureRequest.deleteMany(filter)
     patient.deletedAt = new Date()
     patient.status = 'inactive'

@@ -234,12 +234,18 @@ export async function submitClaims(clinicId, { invoiceIds, submittedOn }) {
   for (const invoice of invoices) {
     if (invoice.claim?.status !== 'pending') throw new ApiError(409, `The claim for ${invoice.number} was already sent`)
   }
-  for (const invoice of invoices) {
-    invoice.claim.status = 'submitted'
-    invoice.claim.submittedOn = submittedOn
-    await invoice.save()
+  for (const { _id, patientId } of invoices) {
+    // Under the patient's money lock, which changing the invoice's amount also takes:
+    // a claim is never marked sent while its share is being changed.
+    await withPatientLock(clinicId, patientId, async () => {
+      const invoice = await Invoice.findOne({ _id, clinicId })
+      if (invoice?.claim?.status !== 'pending') return
+      invoice.claim.status = 'submitted'
+      invoice.claim.submittedOn = submittedOn
+      await invoice.save()
+    })
   }
-  return invoices.map((item) => item.toSafeObject())
+  return (await Invoice.find({ clinicId, _id: { $in: invoiceIds } })).map((item) => item.toSafeObject())
 }
 
 /** The insurer or company paid these claims: their share is recorded as a payment on each invoice. */
@@ -255,7 +261,8 @@ export async function payClaims(clinicId, { invoiceIds, paidOn, note }) {
       if (!['pending', 'submitted'].includes(invoice?.claim?.status)) return
       const due = round(invoice.contractShare - (await paidBySource(clinicId, invoice._id)).contract)
       if (due > EPSILON) {
-        await Payment.create({ clinicId, invoiceId: invoice._id, amount: due, method: 'contract', paidOn, notes: note || '' })
+        // In the invoice's currency, as every payment on it is.
+        await Payment.create({ clinicId, invoiceId: invoice._id, amount: due, method: 'contract', currency: invoice.currency ?? 'EGP', paidOn, notes: note || '' })
       }
       invoice.claim.status = 'paid'
       invoice.claim.settledOn = paidOn

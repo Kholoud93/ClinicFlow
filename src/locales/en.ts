@@ -1379,6 +1379,8 @@ export const en = {
       'no-doctor': 'No clinician',
       'no-service': 'No service',
       conflict: 'Clinician already booked at this time',
+      'day-off': 'Clinician called this day off',
+      closed: 'Clinician doesn\'t work this day',
     },
   },
   recordImport: {

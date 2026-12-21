@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { APPOINTMENT_MODE, APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
 import { addDays, clinicToday } from '../../utils/clinic-time.js'
-import { combineDateTime, fromMinutes, toMinutes } from '../../utils/hours.js'
+import { combineDateTime, fromMinutes, openHours, toMinutes } from '../../utils/hours.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { assertDollarServicesAllowed } from '../doctors/owner-clinician.js'
 import { doctorMatcher, patientMatcher } from '../medical-records/record-import.service.js'
@@ -9,6 +9,8 @@ import { normalizeFileNumber, normalizePhone } from '../patients/patient-import.
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { Appointment } from './appointment.model.js'
+import { DoctorDayOff } from './day-off.model.js'
+import { withDoctorLock } from '../doctors/doctor-lock.js'
 import { phoneDigits } from '../../utils/phone-digits.js'
 
 export const MAX_APPOINTMENT_IMPORT_ROWS = 300
@@ -56,7 +58,7 @@ export async function importAppointments(req, { rows, doctors: chosen = [], dryR
   const clinicId = req.clinicId
   const clinic = await Clinic.findById(clinicId).select('timezone')
   const today = clinicToday(clinic?.timezone)
-  const { authorDoctor } = await doctorMatcher(clinicId, chosen, 'status serviceIds specialtyId specialtyIds')
+  const { authorDoctor } = await doctorMatcher(clinicId, chosen, 'status serviceIds specialtyId specialtyIds byArrival workingHours')
   const serviceChoice = new Map(chosen.map((item) => [item.name.trim(), item.serviceId || null]))
 
   const parsed = rows.map((row) => ({
@@ -91,12 +93,19 @@ export async function importAppointments(req, { rows, doctors: chosen = [], dryR
       clinicId,
       doctorId: { $in: doctorIds },
       status: { $ne: APPOINTMENT_STATUS.CANCELLED },
+      // A test only filed under a clinician doesn't take their time.
+      filedOnly: { $ne: true },
       date: { $gte: dates[0], $lte: addDays(dates.at(-1), 1) },
-    }).select('doctorId patientId startAt endAt sourceId')
+    }).select('doctorId patientId date byArrival startAt endAt sourceId')
     : []
+  // Days the clinicians called off: nothing is booked with them then.
+  const daysOff = new Set(doctorIds.length && dates.length
+    ? (await DoctorDayOff.find({ clinicId, doctorId: { $in: doctorIds }, date: { $gte: dates[0], $lte: dates.at(-1) } }).select('doctorId date'))
+      .map((item) => `${item.doctorId}:${item.date}`)
+    : [])
   const busy = new Map()
   const book = (doctorId, entry) => busy.set(doctorId, [...(busy.get(doctorId) ?? []), entry])
-  for (const item of booked) book(item.doctorId.toString(), { patientId: item.patientId.toString(), startAt: item.startAt, endAt: item.endAt })
+  for (const item of booked) book(item.doctorId.toString(), { patientId: item.patientId.toString(), date: item.date, byArrival: Boolean(item.byArrival), startAt: item.startAt, endAt: item.endAt })
   const sourceIds = parsed.map((item) => item.sourceId).filter(Boolean)
   const imported = new Set(
     sourceIds.length ? (await Appointment.find({ clinicId, sourceId: { $in: sourceIds } }).select('sourceId')).map((item) => item.sourceId) : [],
@@ -116,26 +125,38 @@ export async function importAppointments(req, { rows, doctors: chosen = [], dryR
     if (!entry.picked) return { ...base, status: 'no-service' }
 
     const { service } = entry.picked
-    const length = item.minutes >= 5 && item.minutes <= 600 ? item.minutes : service.durationMinutes
-    const endTime = fromMinutes(Math.min(toMinutes(item.startTime) + length, LAST_MINUTE))
-    const startAt = combineDateTime(item.date, item.startTime)
-    const endAt = combineDateTime(item.date, endTime)
     const doctorId = entry.doctor._id.toString()
-    const overlapping = (busy.get(doctorId) ?? []).filter((other) => other.startAt < endAt && other.endAt > startAt)
-    // Booked here already (by hand, or from another copy of the file): the same patient at the same time.
-    if (overlapping.some((other) => other.patientId === patient._id.toString() && other.startAt.getTime() === startAt.getTime())) {
-      return { ...base, status: 'duplicate' }
+    if (daysOff.has(`${doctorId}:${item.date}`)) return { ...base, status: 'day-off' }
+    // A clinician seen in arrival order is booked for the day, filed at its opening time,
+    // as a booking made here would be; the file's time doesn't apply.
+    const byArrival = Boolean(entry.doctor.byArrival)
+    const open = byArrival ? openHours(entry.doctor.workingHours ?? [], item.date) : null
+    if (byArrival && !open) return { ...base, status: 'closed' }
+    const startTime = byArrival ? open.start : item.startTime
+    const length = !byArrival && item.minutes >= 5 && item.minutes <= 600 ? item.minutes : service.durationMinutes
+    const endTime = fromMinutes(Math.min(toMinutes(startTime) + length, LAST_MINUTE))
+    const startAt = combineDateTime(item.date, startTime)
+    const endAt = combineDateTime(item.date, endTime)
+    const theirs = busy.get(doctorId) ?? []
+    if (byArrival) {
+      // Booked here already: the same patient with the clinician that day.
+      if (theirs.some((other) => other.patientId === patient._id.toString() && other.date === item.date)) return { ...base, status: 'duplicate' }
+    } else {
+      const overlapping = theirs.filter((other) => !other.byArrival && other.startAt < endAt && other.endAt > startAt)
+      // Booked here already (by hand, or from another copy of the file): the same patient at the same time.
+      if (overlapping.some((other) => other.patientId === patient._id.toString() && other.startAt.getTime() === startAt.getTime())) {
+        return { ...base, status: 'duplicate' }
+      }
+      if (overlapping.length) return { ...base, status: 'conflict' }
     }
-    if (overlapping.length) return { ...base, status: 'conflict' }
     if (item.sourceId) imported.add(item.sourceId)
-    book(doctorId, { patientId: patient._id.toString(), startAt, endAt })
-    return { ...base, status: 'ready', endTime, startAt, endAt }
+    book(doctorId, { patientId: patient._id.toString(), date: item.date, byArrival, startAt, endAt })
+    return { ...base, status: 'ready', byArrival, startTime, endTime, startAt, endAt }
   })
 
-  const ready = results.filter((item) => item.status === 'ready')
+  let ready = results.filter((item) => item.status === 'ready')
   if (!dryRun && ready.length) {
-    await Appointment.insertMany(
-      ready.map((item) => {
+    const toVisit = (item) => {
         const { service, specialty } = item.picked
         return {
           clinicId,
@@ -149,6 +170,7 @@ export async function importAppointments(req, { rows, doctors: chosen = [], dryR
           endTime: item.endTime,
           startAt: item.startAt,
           endAt: item.endAt,
+          byArrival: item.byArrival,
           status: item.bookingStatus,
           source: BOOKING_SOURCE.RECEPTION,
           mode: service.mode || APPOINTMENT_MODE.IN_PERSON,
@@ -157,12 +179,28 @@ export async function importAppointments(req, { rows, doctors: chosen = [], dryR
           createdBy: req.user._id,
           sourceId: item.sourceId || undefined,
         }
-      }),
-      { ordered: true },
-    )
-    ready.forEach((item) => {
-      item.status = 'created'
-    })
+    }
+    // Saved clinician by clinician under their booking lock, checked again inside it:
+    // a day called off or a time booked since the rows were read is left out.
+    for (const doctorId of new Set(ready.map((item) => item.doctor._id.toString()))) {
+      const theirs = ready.filter((item) => item.doctor._id.toString() === doctorId)
+      await withDoctorLock(clinicId, doctorId, async () => {
+        const days = [...new Set(theirs.map((item) => item.date))]
+        const off = new Set((await DoctorDayOff.find({ clinicId, doctorId, date: { $in: days } }).select('date')).map((item) => item.date))
+        const current = await Appointment.find({ clinicId, doctorId, date: { $in: days }, byArrival: { $ne: true }, filedOnly: { $ne: true }, status: { $ne: APPOINTMENT_STATUS.CANCELLED } }).select('startAt endAt')
+        const saving = []
+        for (const item of theirs) {
+          if (off.has(item.date)) item.status = 'day-off'
+          else if (!item.byArrival && current.some((other) => other.startAt < item.endAt && other.endAt > item.startAt)) item.status = 'conflict'
+          else saving.push(item)
+        }
+        if (saving.length) await Appointment.insertMany(saving.map(toVisit), { ordered: true })
+        saving.forEach((item) => {
+          item.status = 'created'
+        })
+      })
+    }
+    ready = results.filter((item) => item.status === 'created')
   }
 
   const count = (status) => results.filter((item) => item.status === status).length
