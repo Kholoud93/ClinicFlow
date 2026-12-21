@@ -307,7 +307,7 @@ export function useStaff(enabled = true) {
 
 export function useSaveStaff() {
   return useMutation({
-    mutationFn: ({ values, id }: { values: StaffFormValues; id?: string }) => saved(() => clinicApi.saveStaff(values, id)),
+    mutationFn: ({ values, id, owner }: { values: StaffFormValues; id?: string; owner?: boolean }) => saved(() => clinicApi.saveStaff(values, id, owner)),
   })
 }
 

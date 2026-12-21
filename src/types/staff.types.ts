@@ -18,6 +18,8 @@ export type StaffMember = {
   email: string
   phone: string
   role: StaffRole
+  /** The clinic's owner: shown as such, and their role and status never change. */
+  isOwner?: boolean
   status: StaffStatus
   /** Added from an account that already existed: waits for that person to accept. */
   awaitingAcceptance?: boolean

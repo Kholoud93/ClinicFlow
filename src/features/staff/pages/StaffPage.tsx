@@ -60,7 +60,7 @@ export function StaffForm({ member, onDone }: { member?: StaffMember; onDone: ()
       return
     }
     save.mutate(
-      { values, id: member?.id },
+      { values, id: member?.id, owner: member?.isOwner },
       {
         onSuccess: (saved) => {
           if (!member && saved.awaitingAcceptance) toast.info(t('staff.invitedExisting'), { duration: 10_000 })
@@ -84,8 +84,12 @@ export function StaffForm({ member, onDone }: { member?: StaffMember; onDone: ()
       <Input label={t('patients.lastName')} error={fieldError(t, form.formState.errors.lastName?.message)} required {...form.register('lastName')} />
       <Input label={t('common.email')} type="email" error={fieldError(t, form.formState.errors.email?.message)} required {...form.register('email')} />
       <Input label={t('common.phone')} error={fieldError(t, form.formState.errors.phone?.message)} required {...form.register('phone')} />
-      <Select label={t('common.role')} options={roles.map((role) => ({ value: role, label: t(`roles.${role}.name`) }))} required {...form.register('role')} />
-      <Select label={t('common.status')} options={[{ value: 'active', label: t('status.active') }, { value: 'invited', label: t('status.invited') }]} {...form.register('status')} />
+      {member?.isOwner ? null : (
+        <>
+          <Select label={t('common.role')} options={roles.map((role) => ({ value: role, label: t(`roles.${role}.name`) }))} required {...form.register('role')} />
+          <Select label={t('common.status')} options={[{ value: 'active', label: t('status.active') }, { value: 'invited', label: t('status.invited') }]} {...form.register('status')} />
+        </>
+      )}
       {member ? null : (
         <div className="sm:col-span-2">
           <Input
@@ -115,6 +119,7 @@ export function StaffPage() {
   const remove = useRecordDelete()
   const me = useAuth().session?.email?.toLowerCase()
   // Your own account can't be removed (the server refuses it), so no delete button on it.
+  const roleName = (member: StaffMember) => (member.isOwner ? t('roles.owner.name') : t(`roles.${member.role}.name`))
   const onDelete = (member: StaffMember) => (member.email.toLowerCase() === me ? undefined : () => remove(`/staff/${member.id}`))
   const filtered = (query.data ?? []).filter((member) => matchesSearch(`${fullName(member)} ${member.email}`, search))
 
@@ -130,7 +135,7 @@ export function StaffPage() {
               {filtered.map((member) => (
                 <tr key={member.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                   <Td className="font-medium">{fullName(member)}</Td>
-                  <Td>{t(`roles.${member.role}.name`)}</Td>
+                  <Td>{roleName(member)}</Td>
                   <Td>{member.email}</Td>
                   <Td><StatusBadge status={member.status} />{member.awaitingAcceptance ? <p className="mt-1 text-xs text-slate-500">{t('staff.awaitingAcceptance')}</p> : null}</Td>
                   <Td><RecordActions onEdit={() => setEditing(member)} onDelete={onDelete(member)} /></Td>
@@ -140,7 +145,7 @@ export function StaffPage() {
           </DataTable>
           <MobileCards>
             {filtered.map((member) => (
-              <RecordCard key={member.id} title={fullName(member)} meta={<div className="flex flex-wrap gap-2"><StatusBadge status={member.status} /><span>{t(`roles.${member.role}.name`)}</span>{member.awaitingAcceptance ? <span className="text-xs text-slate-500">{t('staff.awaitingAcceptance')}</span> : null}</div>} action={<RecordActions onEdit={() => setEditing(member)} onDelete={onDelete(member)} />} />
+              <RecordCard key={member.id} title={fullName(member)} meta={<div className="flex flex-wrap gap-2"><StatusBadge status={member.status} /><span>{roleName(member)}</span>{member.awaitingAcceptance ? <span className="text-xs text-slate-500">{t('staff.awaitingAcceptance')}</span> : null}</div>} action={<RecordActions onEdit={() => setEditing(member)} onDelete={onDelete(member)} />} />
             ))}
           </MobileCards>
         </>
