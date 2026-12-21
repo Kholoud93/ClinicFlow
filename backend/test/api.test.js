@@ -1613,7 +1613,12 @@ test('reports: dashboard and summary are computed on the server and follow roles
   const report = await request('/reports/summary?range=90d', accountant)
   assert.equal(report.status, 200)
   assert.equal(report.json.data.range, '90d')
-  assert.equal(report.json.data.revenueTrend.length, 3)
+  // One bar per calendar month the 90 days touch (3 or 4), the first one being the range's start.
+  const { from, to, revenueTrend } = report.json.data
+  const monthIndex = (date) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7))
+  assert.equal(revenueTrend.length, monthIndex(to) - monthIndex(from) + 1)
+  assert.ok(revenueTrend.length === 3 || revenueTrend.length === 4)
+  assert.equal(revenueTrend.reduce((sum, row) => sum + row.value, 0), report.json.data.revenue)
   assert.equal(report.json.data.newPatients, 1)
   assert.deepEqual(report.json.data.patientsByStatus, [
     { status: 'active', value: 1 },

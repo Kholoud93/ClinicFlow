@@ -440,6 +440,8 @@ export function FinancePage() {
   // A removed clinician still shows for the visits they had in the period.
   const isDeleted = (doctorId: string) => Boolean(doctors.data) && !doctors.data?.some((doctor) => doctor.id === doctorId && !doctor.deleted)
   const money = (value: number) => formatMoney(value, i18n.language)
+  // A deduction: "-" only when there is something taken off.
+  const less = (value: number) => (value > 0 ? `-${money(value)}` : money(0))
   const shareLabel = (share: ClinicianShare) =>
     share.type === 'percent' ? `${formatNumber(share.value, i18n.language)}%` : share.type === 'fixed'
         ? t('finance.perSession', { amount: money(share.value) })
@@ -492,11 +494,11 @@ export function FinancePage() {
                   <h2 className="mb-3 text-base font-semibold">{t('finance.statement')}</h2>
                   <dl className="max-w-md space-y-2 text-sm">
                     <div className="flex justify-between gap-4"><dt>{t('finance.received')}</dt><dd>{money(profit.data.received)}</dd></div>
-                    <div className="flex justify-between gap-4 text-rose-600"><dt>{t('finance.refunded')}</dt><dd>-{money(profit.data.refunded)}</dd></div>
+                    <div className="flex justify-between gap-4 text-rose-600"><dt>{t('finance.refunded')}</dt><dd>{less(profit.data.refunded)}</dd></div>
                     <div className="flex justify-between gap-4 font-semibold"><dt>{t('finance.income')}</dt><dd>{money(profit.data.income)}</dd></div>
                     {profit.data.expensesByCategory.map((row) => (
                       <div key={row.category} className="flex justify-between gap-4 text-slate-600 dark:text-slate-300">
-                        <dt>{t(`finance.categories.${row.category}`)}</dt><dd>-{money(row.value)}</dd>
+                        <dt>{t(`finance.categories.${row.category}`)}</dt><dd>{less(row.value)}</dd>
                       </div>
                     ))}
                     <div className="flex justify-between gap-4 border-t border-slate-200 pt-2 font-semibold dark:border-slate-700">
@@ -504,10 +506,10 @@ export function FinancePage() {
                       <dd>{money(profit.data.net)}</dd>
                     </div>
                     <div className="flex justify-between gap-4 text-slate-600 dark:text-slate-300">
-                      <dt>{t('finance.clinicianPay')}</dt><dd>-{money(profit.data.clinicianPay)}</dd>
+                      <dt>{t('finance.clinicianPay')}</dt><dd>{less(profit.data.clinicianPay)}</dd>
                     </div>
                     <div className="flex justify-between gap-4 text-slate-600 dark:text-slate-300">
-                      <dt>{t('finance.staffPay')}</dt><dd>-{money(profit.data.staffPay)}</dd>
+                      <dt>{t('finance.staffPay')}</dt><dd>{less(profit.data.staffPay)}</dd>
                     </div>
                     <div className="flex justify-between gap-4 border-t border-slate-200 pt-2 text-base font-semibold dark:border-slate-700">
                       <dt>{t('finance.netAfterPay')}</dt>

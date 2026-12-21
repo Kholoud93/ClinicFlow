@@ -32,9 +32,10 @@ function startOfClinicDay(timezone, day) {
 /** Revenue figures are in pounds; dollar payments are reported on their own in finance. */
 const IN_POUNDS = { currency: { $ne: 'USD' } }
 
-async function revenueByMonth(clinicId, months) {
+/** Money in per month; `from`/`to` (YYYY-MM-DD) clip the first and last month to a range. */
+async function revenueByMonth(clinicId, months, { from = `${months[0]}-01`, to = `${months.at(-1)}-31` } = {}) {
   const rows = await Payment.aggregate([
-    { $match: { clinicId, paidOn: { $gte: `${months[0]}-01`, $lte: `${months.at(-1)}-31` }, ...IN_POUNDS } },
+    { $match: { clinicId, paidOn: { $gte: from, $lte: to }, ...IN_POUNDS } },
     { $group: { _id: { $substrBytes: ['$paidOn', 0, 7] }, value: { $sum: SIGNED_AMOUNT } } },
   ])
   const byMonth = new Map(rows.map((row) => [row._id, row.value]))
@@ -183,7 +184,9 @@ export async function summary(clinic, range) {
   const days = REPORT_RANGES[range]
   const end = clinicToday(clinic.timezone)
   const start = addDays(end, -(days - 1))
-  const monthCount = Math.round(days / 30)
+  // Every calendar month the range touches, so the chart adds up to the total.
+  const monthIndex = (date) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7))
+  const monthCount = monthIndex(end) - monthIndex(start) + 1
   const months = Array.from({ length: monthCount }, (_, index) => monthKey(end, monthCount - 1 - index))
   const inRange = { $gte: start, $lte: end }
 
@@ -198,7 +201,7 @@ export async function summary(clinic, range) {
       { $match: { clinicId, paidOn: inRange, ...IN_POUNDS } },
       { $group: { _id: null, value: { $sum: SIGNED_AMOUNT } } },
     ]),
-    revenueByMonth(clinicId, months),
+    revenueByMonth(clinicId, months, { from: start, to: end }),
     Appointment.aggregate([
       { $match: { clinicId, date: inRange, status: { $ne: 'cancelled' } } },
       { $group: { _id: '$serviceId', count: { $sum: 1 } } },
@@ -220,8 +223,8 @@ export async function summary(clinic, range) {
     from: start,
     to: end,
     revenue: revenueRows[0]?.value ?? 0,
-    // Each month in the trend is a whole calendar month, so the last one may
-    // include payments from before `from`.
+    // One bar per calendar month, counting only the days inside the range,
+    // so the bars add up to `revenue`.
     revenueTrend: trend,
     appointments,
     appointmentsByStatus: APPOINTMENT_STATUSES.map((status) => ({ status, value: statusCount.get(status) ?? 0 })),
