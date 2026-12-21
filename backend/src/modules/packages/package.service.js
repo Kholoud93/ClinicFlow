@@ -3,6 +3,10 @@ import { ApiError } from '../../utils/api-error.js'
 import { assertClinicDepartment } from '../clinics/clinic-type.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
 import { createInvoice } from '../invoices/invoice.service.js'
+import { Invoice } from '../invoices/invoice.model.js'
+import { Payment } from '../payments/payment.model.js'
+import { withPatientLock } from '../payments/patient-lock.js'
+import { Appointment } from '../appointments/appointment.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { Service } from '../services/service.model.js'
 import { clinicToday } from '../../utils/clinic-time.js'
@@ -346,16 +350,33 @@ export async function deletePackage(clinicId, packageId) {
   return { id: packageId }
 }
 
+/**
+ * Undoes a package sold by mistake: refused once a session of it was used or booked.
+ * Its invoice goes with it while nothing was paid on it; a paid one is refunded first.
+ */
 export async function deleteEnrollment(clinicId, enrollmentId) {
-  const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
-  if (!enrollment) {
+  const found = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
+  if (!found) {
     throw new ApiError(404, 'Package assignment not found')
   }
-  if (enrollment.sessionsUsed > 0 || enrollment.pulsesUsed > 0 || enrollment.invoiceId) {
-    throw new ApiError(409, 'Package assignment is in use')
-  }
-  await enrollment.deleteOne()
-  return { id: enrollmentId }
+  // Under the patient's money lock, which paying the invoice also takes: a payment saved
+  // at the same moment is counted before the invoice goes.
+  return withPatientLock(clinicId, found.patientId, async () => {
+    const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
+    if (!enrollment) throw new ApiError(404, 'Package assignment not found')
+    const booked = await Appointment.exists({ clinicId, patientPackageId: enrollment._id })
+    if (enrollment.sessionsUsed > 0 || enrollment.pulsesUsed > 0 || booked) {
+      throw new ApiError(409, 'Package assignment is in use')
+    }
+    if (enrollment.invoiceId) {
+      if (await Payment.exists({ clinicId, invoiceId: enrollment.invoiceId })) {
+        throw new ApiError(409, 'This package was paid for; refund the payment before removing it')
+      }
+      await Invoice.deleteOne({ _id: enrollment.invoiceId, clinicId })
+    }
+    await enrollment.deleteOne()
+    return { id: enrollmentId }
+  })
 }
 
 export async function useEnrollment(clinicId, enrollmentId) {

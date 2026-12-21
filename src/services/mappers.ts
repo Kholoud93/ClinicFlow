@@ -185,6 +185,8 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     department: department(raw.department),
     date: String(raw.date ?? ''),
     time: String(raw.startTime ?? raw.time ?? ''),
+    ...(raw.endTime ? { endTime: String(raw.endTime) } : {}),
+    ...(raw.filedOnly ? { filedOnly: true } : {}),
     status: (raw.status as Appointment['status']) ?? 'pending',
     source: (raw.source as Appointment['source']) ?? 'reception',
     reasonKey: '',
