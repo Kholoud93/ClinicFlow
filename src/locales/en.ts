@@ -1380,7 +1380,8 @@ export const en = {
       'no-service': 'No service',
       conflict: 'Clinician already booked at this time',
       'day-off': 'Clinician called this day off',
-      closed: 'Clinician doesn\'t work this day',
+      closed: 'Clinician doesn\'t work at this time',
+      busy: 'Another booking with the clinician was being saved; import the file again',
     },
   },
   recordImport: {
