@@ -27,7 +27,7 @@ import {
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { AppointmentStatus, DayAppointment } from '../../../types/appointment.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { clinicWallNow, formatTime, formatVisitDate, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
+import { clinicTodayIso, clinicWallNow, formatTime, formatVisitDate, parseDateOnly } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
 import { turnIsSoon } from '../../../utils/queue-soon.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
@@ -317,7 +317,10 @@ export function DayAppointments() {
   const clinic = useCurrentClinic()
   // Visit hours are the clinic's: compared with its clock, not the browser's (as the server does).
   const wallNow = clinicWallNow(clinic.data?.timezone)
-  const [date, setDate] = useState(todayIso())
+  // The clinic's today until a day is picked (null), so it follows the clinic once loaded.
+  const today = clinicTodayIso(clinic.data?.timezone)
+  const [chosenDate, setDate] = useState<string | null>(null)
+  const date = chosenDate ?? today
   const role = useMyClinicRole()
   const me = useMyClinicianProfile()
   const doctors = useDoctors()
@@ -392,8 +395,8 @@ export function DayAppointments() {
           <Button variant="secondary" size="icon" aria-label={t('dayBoard.nextDay')} onClick={() => shift(1)}>
             <ChevronLeft className="h-4 w-4 ltr:-scale-x-100" />
           </Button>
-          {date !== todayIso() ? (
-            <Button variant="ghost" onClick={() => setDate(todayIso())}>{t('dayBoard.today')}</Button>
+          {date !== today ? (
+            <Button variant="ghost" onClick={() => setDate(null)}>{t('dayBoard.today')}</Button>
           ) : null}
         </div>
         {ownOnly ? null : <Select

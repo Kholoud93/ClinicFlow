@@ -226,6 +226,7 @@ export function AppointmentDetailsPage() {
             <AppointmentBillingCard
               appointment={current}
               price={byPulse && service ? (current.pulses == null ? undefined : pulseCharge(service, current).amount) : coveredName ? undefined : service?.price}
+              currency={service?.currency ?? 'EGP'}
               byPulse={byPulse}
             />
           ) : null}

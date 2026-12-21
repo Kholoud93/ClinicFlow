@@ -159,7 +159,7 @@ export async function getVisit(token) {
     // The patient sees their own share; a contract's part is settled with the clinic separately.
     const total = Math.round((invoiceTotals(invoice).total - (invoice.contractShare ?? 0)) * 100) / 100
     const paid = (await paidBySource(clinic._id, invoice._id)).patient
-    return { number: invoice.number, issuedOn: invoice.issuedOn, total, paid, remaining: Math.max(0, Math.round((total - paid) * 100) / 100) }
+    return { number: invoice.number, issuedOn: invoice.issuedOn, currency: invoice.currency === 'USD' ? 'USD' : 'EGP', total, paid, remaining: Math.max(0, Math.round((total - paid) * 100) / 100) }
   }))
   const upcoming = await isUpcoming(appointment, clinic)
 

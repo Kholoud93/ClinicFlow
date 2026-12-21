@@ -254,6 +254,7 @@ export function mapUnbilledSession(raw: Record<string, unknown>): UnbilledSessio
     serviceId: String(raw.serviceId),
     serviceName: String(raw.serviceName ?? ''),
     price: Number(raw.price ?? 0),
+    currency: raw.currency === 'USD' ? 'USD' : 'EGP',
     needsPulses: Boolean(raw.needsPulses),
     date: String(raw.date ?? ''),
     time: String(raw.startTime ?? ''),

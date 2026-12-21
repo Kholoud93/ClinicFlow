@@ -81,7 +81,7 @@ export type PatientVisit = {
   dayTurn?: { number: number; total: number; arrived?: boolean } | null
   /** Booked from the site on a file already on record: the details form is left out. */
   detailsLocked?: boolean
-  bills: Array<{ number: string; issuedOn: string; total: number; paid: number; remaining: number }>
+  bills: Array<{ number: string; issuedOn: string; currency?: 'EGP' | 'USD'; total: number; paid: number; remaining: number }>
   patient: VisitDetails & { firstName: string }
 }
 

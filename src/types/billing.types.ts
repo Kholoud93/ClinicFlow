@@ -197,6 +197,8 @@ export type UnbilledSession = {
   serviceId: string
   serviceName: string
   price: number
+  /** The service's currency: the session is billed in it. */
+  currency: Currency
   /** A pulse-charged session whose pulses aren't recorded yet; it can't be billed until they are. */
   needsPulses: boolean
   date: string
