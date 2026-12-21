@@ -9,6 +9,7 @@ import zlib from 'node:zlib'
 process.env.MONGODB_URI = (process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/clinicflow-test').replace(/\/([^/?]+)(\?|$)/, '/$1-transfer$2')
 
 const { default: mongoose } = await import('mongoose')
+const { freshDatabase } = await import('./helpers/fresh-database.js')
 const { createApp } = await import('../src/app.js')
 const { connectDatabase } = await import('../src/config/database.js')
 const { env } = await import('../src/config/env.js')
@@ -29,7 +30,7 @@ async function request(path, { method = 'GET', token, clinicId, body, raw, conte
 
 test.before(async () => {
   await connectDatabase(env.mongodbUri)
-  await mongoose.connection.dropDatabase()
+  await freshDatabase()
   target = mongoose.connection.client.db(`${mongoose.connection.db.databaseName}-target`)
   await target.dropDatabase()
   server = createApp().listen(0)

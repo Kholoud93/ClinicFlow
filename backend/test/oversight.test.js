@@ -5,6 +5,7 @@ import test from 'node:test'
 process.env.MONGODB_URI = (process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/clinicflow-test').replace(/\/([^/?]+)(\?|$)/, '/$1-oversight$2')
 
 const { default: mongoose } = await import('mongoose')
+const { freshDatabase } = await import('./helpers/fresh-database.js')
 const { createApp } = await import('../src/app.js')
 const { connectDatabase } = await import('../src/config/database.js')
 const { env } = await import('../src/config/env.js')
@@ -23,7 +24,7 @@ async function request(path, { method = 'GET', token, clinicId, body } = {}) {
 
 test.before(async () => {
   await connectDatabase(env.mongodbUri)
-  await mongoose.connection.dropDatabase()
+  await freshDatabase()
   server = createApp().listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   baseUrl = `http://127.0.0.1:${server.address().port}/api/v1`
