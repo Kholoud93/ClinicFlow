@@ -10,6 +10,7 @@ import { setAppointmentDeposit } from '../payments/deposit.service.js'
 import { Service } from '../services/service.model.js'
 import { sendReminder } from '../reminders/reminder.service.js'
 import { Appointment } from './appointment.model.js'
+import { Doctor } from '../doctors/doctor.model.js'
 import * as appointmentService from './appointment.service.js'
 import { importAppointments } from './appointment-import.service.js'
 import { audit } from '../audit-logs/audit-log.service.js'
@@ -316,18 +317,36 @@ export async function absenceMessaged(req, res) {
   return sendSuccess(res, { message: 'Message noted', data })
 }
 
+/**
+ * Who may take back a called-off day: the owner and admins for anyone; a clinician
+ * only their own; the rest of the staff only for a clinician with no login of their
+ * own, who could never take it back themselves.
+ */
+function mayTakeBack(req, scope, doctor) {
+  if ([CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN].includes(req.membership?.role)) return true
+  if (scope.doctor) return String(scope.doctor._id) === String(doctor._id)
+  return !doctor.userId
+}
+
 /** The days called off from today on: a clinician sees only their own. */
 export async function daysOff(req, res) {
   const own = await ownDoctorId(req)
-  const data = await appointmentService.daysOff(req.clinicId, { doctorId: own, today: clinicToday(req.clinic.timezone) })
+  const days = await appointmentService.daysOff(req.clinicId, { doctorId: own, today: clinicToday(req.clinic.timezone) })
+  const scope = await clinicalScope(req)
+  const doctors = await Doctor.find({ clinicId: req.clinicId, _id: { $in: days.map((item) => item.doctorId) } }).select('userId')
+  const byId = new Map(doctors.map((item) => [String(item._id), item]))
+  const editor = memberPermissions(req).includes('appointments.edit')
+  const data = days.map((item) => ({ ...item, canUndo: editor && byId.has(item.doctorId) && mayTakeBack(req, scope, byId.get(item.doctorId)) }))
   return sendSuccess(res, { message: 'Days called off', data })
 }
 
-/** Only the clinician themselves takes back their day off. */
 export async function undoDayOff(req, res) {
-  const scope = await clinicalScope(req)
-  if (!scope.doctor || String(scope.doctor._id) !== req.body.doctorId) {
-    throw new ApiError(403, 'Only the clinician can take back their day off')
+  const doctor = mongoose.isValidObjectId(req.body.doctorId)
+    ? await Doctor.findOne({ _id: req.body.doctorId, clinicId: req.clinicId }).select('userId')
+    : null
+  if (!doctor) throw new ApiError(404, 'Doctor not found')
+  if (!mayTakeBack(req, await clinicalScope(req), doctor)) {
+    throw new ApiError(403, 'Only the clinician, the owner or an admin can take back this day off')
   }
   const data = await appointmentService.undoDoctorDay(req.clinicId, {
     doctorId: req.body.doctorId,

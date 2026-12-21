@@ -130,6 +130,10 @@ test('by arrival order, the front desk sees each patient numbered by when they r
   assert.deepEqual(await board(), [[d, 3], [b, 4], [a, null]])
   await status(a, 'arrived')
   assert.deepEqual(await board(), [[d, 3], [b, 4], [a, 5]])
+  // Three are here but numbers run to 5: the page counts from the last number given.
+  const aToken = (await request(`/appointments/${a}`, owner)).json.data.visitToken
+  const aTurn = (await request(`/public/visits/${aToken}`)).json.data.dayTurn
+  assert.deepEqual([aTurn.number, aTurn.total], [5, 5])
 
   // The clinician's hours change after some bookings, so the day holds two opening
   // times: everyone still lines up by number.

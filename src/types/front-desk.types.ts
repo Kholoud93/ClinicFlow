@@ -126,4 +126,5 @@ export type DayOffVisit = {
 }
 
 /** A day a clinician called off, with how many visits it cancelled. */
-export type DayOff = { doctorId: string; doctorName: string; date: string; count: number }
+/** canUndo: this member may take the day back (the clinician, the owner or an admin, or the desk for a clinician with no login). */
+export type DayOff = { doctorId: string; doctorName: string; date: string; count: number; canUndo: boolean }

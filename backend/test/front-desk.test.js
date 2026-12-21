@@ -418,6 +418,16 @@ test('expected turn on the visit page, and calling off a clinician day', async (
   assert.equal(refused.status, 409)
   assert.deepEqual((await request(`/appointments/availability?doctorId=${doctorId}&date=${day}&serviceId=${serviceId}`, desk)).json.data, [])
   assert.equal((await request(`/appointments/${first.id}/status`, { method: 'PATCH', ...desk, body: { status: 'confirmed' } })).status, 409)
+  // Nor through the edit form, with the same day and time.
+  assert.equal((await request(`/appointments/${first.id}`, { method: 'PATCH', ...desk, body: { status: 'confirmed' } })).status, 409)
+  assert.equal((await request(`/appointments/${first.id}`, owner)).json.data.status, 'cancelled')
+
+  // Who may take each day back: the clinician their own, the owner anyone's, the desk only
+  // a clinician with no login (who could never do it themselves).
+  const canUndo = async (who) => Object.fromEntries((await request('/appointments/days-off', who)).json.data.map((item) => [item.doctorId, item.canUndo]))
+  assert.deepEqual(await canUndo(doctor), { [doctorId]: true })
+  assert.deepEqual(await canUndo(owner), { [doctorId]: true, [other]: true })
+  assert.deepEqual(await canUndo(desk), { [doctorId]: false, [other]: true })
 
   // Only the clinician takes their day off back; then the day opens again.
   assert.equal((await request('/appointments/day-off/undo', { method: 'POST', ...desk, body: { doctorId, date: day } })).status, 403)
@@ -439,4 +449,11 @@ test('expected turn on the visit page, and calling off a clinician day', async (
   const closed = await request('/appointments/absences/close', { method: 'POST', ...desk, body: { ids: left.map((item) => item.id) } })
   assert.equal(closed.json.data.closed, left.length)
   assert.equal((await request('/appointments/absences', desk)).json.data.length, 0)
+
+  // The desk takes back the day of the clinician with no login; their visit comes back.
+  const deskUndo = await request('/appointments/day-off/undo', { method: 'POST', ...desk, body: { doctorId: other, date: day } })
+  assert.equal(deskUndo.status, 200)
+  assert.deepEqual(deskUndo.json.data, { restored: 1, kept: 0 })
+  assert.equal((await request(`/appointments/${othersVisit.id}`, owner)).json.data.status, 'confirmed')
+  assert.deepEqual((await request('/appointments/days-off', desk)).json.data, [])
 })

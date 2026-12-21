@@ -4,10 +4,10 @@ import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicNow } from '../../utils/clinic-time.js'
 import { openHours } from '../../utils/hours.js'
-import { withRecordLock } from '../../utils/record-lock.js'
 import { createAppointment, createTestAppointment, getAvailability, getBookingByReference, getTestAvailability } from '../appointments/appointment.service.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Clinic } from '../clinics/clinic.model.js'
+import { withPhoneLock } from './booking-lock.model.js'
 import { getPublicClinicBySlug } from '../clinics/clinic.service.js'
 import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
 import { notifyTestBooked } from '../notifications/notification.service.js'
@@ -110,26 +110,27 @@ export async function createPublicTestBooking(slug, input) {
   if (hasPassed(clinic, input.date, input.startTime)) {
     throw new ApiError(400, 'This time has already passed; choose a later one')
   }
-  return bookVisit(clinic, input, async (patientId) => {
-    const appointment = await createTestAppointment(
+  return bookVisit(
+    clinic,
+    input,
+    (patientId) => createTestAppointment(
       clinic._id,
       { patientId, serviceId: input.serviceId, date: input.date, startTime: input.startTime, notes: input.reason || '' },
       { source: BOOKING_SOURCE.ONLINE },
-    )
-    await notifyTestBooked(clinic._id, { ...appointment, _id: appointment.id })
-    return appointment
-  })
+    ),
+    // After the hold is let go: the desk's notice doesn't keep other bookings waiting.
+    (appointment) => notifyTestBooked(clinic._id, { ...appointment, _id: appointment.id }),
+  )
 }
 
 /** Opens (or finds) the visitor's file, books the visit, and answers with only what the visitor typed. */
-async function bookVisit(clinic, input, book) {
-  // One online booking at a time per clinic: a second one (a double submit, another tab)
-  // can't find a file this one just opened and book on it while this one may still remove it.
-  const { patient, appointment } = await withRecordLock(
-    Clinic,
-    { _id: clinic._id },
-    'onlineBookingLockUntil',
-    { busy: 'Another booking is being saved; try again', missing: 'Clinic not found' },
+async function bookVisit(clinic, input, book, afterBooked = null) {
+  // One online booking at a time per phone number: a second one (a double submit, another
+  // tab) can't find a file this one just opened and book on it while this one may still
+  // remove it. Bookings for other numbers never share a file, so they don't wait.
+  const { patient, appointment } = await withPhoneLock(
+    clinic._id,
+    input.phone,
     async () => {
       const patient = await findOrCreateOnlinePatient(clinic._id, {
         firstName: input.firstName,
@@ -155,6 +156,7 @@ async function bookVisit(clinic, input, book) {
   if (!patient.$locals?.justCreated) {
     await Appointment.updateOne({ _id: appointment.id, clinicId: clinic._id }, { $set: { detailsLocked: true } })
   }
+  if (afterBooked) await afterBooked(appointment)
 
   if (input.screening) {
     // The booking stands even if the test can't be kept.

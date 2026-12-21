@@ -121,3 +121,30 @@ test('staff book a test without a clinician; a test told apart by its name count
   assert.equal(unlisted.status, 201)
   assert.equal(unlisted.json.data.appointment.doctorId, doctorId)
 })
+
+test('a test is never filed under a clinician who called the day off', async () => {
+  const { owner, specialtyId, doctorId } = shared
+  const iqId = (await request('/public/clinics/tests-clinic/services')).json.data.find((item) => item.name === 'IQ test').id
+  const day = '2027-01-06'
+  const slots = async () => (await request(`/public/clinics/tests-clinic/test-slots?serviceId=${iqId}&date=${day}`)).json.data
+  const visitor = (phone, startTime) => ({ serviceId: iqId, date: day, startTime, firstName: 'Off', lastName: 'Day', phone, dateOfBirth: '1990-01-01', gender: 'female' })
+
+  // The only clinician of the test's specialty calls the day off: no times, and booking is refused.
+  assert.equal((await request('/appointments/day-off', { method: 'POST', ...owner, body: { doctorId, date: day } })).status, 200)
+  assert.deepEqual(await slots(), [])
+  assert.equal((await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('+201000000990', '10:00') })).status, 409)
+
+  // Another clinician of the specialty is in that day: the test is filed under them.
+  const hours = Array.from({ length: 7 }, (_, d) => ({ day: d, enabled: true, start: '10:00', end: '14:00' }))
+  const second = (await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Dr', lastName: 'Second', specialtyId, email: 'second@tests.test', phone: '+201000000991', serviceIds: [], workingHours: hours } })).json.data.id
+  assert.equal((await slots()).length, 4)
+  // Two visitors at the same moment, with different phones, don't hold each other up.
+  const [a, b] = await Promise.all([
+    request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('+201000000992', '10:00') }),
+    request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('+201000000993', '11:00') }),
+  ])
+  assert.equal(a.status, 201, JSON.stringify(a.json))
+  assert.equal(b.status, 201, JSON.stringify(b.json))
+  assert.equal(a.json.data.appointment.doctorId, second)
+  assert.equal(b.json.data.appointment.doctorId, second)
+})

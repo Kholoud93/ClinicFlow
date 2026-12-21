@@ -123,7 +123,10 @@ export async function getVisit(token) {
     // At the clinic: their number by when they arrived, the one the front desk calls.
     const arrived = await Appointment.find({ clinicId: clinic._id, doctorId: appointment.doctorId?._id ?? appointment.doctorId, date: appointment.date, byArrival: true, arrivedAt: { $ne: null } }).select('doctorId byArrival arrivedAt arrivalNumber')
     const number = arrivalNumbers(arrived).get(String(appointment._id))
-    if (number) dayTurn = { number, total: arrived.length, arrived: true }
+    // Numbers taken back are not given again, so the total counts from the last one given.
+    const counter = await ArrivalCounter.findOne({ clinicId: clinic._id, doctorId: appointment.doctorId?._id ?? appointment.doctorId, date: appointment.date })
+    const total = Math.max(arrived.length, counter?.last ?? 0, number ?? 0, ...arrived.map((item) => item.arrivalNumber ?? 0))
+    if (number) dayTurn = { number, total, arrived: true }
   } else if (appointment.byArrival && [PENDING, CONFIRMED].includes(appointment.status)) {
     // Not here yet: after everyone who has already arrived, then in the order of booking.
     const day = await Appointment.find({
