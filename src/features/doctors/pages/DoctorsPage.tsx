@@ -6,6 +6,7 @@ import { SearchInput } from '../../../components/common/SearchInput.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { DepartmentBadge } from '../../../components/shared/DepartmentBadge.tsx'
 import { DepartmentFilter, type DepartmentFilterValue } from '../../../components/shared/DepartmentFilter.tsx'
+import { useHasDepartments } from '../../../hooks/use-clinic.ts'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
@@ -30,6 +31,7 @@ export function DoctorsPage() {
   const services = useServices()
   const [search, setSearch] = useState('')
   const [department, setDepartment] = useState<DepartmentFilterValue>('all')
+  const hasDepartments = useHasDepartments()
   const [editing, setEditing] = useState<Doctor | null>(null)
   const [creating, setCreating] = useState(false)
   const remove = useRecordDelete()
@@ -59,7 +61,7 @@ export function DoctorsPage() {
             <THead>
               <tr>
                 <Th>{t('common.name')}</Th>
-                <Th>{t('departments.label')}</Th>
+                {hasDepartments ? <Th>{t('departments.label')}</Th> : null}
                 <Th>{t('common.specialty')}</Th>
                 <Th>{t('common.phone')}</Th>
                 <Th>{t('common.status')}</Th>
@@ -76,7 +78,7 @@ export function DoctorsPage() {
                 return (
                   <tr key={doctor.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                     <Td className="font-medium text-slate-900 dark:text-slate-50">{fullName(doctor)}</Td>
-                    <Td><DepartmentBadge department={doctor.department} /></Td>
+                    {hasDepartments ? <Td><DepartmentBadge department={doctor.department} /></Td> : null}
                     <Td>
                       {specialtyNames}
                       {notBookable ? <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{t('doctors.notBookable', { names: notBookable })}</p> : null}
@@ -101,7 +103,7 @@ export function DoctorsPage() {
                 title={fullName(doctor)}
                 meta={
                   <div className="flex flex-wrap gap-2">
-                    <DepartmentBadge department={doctor.department} />
+                    {hasDepartments ? <DepartmentBadge department={doctor.department} /> : null}
                     <StatusBadge status={doctor.status} />
                     {unbookableSpecialties(doctor) ? <p className="w-full text-xs text-amber-700 dark:text-amber-300">{t('doctors.notBookable', { names: unbookableSpecialties(doctor) })}</p> : null}
                   </div>

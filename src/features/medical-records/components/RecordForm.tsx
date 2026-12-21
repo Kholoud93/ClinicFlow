@@ -30,6 +30,7 @@ import { cn } from '../../../utils/cn.ts'
 import { learnFromNotes } from '../assistant/note-suggestions.ts'
 import { PlanSuggestions } from '../assistant/PlanSuggestions.tsx'
 import { VoiceButton } from '../assistant/VoiceButton.tsx'
+import { useHasDepartments } from '../../../hooks/use-clinic.ts'
 import { todayIso } from '../../../utils/formatDate.ts'
 
 const riskLevel = z.enum(riskLevels)
@@ -75,6 +76,7 @@ type RecordFormProps = {
 
 export function RecordForm({ record, defaultPatientId, defaultDate, appointmentId, packageAlreadyUsed, onDone }: RecordFormProps) {
   const { t } = useTranslation()
+  const hasDepartments = useHasDepartments()
   const patients = usePatients()
   const doctors = useDoctors()
   const me = useMyClinicianProfile()
@@ -202,7 +204,7 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
       <Input
         label={t('records.clinician')}
         readOnly
-        value={doctor ? `${fullName(doctor)} · ${t(`departments.${doctor.department}`)}` : ''}
+        value={doctor ? (hasDepartments ? `${fullName(doctor)} · ${t(`departments.${doctor.department}`)}` : fullName(doctor)) : ''}
       />
       <Select label={t('records.noteType')} options={options} {...form.register('type')} />
       <Input label={t('common.date')} type="date" error={fieldError(t, errors.date?.message)} required {...form.register('date')} />

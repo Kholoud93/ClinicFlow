@@ -83,8 +83,14 @@ export async function remove(req, res) {
   // A file with history goes only when the owner or an admin picks what happens to it.
   const force = [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN].includes(req.membership?.role)
   const mode = ['all', 'archive'].includes(req.query.mode) ? req.query.mode : undefined
+  // Named now: once deleted, the file can't say who it was.
+  const before = await Patient.findOne({ _id: req.params.patientId, clinicId: req.clinicId }).select('firstName lastName').lean()
   const data = await patientService.deletePatient(req.clinicId, req.params.patientId, { force, mode })
-  await audit(req, data.archived ? 'patient.archive' : 'patient.delete', { entityId: data.id, patientId: data.id })
+  await audit(req, data.archived ? 'patient.archive' : 'patient.delete', {
+    entityId: data.id,
+    patientId: data.id,
+    patientName: before ? `${before.firstName} ${before.lastName}`.trim() : '',
+  })
   return sendSuccess(res, { message: 'Patient deleted', data })
 }
 
