@@ -36,6 +36,8 @@ export type ServiceStat = {
   name: string
   count: number
   revenue: number
+  /** The service's currency: its revenue is shown in it, never added to pounds. */
+  currency?: 'EGP' | 'USD'
 }
 
 export type ReportSummary = {

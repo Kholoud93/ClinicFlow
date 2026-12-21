@@ -97,7 +97,7 @@ export function ReportsPage() {
                 {data.topServices.map((service) => (
                   <li key={service.id} className="flex items-center justify-between gap-3 text-sm">
                     <span>{service.name}</span>
-                    <span>{formatNumber(service.count, i18n.language)}{service.revenue > 0 ? ` · ${formatMoney(service.revenue, i18n.language)}` : ''}</span>
+                    <span>{formatNumber(service.count, i18n.language)}{service.revenue > 0 ? ` · ${formatMoney(service.revenue, i18n.language, service.currency ?? 'EGP')}` : ''}</span>
                   </li>
                 ))}
               </ul>

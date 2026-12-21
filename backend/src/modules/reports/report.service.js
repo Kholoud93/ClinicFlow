@@ -235,8 +235,10 @@ export async function summary(clinic, range) {
       id: row._id.toString(),
       name: row.service.name,
       count: row.count,
-      // An estimate at today's list price; invoices hold what was charged.
+      // An estimate at today's list price, in the service's own currency (a dollar service
+      // is never added to pounds); invoices hold what was charged.
       revenue: row.count * row.service.price,
+      currency: row.service.currency === 'USD' ? 'USD' : 'EGP',
     })),
   }
 }
