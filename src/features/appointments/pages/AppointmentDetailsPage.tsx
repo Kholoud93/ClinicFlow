@@ -89,7 +89,7 @@ export function AppointmentDetailsPage() {
   // A laser service charged by the pulse: the visit records its pulses (PulsesCard).
   const byPulse = (service?.pricePerPulse ?? 0) > 0
   const currentPatient = patients.data?.find((item) => item.id === current?.patientId)
-  const justCancelledLink = current ? cancellationWhatsappLink(t, i18n.language, current, currentPatient, clinic) : null
+  const justCancelledLink = current ? cancellationWhatsappLink(i18n.getFixedT('ar'), current, currentPatient, clinic) : null
   // A visit a contract pays for doesn't use the patient's package (backend drawPackageSession).
   const coveredName = current?.contractId ? undefined : packages.data?.find((item) => item.id === coveredEnrollment?.packageId)?.name
   const contract = (contracts.data ?? []).find((item) => item.id === current?.contractId)
