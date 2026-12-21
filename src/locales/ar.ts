@@ -1385,6 +1385,8 @@ export const ar = {
       'no-doctor': 'من غير طبيب',
       'no-service': 'من غير خدمة',
       conflict: 'الطبيب عنده ميعاد في نفس الوقت',
+      'day-off': 'الطبيب لاغي اليوم ده',
+      closed: 'الطبيب مش شغال اليوم ده',
     },
   },
   recordImport: {

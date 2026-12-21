@@ -126,8 +126,6 @@ export async function createInvoice(clinicId, input, { canDiscount = true } = {}
     const service = await Service.findOne({ _id: appointment.serviceId, clinicId })
     // A visit is billed in its service's currency.
     currency = service?.currency ?? 'EGP'
-    // Anyone else bills a visit at no less than its price.
-    if (!canDiscount && service) assertNotUnderpriced(input.items, chargeTotal(visitCharges(service, appointment)))
   }
   const subtotal = chargeTotal(input.items)
   // No discount given: the patient's standing discount (VIP, colleague) applies.
@@ -152,8 +150,16 @@ export async function createInvoice(clinicId, input, { canDiscount = true } = {}
   }
   const invoice = input.appointmentId
     ? await withBillingLock(clinicId, input.appointmentId, async () => {
-      // Checked again under the lock: another invoice may have been saved meanwhile.
-      await assertBillable(clinicId, await Appointment.findOne({ _id: input.appointmentId, clinicId }))
+      // Checked again under the lock, which recording pulses also takes: another invoice
+      // may have been saved meanwhile, and the pulses are read as saved.
+      const current = await Appointment.findOne({ _id: input.appointmentId, clinicId })
+      await assertBillable(clinicId, current)
+      const service = await Service.findOne({ _id: current.serviceId, clinicId })
+      if (service) {
+        const charges = chargeableVisit(service, current)
+        // Anyone else bills a visit at no less than its price.
+        if (!canDiscount) assertNotUnderpriced(input.items, chargeTotal(charges))
+      }
       return insertInvoice(clinicId, payload, input.issuedOn)
     })
     : await insertInvoice(clinicId, payload, input.issuedOn)
@@ -199,6 +205,21 @@ export function visitCharges(service, appointment) {
 
 const chargeTotal = (items) => items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
 
+/**
+ * What a visit is billed, refusing one that can't be billed yet or at all: a
+ * pulse-charged session whose pulses aren't recorded, or one its packages covered.
+ */
+function chargeableVisit(service, appointment) {
+  if (service.pricePerPulse > 0 && appointment.pulses == null) {
+    throw new ApiError(409, 'Record the pulses this session used before billing it')
+  }
+  const items = visitCharges(service, appointment)
+  if (items.length === 0) {
+    throw new ApiError(409, 'This session is covered by a package')
+  }
+  return items
+}
+
 /** Bills one session at its service price (or by the pulse, see visitCharges). */
 export async function createInvoiceForAppointment(clinic, appointmentId) {
   if (!(await Appointment.exists({ _id: appointmentId, clinicId: clinic._id }))) {
@@ -214,13 +235,7 @@ export async function createInvoiceForAppointment(clinic, appointmentId) {
     if (!service) {
       throw new ApiError(400, 'The service for this session no longer exists')
     }
-    if (service.pricePerPulse > 0 && appointment.pulses == null) {
-      throw new ApiError(409, 'Record the pulses this session used before billing it')
-    }
-    const items = visitCharges(service, appointment)
-    if (items.length === 0) {
-      throw new ApiError(409, 'This session is covered by a package')
-    }
+    const items = chargeableVisit(service, appointment)
     const patient = await Patient.findOne({ _id: appointment.patientId, clinicId: clinic._id })
     const currency = service.currency ?? 'EGP'
     const discount = specialDiscountAmount(patient, chargeTotal(items), currency)
