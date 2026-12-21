@@ -48,10 +48,12 @@ function bookingReference() {
 /**
  * `kept`: the visit keeps its clinician, specialty and service, so they are only
  * loaded: a clinician or service stopped since then doesn't block editing the visit.
+ * `samePatient`: the visit keeps its patient, so one archived since is still found:
+ * an archived patient's visits stay, and stay editable.
  */
-async function loadScopedEntities(clinicId, input, { checkDollars = true, kept = false } = {}) {
+async function loadScopedEntities(clinicId, input, { checkDollars = true, kept = false, samePatient = false } = {}) {
   const [patient, doctor, specialty, service] = await Promise.all([
-    Patient.findOne({ _id: input.patientId, clinicId, deletedAt: null }),
+    Patient.findOne({ _id: input.patientId, clinicId, ...(samePatient ? {} : { deletedAt: null }) }),
     Doctor.findOne({ _id: input.doctorId, clinicId }),
     Specialty.findOne({ _id: input.specialtyId, clinicId, ...(kept ? {} : { active: true }) }),
     Service.findOne({ _id: input.serviceId, clinicId, ...(kept ? {} : { active: true }) }),
@@ -851,7 +853,8 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
   }
   const rebooked = next.doctorId !== appointment.doctorId.toString() || next.serviceId !== appointment.serviceId.toString()
   const kept = !rebooked && next.specialtyId === appointment.specialtyId.toString()
-  const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, next, { checkDollars: rebooked, kept })
+  const samePatient = next.patientId === appointment.patientId.toString()
+  const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, next, { checkDollars: rebooked, kept, samePatient })
   // Only a change to who, what or when is checked against today's hours and bookings.
   const rescheduled = !kept || next.date !== appointment.date || next.startTime !== appointment.startTime
   // Coverage is checked again only when something it depends on changes, so a

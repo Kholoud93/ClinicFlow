@@ -142,6 +142,7 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     mode: this.mode,
     visitType: this.visitType || '',
     byArrival: Boolean(this.byArrival),
+    filedOnly: Boolean(this.filedOnly),
     meetingUrl: this.meetingUrl,
     seriesId: this.seriesId ? this.seriesId.toString() : null,
     reminderSentAt: this.reminderSentAt,

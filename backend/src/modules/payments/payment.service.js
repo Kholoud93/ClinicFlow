@@ -109,10 +109,16 @@ export async function refundPayment(clinicId, paymentId, input) {
     throw new ApiError(409, 'Reopen the claim instead')
   }
   const invoice = await Invoice.findOne({ _id: payment.invoiceId, clinicId }).select('patientId')
-  return withPatientLock(clinicId, invoice.patientId, () => saveRefund(clinicId, payment, input))
+  // A payment left without its invoice has nothing to refund against.
+  if (!invoice) throw new ApiError(409, 'This payment\'s invoice no longer exists')
+  return withPatientLock(clinicId, invoice.patientId, () => saveRefund(clinicId, paymentId, input))
 }
 
-async function saveRefund(clinicId, payment, input) {
+async function saveRefund(clinicId, paymentId, input) {
+  // Read again under the lock, which deleting a payment also takes: a payment deleted
+  // meanwhile is never refunded.
+  const payment = await Payment.findOne({ _id: paymentId, clinicId })
+  if (!payment) throw new ApiError(404, 'Payment not found')
   const earlier = await Payment.find({ clinicId, refundOf: payment._id })
   const refundable = payment.amount - earlier.reduce((sum, item) => sum + item.amount, 0)
   if (input.amount > refundable + EPSILON) {

@@ -144,9 +144,11 @@ export function AppointmentForm({
     form.setValue('visitType', 'test')
     form.setValue('doctorId', '')
   }, [testOnly, form])
+  // Times are offered for as long as the chosen service lasts, as the server books them.
+  const slotMinutes = services.find((item) => item.id === serviceId)?.durationMinutes ?? 30
   const slots = testOnly
-    ? (serviceId && date ? buildTestSlots(clinic.data?.workingHours ?? [], appointments, serviceId, date) : [])
-    : doctor && date ? buildSlots(doctor.workingHours, byArrival ? [] : appointments, doctor.id, date, appointment?.id) : []
+    ? (serviceId && date ? buildTestSlots(clinic.data?.workingHours ?? [], appointments, serviceId, date, slotMinutes) : [])
+    : doctor && date ? buildSlots(doctor.workingHours, byArrival ? [] : appointments, doctor.id, date, appointment?.id, slotMinutes) : []
   const arrivalTime = byArrival ? slots[0] ?? '' : ''
   useEffect(() => {
     if (arrivalTime && form.getValues('time') !== arrivalTime) form.setValue('time', arrivalTime, { shouldValidate: true })
