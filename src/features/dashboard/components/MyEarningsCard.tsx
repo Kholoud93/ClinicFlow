@@ -14,11 +14,11 @@ function monthRange(month: string) {
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` }
 }
 
-/** A clinician's own completed sessions in a month and what they earned, with an online filter. */
+/** A clinician's own completed sessions in a month and what they earned, with an in-clinic / online filter. */
 export function MyEarningsCard() {
   const { t, i18n } = useTranslation()
   const [month, setMonth] = useState(todayIso().slice(0, 7))
-  const [mode, setMode] = useState<EarningsMode>('online')
+  const [mode, setMode] = useState<EarningsMode>('all')
   const { from, to } = monthRange(month)
   const mine = useMyEarnings(from, to, mode)
   // No clinician profile linked to this account: nothing to show.
@@ -37,7 +37,7 @@ export function MyEarningsCard() {
         <Input label={t('finance.month')} type="month" value={month} onChange={(event) => event.target.value && setMonth(event.target.value)} />
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label={t('finance.modeFilter')}>
-        {(['online', 'in-person', 'all'] as const).map((item) => (
+        {(['all', 'in-person', 'online'] as const).map((item) => (
           <Button key={item} variant={mode === item ? 'primary' : 'secondary'} aria-pressed={mode === item} onClick={() => setMode(item)}>
             {t(`finance.modes.${item}`)}
           </Button>

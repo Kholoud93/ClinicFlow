@@ -22,6 +22,7 @@ import { SessionPrescriptions } from './SessionPrescriptions.tsx'
 import { cn } from '../../../utils/cn.ts'
 import { formatDate, isoDate, todayIso } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
+import { contentText } from '../../../utils/content.ts'
 
 type FollowUpType = 'psychiatric-follow-up' | 'therapy-session'
 
@@ -189,7 +190,7 @@ function SessionCard({ record, index, doctors, highlighted, prescriptions, canPr
         </Button>
       ) : null}
       <Modal wide open={prescribing} title={t('prescriptions.add')} onClose={() => setPrescribing(false)}>
-        {prescribing ? <PrescriptionForm patientId={record.patientId} recordId={record.id} onDone={() => setPrescribing(false)} /> : null}
+        {prescribing ? <PrescriptionForm patientId={record.patientId} recordId={record.id} diagnosis={contentText(t, record.diagnosisKey, record.diagnosis)} onDone={() => setPrescribing(false)} /> : null}
       </Modal>
     </article>
   )

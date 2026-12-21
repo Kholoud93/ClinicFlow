@@ -108,8 +108,14 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
   let progress = ''
   if (status === 'late') progress = t('dayBoard.lateBy', { count: minutesSince(startOf(item).toISOString(), now) })
   if (status === 'missed') progress = t('dayBoard.missedHint')
-  if (item.status === 'arrived') progress = t('dayBoard.waiting', { count: minutesSince(item.arrivedAt, now) })
-  if (item.status === 'in-session') progress = t('dayBoard.inside', { count: minutesSince(item.startedAt, now) })
+  if (item.status === 'arrived') {
+    const waited = minutesSince(item.arrivedAt, now)
+    progress = waited < 1 ? t('dayBoard.justArrived') : t('dayBoard.waiting', { count: waited })
+  }
+  if (item.status === 'in-session') {
+    const inside = minutesSince(item.startedAt, now)
+    progress = inside < 1 ? t('dayBoard.justWentIn') : t('dayBoard.inside', { count: inside })
+  }
   if (item.status === 'completed' && item.startedAt && item.finishedAt) {
     progress = t('dayBoard.lasted', { count: Math.max(differenceInMinutes(new Date(item.finishedAt), new Date(item.startedAt)), 0) })
   }

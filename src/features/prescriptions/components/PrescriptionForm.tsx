@@ -46,6 +46,8 @@ const schema = z.object({
 type PrescriptionFormProps = {
   patientId?: string
   recordId?: string
+  /** Starts the diagnosis field, e.g. from the visit's note. */
+  diagnosis?: string
   /** Runs first and gives the record to attach it to, e.g. saving a new session note. */
   beforeSave?: () => Promise<string>
   onDone: (saved?: Prescription) => void
@@ -53,7 +55,7 @@ type PrescriptionFormProps = {
 
 // Issues a new prescription. The prescriber is always the signed-in
 // doctor; the server rejects anyone else.
-export function PrescriptionForm({ patientId, recordId, beforeSave, onDone }: PrescriptionFormProps) {
+export function PrescriptionForm({ patientId, recordId, diagnosis, beforeSave, onDone }: PrescriptionFormProps) {
   const { t } = useTranslation()
   const patients = usePatients()
   const issue = useIssuePrescription()
@@ -64,7 +66,7 @@ export function PrescriptionForm({ patientId, recordId, beforeSave, onDone }: Pr
       recordId: recordId ?? '',
       date: todayIso(),
       items: [emptyPrescriptionItem()],
-      diagnosis: '',
+      diagnosis: (diagnosis ?? '').slice(0, 300),
       notes: '',
     },
   })

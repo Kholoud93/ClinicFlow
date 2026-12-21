@@ -141,6 +141,7 @@ export function SessionPanel({ visit: initial, records, packages }: SessionPanel
           <PrescriptionForm
             patientId={visit.patientId}
             recordId={note?.id}
+            diagnosis={note ? contentText(t, note.diagnosisKey, note.diagnosis) : undefined}
             onDone={(saved) => {
               setPrescribing(false)
               if (saved) navigate(`/app/prescriptions/${saved.id}`)
