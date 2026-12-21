@@ -3,7 +3,7 @@ import { visitToken } from '../../utils/visit-token.js'
 import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicNow } from '../../utils/clinic-time.js'
-import { openHours } from '../../utils/hours.js'
+import { openHours, combineDateTime } from '../../utils/hours.js'
 import { createAppointment, createTestAppointment, getAvailability, getBookingByReference, getTestAvailability } from '../appointments/appointment.service.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Clinic } from '../clinics/clinic.model.js'
@@ -54,7 +54,8 @@ export async function getPublicServices(slug) {
 }
 
 // Visit times are stored as clinic-local times, so "already passed" is judged by the clinic's clock.
-const hasPassed = (clinic, date, time) => new Date(`${date}T${time}:00.000Z`) <= clinicNow(clinic.timezone)
+// combineDateTime rolls times past midnight ('25:00', hours that run into the next day) over.
+const hasPassed = (clinic, date, time) => combineDateTime(date, time) <= clinicNow(clinic.timezone)
 
 export async function getPublicSlots(slug, query) {
   const clinic = await getPublicClinicBySlug(slug)

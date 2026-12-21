@@ -354,6 +354,7 @@ export async function undoDayOff(req, res) {
     date: req.body.date,
     role: req.membership?.role,
     actorId: req.user._id,
+    today: clinicToday(req.clinic.timezone),
   })
   if (data.restored > 0) await audit(req, 'appointment.undo-day-off')
   return sendSuccess(res, { message: 'Day off taken back', data })

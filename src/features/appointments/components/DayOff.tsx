@@ -108,6 +108,7 @@ function DaysOffList({ enabled }: { enabled: boolean }) {
                     onSuccess: (result) => {
                       toast.success(t('appointments.dayOff.undone', { count: result.restored }))
                       if (result.kept) toast.warning(t('appointments.dayOff.keptTaken', { count: result.kept }))
+                      if (result.retry) toast.warning(t('appointments.dayOff.retryLater', { count: result.retry }))
                       void days.refetch()
                     },
                     onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),

@@ -291,8 +291,8 @@ export const clinicApi = {
     return unwrapData(await api.get<ApiEnvelope<DayOff[]>>('/appointments/days-off'))
   },
 
-  async undoDayOff(doctorId: string, date: string): Promise<{ restored: number; kept: number }> {
-    return unwrapData(await api.post<ApiEnvelope<{ restored: number; kept: number }>>('/appointments/day-off/undo', { doctorId, date }))
+  async undoDayOff(doctorId: string, date: string): Promise<{ restored: number; kept: number; retry: number }> {
+    return unwrapData(await api.post<ApiEnvelope<{ restored: number; kept: number; retry: number }>>('/appointments/day-off/undo', { doctorId, date }))
   },
 
   async closeDayOffList(ids: string[]): Promise<{ closed: number }> {
