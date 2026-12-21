@@ -168,7 +168,8 @@ const fullName = (person) => (person ? `${person.firstName} ${person.lastName}`.
 export async function listClaims(clinicId, { contractId, status, from, to }) {
   // A draft isn't issued yet, so it claims nothing until it is.
   const filter = { clinicId, contractId: contractId || { $ne: null }, status: { $nin: [INVOICE_STATUS.VOID, INVOICE_STATUS.DRAFT] } }
-  if (status) filter['claim.status'] = status
+  // An invoice saved before claims were tracked has none yet: it is still waiting.
+  if (status) filter['claim.status'] = status === 'pending' ? { $in: ['pending', null] } : status
   if (from || to) filter.issuedOn = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) }
   const invoices = await Invoice.find(filter).sort({ issuedOn: -1, number: -1 }).limit(1000)
 
@@ -188,7 +189,7 @@ export async function listClaims(clinicId, { contractId, status, from, to }) {
   const items = invoices.map((invoice) => {
     const patient = patientById.get(invoice.patientId.toString())
     const visit = invoice.appointmentId ? visitById.get(invoice.appointmentId.toString()) : null
-    const claimStatus = invoice.claim?.status ?? 'pending'
+    const claimStatus = claimStatusOf(invoice)
     const asked = claimStatus === 'rejected' ? invoice.claim.rejectedAmount : invoice.contractShare
     totals.claimed += asked
     totals[claimStatus] += asked
@@ -217,6 +218,31 @@ export async function listClaims(clinicId, { contractId, status, from, to }) {
   return { items, totals }
 }
 
+/** Where a contract invoice's claim stands; one with no claim yet is still waiting. */
+export const claimStatusOf = (invoice) => invoice.claim?.status ?? 'pending'
+
+/** Gives an invoice saved before claims were tracked its waiting claim, so it can be written. */
+function ensureClaim(invoice) {
+  if (!invoice.claim) invoice.claim = { status: 'pending' }
+  return invoice.claim
+}
+
+/** Runs each invoice's work on its own; one busy patient never stops the rest of a batch. */
+async function eachInvoice(invoices, work) {
+  const busy = []
+  for (const invoice of invoices) {
+    try {
+      await work(invoice)
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.statusCode !== 409) throw error
+      busy.push(invoice.number)
+    }
+  }
+  if (busy.length) {
+    throw new ApiError(409, `The other claims were saved, but these invoices were busy: ${busy.join(', ')}. Try them again.`)
+  }
+}
+
 /** An issued invoice, not cancelled: the only kind a claim can be sent or paid on. */
 const claimable = (invoice) => Boolean(invoice) && ![INVOICE_STATUS.VOID, INVOICE_STATUS.DRAFT].includes(invoice.status)
 
@@ -235,20 +261,21 @@ async function claimInvoices(clinicId, invoiceIds) {
 export async function submitClaims(clinicId, { invoiceIds, submittedOn }) {
   const invoices = await claimInvoices(clinicId, invoiceIds)
   for (const invoice of invoices) {
-    if (invoice.claim?.status !== 'pending') throw new ApiError(409, `The claim for ${invoice.number} was already sent`)
+    // Already sent or settled in an earlier try of this batch: skipped, so a retry finishes the rest.
+    if (claimStatusOf(invoice) === 'rejected') throw new ApiError(409, `The claim for ${invoice.number} was rejected`)
   }
-  for (const { _id, patientId } of invoices) {
+  await eachInvoice(invoices.filter((item) => claimStatusOf(item) === 'pending'), ({ _id, patientId }) =>
     // Under the patient's money lock, which changing the invoice's amount also takes:
     // a claim is never marked sent while its share is being changed.
-    await withPatientLock(clinicId, patientId, async () => {
+    withPatientLock(clinicId, patientId, async () => {
       const invoice = await Invoice.findOne({ _id, clinicId })
       // Cancelled (or made a draft) meanwhile: nothing to send.
-      if (!claimable(invoice) || invoice.claim?.status !== 'pending') return
-      invoice.claim.status = 'submitted'
-      invoice.claim.submittedOn = submittedOn
+      if (!claimable(invoice) || claimStatusOf(invoice) !== 'pending') return
+      const claim = ensureClaim(invoice)
+      claim.status = 'submitted'
+      claim.submittedOn = submittedOn
       await invoice.save()
-    })
-  }
+    }))
   return (await Invoice.find({ clinicId, _id: { $in: invoiceIds } })).map((item) => item.toSafeObject())
 }
 
@@ -256,27 +283,29 @@ export async function submitClaims(clinicId, { invoiceIds, submittedOn }) {
 export async function payClaims(clinicId, { invoiceIds, paidOn, note }) {
   const invoices = await claimInvoices(clinicId, invoiceIds)
   for (const invoice of invoices) {
-    if (!['pending', 'submitted'].includes(invoice.claim?.status)) throw new ApiError(409, `The claim for ${invoice.number} is already settled`)
+    // Paid in an earlier try of this batch: skipped, so a retry finishes the rest.
+    if (claimStatusOf(invoice) === 'rejected') throw new ApiError(409, `The claim for ${invoice.number} was rejected`)
   }
-  for (const { _id, patientId } of invoices) {
+  const open = (invoice) => ['pending', 'submitted'].includes(claimStatusOf(invoice))
+  await eachInvoice(invoices.filter(open), ({ _id, patientId }) =>
     // Under the patient's lock, and checked again inside it, so two clicks never pay one claim twice.
-    await withPatientLock(clinicId, patientId, async () => {
+    withPatientLock(clinicId, patientId, async () => {
       const invoice = await Invoice.findOne({ _id, clinicId })
       // Cancelled meanwhile: the insurer's money never lands on it.
-      if (!claimable(invoice) || !['pending', 'submitted'].includes(invoice.claim?.status)) return
+      if (!claimable(invoice) || !open(invoice)) return
       const due = round(invoice.contractShare - (await paidBySource(clinicId, invoice._id)).contract)
       if (due > EPSILON) {
         // In the invoice's currency, as every payment on it is.
         await Payment.create({ clinicId, invoiceId: invoice._id, amount: due, method: 'contract', currency: invoice.currency ?? 'EGP', paidOn, notes: note || '' })
       }
-      invoice.claim.status = 'paid'
-      invoice.claim.settledOn = paidOn
-      if (!invoice.claim.submittedOn) invoice.claim.submittedOn = paidOn
-      if (note) invoice.claim.note = note
+      const claim = ensureClaim(invoice)
+      claim.status = 'paid'
+      claim.settledOn = paidOn
+      if (!claim.submittedOn) claim.submittedOn = paidOn
+      if (note) claim.note = note
       await invoice.save()
       await refreshInvoiceStatus(clinicId, invoice._id)
-    })
-  }
+    }))
   return (await Invoice.find({ _id: { $in: invoiceIds } })).map((item) => item.toSafeObject())
 }
 
@@ -286,11 +315,12 @@ export async function rejectClaim(clinicId, invoiceId, { note, rejectedOn }) {
   // What the patient owes changes: under their money lock, read again inside it.
   return withPatientLock(clinicId, patientId, async () => {
     const [invoice] = await claimInvoices(clinicId, [invoiceId])
-    if (!['pending', 'submitted'].includes(invoice.claim?.status)) throw new ApiError(409, 'This claim is already settled')
-    invoice.claim.status = 'rejected'
-    invoice.claim.rejectedAmount = invoice.contractShare
-    invoice.claim.settledOn = rejectedOn
-    invoice.claim.note = note
+    if (!['pending', 'submitted'].includes(claimStatusOf(invoice))) throw new ApiError(409, 'This claim is already settled')
+    const claim = ensureClaim(invoice)
+    claim.status = 'rejected'
+    claim.rejectedAmount = invoice.contractShare
+    claim.settledOn = rejectedOn
+    claim.note = note
     invoice.contractShare = 0
     await invoice.save()
     await refreshInvoiceStatus(clinicId, invoice._id)
@@ -308,7 +338,7 @@ export async function reopenClaim(clinicId, invoiceId) {
 
 async function reopenClaimLocked(clinicId, invoiceId) {
   const [invoice] = await claimInvoices(clinicId, [invoiceId])
-  const status = invoice.claim?.status
+  const status = claimStatusOf(invoice)
   if (status === 'paid') {
     await Payment.deleteMany({ clinicId, invoiceId: invoice._id, method: 'contract' })
   } else if (status === 'rejected') {

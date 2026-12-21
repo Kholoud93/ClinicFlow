@@ -91,8 +91,8 @@ export async function doctorMatcher(clinicId, authors = [], fields = '') {
  */
 export async function patientMatcher(clinicId, parsed) {
   const [byNumber, byPhone] = await Promise.all([
-    Patient.find({ clinicId, fileNumber: { $in: parsed.map((item) => item.fileNumber).filter(Boolean) } }).select('fileNumber firstName lastName'),
-    Patient.find({ clinicId, phoneDigits: { $in: parsed.map((item) => phoneDigits(item.phone)).filter(Boolean) } }).select('phoneDigits firstName lastName fileNumber'),
+    Patient.find({ clinicId, deletedAt: null, fileNumber: { $in: parsed.map((item) => item.fileNumber).filter(Boolean) } }).select('fileNumber firstName lastName'),
+    Patient.find({ clinicId, deletedAt: null, phoneDigits: { $in: parsed.map((item) => phoneDigits(item.phone)).filter(Boolean) } }).select('phoneDigits firstName lastName fileNumber'),
   ])
   const patientByNumber = new Map(byNumber.map((item) => [item.fileNumber, item]))
   const patientsByPhone = new Map()
