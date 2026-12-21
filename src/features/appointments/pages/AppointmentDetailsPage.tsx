@@ -46,6 +46,14 @@ const actions: Array<{ status: AppointmentStatus; label: string }> = [
   { status: 'no-show', label: 'appointments.markNoShow' },
 ]
 
+// Once the patient is here, going back to booked or waiting (or calling it a no-show) makes no sense;
+// an arrival marked by mistake is undone back to confirmed.
+const hiddenAfter: Partial<Record<AppointmentStatus, AppointmentStatus[]>> = {
+  arrived: ['pending', 'no-show'],
+  'in-session': ['pending', 'confirmed', 'no-show'],
+  completed: ['pending', 'confirmed', 'arrived', 'no-show'],
+}
+
 export function AppointmentDetailsPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -186,9 +194,9 @@ export function AppointmentDetailsPage() {
             <p className="sm:col-span-2"><span className="block text-xs text-slate-500">{t('appointments.reason')}</span>{contentText(t, current.reasonKey, current.reason)}</p>
           </section>
           <div className="flex flex-wrap gap-2">
-            {(canFinish || (current.status !== 'in-session' && current.status !== 'completed') ? actions : []).filter((action) => action.status !== current.status && (canFinish || action.status !== 'completed') && (action.status !== 'no-show' || !visitAhead) && (!dayAhead || !['arrived', 'in-session', 'completed'].includes(action.status))).map((action) => (
+            {(canFinish || (current.status !== 'in-session' && current.status !== 'completed') ? actions : []).filter((action) => action.status !== current.status && !hiddenAfter[current.status]?.includes(action.status) && (canFinish || action.status !== 'completed') && (action.status !== 'no-show' || !visitAhead) && (!dayAhead || !['arrived', 'in-session', 'completed'].includes(action.status))).map((action) => (
               <Button key={action.status} variant="secondary" disabled={updateStatus.isPending} onClick={() => changeStatus(action.status)}>
-                {t(action.label)}
+                {t(current.status === 'arrived' && action.status === 'confirmed' ? 'appointments.undoArrival' : action.label)}
               </Button>
             ))}
             {current.department === 'therapy' && current.status === 'completed' && records.isSuccess ? (

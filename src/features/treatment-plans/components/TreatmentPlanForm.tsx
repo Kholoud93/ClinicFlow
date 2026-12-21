@@ -37,7 +37,7 @@ export function TreatmentPlanForm({ plan, onDone }: { plan?: TreatmentPlan; onDo
   const form = useForm<TreatmentPlanFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      patientId: plan?.patientId ?? patients.data?.[0]?.id ?? '',
+      patientId: plan?.patientId ?? '',
       focus: plan?.focus ?? '',
       goals: plan?.goals.join('\n') ?? '',
       interventions: plan?.interventions ?? '',
@@ -63,7 +63,7 @@ export function TreatmentPlanForm({ plan, onDone }: { plan?: TreatmentPlan; onDo
       noValidate
     >
       <div className="sm:col-span-2">
-        <Select label={t('common.patient')} options={(patients.data ?? []).filter((patient) => !patient.deleted || patient.id === form.getValues('patientId')).map((patient) => ({ value: patient.id, label: fullName(patient) }))} required {...form.register('patientId')} />
+        <Select label={t('common.patient')} searchable options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).filter((patient) => !patient.deleted || patient.id === form.getValues('patientId')).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} error={fieldError(t, form.formState.errors.patientId?.message)} required {...form.register('patientId')} />
       </div>
       <div className="sm:col-span-2">
         <Textarea label={t('treatmentPlans.focus')} rows={2} error={fieldError(t, errors.focus?.message)} required {...form.register('focus')} />

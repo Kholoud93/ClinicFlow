@@ -78,6 +78,11 @@ function RefundForm({ payment, max, onDone }: { payment: Payment; max: number; o
   )
 }
 
+// A visit's line ends with its date as the server writes it (2026-12-22): show it as a date.
+function lineText(text: string, language: string) {
+  return text.replace(/(\d{4}-\d{2}-\d{2})$/, (date) => formatDate(date, language))
+}
+
 export function InvoiceDetailsPage() {
   const { t, i18n } = useTranslation()
   const { invoiceId = '' } = useParams()
@@ -193,7 +198,7 @@ export function InvoiceDetailsPage() {
                 <tbody>
                   {current.items.map((item, index) => (
                     <tr key={`${item.description}-${index}`} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-                      <Td>{contentText(t, item.descriptionKey, item.description)}</Td>
+                      <Td>{lineText(contentText(t, item.descriptionKey, item.description), i18n.language)}</Td>
                       <Td>{item.quantity}</Td>
                       <Td>{formatMoney(item.unitPrice, i18n.language, current.currency)}</Td>
                       <Td>{formatMoney(item.quantity * item.unitPrice, i18n.language, current.currency)}</Td>
@@ -204,7 +209,7 @@ export function InvoiceDetailsPage() {
               <ul className="space-y-2 md:hidden print:hidden">
                 {current.items.map((item, index) => (
                   <li key={`${item.description}-mobile-${index}`} className="flex items-center justify-between gap-3 text-sm">
-                    <span>{contentText(t, item.descriptionKey, item.description)}</span>
+                    <span>{lineText(contentText(t, item.descriptionKey, item.description), i18n.language)}</span>
                     <span>{formatMoney(item.quantity * item.unitPrice, i18n.language, current.currency)}</span>
                   </li>
                 ))}
@@ -233,7 +238,7 @@ export function InvoiceDetailsPage() {
             </section>
             <section>
               <h2 className="mb-3 text-base font-semibold">{t('billing.payments')}</h2>
-              {related.length === 0 ? <p className="text-sm text-slate-500">{t('billing.emptyPayments')}</p> : (
+              {related.length === 0 ? <p className="text-sm text-slate-500">{t('billing.noPaymentsYet')}</p> : (
                 <ul className="space-y-2 text-sm">
                   {related.map((payment) => {
                     const left = payment.kind === 'payment' ? refundable(payment, allPayments) : 0

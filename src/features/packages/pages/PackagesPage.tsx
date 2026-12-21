@@ -140,7 +140,8 @@ function AssignForm({ onDone }: { onDone: () => void }) {
     resolver: zodResolver(enrollmentSchema),
     defaultValues: {
       packageId: available[0]?.id ?? '',
-      patientId: patients.data?.[0]?.id ?? '',
+      // Picked on purpose: a preselected patient is too easy to enrol by mistake.
+      patientId: '',
       purchasedOn: today(),
     },
   })
@@ -155,7 +156,7 @@ function AssignForm({ onDone }: { onDone: () => void }) {
       noValidate
     >
       <Select label={t('packages.title')} options={available.map((item) => ({ value: item.id, label: item.name }))} error={fieldError(t, form.formState.errors.packageId?.message)} required {...form.register('packageId')} />
-      <Select label={t('common.patient')} options={(patients.data ?? []).filter((patient) => !patient.deleted).map((patient) => ({ value: patient.id, label: fullName(patient) }))} required {...form.register('patientId')} />
+      <Select label={t('common.patient')} searchable options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).filter((patient) => !patient.deleted).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} error={fieldError(t, form.formState.errors.patientId?.message)} required {...form.register('patientId')} />
       <Input label={t('common.date')} type="date" required {...form.register('purchasedOn')} />
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>

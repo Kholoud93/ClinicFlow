@@ -67,7 +67,7 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
   const form = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceSchema),
     defaultValues: {
-      patientId: invoice?.patientId ?? patients.data?.[0]?.id ?? '',
+      patientId: invoice?.patientId ?? '',
       issuedOn: invoice?.issuedOn ?? todayIso(),
       dueOn: invoice?.dueOn ?? todayIso(),
       items: invoice?.items ?? [],
