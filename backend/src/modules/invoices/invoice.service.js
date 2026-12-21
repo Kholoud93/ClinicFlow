@@ -114,45 +114,50 @@ export async function createInvoice(clinicId, input, { canDiscount = true } = {}
   if (!patient) {
     throw new ApiError(400, 'Patient does not belong to this clinic')
   }
-  let terms = {}
-  let currency = input.currency ?? 'EGP'
-  let appointment = null
+  const subtotal = chargeTotal(input.items)
+  // What the invoice says, worked out from the visit as read: under the billing lock for a
+  // visit, so the contract terms and currency follow the visit as it is when saved.
+  const payloadFor = async (appointment) => {
+    let currency = input.currency ?? 'EGP'
+    if (appointment) {
+      const service = await Service.findOne({ _id: appointment.serviceId, clinicId })
+      // A visit is billed in its service's currency.
+      currency = service?.currency ?? 'EGP'
+    }
+    // No discount given: the patient's standing discount (VIP, colleague) applies.
+    const standing = specialDiscountAmount(patient, subtotal, currency)
+    if (!canDiscount) assertOwnDiscount(input.discount, standing)
+    const discount = canDiscount ? input.discount ?? standing : standing
+    const terms = appointment
+      ? await contractTermsForVisit(clinicId, appointment, subtotal - Math.min(discount, subtotal))
+      : {}
+    return {
+      patientId: input.patientId,
+      appointmentId: input.appointmentId || null,
+      number: input.number,
+      dueOn: input.dueOn,
+      // Paid or partly paid comes from recorded payments, never from the request.
+      status: input.status === INVOICE_STATUS.DRAFT ? INVOICE_STATUS.DRAFT : INVOICE_STATUS.OPEN,
+      items: input.items,
+      discount,
+      currency,
+      ...terms,
+    }
+  }
+  const belongs = (appointment) => appointment && appointment.patientId.toString() === patient._id.toString()
   if (input.appointmentId) {
-    appointment = await Appointment.findOne({ _id: input.appointmentId, clinicId })
-    if (!appointment || appointment.patientId.toString() !== patient._id.toString()) {
+    const appointment = await Appointment.findOne({ _id: input.appointmentId, clinicId })
+    if (!belongs(appointment)) {
       throw new ApiError(400, 'Appointment does not belong to this patient')
     }
     await assertBillable(clinicId, appointment)
-    const service = await Service.findOne({ _id: appointment.serviceId, clinicId })
-    // A visit is billed in its service's currency.
-    currency = service?.currency ?? 'EGP'
-  }
-  const subtotal = chargeTotal(input.items)
-  // No discount given: the patient's standing discount (VIP, colleague) applies.
-  const standing = specialDiscountAmount(patient, subtotal, currency)
-  if (!canDiscount) assertOwnDiscount(input.discount, standing)
-  const discount = canDiscount ? input.discount ?? standing : standing
-  if (appointment) {
-    terms = await contractTermsForVisit(clinicId, appointment, subtotal - Math.min(discount, subtotal))
-  }
-
-  const payload = {
-    patientId: input.patientId,
-    appointmentId: input.appointmentId || null,
-    number: input.number,
-    dueOn: input.dueOn,
-    // Paid or partly paid comes from recorded payments, never from the request.
-    status: input.status === INVOICE_STATUS.DRAFT ? INVOICE_STATUS.DRAFT : INVOICE_STATUS.OPEN,
-    items: input.items,
-    discount,
-    currency,
-    ...terms,
   }
   const invoice = input.appointmentId
     ? await withBillingLock(clinicId, input.appointmentId, async () => {
       // Checked again under the lock, which recording pulses also takes: another invoice
       // may have been saved meanwhile, and the pulses are read as saved.
       const current = await Appointment.findOne({ _id: input.appointmentId, clinicId })
+      if (!belongs(current)) throw new ApiError(400, 'Appointment does not belong to this patient')
       await assertBillable(clinicId, current)
       const service = await Service.findOne({ _id: current.serviceId, clinicId })
       if (service) {
@@ -160,9 +165,9 @@ export async function createInvoice(clinicId, input, { canDiscount = true } = {}
         // Anyone else bills a visit at no less than its price.
         if (!canDiscount) assertNotUnderpriced(input.items, chargeTotal(charges))
       }
-      return insertInvoice(clinicId, payload, input.issuedOn)
+      return insertInvoice(clinicId, await payloadFor(current), input.issuedOn)
     })
-    : await insertInvoice(clinicId, payload, input.issuedOn)
+    : await insertInvoice(clinicId, await payloadFor(null), input.issuedOn)
   return withDeposit(clinicId, invoice)
 }
 
@@ -388,7 +393,8 @@ async function updateInvoiceLocked(clinicId, invoiceId, input, { canDiscount = t
   }
   if (invoice.contractId && (input.items !== undefined || input.discount !== undefined)) {
     // The contract's share follows the new total until the claim is sent.
-    if (invoice.claim?.status !== 'pending') {
+    // One saved before claims were tracked has none yet: it is still waiting.
+    if ((invoice.claim?.status ?? 'pending') !== 'pending') {
       throw new ApiError(409, 'The claim for this invoice was already sent; reopen it before changing the amount')
     }
     invoice.contractShare = contractShareOf(invoiceTotals(invoice).total, invoice.coveragePercent, invoice.coverageCap)
