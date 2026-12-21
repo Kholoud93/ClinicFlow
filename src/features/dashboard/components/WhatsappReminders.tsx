@@ -10,7 +10,7 @@ import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { DayAppointment } from '../../../types/appointment.types.ts'
 import type { Clinic } from '../../../types/clinic.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatTimestamp, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
+import { clinicTodayIso, formatTimestamp, parseDateOnly } from '../../../utils/formatDate.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
 import { visitHour } from '../../../utils/visit-when.ts'
@@ -53,7 +53,8 @@ export function WhatsappReminders() {
   const clinic = useCurrentClinic().data
   const doctors = useDoctors()
   const [day, setDay] = useState<Day>('tomorrow')
-  const date = format(addDays(parseDateOnly(todayIso()), DAY_OFFSET[day]), 'yyyy-MM-dd')
+  // Counted from the clinic's day, wherever the browser is.
+  const date = format(addDays(parseDateOnly(clinicTodayIso(clinic?.timezone)), DAY_OFFSET[day]), 'yyyy-MM-dd')
   const appointments = useDayAppointments(date)
   const mark = useMarkWhatsappReminded()
 

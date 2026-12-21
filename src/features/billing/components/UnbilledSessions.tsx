@@ -62,7 +62,7 @@ export function UnbilledSessions() {
               <Td>{findName(patients.data, item.patientId)}</Td>
               <Td>{findName(doctors.data, item.doctorId)}</Td>
               <Td><span dir="auto">{item.serviceName}</span></Td>
-              <Td>{item.needsPulses ? <span className="text-amber-700 dark:text-amber-300">{t('pulses.notRecorded')}</span> : formatMoney(item.price, i18n.language)}</Td>
+              <Td>{item.needsPulses ? <span className="text-amber-700 dark:text-amber-300">{t('pulses.notRecorded')}</span> : formatMoney(item.price, i18n.language, item.currency)}</Td>
               <Td>{action(item)}</Td>
             </tr>
           ))}
@@ -76,7 +76,7 @@ export function UnbilledSessions() {
             meta={
               <>
                 <p>{formatDateTime(item.date, item.time, i18n.language)} · {findName(doctors.data, item.doctorId)}</p>
-                <p dir="auto">{item.serviceName} · {item.needsPulses ? t('pulses.notRecorded') : formatMoney(item.price, i18n.language)}</p>
+                <p dir="auto">{item.serviceName} · {item.needsPulses ? t('pulses.notRecorded') : formatMoney(item.price, i18n.language, item.currency)}</p>
               </>
             }
             action={action(item)}

@@ -7,11 +7,12 @@ import { cardClass } from '../../../components/ui/styles.ts'
 import { useAppointmentInvoices, useInvoiceForAppointment } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
+import type { Currency } from '../../../types/catalog.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
 
 /** The session's invoice, or a button to raise one at the service price. */
-export function AppointmentBillingCard({ appointment, price, byPulse = false }: { appointment: Appointment; price?: number; byPulse?: boolean }) {
+export function AppointmentBillingCard({ appointment, price, currency = 'EGP', byPulse = false }: { appointment: Appointment; price?: number; currency?: Currency; byPulse?: boolean }) {
   const needsPulses = byPulse && appointment.pulses == null
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -53,7 +54,7 @@ export function AppointmentBillingCard({ appointment, price, byPulse = false }: 
               })
             }
           >
-            {price !== undefined ? t('appointments.billing.createFor', { amount: formatMoney(price, i18n.language) }) : t('appointments.billing.create')}
+            {price !== undefined ? t('appointments.billing.createFor', { amount: formatMoney(price, i18n.language, currency) }) : t('appointments.billing.create')}
           </Button>
         </div>
       )}

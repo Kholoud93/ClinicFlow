@@ -204,7 +204,24 @@ export async function summary(clinic, range) {
     revenueByMonth(clinicId, months, { from: start, to: end }),
     Appointment.aggregate([
       { $match: { clinicId, date: inRange, status: { $ne: 'cancelled' } } },
-      { $group: { _id: '$serviceId', count: { $sum: 1 } } },
+      {
+        $group: {
+          _id: '$serviceId',
+          count: { $sum: 1 },
+          // Revenue is estimated from what was done and charged: completed visits not
+          // drawn from a package, plus the pulses their packages didn't cover.
+          charged: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'completed'] }, { $not: ['$patientPackageId'] }] }, 1, 0] } },
+          extraPulses: {
+            $sum: {
+              $cond: [
+                { $eq: ['$status', 'completed'] },
+                { $max: [0, { $subtract: [{ $ifNull: ['$pulses', 0] }, { $sum: { $ifNull: ['$pulseDraws.pulses', []] } }] }] },
+                0,
+              ],
+            },
+          },
+        },
+      },
       { $sort: { count: -1 } },
       { $limit: 5 },
       { $lookup: { from: Service.collection.name, localField: '_id', foreignField: '_id', as: 'service' } },
@@ -235,9 +252,10 @@ export async function summary(clinic, range) {
       id: row._id.toString(),
       name: row.service.name,
       count: row.count,
-      // An estimate at today's list price, in the service's own currency (a dollar service
-      // is never added to pounds); invoices hold what was charged.
-      revenue: row.count * row.service.price,
+      // An estimate at today's list price for the visits done (not no-shows or ones still to
+      // come), in the service's own currency (a dollar service is never added to pounds);
+      // invoices hold what was charged.
+      revenue: Math.round((row.charged * (row.service.price ?? 0) + row.extraPulses * (row.service.pricePerPulse ?? 0)) * 100) / 100,
       currency: row.service.currency === 'USD' ? 'USD' : 'EGP',
     })),
   }

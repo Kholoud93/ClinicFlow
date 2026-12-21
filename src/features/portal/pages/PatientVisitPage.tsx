@@ -219,9 +219,9 @@ export function PatientVisitPage() {
             <div key={bill.number} className="flex items-center justify-between gap-3 text-sm">
               <span className="text-slate-500">{bill.number}</span>
               <span className="text-end">
-                <span className="block font-semibold">{formatMoney(bill.total, i18n.language)}</span>
+                <span className="block font-semibold">{formatMoney(bill.total, i18n.language, bill.currency ?? 'EGP')}</span>
                 <span className={cn('block text-xs', bill.remaining ? 'text-amber-700' : 'text-emerald-700')}>
-                  {bill.remaining ? t('visitPage.remaining', { amount: formatMoney(bill.remaining, i18n.language) }) : t('visitPage.paid')}
+                  {bill.remaining ? t('visitPage.remaining', { amount: formatMoney(bill.remaining, i18n.language, bill.currency ?? 'EGP') }) : t('visitPage.paid')}
                 </span>
               </span>
             </div>

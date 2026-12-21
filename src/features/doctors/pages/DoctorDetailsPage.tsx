@@ -12,7 +12,7 @@ import { cardClass } from '../../../components/ui/styles.ts'
 import { useDoctor, useServices, useSpecialties } from '../../../hooks/use-clinic.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatMoney } from '../../../utils/formatDate.ts'
+import { servicePriceLabel } from '../../../utils/service-price.ts'
 import { fullName } from '../../../utils/people.ts'
 import { DoctorForm } from '../components/DoctorForm.tsx'
 
@@ -60,7 +60,7 @@ export function DoctorDetailsPage() {
               {(services.data ?? []).filter((service) => current.serviceIds.includes(service.id)).map((service) => (
                 <li key={service.id} className="flex items-center justify-between gap-3 text-sm">
                   <span>{contentText(t, service.nameKey, service.name)}</span>
-                  <span>{formatMoney(service.price, i18n.language)} · {t('common.minutes', { count: service.durationMinutes })}</span>
+                  <span>{servicePriceLabel(t, service, i18n.language)} · {t('common.minutes', { count: service.durationMinutes })}</span>
                 </li>
               ))}
             </ul>
