@@ -1683,6 +1683,10 @@ test('deletes: role limits, history checks and audit', async () => {
 
   // Records with no history are deleted; the rest are kept.
   assert.equal((await request(`/patients/${sparePatientId}`, { method: 'DELETE', ...owner })).status, 200)
+  // The audit log still names a patient after the file is deleted.
+  const deletion = (await request(`/audit-logs?patientId=${sparePatientId}&action=patient.delete`, owner)).json.data
+  assert.equal(deletion.length, 1)
+  assert.equal(deletion[0].patientName, 'Spare Ali')
   assert.equal((await request(`/patients/${patientId}`, { method: 'DELETE', ...owner })).status, 409)
   assert.equal((await request(`/doctors/${spareDoctorId}`, { method: 'DELETE', ...owner })).status, 200)
 

@@ -5,13 +5,20 @@ import { AuditLog } from './audit-log.model.js'
 /**
  * Records who touched clinical data. Call it after the action succeeds.
  * `entityId` and `patientId` may be ids, documents or plain objects with `id`.
+ * `patientName` is for when the file is gone by then (a deletion); otherwise it is looked up.
  */
-export async function audit(req, action, { entityId = null, patientId = null } = {}) {
+export async function audit(req, action, { entityId = null, patientId = null, patientName = '' } = {}) {
   if (!req.clinicId || !req.user) {
     return
   }
   const idOf = (value) => (value && typeof value === 'object' && 'id' in value ? value.id : value) || null
   try {
+    const patient = idOf(patientId)
+    let name = patientName
+    if (patient && !name) {
+      const found = await Patient.findOne({ _id: patient, clinicId: req.clinicId }).select('firstName lastName').lean()
+      name = found ? `${found.firstName} ${found.lastName}`.trim() : ''
+    }
     await AuditLog.create({
       clinicId: req.clinicId,
       userId: req.user._id,
@@ -19,7 +26,8 @@ export async function audit(req, action, { entityId = null, patientId = null } =
       role: req.membership?.role || '',
       action,
       entityId: idOf(entityId),
-      patientId: idOf(patientId),
+      patientId: patient,
+      patientName: name,
       ip: req.ip || '',
     })
   } catch (error) {
@@ -52,7 +60,7 @@ export async function listAuditLogs(clinicId, query) {
   return {
     items: items.map((item) => {
       const entry = item.toSafeObject()
-      return { ...entry, patientName: entry.patientId ? names.get(entry.patientId) || '' : '' }
+      return { ...entry, patientName: entry.patientId ? names.get(entry.patientId) || entry.patientName || '' : '' }
     }),
     meta: buildMeta({ page, limit, total }),
   }

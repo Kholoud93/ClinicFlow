@@ -262,7 +262,7 @@ export function PackagesPage() {
                   <Td>
                     <div className="flex items-center gap-2">
                     {item.invoiceId ? <Link className="text-sm font-medium text-teal-700" to={`/app/billing/${item.invoiceId}`}>{t('packages.openInvoice')}</Link> : null}
-                    {canAssign ? <RecordActions onDelete={() => remove(`/packages/enrollments/${item.id}`)} /> : null}
+                    {canAssign && item.sessionsUsed === 0 && item.pulsesUsed === 0 ? <RecordActions onDelete={() => remove(`/packages/enrollments/${item.id}`)} /> : null}
                     </div>
                     {item.status === 'active' && left > 0 && !pulses ? (
                       <Button
@@ -292,7 +292,7 @@ export function PackagesPage() {
                 key={item.id}
                 title={findName(patients.data, item.patientId)}
                 meta={<p>{pack?.name} · {packageUsage(t, item, i18n.language)} {item.invoiceId ? <Link className="font-medium text-teal-700" to={`/app/billing/${item.invoiceId}`}>{t('packages.openInvoice')}</Link> : null}</p>}
-                action={<div className="flex flex-col items-end gap-2">{canAssign ? <RecordActions onDelete={() => remove(`/packages/enrollments/${item.id}`)} /> : null}{item.status === 'active' && left > 0 && !pulses ? (
+                action={<div className="flex flex-col items-end gap-2">{canAssign && item.sessionsUsed === 0 && item.pulsesUsed === 0 ? <RecordActions onDelete={() => remove(`/packages/enrollments/${item.id}`)} /> : null}{item.status === 'active' && left > 0 && !pulses ? (
                   <Button
                     variant="ghost"
                     size="sm"

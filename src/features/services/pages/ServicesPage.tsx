@@ -10,6 +10,7 @@ import { SearchInput } from '../../../components/common/SearchInput.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { DepartmentBadge } from '../../../components/shared/DepartmentBadge.tsx'
 import { DepartmentFilter, type DepartmentFilterValue } from '../../../components/shared/DepartmentFilter.tsx'
+import { useHasDepartments } from '../../../hooks/use-clinic.ts'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
@@ -47,6 +48,7 @@ const schema = z.object({
 
 function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () => void }) {
   const { t } = useTranslation()
+  const hasDepartments = useHasDepartments()
   const specialties = useSpecialties()
   const liveSpecialties = (specialties.data ?? []).filter((item) => !item.deleted)
   const save = useSaveService()
@@ -76,7 +78,7 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: service?.id }, { onSuccess: () => { toast.success(t('services.saved')); onDone() } }))} noValidate>
       <div className="sm:col-span-2">
-        <Select label={t('common.specialty')} options={liveSpecialties.map((item) => ({ value: item.id, label: `${contentText(t, item.nameKey, item.name)} · ${t(`departments.${item.department}`)}` }))} required {...form.register('specialtyId')} />
+        <Select label={t('common.specialty')} options={liveSpecialties.map((item) => ({ value: item.id, label: hasDepartments ? `${contentText(t, item.nameKey, item.name)} · ${t(`departments.${item.department}`)}` : contentText(t, item.nameKey, item.name) }))} required {...form.register('specialtyId')} />
       </div>
       <div className="sm:col-span-2">
         <Select
@@ -142,6 +144,7 @@ export function ServicesPage() {
   const specialties = useSpecialties()
   const [search, setSearch] = useState('')
   const [department, setDepartment] = useState<DepartmentFilterValue>('all')
+  const hasDepartments = useHasDepartments()
   const [editing, setEditing] = useState<ClinicService | null>(null)
   const [creating, setCreating] = useState(false)
   const remove = useRecordDelete(undefined, t('services.deactivatedInstead'))
@@ -159,7 +162,7 @@ export function ServicesPage() {
         <THead>
           <tr>
             <Th>{t('common.name')}</Th>
-            <Th>{t('departments.label')}</Th>
+            {hasDepartments ? <Th>{t('departments.label')}</Th> : null}
             <Th>{t('common.specialty')}</Th>
             <Th>{t('services.mode')}</Th>
             <Th>{t('common.duration')}</Th>
@@ -174,7 +177,7 @@ export function ServicesPage() {
             return (
               <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                 <Td className="font-medium">{contentText(t, item.nameKey, item.name)}{item.surgery ? <span className="ms-2 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-200">{t('services.surgery')}</span> : null}{item.onSite === false ? <span className="ms-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{t('services.offSite')}</span> : null}</Td>
-                <Td><DepartmentBadge department={item.department} /></Td>
+                {hasDepartments ? <Td><DepartmentBadge department={item.department} /></Td> : null}
                 <Td>{specialty ? contentText(t, specialty.nameKey, specialty.name) : ''}</Td>
                 <Td>{t(`appointments.modes.${item.mode}`)}</Td>
                 <Td>{t('common.minutes', { count: item.durationMinutes })}</Td>
@@ -188,7 +191,7 @@ export function ServicesPage() {
       </DataTable>
       <MobileCards>
         {items.map((item) => (
-          <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2"><DepartmentBadge department={item.department} /><span>{t(`appointments.modes.${item.mode}`)}</span><span>{servicePrice(item)}</span></div>} action={<RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/services/${item.id}`)} />} />
+          <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex flex-wrap items-center gap-2">{hasDepartments ? <DepartmentBadge department={item.department} /> : null}<span>{t(`appointments.modes.${item.mode}`)}</span><span>{servicePrice(item)}</span></div>} action={<RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/services/${item.id}`)} />} />
         ))}
       </MobileCards>
     </>

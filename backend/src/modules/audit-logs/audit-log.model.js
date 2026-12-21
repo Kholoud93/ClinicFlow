@@ -71,6 +71,8 @@ const auditLogSchema = new mongoose.Schema(
     action: { type: String, enum: AUDIT_ACTIONS, required: true },
     entityId: { type: mongoose.Schema.Types.ObjectId, default: null },
     patientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', default: null },
+    // The patient's name when the entry was written, so it still reads after the file is deleted.
+    patientName: { type: String, default: '' },
     ip: { type: String, default: '' },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
@@ -90,6 +92,7 @@ auditLogSchema.methods.toSafeObject = function toSafeObject() {
     action: this.action,
     entityId: this.entityId ? this.entityId.toString() : null,
     patientId: this.patientId ? this.patientId.toString() : null,
+    patientName: this.patientName ?? '',
     ip: this.ip,
     createdAt: this.createdAt,
   }
