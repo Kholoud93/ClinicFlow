@@ -51,18 +51,22 @@ function fullName(person) {
  */
 async function nextOpenVisits(clinic, mine, today) {
   const now = clinicNow(clinic.timezone)
-  const items = await Appointment.find({
-    clinicId: clinic._id,
-    ...mine,
-    status: { $in: ['pending', 'confirmed'] },
-    $or: [{ startAt: { $gte: now } }, { byArrival: true, date: today }],
-  })
-    .sort({ startAt: 1 })
-    .limit(20)
-    .populate('patientId', 'firstName lastName')
-    .populate('doctorId', 'firstName lastName')
-  const until = await openUntil(clinic._id, items)
-  return items.filter((item) => item.startAt >= now || until(item) > now).slice(0, 5)
+  const open = { clinicId: clinic._id, ...mine, status: { $in: ['pending', 'confirmed'] } }
+  const load = (filter, limit) => {
+    const query = Appointment.find(filter).sort({ startAt: 1 })
+    if (limit) query.limit(limit)
+    return query.populate('patientId', 'firstName lastName').populate('doctorId', 'firstName lastName')
+  }
+  // Fetched apart, so a day of arrival-order visits left open after closing can't
+  // crowd the visits still to come out of the list.
+  const [coming, arrivalToday] = await Promise.all([
+    load({ ...open, startAt: { $gte: now } }, 5),
+    load({ ...open, byArrival: true, date: today, startAt: { $lt: now } }),
+  ])
+  const until = await openUntil(clinic._id, arrivalToday)
+  return [...arrivalToday.filter((item) => until(item) > now), ...coming]
+    .sort((a, b) => a.startAt - b.startAt)
+    .slice(0, 5)
 }
 
 /**

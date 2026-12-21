@@ -161,9 +161,27 @@ async function loadTest(clinicId, serviceId) {
   return service
 }
 
+/**
+ * The clinician a test on this day is filed under: one of the test's specialty, one who
+ * offers it first (a test is not tied to a clinician, so the clinic need not add it to
+ * anyone's services), skipping those who called the day off. null when no clinician
+ * can take the test at all; false when all who could have called the day off.
+ */
+async function testClinician(clinicId, service, date) {
+  const doctors = (await Doctor.find({ clinicId, status: 'active' }).sort({ createdAt: 1 }))
+    .filter((item) => item.hasSpecialty(service.specialtyId))
+  if (!doctors.length) return null
+  const off = new Set((await DoctorDayOff.find({ clinicId, date, doctorId: { $in: doctors.map((item) => item._id) } }).select('doctorId')).map((item) => String(item.doctorId)))
+  const open = doctors.filter((item) => !off.has(String(item._id)))
+  const offers = (item) => item.serviceIds.some((id) => id.toString() === service._id.toString())
+  return open.find(offers) ?? open[0] ?? false
+}
+
 /** The times a test can be booked: the clinic's own hours, one visitor per test at a time. */
 export async function getTestAvailability(clinicId, { serviceId, date }) {
   const [clinic, service] = await Promise.all([Clinic.findById(clinicId).select('workingHours'), loadTest(clinicId, serviceId)])
+  // Every clinician who could take the test has called the day off.
+  if ((await testClinician(clinicId, service, date)) === false) return []
   const booked = await Appointment.find({
     clinicId,
     serviceId: service._id,
@@ -182,18 +200,14 @@ export async function getTestAvailability(clinicId, { serviceId, date }) {
 export async function createTestAppointment(clinicId, input, { source, createdBy = null, role = null } = {}) {
   await assertNewVisitStatus(clinicId, input, role)
   const service = await loadTest(clinicId, input.serviceId)
-  const [clinic, specialty, patient, doctors] = await Promise.all([
+  const [clinic, specialty, patient, doctor] = await Promise.all([
     Clinic.findById(clinicId).select('workingHours'),
     Specialty.findOne({ _id: service.specialtyId, clinicId, active: true }),
     Patient.findOne({ _id: input.patientId, clinicId, deletedAt: null }),
-    Doctor.find({ clinicId, status: 'active' }).sort({ createdAt: 1 }),
+    testClinician(clinicId, service, input.date),
   ])
-  // Filed under a clinician of the test's specialty, one who offers it first: a test is
-  // not tied to a clinician, so the clinic need not add it to anyone's services.
-  const offers = (item) => item.serviceIds.some((id) => id.toString() === service._id.toString())
-  const sameSpecialty = doctors.filter((item) => item.hasSpecialty(service.specialtyId))
-  const doctor = sameSpecialty.find(offers) ?? sameSpecialty[0]
   if (!patient) throw new ApiError(400, 'Patient does not belong to this clinic')
+  if (doctor === false) throw new ApiError(409, 'The clinicians for this test have called off this day; choose another day')
   if (!specialty || !doctor) throw new ApiError(400, 'This test cannot be booked online')
 
   const startTime = input.startTime
@@ -231,6 +245,8 @@ export async function createTestAppointment(clinicId, input, { source, createdBy
   }
 
   return withDoctorLock(clinicId, doctor._id, async () => {
+    // The clinician may have called the day off since it was chosen.
+    await assertNotDayOff(clinicId, doctor._id, input.date)
     const taken = await Appointment.exists({
       clinicId,
       serviceId: service._id,
@@ -545,6 +561,8 @@ export async function cancelDoctorDay(clinicId, { doctorId, date, role, actorId,
   const open = await Appointment.find({ clinicId, doctorId, date, status: { $in: OPEN_STATUSES } }).select('_id status').sort({ startAt: 1 })
   const done = []
   for (const { _id, status } of open) {
+    // The day was taken back meanwhile: cancel no more of it.
+    if (!(await isDayOff(clinicId, doctorId, date))) break
     try {
       // Quiet: these patients get the day-off email below, not the plain cancellation.
       await cancelAppointment(clinicId, _id, 'one', role, { openOnly: true, quiet: true })
@@ -557,6 +575,12 @@ export async function cancelDoctorDay(clinicId, { doctorId, date, role, actorId,
       // A visit that started meanwhile, or is busy, stays as it is.
       if (!(error instanceof ApiError)) throw error
     }
+  }
+  // Taken back while its visits were being cancelled: the take-back may have missed the
+  // last ones, so bring them back here too.
+  if (done.length && !(await isDayOff(clinicId, doctorId, date))) {
+    await restoreDayOffVisits(clinicId, { doctorId, date, role, actorId })
+    return { cancelled: 0, left: open.length, takenBack: true, items: await doctorAbsences(clinicId, { date, doctorId, today }) }
   }
   const cancelled = done.length
   if (cancelled) notifyDayOff(clinicId, await Appointment.find({ _id: { $in: done }, clinicId }).sort({ startAt: 1 }), bookUrl)
@@ -591,7 +615,16 @@ export async function daysOff(clinicId, { doctorId, today }) {
  * cancelled, each to the status it had, unless its time was booked meanwhile.
  */
 export async function undoDoctorDay(clinicId, { doctorId, date, role, actorId }) {
-  await DoctorDayOff.deleteOne({ clinicId, doctorId, date })
+  // Under the booking lock, as calling the day off is; a call-off still running stops at
+  // its next visit and brings back the ones it cancelled.
+  await withDoctorLock(clinicId, doctorId, () => DoctorDayOff.deleteOne({ clinicId, doctorId, date }))
+  const { restored, kept } = await restoreDayOffVisits(clinicId, { doctorId, date, role, actorId })
+  if (restored) notifyDoctorAbsent(clinicId, { doctorId, date, count: restored, actorId, back: true })
+  return { restored, kept }
+}
+
+/** Brings back a day's visits cancelled for the day off, each to the status it had. */
+async function restoreDayOffVisits(clinicId, { doctorId, date, role, actorId }) {
   const visits = await Appointment.find({ clinicId, doctorId, date, absenceCancelledAt: { $ne: null }, status: APPOINTMENT_STATUS.CANCELLED }).select('_id absencePrevStatus').sort({ startAt: 1 })
   let restored = 0
   for (const visit of visits) {
@@ -609,7 +642,6 @@ export async function undoDoctorDay(clinicId, { doctorId, date, role, actorId })
       { $set: { absenceCancelledAt: null, absenceMessagedAt: null, absenceClosedAt: null, absencePrevStatus: '' } },
     )
   }
-  if (restored) notifyDoctorAbsent(clinicId, { doctorId, date, count: restored, actorId, back: true })
   return { restored, kept: visits.length - restored }
 }
 
@@ -804,9 +836,11 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
   const startAt = combineDateTime(next.date, next.startTime)
   const endAt = combineDateTime(next.date, endTime)
   // Under the clinician's booking lock, so the slot can't be taken between the check and the save.
+  // Bringing a cancelled visit back retakes its day and slot, as a status change does.
+  const retaken = rescheduled || isRestored(appointment.status, next.status)
   return withDoctorLock(clinicId, doctor._id, async () => {
-    if (rescheduled) await assertNotDayOff(clinicId, doctor._id, next.date)
-    if (rescheduled && !byArrival) {
+    if (retaken) await assertNotDayOff(clinicId, doctor._id, next.date)
+    if (retaken && !byArrival) {
       await assertNoOverlap({
         clinicId,
         doctorId: doctor._id,
