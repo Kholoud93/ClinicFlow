@@ -34,6 +34,10 @@ export type Appointment = {
   department: Department
   date: string
   time: string
+  /** When the visit ends (may pass 24:00 for one running past midnight). */
+  endTime?: string
+  /** A test booked without a clinician, only filed under one: it doesn't take their time. */
+  filedOnly?: boolean
   status: AppointmentStatus
   source: BookingSource
   reasonKey: string

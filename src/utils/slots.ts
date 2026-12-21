@@ -27,13 +27,25 @@ export type DaySlot = {
   byArrival?: boolean
 }
 
+/** A visit's end; one saved without it is taken to last 30 minutes. */
+function visitEnd(appointment: Appointment): number {
+  return appointment.endTime ? toMinutes(appointment.endTime) : toMinutes(appointment.time) + 30
+}
+
+/**
+ * The day's times for a booking lasting `durationMinutes`, as the server offers them:
+ * a time is taken when any visit of the clinician overlaps it. A test only filed under
+ * the clinician doesn't take their time.
+ */
 export function listDaySlots(
   workingHours: WorkingHours[],
   appointments: Appointment[],
   doctorId: string,
   date: string,
   ignoreId?: string,
+  durationMinutes = 30,
 ): DaySlot[] {
+  const length = durationMinutes > 0 ? durationMinutes : 30
   const day = parseDateOnly(date).getDay() as Weekday
   const hours = workingHours.find((item) => item.day === day)
 
@@ -43,15 +55,17 @@ export function listDaySlots(
 
   const slots: DaySlot[] = []
 
-  for (let cursor = toMinutes(hours.start); cursor + 30 <= dayEnd(hours.start, hours.end); cursor += 30) {
+  for (let cursor = toMinutes(hours.start); cursor + length <= dayEnd(hours.start, hours.end); cursor += length) {
     const time = fromMinutes(cursor)
     const taken = appointments.some(
       (appointment) =>
         appointment.id !== ignoreId &&
         appointment.doctorId === doctorId &&
         appointment.date === date &&
-        appointment.time === time &&
-        appointment.status !== 'cancelled',
+        appointment.status !== 'cancelled' &&
+        !appointment.filedOnly &&
+        toMinutes(appointment.time) < cursor + length &&
+        visitEnd(appointment) > cursor,
     )
     slots.push({ time, available: !taken })
   }
@@ -65,8 +79,9 @@ export function buildSlots(
   doctorId: string,
   date: string,
   ignoreId?: string,
+  durationMinutes = 30,
 ): string[] {
-  return listDaySlots(workingHours, appointments, doctorId, date, ignoreId)
+  return listDaySlots(workingHours, appointments, doctorId, date, ignoreId, durationMinutes)
     .filter((slot) => slot.available)
     .map((slot) => slot.time)
 }
@@ -77,9 +92,11 @@ export function buildTestSlots(
   appointments: Appointment[],
   serviceId: string,
   date: string,
+  durationMinutes = 30,
 ): string[] {
+  // Every booking of the test counts here, those only filed under a clinician included.
   const sameTest = appointments
     .filter((appointment) => appointment.serviceId === serviceId)
-    .map((appointment) => ({ ...appointment, doctorId: serviceId }))
-  return buildSlots(workingHours, sameTest, serviceId, date)
+    .map((appointment) => ({ ...appointment, doctorId: serviceId, filedOnly: false }))
+  return buildSlots(workingHours, sameTest, serviceId, date, undefined, durationMinutes)
 }
