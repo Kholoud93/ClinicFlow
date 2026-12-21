@@ -51,7 +51,7 @@ test('the demo refresh closes past visits, bills them on their day and fills the
   const done = await Appointment.find({ _id: { $in: open.map((item) => item._id) }, status: 'completed' })
   for (const visit of done) {
     const invoice = await Invoice.findOne({ appointmentId: visit._id })
-    if (invoice) assert.equal(invoice.issuedOn.toISOString().slice(0, 10), yesterday)
+    if (invoice) assert.equal(String(invoice.issuedOn instanceof Date ? invoice.issuedOn.toISOString() : invoice.issuedOn).slice(0, 10), yesterday)
   }
   // Each of the next three days has visits.
   for (let offset = 1; offset <= 3; offset += 1) {
