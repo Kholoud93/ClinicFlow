@@ -30,8 +30,8 @@ async function shiftStart(clinic) {
 async function movementsBetween(clinicId, from, to) {
   const window = { clinicId, createdAt: { $gte: from, $lt: to } }
   const [payments, credits] = await Promise.all([
-    // The drawer is counted in pounds; dollar payments are in the dollar accounts.
-    Payment.find({ ...window, method: { $in: PAYMENT_METHODS }, currency: { $ne: 'USD' } })
+    // Dollars are fetched too, but only ever added to the dollar totals below.
+    Payment.find({ ...window, method: { $in: PAYMENT_METHODS } })
       .sort({ createdAt: 1 })
       .populate({ path: 'invoiceId', select: 'number patientId', populate: { path: 'patientId', select: 'firstName lastName' } }),
     CreditEntry.find(window).sort({ createdAt: 1 }).populate('patientId', 'firstName lastName'),
@@ -105,10 +105,18 @@ export function closeShift(clinic, user, input) {
   )
 }
 
+// A payment is stamped (createdAt) when it is built and written a moment later. The
+// closing waits this long after its end before counting, so a payment stamped before the
+// end but still being written is counted here; the next shift starts at the end, so it
+// would otherwise be counted in neither.
+const SETTLE_MS = 2_000
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
 async function closeShiftNow(clinic, user, { countedCash, notes = '' }) {
   const to = new Date()
   const { from } = await shiftStart(clinic)
-  const { items, byMethod } = await movementsBetween(clinic._id, from, to)
+  await sleep(SETTLE_MS)
+  const { items, byMethod, byMethodUsd } = await movementsBetween(clinic._id, from, to)
   const closing = await CashClosing.create({
     clinicId: clinic._id,
     closedBy: user._id,
@@ -119,6 +127,7 @@ async function closeShiftNow(clinic, user, { countedCash, notes = '' }) {
     countedCash,
     difference: round(countedCash - byMethod.cash),
     byMethod,
+    byMethodUsd,
     movements: items.length,
     notes,
   })

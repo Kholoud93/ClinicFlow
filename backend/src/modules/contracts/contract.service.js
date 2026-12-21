@@ -166,7 +166,8 @@ const fullName = (person) => (person ? `${person.firstName} ${person.lastName}`.
 
 /** Contract invoices for a period: what each one claims and where the claim stands. */
 export async function listClaims(clinicId, { contractId, status, from, to }) {
-  const filter = { clinicId, contractId: contractId || { $ne: null }, status: { $ne: INVOICE_STATUS.VOID } }
+  // A draft isn't issued yet, so it claims nothing until it is.
+  const filter = { clinicId, contractId: contractId || { $ne: null }, status: { $nin: [INVOICE_STATUS.VOID, INVOICE_STATUS.DRAFT] } }
   if (status) filter['claim.status'] = status
   if (from || to) filter.issuedOn = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) }
   const invoices = await Invoice.find(filter).sort({ issuedOn: -1, number: -1 }).limit(1000)
@@ -221,6 +222,8 @@ async function claimInvoices(clinicId, invoiceIds) {
   if (invoices.length !== new Set(invoiceIds).size) throw new ApiError(404, 'Claim not found')
   for (const invoice of invoices) {
     if (invoice.status === INVOICE_STATUS.VOID) throw new ApiError(409, `Invoice ${invoice.number} is cancelled`)
+    // Paying a draft's claim would move it out of draft without issuing it.
+    if (invoice.status === INVOICE_STATUS.DRAFT) throw new ApiError(409, `Invoice ${invoice.number} is still a draft; issue it first`)
   }
   return invoices
 }
@@ -267,20 +270,31 @@ export async function payClaims(clinicId, { invoiceIds, paidOn, note }) {
 
 /** The insurer or company refused: the patient now owes the whole bill. */
 export async function rejectClaim(clinicId, invoiceId, { note, rejectedOn }) {
-  const [invoice] = await claimInvoices(clinicId, [invoiceId])
-  if (!['pending', 'submitted'].includes(invoice.claim?.status)) throw new ApiError(409, 'This claim is already settled')
-  invoice.claim.status = 'rejected'
-  invoice.claim.rejectedAmount = invoice.contractShare
-  invoice.claim.settledOn = rejectedOn
-  invoice.claim.note = note
-  invoice.contractShare = 0
-  await invoice.save()
-  await refreshInvoiceStatus(clinicId, invoice._id)
-  return invoice.toSafeObject()
+  const [{ patientId }] = await claimInvoices(clinicId, [invoiceId])
+  // What the patient owes changes: under their money lock, read again inside it.
+  return withPatientLock(clinicId, patientId, async () => {
+    const [invoice] = await claimInvoices(clinicId, [invoiceId])
+    if (!['pending', 'submitted'].includes(invoice.claim?.status)) throw new ApiError(409, 'This claim is already settled')
+    invoice.claim.status = 'rejected'
+    invoice.claim.rejectedAmount = invoice.contractShare
+    invoice.claim.settledOn = rejectedOn
+    invoice.claim.note = note
+    invoice.contractShare = 0
+    await invoice.save()
+    await refreshInvoiceStatus(clinicId, invoice._id)
+    return invoice.toSafeObject()
+  })
 }
 
 /** Undoes a payment or a rejection recorded by mistake; the claim goes back to waiting. */
 export async function reopenClaim(clinicId, invoiceId) {
+  const [{ patientId }] = await claimInvoices(clinicId, [invoiceId])
+  // What the patient owes changes: checked and saved under their money lock, so a payment
+  // recorded at the same moment is counted.
+  return withPatientLock(clinicId, patientId, () => reopenClaimLocked(clinicId, invoiceId))
+}
+
+async function reopenClaimLocked(clinicId, invoiceId) {
   const [invoice] = await claimInvoices(clinicId, [invoiceId])
   const status = invoice.claim?.status
   if (status === 'paid') {
