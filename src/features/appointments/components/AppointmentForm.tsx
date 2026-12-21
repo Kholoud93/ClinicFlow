@@ -19,6 +19,7 @@ import { fieldError } from '../../../utils/forms.ts'
 import { fullName } from '../../../utils/people.ts'
 import { buildSlots, buildTestSlots } from '../../../utils/slots.ts'
 import { isTest, isTestService } from '../../../utils/service-kind.ts'
+import { servicePriceLabel } from '../../../utils/service-price.ts'
 import { formatDate, formatMoney, formatTime } from '../../../utils/formatDate.ts'
 
 const schema = z.object({
@@ -236,7 +237,7 @@ export function AppointmentForm({
           }}
         />
       ) : null}
-      <Select label={t('common.service')} options={doctorServices.map((service) => ({ value: service.id, label: `${contentText(t, service.nameKey, service.name)} · ${formatMoney(service.price, i18n.language, service.currency)} · ${t(`appointments.modes.${service.mode}`)}` }))} error={fieldError(t, form.formState.errors.serviceId?.message)} required {...form.register('serviceId', {
+      <Select label={t('common.service')} options={doctorServices.map((service) => ({ value: service.id, label: `${contentText(t, service.nameKey, service.name)} · ${servicePriceLabel(t, service, i18n.language)} · ${t(`appointments.modes.${service.mode}`)}` }))} error={fieldError(t, form.formState.errors.serviceId?.message)} required {...form.register('serviceId', {
         // An online service makes an online visit, and an in-clinic one an in-person visit.
         onChange: (event) => {
           const chosen = services.find((item) => item.id === event.target.value)

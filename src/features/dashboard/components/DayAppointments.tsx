@@ -271,7 +271,8 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
               {item.status === 'arrived' || item.status === 'in-session' ? (
                 <MenuItem onSelect={() => move('confirmed', 'dayBoard.undoneToast')}>{t('dayBoard.undoArrival')}</MenuItem>
               ) : null}
-              {open && status !== 'missed' ? <MenuItem onSelect={() => move('no-show', 'dayBoard.noShowToast')}>{t('dayBoard.markNoShow')}</MenuItem> : null}
+              {/* A no-show only once the visit's time has come. */}
+              {open && status !== 'missed' && now.getTime() >= startOf(item).getTime() ? <MenuItem onSelect={() => move('no-show', 'dayBoard.noShowToast')}>{t('dayBoard.markNoShow')}</MenuItem> : null}
               <MenuItem onSelect={() => setConfirmCancel(true)}>
                 <span className="text-rose-600">{t('dayBoard.cancel')}</span>
               </MenuItem>

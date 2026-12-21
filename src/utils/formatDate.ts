@@ -14,6 +14,17 @@ export function todayIso(): string {
   return isoDate(new Date())
 }
 
+/** The clinic's date and time now as 'YYYY-MM-DD HH:mm', to compare with a visit's date and time. */
+export function clinicNowKey(timezone?: string): string {
+  const now = new Date()
+  try {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: timezone || undefined, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((part) => [part.type, part.value]))
+    return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`
+  } catch {
+    return format(now, 'yyyy-MM-dd HH:mm')
+  }
+}
+
 /** Today's date (YYYY-MM-DD) at the clinic, wherever the browser is. */
 export function clinicTodayIso(timezone?: string): string {
   if (!timezone) return todayIso()

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { ClinicService } from '../../../types/catalog.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { contentText } from '../../../utils/content.ts'
-import { formatMoney } from '../../../utils/formatDate.ts'
+import { servicePriceLabel } from '../../../utils/service-price.ts'
 
 type SessionTypeSelectorProps = {
   services: ClinicService[]
@@ -44,7 +44,7 @@ export function SessionTypeSelector({ services, value, onChange }: SessionTypeSe
                   {contentText(t, service.nameKey, service.name)} · {t('common.minutes', { count: service.durationMinutes })}
                 </span>
               </span>
-              <span className="text-sm font-semibold whitespace-nowrap">{formatMoney(service.price, i18n.language, service.currency)}</span>
+              <span className="text-sm font-semibold whitespace-nowrap">{servicePriceLabel(t, service, i18n.language)}</span>
             </button>
           )
         })}

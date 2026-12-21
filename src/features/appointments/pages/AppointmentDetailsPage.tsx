@@ -19,7 +19,7 @@ import { useContracts } from '../../../hooks/use-contracts.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatMoney } from '../../../utils/formatDate.ts'
+import { clinicNowKey, formatMoney } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
 import { VisitTypeBadge } from '../components/VisitTypeBadge.tsx'
@@ -74,6 +74,8 @@ export function AppointmentDetailsPage() {
   const isLoading = appointment.isLoading || patients.isLoading || doctors.isLoading || services.isLoading || appointments.isLoading
   const isError = appointment.isError || patients.isError || doctors.isError || services.isError || appointments.isError
   const current = appointment.data
+  // A visit still to come can't be a no-show yet.
+  const visitAhead = current ? `${current.date} ${current.time}` > clinicNowKey(clinic?.timezone) : false
   const enrollments = usePatientPackages(current?.patientId)
   const service = services.data?.find((item) => item.id === current?.serviceId)
   const me = useMyClinicianProfile()
@@ -182,7 +184,7 @@ export function AppointmentDetailsPage() {
             <p className="sm:col-span-2"><span className="block text-xs text-slate-500">{t('appointments.reason')}</span>{contentText(t, current.reasonKey, current.reason)}</p>
           </section>
           <div className="flex flex-wrap gap-2">
-            {(canFinish || (current.status !== 'in-session' && current.status !== 'completed') ? actions : []).filter((action) => action.status !== current.status && (canFinish || action.status !== 'completed')).map((action) => (
+            {(canFinish || (current.status !== 'in-session' && current.status !== 'completed') ? actions : []).filter((action) => action.status !== current.status && (canFinish || action.status !== 'completed') && (action.status !== 'no-show' || !visitAhead)).map((action) => (
               <Button key={action.status} variant="secondary" disabled={updateStatus.isPending} onClick={() => changeStatus(action.status)}>
                 {t(action.label)}
               </Button>

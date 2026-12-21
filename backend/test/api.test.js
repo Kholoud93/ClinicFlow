@@ -1676,6 +1676,10 @@ test('deletes: role limits, history checks and audit', async () => {
   const booking = { patientId, doctorId, specialtyId, serviceId, startTime: '11:00', status: 'confirmed' }
   const appointment = (await request('/appointments', { method: 'POST', ...owner, body: { ...booking, date: '2027-02-01' } })).json.data
   const mistaken = (await request('/appointments', { method: 'POST', ...owner, body: { ...booking, date: '2027-02-02' } })).json.data
+  // A visit still to come can't be marked a no-show (same weekday as above, far ahead).
+  const ahead = (await request('/appointments', { method: 'POST', ...owner, body: { ...booking, date: '2098-02-03' } })).json.data
+  assert.equal((await request(`/appointments/${ahead.id}/status`, { method: 'PATCH', ...owner, body: { status: 'no-show' } })).status, 409)
+  assert.equal((await request(`/appointments/${ahead.id}`, { method: 'DELETE', ...owner })).status, 200)
 
   // Reception can remove a booking made by mistake, but not patients or clinicians.
   assert.equal((await request(`/appointments/${mistaken.id}`, { method: 'DELETE', ...desk })).status, 200)

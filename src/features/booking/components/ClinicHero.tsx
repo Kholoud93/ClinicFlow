@@ -7,9 +7,9 @@ import type { Clinic } from '../../../types/clinic.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatMoney } from '../../../utils/formatDate.ts'
 import { DoctorCard } from './DoctorCard.tsx'
 import { SpecialtyCard } from './SpecialtyCard.tsx'
+import { servicePriceLabel } from '../../../utils/service-price.ts'
 import { WorkingHoursList } from './WorkingHoursList.tsx'
 
 type ClinicHeroProps = {
@@ -105,7 +105,7 @@ export function ClinicHero({
                   {contentText(t, service.nameKey, service.name)}
                 </span>
                 <span className="font-medium text-slate-900 dark:text-slate-50">
-                  {formatMoney(service.price, i18n.language, service.currency)}
+                  {servicePriceLabel(t, service, i18n.language)}
                 </span>
               </li>
             ))}
