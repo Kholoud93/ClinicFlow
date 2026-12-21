@@ -69,6 +69,7 @@ export type RecordAddendum = {
 // What the signed-in user may do with a note (decided by the server).
 export type RecordPermissions = {
   canEdit: boolean
+  canDelete: boolean
   canSign: boolean
   canAddAddendum: boolean
 }

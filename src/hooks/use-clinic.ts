@@ -355,13 +355,19 @@ export function useCanPrescribe() {
   return department === 'psychiatry' && ['psychiatrist', 'owner', 'admin'].includes(clinic.myRole ?? '')
 }
 
-/** Clinicians see only their own appointments and patients (the API's OWN_PATIENTS_ROLES). */
 /** Whether the clinic has more than one department, so naming one says something. */
 export function useHasDepartments() {
   const clinic = useCurrentClinic()
   return clinicTypeProfile(clinic.data?.type).departments.length >= 2
 }
 
+/** Whether the clinic has therapists, so a patient can have a following therapist. */
+export function useHasTherapists() {
+  const clinic = useCurrentClinic()
+  return (clinicTypeProfile(clinic.data?.type).departments as readonly string[]).includes('therapy')
+}
+
+/** Clinicians see only their own appointments and patients (the API's OWN_PATIENTS_ROLES). */
 export function useSeesOwnOnly() {
   const role = useMyClinicRole()
   return role === 'doctor' || role === 'psychiatrist' || role === 'therapist'

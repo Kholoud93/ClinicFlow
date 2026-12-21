@@ -12,7 +12,7 @@ import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useDoctors, useCanPrescribe, useMyClinicRole, usePatients, usePrescriptions } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useCanPrescribe, useMyClinicianProfile, useMyClinicRole, usePatients, usePrescriptions } from '../../../hooks/use-clinic.ts'
 import type { Prescription } from '../../../types/prescription.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
@@ -39,6 +39,9 @@ export function PrescriptionsPage() {
   const [tab, setTab] = useState('list')
   const canPrescribe = useCanPrescribe()
   const managesPad = ['owner', 'admin'].includes(useMyClinicRole() ?? '')
+  const me = useMyClinicianProfile()
+  // As the server allows: the prescribing doctor while it's active, or the owner or an admin.
+  const canDelete = (item: { doctorId: string; status: string }) => managesPad || (item.status === 'active' && me.data?.id === item.doctorId)
   const remove = useRecordDelete()
   const term = foldText(search)
   const filtered = (prescriptions.data ?? []).filter((item) =>
@@ -90,7 +93,7 @@ export function PrescriptionsPage() {
                       <Td>
                         <div className="flex items-center gap-2">
                           <Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link>
-                          {canPrescribe ? <RecordActions onDelete={() => remove(`/prescriptions/${item.id}`)} /> : null}
+                          {canDelete(item) ? <RecordActions onDelete={() => remove(`/prescriptions/${item.id}`)} /> : null}
                         </div>
                       </Td>
                     </tr>
@@ -103,7 +106,7 @@ export function PrescriptionsPage() {
                     key={item.id}
                     title={findName(patients.data, item.patientId)}
                     meta={<div className="flex flex-wrap items-center gap-2"><span>{item.items.map((entry) => entry.drugName).join(', ')}</span><StatusTag prescription={item} /></div>}
-                    action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link>{canPrescribe ? <RecordActions onDelete={() => remove(`/prescriptions/${item.id}`)} /> : null}</div>}
+                    action={<div className="flex flex-col items-end gap-2"><Link className="text-sm font-medium text-teal-700" to={`/app/prescriptions/${item.id}`}>{t('common.view')}</Link>{canDelete(item) ? <RecordActions onDelete={() => remove(`/prescriptions/${item.id}`)} /> : null}</div>}
                   />
                 ))}
               </MobileCards>

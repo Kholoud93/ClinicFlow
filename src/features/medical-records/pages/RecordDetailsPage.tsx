@@ -86,8 +86,8 @@ export function RecordDetailsPage() {
             </div>
             <div className="flex gap-2">
               {canPrescribe && (psychiatric || current.type === 'general') ? <Button variant="secondary" onClick={() => setPrescribing(true)}>{t('prescriptions.add')}</Button> : null}
-              {current.permissions.canEdit ? (
-                <RecordActions onEdit={() => setEditing(true)} onDelete={() => remove(`/medical-records/${current.id}`)} />
+              {current.permissions.canEdit || current.permissions.canDelete ? (
+                <RecordActions onEdit={current.permissions.canEdit ? () => setEditing(true) : undefined} onDelete={current.permissions.canDelete ? () => remove(`/medical-records/${current.id}`) : undefined} />
               ) : null}
               {current.permissions.canSign ? (
                 <Button onClick={() => setSigning(true)}>{t('records.sign')}</Button>

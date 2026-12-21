@@ -61,6 +61,8 @@ export async function mine(req, res) {
       earned: Math.round(earned * 100) / 100,
       usd: { revenue: row?.usd.revenue ?? 0, earned: Math.round(usdEarned * 100) / 100 },
       owner,
+      // No pay set for this clinician yet: their part can't be shown as 0.
+      hasShare: owner || (scope.doctor.share?.type ?? 'none') !== 'none' || (scope.doctor.onlineShare?.type ?? 'same') !== 'same',
       staffCuts: row?.staffCuts ?? 0,
     },
   })

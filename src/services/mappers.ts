@@ -369,6 +369,7 @@ export function mapRecord(raw: Record<string, unknown>): MedicalRecord {
       : [],
     permissions: {
       canEdit: Boolean(permissions.canEdit),
+      canDelete: Boolean(permissions.canDelete),
       canSign: Boolean(permissions.canSign),
       canAddAddendum: Boolean(permissions.canAddAddendum),
     },

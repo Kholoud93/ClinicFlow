@@ -97,6 +97,8 @@ function AppointmentCard({ item, now, wallNow, canEdit, canFinish }: { item: Day
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [editing, setEditing] = useState(false)
   const status = boardStatus(item, wallNow)
+  // The patient can't be here yet for a visit on a later day (the clinic's calendar).
+  const laterDay = item.date > format(wallNow, 'yyyy-MM-dd')
   const busy = setStatus.isPending || cancel.isPending
 
   function move(next: AppointmentStatus, message: string) {
@@ -233,7 +235,7 @@ function AppointmentCard({ item, now, wallNow, canEdit, canFinish }: { item: Day
       ) : null}
       {canEdit && item.status !== 'cancelled' && item.status !== 'no-show' ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          {open ? (
+          {open && !laterDay ? (
             <button type="button" disabled={busy} onClick={() => move('arrived', 'dayBoard.arrivedToast')} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-white/90 disabled:opacity-60">
               {t('dayBoard.markArrived')}
             </button>

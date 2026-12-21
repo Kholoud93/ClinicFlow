@@ -161,6 +161,8 @@ export type MyEarnings = {
   usd: { revenue: number; earned: number }
   /** The clinic owner: their part is what is left after any share and the staff's cuts. */
   owner?: boolean
+  /** False when the clinic hasn't set this clinician's pay yet. */
+  hasShare?: boolean
   staffCuts?: number
 }
 
