@@ -20,6 +20,7 @@ import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { arrivalNumbers, compareKeys, queuePositions } from '../queue/queue.service.js'
 import { ArrivalCounter } from './arrival-counter.model.js'
+import { DoctorDayOff, assertNotDayOff, isDayOff } from './day-off.model.js'
 import { withDoctorLock } from '../doctors/doctor-lock.js'
 import { assertDollarServicesAllowed } from '../doctors/owner-clinician.js'
 import { withRecordLock } from '../../utils/record-lock.js'
@@ -128,6 +129,8 @@ export async function getAvailability(clinicId, { doctorId, date, serviceId }) {
     }
     durationMinutes = service.durationMinutes
   }
+  // The clinician called off this day: nothing to book.
+  if (await isDayOff(clinicId, doctor._id, date)) return []
   // A clinician who sees patients in arrival order has one entry a day: the day itself.
   if (doctor.byArrival) {
     const open = openHours(doctor.workingHours, date)
@@ -317,6 +320,7 @@ export async function createAppointment(clinicId, input, { createdBy = null, sou
 
   // Under the clinician's booking lock, so two bookings can't both find the slot free.
   return withDoctorLock(clinicId, doctor._id, async () => {
+    await assertNotDayOff(clinicId, doctor._id, payload.date)
     // Arrival-order days take any number of visits: nothing to check, so no transaction.
     if (byArrival) {
       if (payload.arrivedAt) payload.arrivalNumber = await nextArrivalNumber(clinicId, doctor._id, payload.date)
@@ -531,6 +535,13 @@ export async function openOnDay(clinicId, { doctorId, date }) {
 export async function cancelDoctorDay(clinicId, { doctorId, date, role, actorId, fromClinician, today, bookUrl }) {
   const doctor = await Doctor.exists({ _id: doctorId, clinicId })
   if (!doctor) throw new ApiError(404, 'Doctor not found')
+  // The day is closed to new bookings first, under the clinician's booking lock: a booking
+  // either finished before (and is cancelled below) or sees the day off and is refused.
+  await withDoctorLock(clinicId, doctorId, () => DoctorDayOff.updateOne(
+    { clinicId, doctorId, date },
+    { $setOnInsert: { clinicId, doctorId, date, createdAt: new Date() } },
+    { upsert: true },
+  ))
   const open = await Appointment.find({ clinicId, doctorId, date, status: { $in: OPEN_STATUSES } }).select('_id status').sort({ startAt: 1 })
   const done = []
   for (const { _id, status } of open) {
@@ -562,14 +573,17 @@ export async function daysOff(clinicId, { doctorId, today }) {
     { $group: { _id: { doctorId: '$doctorId', date: '$date' }, count: { $sum: 1 } } },
     { $sort: { '_id.date': 1 } },
   ])
-  const doctors = await Doctor.find({ clinicId, _id: { $in: groups.map((item) => item._id.doctorId) } }).select('firstName lastName')
+  // A day stays called off even if none of its visits could be cancelled, so list those too.
+  const records = await DoctorDayOff.find({ clinicId, date: { $gte: today }, ...(doctorId ? { doctorId } : {}) }).select('doctorId date')
+  const days = new Map(groups.map((item) => [`${item._id.doctorId}:${item._id.date}`, { doctorId: String(item._id.doctorId), date: item._id.date, count: item.count }]))
+  for (const record of records) {
+    const key = `${record.doctorId}:${record.date}`
+    if (!days.has(key)) days.set(key, { doctorId: String(record.doctorId), date: record.date, count: 0 })
+  }
+  const list = [...days.values()].sort((a, b) => a.date.localeCompare(b.date))
+  const doctors = await Doctor.find({ clinicId, _id: { $in: list.map((item) => item.doctorId) } }).select('firstName lastName')
   const names = new Map(doctors.map((item) => [String(item._id), personName(item)]))
-  return groups.map((item) => ({
-    doctorId: String(item._id.doctorId),
-    doctorName: names.get(String(item._id.doctorId)) ?? '',
-    date: item._id.date,
-    count: item.count,
-  }))
+  return list.map((item) => ({ ...item, doctorName: names.get(item.doctorId) ?? '' }))
 }
 
 /**
@@ -577,6 +591,7 @@ export async function daysOff(clinicId, { doctorId, today }) {
  * cancelled, each to the status it had, unless its time was booked meanwhile.
  */
 export async function undoDoctorDay(clinicId, { doctorId, date, role, actorId }) {
+  await DoctorDayOff.deleteOne({ clinicId, doctorId, date })
   const visits = await Appointment.find({ clinicId, doctorId, date, absenceCancelledAt: { $ne: null }, status: APPOINTMENT_STATUS.CANCELLED }).select('_id absencePrevStatus').sort({ startAt: 1 })
   let restored = 0
   for (const visit of visits) {
@@ -790,6 +805,7 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
   const endAt = combineDateTime(next.date, endTime)
   // Under the clinician's booking lock, so the slot can't be taken between the check and the save.
   return withDoctorLock(clinicId, doctor._id, async () => {
+    if (rescheduled) await assertNotDayOff(clinicId, doctor._id, next.date)
     if (rescheduled && !byArrival) {
       await assertNoOverlap({
         clinicId,
@@ -991,6 +1007,8 @@ async function changeAppointmentStatusNow(clinicId, appointmentId, status, actor
     rejectReceptionFinish(role, appointment.status, status)
     const newlyCancelled = isNewlyCancelled(appointment.status, status)
     if (isRestored(appointment.status, status)) {
+      // Not onto a day the clinician called off (taking the day back lifts this first).
+      await assertNotDayOff(clinicId, appointment.doctorId, appointment.date)
       // The slot may have been booked by someone else since the cancellation.
       if (!appointment.byArrival) await assertNoOverlap({
         clinicId,

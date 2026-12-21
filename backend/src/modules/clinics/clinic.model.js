@@ -92,6 +92,8 @@ const clinicSchema = new mongoose.Schema(
     queueDisplayHash: { type: String, default: '', index: true },
     // Held for a moment while the cash drawer is being closed (see closeShift).
     drawerLockUntil: { type: Date, default: null, select: false },
+    // Held while an online booking finds or opens the visitor's file and books on it.
+    onlineBookingLockUntil: { type: Date, default: null, select: false },
     // Extra tools switched on for the clinic's specialty (dental chart, photos, growth).
     specialtyTools: { type: [{ type: String, enum: SPECIALTY_TOOLS }], default: [] },
     // Notes only the platform team sees (discounts agreed, contact person...).

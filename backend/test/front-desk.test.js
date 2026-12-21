@@ -411,20 +411,27 @@ test('expected turn on the visit page, and calling off a clinician day', async (
   assert.deepEqual(mine.map((item) => [item.doctorName, item.date, item.count]), [['Mona Sherif', day, 2]])
   assert.equal((await request('/appointments/days-off', desk)).json.data.length, 2)
 
-  // Only the clinician takes their day off back; a time booked meanwhile stays cancelled.
+  // While the day is off nothing can be booked with the clinician that day: not by the desk, not on the site,
+  // and a visit cancelled by hand can't be brought back onto it.
+  const taker = await addPatient('Kamla', '+201000000713')
+  const refused = await request('/appointments', { method: 'POST', ...desk, body: { patientId: taker, doctorId, specialtyId, serviceId, date: day, startTime: '10:40', status: 'confirmed' } })
+  assert.equal(refused.status, 409)
+  assert.deepEqual((await request(`/appointments/availability?doctorId=${doctorId}&date=${day}&serviceId=${serviceId}`, desk)).json.data, [])
+  assert.equal((await request(`/appointments/${first.id}/status`, { method: 'PATCH', ...desk, body: { status: 'confirmed' } })).status, 409)
+
+  // Only the clinician takes their day off back; then the day opens again.
   assert.equal((await request('/appointments/day-off/undo', { method: 'POST', ...desk, body: { doctorId, date: day } })).status, 403)
   assert.equal((await request('/appointments/day-off/undo', { method: 'POST', ...doctor, body: { doctorId: other, date: day } })).status, 403)
-  const taker = await addPatient('Kamla', '+201000000713')
-  assert.equal((await request('/appointments', { method: 'POST', ...desk, body: { patientId: taker, doctorId, specialtyId, serviceId, date: day, startTime: '10:40', status: 'confirmed' } })).status, 201)
   const undo = await request('/appointments/day-off/undo', { method: 'POST', ...doctor, body: { doctorId, date: day } })
   assert.equal(undo.status, 200)
-  assert.deepEqual(undo.json.data, { restored: 1, kept: 1 })
+  assert.deepEqual(undo.json.data, { restored: 2, kept: 0 })
   assert.equal((await request(`/appointments/${second.id}`, owner)).json.data.status, 'confirmed')
-  assert.equal((await request(`/appointments/${third.id}`, owner)).json.data.status, 'cancelled')
+  assert.equal((await request(`/appointments/${third.id}`, owner)).json.data.status, 'confirmed')
   assert.equal((await request(`/public/visits/${second.visitToken}`)).json.data.visit.doctorOff, false)
+  assert.equal((await request('/appointments', { method: 'POST', ...desk, body: { patientId: taker, doctorId, specialtyId, serviceId, date: day, startTime: '10:00', status: 'confirmed' } })).status, 201)
   const back = (await request('/notifications', desk)).json.data.filter((item) => item.type === 'doctor-back')
   assert.equal(back.length, 1)
-  assert.equal(back[0].count, 1)
+  assert.equal(back[0].count, 2)
 
   // The desk closes the list and it is gone.
   const left = (await request('/appointments/absences', desk)).json.data
