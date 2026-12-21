@@ -56,6 +56,9 @@ const appointmentSchema = new mongoose.Schema(
     // The day was taken back but this visit's time had been booked meanwhile, so it stayed
     // cancelled: still on the desk's list to message, no longer counted as a day called off.
     absenceTakenBackAt: { type: Date, default: null },
+    // A test booked without picking a clinician: filed under one of its specialty, but it
+    // doesn't take that clinician's time until the clinic moves it to whoever runs it.
+    filedOnly: { type: Boolean, default: false },
     // When the clinician wants to see the patient again after this visit (YYYY-MM-DD).
     followUpOn: { type: String, default: '' },
     // The desk messaged the patient about it, or closed it (booked elsewhere, not coming back...).
