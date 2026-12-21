@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { phoneDigits } from '../../utils/phone-digits.js'
 import { IMPORT_FIELDS, MAX_IMPORT_ROWS } from './patient-import.js'
 import { CONSENT_TYPES, MARITAL_STATUSES, PATIENT_TITLES, REFERRAL_SOURCES, RISK_FLAG_LEVELS, SPECIAL_DISCOUNT_KINDS } from './patient.model.js'
 
@@ -33,7 +34,7 @@ export const createPatientSchema = z.object({
     firstName: z.string().trim().min(2).max(80),
     lastName: z.string().trim().min(2).max(80),
     email: z.string().trim().email().or(z.literal('')).optional(),
-    phone: z.string().trim().min(8).max(30),
+    phone: z.string().trim().min(8).max(30).refine((value) => phoneDigits(value).length >= 8, 'Enter a phone number with at least 8 digits'),
     secondPhone: z.string().trim().max(30).optional(),
     dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     gender: z.enum(['female', 'male']),

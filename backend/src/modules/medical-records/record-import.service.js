@@ -8,6 +8,7 @@ import { matchDoctorByName } from '../patients/patient.service.js'
 import { User } from '../users/user.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { MedicalRecord, RECORD_STATUS, RECORD_TYPE } from './medical-record.model.js'
+import { phoneDigits } from '../../utils/phone-digits.js'
 
 export const MAX_RECORD_IMPORT_ROWS = 300
 export const MAX_RECORD_TEXT = 20_000
@@ -91,7 +92,7 @@ export async function doctorMatcher(clinicId, authors = [], fields = '') {
 export async function patientMatcher(clinicId, parsed) {
   const [byNumber, byPhone] = await Promise.all([
     Patient.find({ clinicId, fileNumber: { $in: parsed.map((item) => item.fileNumber).filter(Boolean) } }).select('fileNumber firstName lastName'),
-    Patient.find({ clinicId, phoneDigits: { $in: parsed.map((item) => item.phone.replace(/\D/g, '')).filter(Boolean) } }).select('phoneDigits firstName lastName fileNumber'),
+    Patient.find({ clinicId, phoneDigits: { $in: parsed.map((item) => phoneDigits(item.phone)).filter(Boolean) } }).select('phoneDigits firstName lastName fileNumber'),
   ])
   const patientByNumber = new Map(byNumber.map((item) => [item.fileNumber, item]))
   const patientsByPhone = new Map()
@@ -99,7 +100,7 @@ export async function patientMatcher(clinicId, parsed) {
   // Family members often share a phone: the row's patient name picks the right one
   // (the whole name, else the first name), and a name matching none of them is no match.
   const patientByPhone = (phone, patientName) => {
-    const list = patientsByPhone.get(phone.replace(/\D/g, '')) ?? []
+    const list = patientsByPhone.get(phoneDigits(phone)) ?? []
     const wanted = nameWords(patientName)
     if (wanted.length === 0) return list.length === 1 ? list[0] : null
     const names = list.map((item) => ({ item, words: nameWords(`${item.firstName} ${item.lastName}`) }))
@@ -161,7 +162,7 @@ export async function runImport(req, { rows, authors = [], dryRun = false }, tar
     }
     // A row with only a phone that several visible patients share can't be placed on one file.
     const sharedPhone = !patient && !item.fileNumber && nameWords(item.patientName).length === 0 &&
-      (patientsByPhone.get(item.phone.replace(/\D/g, '')) ?? []).filter((one) => visible(one)).length > 1
+      (patientsByPhone.get(phoneDigits(item.phone)) ?? []).filter((one) => visible(one)).length > 1
     let status = 'ready'
     if (target.isEmpty(item)) status = 'empty'
     else if (sharedPhone) status = 'shared-phone'

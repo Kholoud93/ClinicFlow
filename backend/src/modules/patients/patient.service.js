@@ -21,9 +21,10 @@ import { ClinicalPhoto, DentalTooth, GrowthMeasurement, ToolEntry } from '../spe
 import { TreatmentPlan } from '../treatment-plans/treatment-plan.model.js'
 import { nameWords, normalizeImportRow } from './patient-import.js'
 import { Patient, RISK_FLAG_LEVELS } from './patient.model.js'
+import { phoneDigits } from '../../utils/phone-digits.js'
 
 function digits(value) {
-  return String(value).replace(/\D/g, '')
+  return phoneDigits(value)
 }
 
 function today() {

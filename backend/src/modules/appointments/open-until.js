@@ -20,3 +20,12 @@ export async function openUntil(clinicId, appointments) {
     return close ? combineDateTime(item.date, close) : item.endAt
   }
 }
+
+/**
+ * The visits still to come at `now`: a timed visit that hasn't started, an
+ * arrival-order one while its clinician's day is still open.
+ */
+export async function stillUpcoming(clinicId, appointments, now) {
+  const until = await openUntil(clinicId, appointments)
+  return appointments.filter((item) => (item.byArrival ? until(item) > now : item.startAt > now))
+}

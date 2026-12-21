@@ -1,5 +1,5 @@
 import { BOOKING_SOURCE, CLINIC_ROLE } from '../../constants/roles.js'
-import { clinicToday } from '../../utils/clinic-time.js'
+import { clinicNow, clinicToday } from '../../utils/clinic-time.js'
 import mongoose from 'mongoose'
 import { ApiError } from '../../utils/api-error.js'
 import { sendSuccess } from '../../utils/response.js'
@@ -280,7 +280,7 @@ async function dayOffDoctor(req, asked) {
 export async function dayOffPreview(req, res) {
   const { doctorId } = await dayOffDoctor(req, req.query.doctorId)
   if (!doctorId || !req.query.date) throw new ApiError(400, 'Choose the clinician and the day')
-  const open = await appointmentService.openOnDay(req.clinicId, { doctorId, date: req.query.date })
+  const open = await appointmentService.openOnDay(req.clinicId, { doctorId, date: req.query.date, now: clinicNow(req.clinic.timezone) })
   return sendSuccess(res, { message: 'Open visits', data: { doctorId, date: req.query.date, open } })
 }
 
@@ -294,6 +294,7 @@ export async function cancelDay(req, res) {
     actorId: req.user?._id ?? req.user?.id,
     fromClinician: Boolean(own),
     today: clinicToday(req.clinic.timezone),
+    now: clinicNow(req.clinic.timezone),
     bookUrl: req.clinic.slug ? `${env.appUrl}/book/${req.clinic.slug}` : '',
   })
   if (data.cancelled > 0) await audit(req, 'appointment.cancel-day')

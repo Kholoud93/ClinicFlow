@@ -53,6 +53,9 @@ const appointmentSchema = new mongoose.Schema(
     // The status the visit had before the day was called off (to bring it back), and when the desk closed its message.
     absencePrevStatus: { type: String, default: '' },
     absenceClosedAt: { type: Date, default: null },
+    // The day was taken back but this visit's time had been booked meanwhile, so it stayed
+    // cancelled: still on the desk's list to message, no longer counted as a day called off.
+    absenceTakenBackAt: { type: Date, default: null },
     // When the clinician wants to see the patient again after this visit (YYYY-MM-DD).
     followUpOn: { type: String, default: '' },
     // The desk messaged the patient about it, or closed it (booked elsewhere, not coming back...).
