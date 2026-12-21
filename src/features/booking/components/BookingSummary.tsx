@@ -1,7 +1,8 @@
 import { cardClass } from '../../../components/ui/styles.ts'
 import type { ClinicService } from '../../../types/catalog.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, formatMoney, formatTime } from '../../../utils/formatDate.ts'
+import { formatDate, formatTime } from '../../../utils/formatDate.ts'
+import { servicePriceLabel } from '../../../utils/service-price.ts'
 import { useBookingCopy } from '../hooks/use-booking-copy.ts'
 
 type BookingSummaryProps = {
@@ -45,7 +46,7 @@ export function BookingSummary({
 
   if (service) {
     rows.push({ label: t('appointments.mode'), value: t(`appointments.modes.${service.mode}`) })
-    rows.push({ label: t('common.price'), value: formatMoney(service.price, i18n.language, service.currency) })
+    rows.push({ label: t('common.price'), value: servicePriceLabel(t, service, i18n.language) })
   }
 
   if (patientName) {

@@ -1111,6 +1111,11 @@ async function changeAppointmentStatusNow(clinicId, appointmentId, status, actor
   }
   const apply = async () => {
     rejectReceptionFinish(role, appointment.status, status)
+    // A no-show is only known once the visit's time has come.
+    if (status === APPOINTMENT_STATUS.NO_SHOW && appointment.status !== status) {
+      const clinic = await Clinic.findById(clinicId).select('timezone')
+      if (appointment.startAt > clinicNow(clinic?.timezone)) throw new ApiError(409, 'The visit has not started yet')
+    }
     const newlyCancelled = isNewlyCancelled(appointment.status, status)
     if (retakesSlot(appointment.status, status)) {
       // Not onto a day the clinician called off (taking the day back lifts this first).
