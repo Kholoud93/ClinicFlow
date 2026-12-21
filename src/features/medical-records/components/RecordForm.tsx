@@ -206,7 +206,7 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
         readOnly
         value={doctor ? (hasDepartments ? `${fullName(doctor)} · ${t(`departments.${doctor.department}`)}` : fullName(doctor)) : ''}
       />
-      <Select label={t('records.noteType')} options={options} {...form.register('type')} />
+      <Select label={t('records.noteType')} options={options} {...form.register('type')} value={type} />
       <Input label={t('common.date')} type="date" error={fieldError(t, errors.date?.message)} required {...form.register('date')} />
 
       <div className={cn('relative', assessment ? undefined : 'sm:col-span-2')}>

@@ -53,7 +53,13 @@ export function RecordsPage() {
   const actions = (record: MedicalRecord) => (
     <div className="flex items-center gap-2">
       <Link className="text-sm font-medium text-teal-700" to={`/app/records/${record.id}`}>{t('common.view')}</Link>
-      {me.data ? <RecordActions onEdit={() => setEditing(record)} onDelete={() => remove(`/medical-records/${record.id}`)} /> : null}
+      {/* Only what the server allows: the author's drafts, or any note for the owner or an admin. */}
+      {record.permissions.canEdit || record.permissions.canDelete ? (
+        <RecordActions
+          onEdit={record.permissions.canEdit ? () => setEditing(record) : undefined}
+          onDelete={record.permissions.canDelete ? () => remove(`/medical-records/${record.id}`) : undefined}
+        />
+      ) : null}
     </div>
   )
 

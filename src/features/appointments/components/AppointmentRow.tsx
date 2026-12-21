@@ -21,9 +21,10 @@ type AppointmentRowProps = {
   services: ClinicService[]
   onEdit?: (appointment: Appointment) => void
   onDelete?: (appointment: Appointment) => void
+  showDoctor?: boolean
 }
 
-export function AppointmentRow({ appointment, patients, doctors, services, onEdit, onDelete }: AppointmentRowProps) {
+export function AppointmentRow({ appointment, patients, doctors, services, onEdit, onDelete, showDoctor = true }: AppointmentRowProps) {
   const { t, i18n } = useTranslation()
   const service = services.find((item) => item.id === appointment.serviceId)
 
@@ -35,7 +36,7 @@ export function AppointmentRow({ appointment, patients, doctors, services, onEdi
           <RiskFlagBadge level={patients.find((item) => item.id === appointment.patientId)?.riskFlag.level ?? 'none'} compact />
         </span>
       </Td>
-      <Td>{findName(doctors, appointment.doctorId)}</Td>
+      {showDoctor ? <Td>{findName(doctors, appointment.doctorId)}</Td> : null}
       <Td>{service ? contentText(t, service.nameKey, service.name) : ''}</Td>
       <Td>
         <span className="flex flex-wrap items-center gap-2 whitespace-nowrap">
@@ -58,14 +59,14 @@ export function AppointmentRow({ appointment, patients, doctors, services, onEdi
 
 export function AppointmentCard(props: AppointmentRowProps) {
   const { t, i18n } = useTranslation()
-  const { appointment, patients, doctors, onEdit, onDelete } = props
+  const { appointment, patients, doctors, onEdit, onDelete, showDoctor = true } = props
 
   return (
     <RecordCard
       title={findName(patients, appointment.patientId)}
       meta={
         <>
-          <p>{findName(doctors, appointment.doctorId)}</p>
+          {showDoctor ? <p>{findName(doctors, appointment.doctorId)}</p> : null}
           <p>{visitWhen(t, appointment, i18n.language)}</p>
           <span className="flex flex-wrap gap-2">
             <AppointmentStatusBadge status={appointment.status} />

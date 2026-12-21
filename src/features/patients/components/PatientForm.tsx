@@ -10,7 +10,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
-import { useDoctors, useMyClinicRole, usePatients, useSavePatient } from '../../../hooks/use-clinic.ts'
+import { useDoctors, useHasTherapists, useMyClinicRole, usePatients, useSavePatient } from '../../../hooks/use-clinic.ts'
 import { useContracts } from '../../../hooks/use-contracts.ts'
 import { maritalStatuses, patientTitles, referralSources, specialDiscountKinds, type Patient, type PatientFormValues, type SpecialDiscountKind } from '../../../types/patient.types.ts'
 import { fullName } from '../../../utils/people.ts'
@@ -113,6 +113,7 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
   const { t } = useTranslation()
   const save = useSavePatient()
   const doctors = useDoctors()
+  const showTherapist = useHasTherapists() || Boolean(patient?.primaryTherapistId)
   const contracts = useContracts()
   // Stopped contracts stay listed only for a patient already on one.
   const contractOptions = (contracts.data ?? [])
@@ -210,11 +211,11 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
           options={[{ value: '', label: '—' }, ...(doctors.data ?? []).filter((doctor) => !doctor.deleted || doctor.id === patient?.primaryDoctorId || doctor.id === patient?.primaryTherapistId).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}
           {...form.register('primaryDoctorId')}
         />
-        <Select
+        {showTherapist ? <Select
           label={t('patients.primaryTherapist')}
           options={[{ value: '', label: '—' }, ...(doctors.data ?? []).filter((doctor) => !doctor.deleted || doctor.id === patient?.primaryDoctorId || doctor.id === patient?.primaryTherapistId).map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))]}
           {...form.register('primaryTherapistId')}
-        />
+        /> : null}
         <Select
           label={t('common.status')}
           options={[
