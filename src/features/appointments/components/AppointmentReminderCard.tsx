@@ -46,7 +46,7 @@ export function AppointmentReminderCard({ appointment, patient, clinician }: { a
     status = t('appointments.reminder.sentOn', { date: formatTimestamp(appointment.reminderSentAt, i18n.language) })
   } else if (clinic?.reminders.enabled) {
     status = patient?.email
-      ? t('appointments.reminder.willSend', { hours: clinic.reminders.hoursBefore })
+      ? t('appointments.reminder.willSend', { count: clinic.reminders.hoursBefore })
       : t('appointments.reminder.noEmail')
   }
 

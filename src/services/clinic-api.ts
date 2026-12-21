@@ -454,13 +454,13 @@ export const clinicApi = {
     return raw.map(mapStaff)
   },
 
-  async saveStaff(values: StaffFormValues, id?: string) {
+  async saveStaff(values: StaffFormValues, id?: string, owner = false) {
     if (id) {
       const raw = unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/staff/${id}`, {
         fullName: `${values.firstName} ${values.lastName}`.trim(),
         phone: values.phone,
-        role: toApiStaffRole(values.role),
-        status: values.status,
+        // The owner stays the owner: only their name and phone change.
+        ...(owner ? {} : { role: toApiStaffRole(values.role), status: values.status }),
       }))
       return mapStaff(raw)
     }

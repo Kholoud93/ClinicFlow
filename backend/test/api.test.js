@@ -1721,6 +1721,10 @@ test('deletes: role limits, history checks and audit', async () => {
   const ownerMembership = staff.find((item) => item.userId === ownerId || item.role === 'owner')
   const deskMembership = staff.find((item) => item.role === 'receptionist')
   assert.equal((await request(`/staff/${ownerMembership.id}`, { method: 'DELETE', ...owner })).status, 409)
+  // The owner edits their own name and phone (the staff form sends no role or status for them).
+  const ownerEdit = await request(`/staff/${ownerMembership.id}`, { method: 'PATCH', ...owner, body: { fullName: ownerMembership.fullName, ...(ownerMembership.phone ? { phone: ownerMembership.phone } : {}) } })
+  assert.equal(ownerEdit.status, 200)
+  assert.equal(ownerEdit.json.data.role, 'owner')
   assert.equal((await request(`/staff/${deskMembership.id}`, { method: 'DELETE', ...owner })).status, 200)
   assert.equal((await request('/patients', desk)).status, 403)
 

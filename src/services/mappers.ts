@@ -547,6 +547,7 @@ export function mapStaff(raw: Record<string, unknown>): StaffMember {
     email: String(raw.email ?? ''),
     phone: String(raw.phone ?? ''),
     role: fromApiStaffRole(String(raw.role ?? 'receptionist')),
+    isOwner: raw.role === 'owner',
     status: (String(raw.status) === 'invited' ? 'invited' : 'active') as StaffStatus,
     awaitingAcceptance: Boolean(raw.awaitingAcceptance),
   }

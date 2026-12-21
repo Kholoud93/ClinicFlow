@@ -336,6 +336,9 @@ export const en = {
     yearly: 'Yearly',
   },
   roles: {
+    owner: {
+      name: 'Clinic owner',
+    },
     'clinic-admin': {
       name: 'Clinic admin',
       description: 'Full clinic workspace, including staff and settings.',
@@ -1786,7 +1789,10 @@ export const en = {
       title: 'Reminder',
       autoOff: 'Automatic reminders are off for this clinic.',
       sentOn: 'Reminder email sent on {{date}}.',
-      willSend: 'A reminder email goes out automatically {{hours}} hours before the visit.',
+      willSend: 'A reminder email goes out automatically {{count}} hours before the visit.',
+      willSend_one: 'A reminder email goes out automatically 1 hour before the visit.',
+      willSend_two: 'A reminder email goes out automatically {{count}} hours before the visit.',
+      willSend_few: 'A reminder email goes out automatically {{count}} hours before the visit.',
       noEmail: 'No email on file, so no automatic reminder. You can send one by WhatsApp.',
       sent: 'Reminder sent.',
       sendEmail: 'Send email reminder',
@@ -2612,6 +2618,9 @@ export const en = {
       enabled: 'Send reminders automatically',
       hoursBefore: 'Send',
       hours: '{{count}} hours before',
+      hours_one: '1 hour before',
+      hours_two: '{{count}} hours before',
+      hours_few: '{{count}} hours before',
       cancellationEmail: 'Email the patient when their appointment is cancelled',
       emailOnly: 'Reminders and cancellations go by email. Reception can also message the patient on WhatsApp from the appointment page.',
       saved: 'Reminder settings saved.',
