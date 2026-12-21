@@ -18,6 +18,16 @@ export function ReportsPage() {
   const data = query.data
   const maxStatus = Math.max(...(data?.appointmentsByStatus.map((item) => item.value) ?? [1]), 1)
   const mixColors = ['bg-teal-600', 'bg-sky-500', 'bg-amber-500', 'bg-violet-500', 'bg-rose-500', 'bg-emerald-500']
+  // Each status keeps one colour (completed green, cancelled red), whatever its place in the list.
+  const statusColors: Record<string, string> = {
+    pending: 'bg-sky-500',
+    confirmed: 'bg-blue-600',
+    arrived: 'bg-teal-600',
+    'in-session': 'bg-violet-500',
+    completed: 'bg-emerald-600',
+    cancelled: 'bg-rose-500',
+    'no-show': 'bg-slate-500',
+  }
 
   return (
     <QueryState isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()}>
@@ -61,7 +71,7 @@ export function ReportsPage() {
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                       <div
-                        className={cn('bar-grow h-2 origin-left rounded-full rtl:origin-right', mixColors[index % mixColors.length])}
+                        className={cn('bar-grow h-2 origin-left rounded-full rtl:origin-right', statusColors[item.status] ?? mixColors[index % mixColors.length])}
                         style={{ width: `${(item.value / maxStatus) * 100}%` }}
                       />
                     </div>
@@ -87,7 +97,7 @@ export function ReportsPage() {
                 {data.topServices.map((service) => (
                   <li key={service.id} className="flex items-center justify-between gap-3 text-sm">
                     <span>{service.name}</span>
-                    <span>{formatNumber(service.count, i18n.language)} · {formatMoney(service.revenue, i18n.language)}</span>
+                    <span>{formatNumber(service.count, i18n.language)}{service.revenue > 0 ? ` · ${formatMoney(service.revenue, i18n.language)}` : ''}</span>
                   </li>
                 ))}
               </ul>

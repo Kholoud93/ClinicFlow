@@ -22,6 +22,7 @@ import type { StaffFormValues, StaffMember } from '../../../types/staff.types.ts
 import { fieldError } from '../../../utils/forms.ts'
 import { apiErrorText, getApiErrorMessage } from '../../../lib/api.ts'
 import { fullName } from '../../../utils/people.ts'
+import { useAuth } from '../../auth/use-auth.ts'
 import { RolePermissionsEditor } from '../components/RolePermissionsEditor.tsx'
 import { matchesSearch } from '../../../utils/search-text.ts'
 
@@ -112,6 +113,9 @@ export function StaffPage() {
   const [editing, setEditing] = useState<StaffMember | null>(null)
   const [creating, setCreating] = useState(false)
   const remove = useRecordDelete()
+  const me = useAuth().session?.email?.toLowerCase()
+  // Your own account can't be removed (the server refuses it), so no delete button on it.
+  const onDelete = (member: StaffMember) => (member.email.toLowerCase() === me ? undefined : () => remove(`/staff/${member.id}`))
   const filtered = (query.data ?? []).filter((member) => matchesSearch(`${fullName(member)} ${member.email}`, search))
 
   return (
@@ -129,14 +133,14 @@ export function StaffPage() {
                   <Td>{t(`roles.${member.role}.name`)}</Td>
                   <Td>{member.email}</Td>
                   <Td><StatusBadge status={member.status} />{member.awaitingAcceptance ? <p className="mt-1 text-xs text-slate-500">{t('staff.awaitingAcceptance')}</p> : null}</Td>
-                  <Td><RecordActions onEdit={() => setEditing(member)} onDelete={() => remove(`/staff/${member.id}`)} /></Td>
+                  <Td><RecordActions onEdit={() => setEditing(member)} onDelete={onDelete(member)} /></Td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
           <MobileCards>
             {filtered.map((member) => (
-              <RecordCard key={member.id} title={fullName(member)} meta={<div className="flex flex-wrap gap-2"><StatusBadge status={member.status} /><span>{t(`roles.${member.role}.name`)}</span>{member.awaitingAcceptance ? <span className="text-xs text-slate-500">{t('staff.awaitingAcceptance')}</span> : null}</div>} action={<RecordActions onEdit={() => setEditing(member)} onDelete={() => remove(`/staff/${member.id}`)} />} />
+              <RecordCard key={member.id} title={fullName(member)} meta={<div className="flex flex-wrap gap-2"><StatusBadge status={member.status} /><span>{t(`roles.${member.role}.name`)}</span>{member.awaitingAcceptance ? <span className="text-xs text-slate-500">{t('staff.awaitingAcceptance')}</span> : null}</div>} action={<RecordActions onEdit={() => setEditing(member)} onDelete={onDelete(member)} />} />
             ))}
           </MobileCards>
         </>

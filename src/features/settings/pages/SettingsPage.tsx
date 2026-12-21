@@ -68,7 +68,7 @@ export function SettingsPage() {
           <>
             <section className={cn(cardClass, 'p-5')}>
               <h2 className="text-base font-semibold">{t('settings.clinic')}</h2>
-              {current ? (
+              {current?.type === 'mental-health' ? (
                 <p className="mt-2 text-sm text-slate-500">{t('settings.clinicType')}: {t(`clinicTypes.${current.type}`)}</p>
               ) : null}
               {current ? (
