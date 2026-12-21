@@ -307,7 +307,7 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
           {learned.diagnoses.map((item) => <option key={item.diagnosis} value={item.diagnosis}>{item.code}</option>)}
         </datalist>
       </div>
-      <Input label={t('records.diagnosisCode')} placeholder="F32.1" {...form.register('diagnosisCode')} />
+      <Input label={t(type === 'general' ? 'records.diagnosisCodeIcd' : 'records.diagnosisCode')} placeholder={type === 'general' ? undefined : 'F32.1'} {...form.register('diagnosisCode')} />
       <PlanSuggestions
         diagnosis={diagnosisText.trim()}
         plans={learned.plansFor(diagnosisText)}

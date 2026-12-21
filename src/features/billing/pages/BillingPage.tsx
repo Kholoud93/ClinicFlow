@@ -173,17 +173,32 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
   )
 }
 
-function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreateInvoice: () => void }) {
+type PaymentFormProps = { onDone: () => void; onCreateInvoice?: () => void; invoiceId?: string }
+
+/** Records a payment; opened from an invoice, that invoice and what is left on it come filled in. */
+export function PaymentForm(props: PaymentFormProps) {
+  const invoices = useInvoices()
+  const payments = usePayments()
+  // The form starts from the loaded invoices, so the given one can be filled in.
+  return (
+    <QueryState isLoading={invoices.isLoading || payments.isLoading} isError={invoices.isError || payments.isError} onRetry={() => { void invoices.refetch(); void payments.refetch() }}>
+      <PaymentFields {...props} />
+    </QueryState>
+  )
+}
+
+function PaymentFields({ onDone, onCreateInvoice, invoiceId = '' }: PaymentFormProps) {
   const { t, i18n } = useTranslation()
   const invoices = useInvoices()
   const payments = usePayments()
   const patients = usePatients()
   const save = useSavePayment()
+  const openInvoices = (invoices.data ?? []).filter((invoice) => invoiceBalance(invoice, payments.data ?? []) > 0)
+  const given = openInvoices.find((invoice) => invoice.id === invoiceId)
   const form = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentSchema),
-    defaultValues: { invoiceId: '', amount: 0, method: 'cash', paidOn: todayIso() },
+    defaultValues: { invoiceId: given?.id ?? '', amount: given ? invoiceBalance(given, payments.data ?? []) : 0, method: 'cash', paidOn: todayIso() },
   })
-  const openInvoices = (invoices.data ?? []).filter((invoice) => invoiceBalance(invoice, payments.data ?? []) > 0)
   const selectedInvoiceId = useWatch({ control: form.control, name: 'invoiceId' })
   const selectedInvoice = openInvoices.find((invoice) => invoice.id === selectedInvoiceId)
   const selectedBalance = selectedInvoice ? invoiceBalance(selectedInvoice, payments.data ?? []) : 0
@@ -196,7 +211,7 @@ function PaymentForm({ onDone, onCreateInvoice }: { onDone: () => void; onCreate
         <EmptyState title={t('billing.noOpenInvoices')} description={t('billing.noOpenInvoicesHint')} />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onDone}>{t('common.cancel')}</Button>
-          <Button onClick={onCreateInvoice}>{t('billing.addInvoice')}</Button>
+          {onCreateInvoice ? <Button onClick={onCreateInvoice}>{t('billing.addInvoice')}</Button> : null}
         </div>
       </div>
     )

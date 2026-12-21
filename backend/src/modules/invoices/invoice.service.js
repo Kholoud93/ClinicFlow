@@ -451,14 +451,21 @@ export async function deleteInvoiceWithPayments(clinicId, invoiceId) {
   if (!invoice) throw new ApiError(404, 'Invoice not found')
   if (await PatientPackage.exists({ clinicId, invoiceId })) throw new ApiError(409, 'Invoice is in use')
   // Under the patient's lock: refunds to the balance that were already spent can't be taken back.
-  return withPatientLock(clinicId, invoice.patientId, async () => {
-    const fromBalance = await Payment.find({ clinicId, invoiceId, method: 'balance' }).select('kind amount')
-    const balanceLoss = fromBalance.reduce((sum, item) => sum + (item.kind === 'refund' ? item.amount : -item.amount), 0)
-    if (balanceLoss > 0) await assertBalanceCovers(clinicId, invoice.patientId, balanceLoss)
-    const { deletedCount } = await Payment.deleteMany({ clinicId, invoiceId })
-    await invoice.deleteOne()
-    return { id: invoiceId, payments: deletedCount }
-  })
+  return withPatientLock(clinicId, invoice.patientId, () => dropInvoiceAndPayments(clinicId, invoice))
+}
+
+/**
+ * Deletes an invoice with every payment and refund on it. Run it under the
+ * patient's lock: a balance refund the patient already spent can't be taken back.
+ */
+export async function dropInvoiceAndPayments(clinicId, invoice) {
+  const invoiceId = invoice._id
+  const fromBalance = await Payment.find({ clinicId, invoiceId, method: 'balance' }).select('kind amount')
+  const balanceLoss = fromBalance.reduce((sum, item) => sum + (item.kind === 'refund' ? item.amount : -item.amount), 0)
+  if (balanceLoss > 0) await assertBalanceCovers(clinicId, invoice.patientId, balanceLoss)
+  const { deletedCount } = await Payment.deleteMany({ clinicId, invoiceId })
+  await invoice.deleteOne()
+  return { id: invoiceId.toString(), payments: deletedCount }
 }
 
 export async function deleteInvoice(clinicId, invoiceId) {

@@ -77,7 +77,7 @@ test('archived patients\' visits, packages sold by mistake, refunds without thei
   const payment = (await request('/payments', { method: 'POST', ...owner, body: { invoiceId: paidFor.invoiceId, amount: 1000, method: 'cash', paidOn: today } })).json.data
   const refused = await request(`/packages/enrollments/${paidFor.id}`, { method: 'DELETE', ...owner })
   assert.equal(refused.status, 409)
-  assert.match(refused.json.message, /refund/)
+  assert.match(refused.json.message, /refund/i)
 
   // A payment whose invoice is gone: a clear refusal, not a crash.
   await mongoose.connection.collection('invoices').deleteOne({ _id: oid(paidFor.invoiceId) })

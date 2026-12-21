@@ -176,7 +176,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
       <section className={cn(cardClass, 'p-5')}>
         <h2 className="text-base font-semibold">{t('common.notes')}</h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          {contentText(t, patient.notesKey, patient.notes) || t('patients.noHistory')}
+          {contentText(t, patient.notesKey, patient.notes) || t('patients.noNotes')}
         </p>
       </section>
       <section className={cn(cardClass, 'p-5')}>

@@ -2,11 +2,10 @@ import { DEPARTMENT } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { assertClinicDepartment } from '../clinics/clinic-type.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
-import { createInvoice } from '../invoices/invoice.service.js'
+import { createInvoice, dropInvoiceAndPayments } from '../invoices/invoice.service.js'
 import { Invoice } from '../invoices/invoice.model.js'
-import { Payment } from '../payments/payment.model.js'
 import { withPatientLock } from '../payments/patient-lock.js'
-import { Appointment } from '../appointments/appointment.model.js'
+import { Payment } from '../payments/payment.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { Service } from '../services/service.model.js'
 import { clinicToday } from '../../utils/clinic-time.js'
@@ -351,30 +350,30 @@ export async function deletePackage(clinicId, packageId) {
 }
 
 /**
- * Undoes a package sold by mistake: refused once a session of it was used or booked.
- * Its invoice goes with it while nothing was paid on it; a paid one is refunded first.
+ * Takes back a package given by mistake, with the invoice it was sold on. Only
+ * while none of it was used, and only once nothing is left paid on that invoice:
+ * money taken is refunded first.
  */
 export async function deleteEnrollment(clinicId, enrollmentId) {
-  const found = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
-  if (!found) {
+  const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
+  if (!enrollment) {
     throw new ApiError(404, 'Package assignment not found')
   }
-  // Under the patient's money lock, which paying the invoice also takes: a payment saved
-  // at the same moment is counted before the invoice goes.
-  return withPatientLock(clinicId, found.patientId, async () => {
-    const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
-    if (!enrollment) throw new ApiError(404, 'Package assignment not found')
-    const booked = await Appointment.exists({ clinicId, patientPackageId: enrollment._id })
-    if (enrollment.sessionsUsed > 0 || enrollment.pulsesUsed > 0 || booked) {
-      throw new ApiError(409, 'Package assignment is in use')
+  if (enrollment.sessionsUsed > 0 || enrollment.pulsesUsed > 0) {
+    throw new ApiError(409, 'Package assignment is in use')
+  }
+  // Under the patient's money lock, so no payment lands on the invoice meanwhile.
+  return withPatientLock(clinicId, enrollment.patientId, async () => {
+    const invoice = enrollment.invoiceId ? await Invoice.findOne({ _id: enrollment.invoiceId, clinicId }) : null
+    if (invoice) {
+      const payments = await Payment.find({ clinicId, invoiceId: invoice._id }).select('kind amount')
+      const paid = payments.reduce((sum, item) => sum + (item.kind === 'refund' ? -item.amount : item.amount), 0)
+      if (paid > 0) throw new ApiError(409, 'Refund the payments on this package before removing it')
     }
-    if (enrollment.invoiceId) {
-      if (await Payment.exists({ clinicId, invoiceId: enrollment.invoiceId })) {
-        throw new ApiError(409, 'This package was paid for; refund the payment before removing it')
-      }
-      await Invoice.deleteOne({ _id: enrollment.invoiceId, clinicId })
-    }
-    await enrollment.deleteOne()
+    // Only if no visit took a session meanwhile.
+    const { deletedCount } = await PatientPackage.deleteOne({ _id: enrollment._id, clinicId, sessionsUsed: 0, pulsesUsed: 0 })
+    if (!deletedCount) throw new ApiError(409, 'Package assignment is in use')
+    if (invoice) await dropInvoiceAndPayments(clinicId, invoice)
     return { id: enrollmentId }
   })
 }

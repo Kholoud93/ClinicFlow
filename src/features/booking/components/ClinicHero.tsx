@@ -57,7 +57,7 @@ export function ClinicHero({
               </span>
               <div>
                 <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{clinic.name}</h1>
-                <p className="mt-1 text-teal-100">{clinic.city}, {clinic.country}</p>
+                <p className="mt-1 text-teal-100">{[clinic.city, clinic.country === 'Egypt' ? t('countries.egypt') : clinic.country].filter(Boolean).join(t('common.listSeparator'))}</p>
               </div>
             </div>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-teal-50">
