@@ -62,7 +62,7 @@ export function PrescriptionForm({ patientId, recordId, diagnosis, beforeSave, o
   const form = useForm<PrescriptionFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      patientId: patientId ?? patients.data?.[0]?.id ?? '',
+      patientId: patientId ?? '',
       recordId: recordId ?? '',
       date: todayIso(),
       items: [emptyPrescriptionItem()],
@@ -117,7 +117,8 @@ export function PrescriptionForm({ patientId, recordId, diagnosis, beforeSave, o
             label={t('common.patient')}
             searchable
             searchLabel={t('prescriptions.searchPatient')}
-            options={(patients.data ?? []).filter((patient) => !patient.deleted).map((patient) => ({ value: patient.id, label: fullName(patient) }))}
+            options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).filter((patient) => !patient.deleted).map((patient) => ({ value: patient.id, label: fullName(patient) }))]}
+            error={fieldError(t, form.formState.errors.patientId?.message)}
             required {...form.register('patientId')}
           />
         )}
