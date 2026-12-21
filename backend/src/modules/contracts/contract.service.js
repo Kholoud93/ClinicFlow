@@ -217,6 +217,9 @@ export async function listClaims(clinicId, { contractId, status, from, to }) {
   return { items, totals }
 }
 
+/** An issued invoice, not cancelled: the only kind a claim can be sent or paid on. */
+const claimable = (invoice) => Boolean(invoice) && ![INVOICE_STATUS.VOID, INVOICE_STATUS.DRAFT].includes(invoice.status)
+
 async function claimInvoices(clinicId, invoiceIds) {
   const invoices = await Invoice.find({ clinicId, _id: { $in: invoiceIds }, contractId: { $ne: null } })
   if (invoices.length !== new Set(invoiceIds).size) throw new ApiError(404, 'Claim not found')
@@ -239,7 +242,8 @@ export async function submitClaims(clinicId, { invoiceIds, submittedOn }) {
     // a claim is never marked sent while its share is being changed.
     await withPatientLock(clinicId, patientId, async () => {
       const invoice = await Invoice.findOne({ _id, clinicId })
-      if (invoice?.claim?.status !== 'pending') return
+      // Cancelled (or made a draft) meanwhile: nothing to send.
+      if (!claimable(invoice) || invoice.claim?.status !== 'pending') return
       invoice.claim.status = 'submitted'
       invoice.claim.submittedOn = submittedOn
       await invoice.save()
@@ -258,7 +262,8 @@ export async function payClaims(clinicId, { invoiceIds, paidOn, note }) {
     // Under the patient's lock, and checked again inside it, so two clicks never pay one claim twice.
     await withPatientLock(clinicId, patientId, async () => {
       const invoice = await Invoice.findOne({ _id, clinicId })
-      if (!['pending', 'submitted'].includes(invoice?.claim?.status)) return
+      // Cancelled meanwhile: the insurer's money never lands on it.
+      if (!claimable(invoice) || !['pending', 'submitted'].includes(invoice.claim?.status)) return
       const due = round(invoice.contractShare - (await paidBySource(clinicId, invoice._id)).contract)
       if (due > EPSILON) {
         // In the invoice's currency, as every payment on it is.

@@ -49,7 +49,9 @@ test('appointment import: upcoming bookings from another system, once only, clea
   const doctorId = (await request('/doctors', {
     method: 'POST',
     ...owner,
-    body: { firstName: 'Mohamed', lastName: 'Hamza', specialtyId, email: 'hamza@appts.test', phone: '+201000000842', serviceIds: [first.id, followUp.id] },
+    // Evening hours every day: the file's bookings are in the evening, and a booking outside
+    // the clinician's hours is left out as it would be refused here.
+    body: { firstName: 'Mohamed', lastName: 'Hamza', specialtyId, email: 'hamza@appts.test', phone: '+201000000842', serviceIds: [first.id, followUp.id], workingHours: Array.from({ length: 7 }, (_, day) => ({ day, enabled: true, start: '09:00', end: '23:00' })) },
   })).json.data.id
   await request('/patients/import', { method: 'POST', ...owner, body: { rows: [{ line: 2, firstName: 'منى', lastName: 'عادل', phone: '01000000843' }, { line: 3, firstName: 'سامي', lastName: 'نور', phone: '01000000844' }] } })
 

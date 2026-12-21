@@ -210,7 +210,7 @@ export type AppointmentImportResult = {
   doctors: Array<AppointmentImportDoctor & { count: number }>
   rows: Array<{
     line: number
-    status: 'ready' | 'created' | 'duplicate' | 'past' | 'no-patient' | 'shared-phone' | 'no-doctor' | 'no-service' | 'conflict' | 'day-off' | 'closed'
+    status: 'ready' | 'created' | 'duplicate' | 'past' | 'no-patient' | 'shared-phone' | 'no-doctor' | 'no-service' | 'conflict' | 'day-off' | 'closed' | 'busy'
     patientName: string
     fileNumber: number | null
     date: string
