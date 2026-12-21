@@ -4,6 +4,7 @@ import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicNow } from '../../utils/clinic-time.js'
 import { openHours } from '../../utils/hours.js'
+import { withRecordLock } from '../../utils/record-lock.js'
 import { createAppointment, createTestAppointment, getAvailability, getBookingByReference, getTestAvailability } from '../appointments/appointment.service.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Clinic } from '../clinics/clinic.model.js'
@@ -122,23 +123,34 @@ export async function createPublicTestBooking(slug, input) {
 
 /** Opens (or finds) the visitor's file, books the visit, and answers with only what the visitor typed. */
 async function bookVisit(clinic, input, book) {
-  const patient = await findOrCreateOnlinePatient(clinic._id, {
-    firstName: input.firstName,
-    lastName: input.lastName,
-    phone: input.phone,
-    email: input.email || '',
-    dateOfBirth: input.dateOfBirth,
-    gender: input.gender,
-  })
-
-  let appointment
-  try {
-    appointment = await book(patient._id.toString())
-  } catch (error) {
-    // A refused booking (slot just taken, outside hours) leaves no new file behind.
-    if (patient.$locals.justCreated) await Patient.deleteOne({ _id: patient._id, clinicId: clinic._id })
-    throw error
-  }
+  // One online booking at a time per clinic: a second one (a double submit, another tab)
+  // can't find a file this one just opened and book on it while this one may still remove it.
+  const { patient, appointment } = await withRecordLock(
+    Clinic,
+    { _id: clinic._id },
+    'onlineBookingLockUntil',
+    { busy: 'Another booking is being saved; try again', missing: 'Clinic not found' },
+    async () => {
+      const patient = await findOrCreateOnlinePatient(clinic._id, {
+        firstName: input.firstName,
+        lastName: input.lastName,
+        phone: input.phone,
+        email: input.email || '',
+        dateOfBirth: input.dateOfBirth,
+        gender: input.gender,
+      })
+      try {
+        return { patient, appointment: await book(patient._id.toString()) }
+      } catch (error) {
+        // A refused booking (slot just taken, outside hours) leaves no new file behind,
+        // unless a visit was booked on it meanwhile (by the desk).
+        if (patient.$locals.justCreated && !(await Appointment.exists({ clinicId: clinic._id, patientId: patient._id }))) {
+          await Patient.deleteOne({ _id: patient._id, clinicId: clinic._id })
+        }
+        throw error
+      }
+    },
+  )
 
   if (!patient.$locals?.justCreated) {
     await Appointment.updateOne({ _id: appointment.id, clinicId: clinic._id }, { $set: { detailsLocked: true } })

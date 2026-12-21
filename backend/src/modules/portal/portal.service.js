@@ -12,6 +12,7 @@ import { Patient } from '../patients/patient.model.js'
 import { paidBySource } from '../payments/payment.service.js'
 import { arrivalNumbers, buildQueues } from '../queue/queue.service.js'
 import { ArrivalCounter } from '../appointments/arrival-counter.model.js'
+import { openUntil } from '../appointments/open-until.js'
 
 const { PENDING, CONFIRMED, ARRIVED, IN_SESSION } = APPOINTMENT_STATUS
 const hash = (token) => crypto.createHash('sha256').update(token).digest('hex')
@@ -83,8 +84,11 @@ async function findVisit(token) {
 }
 
 // Visit times are stored as clinic-local times, so compare them with the clinic's own clock.
-function isUpcoming(appointment, clinic) {
-  return [PENDING, CONFIRMED].includes(appointment.status) && appointment.endAt.getTime() > clinicNow(clinic.timezone).getTime()
+// An arrival-order visit stays open until the clinician's day closes, not just past opening.
+async function isUpcoming(appointment, clinic) {
+  if (![PENDING, CONFIRMED].includes(appointment.status)) return false
+  const until = await openUntil(clinic._id, [appointment])
+  return until(appointment).getTime() > clinicNow(clinic.timezone).getTime()
 }
 
 /**
@@ -154,6 +158,7 @@ export async function getVisit(token) {
     const paid = (await paidBySource(clinic._id, invoice._id)).patient
     return { number: invoice.number, issuedOn: invoice.issuedOn, total, paid, remaining: Math.max(0, Math.round((total - paid) * 100) / 100) }
   }))
+  const upcoming = await isUpcoming(appointment, clinic)
 
   return {
     clinic: { name: clinic.name, slug: clinic.slug, logo: clinic.logo, phone: clinic.phone, address: [clinic.buildingNumber, clinic.address, clinic.area, clinic.city].filter(Boolean).join('، '), mapsUrl: clinic.mapsUrl },
@@ -168,8 +173,8 @@ export async function getVisit(token) {
       doctorName: fullName(appointment.doctorId),
       serviceName: appointment.serviceId?.name ?? '',
       reference: appointment.bookingReference,
-      canConfirm: appointment.status === PENDING && isUpcoming(appointment, clinic),
-      canCancel: isUpcoming(appointment, clinic),
+      canConfirm: appointment.status === PENDING && upcoming,
+      canCancel: upcoming,
       // Cancelled because the clinician called off the day.
       doctorOff: appointment.status === APPOINTMENT_STATUS.CANCELLED && Boolean(appointment.absenceCancelledAt),
     },
@@ -200,7 +205,7 @@ export async function getVisit(token) {
 
 export async function confirmVisit(token) {
   const { appointment, clinic } = await findVisit(token)
-  if (appointment.status !== PENDING || !isUpcoming(appointment, clinic)) throw new ApiError(409, 'This visit cannot be confirmed')
+  if (appointment.status !== PENDING || !(await isUpcoming(appointment, clinic))) throw new ApiError(409, 'This visit cannot be confirmed')
   // Under the visit's locks and only while still pending, so it never brings back a visit just cancelled.
   await confirmPendingVisit(appointment.clinicId, appointment._id)
   await notifyPatientChoice(appointment.clinicId, appointment, 'patient-confirmed')
@@ -209,7 +214,7 @@ export async function confirmVisit(token) {
 
 export async function cancelVisit(token) {
   const { appointment, clinic } = await findVisit(token)
-  if (!isUpcoming(appointment, clinic)) throw new ApiError(409, 'This visit cannot be cancelled')
+  if (!(await isUpcoming(appointment, clinic))) throw new ApiError(409, 'This visit cannot be cancelled')
   await cancelAppointment(appointment.clinicId, appointment._id, 'one', null, { openOnly: true })
   await notifyPatientChoice(appointment.clinicId, appointment, 'patient-cancelled')
   return getVisit(token)
