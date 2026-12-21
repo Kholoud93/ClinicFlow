@@ -3,10 +3,11 @@ import { visitToken } from '../../utils/visit-token.js'
 import { APPOINTMENT_STATUS, BOOKING_SOURCE } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { clinicNow } from '../../utils/clinic-time.js'
-import { openHours } from '../../utils/hours.js'
+import { openHours, combineDateTime } from '../../utils/hours.js'
 import { createAppointment, createTestAppointment, getAvailability, getBookingByReference, getTestAvailability } from '../appointments/appointment.service.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Clinic } from '../clinics/clinic.model.js'
+import { withPhoneLock } from './booking-lock.model.js'
 import { getPublicClinicBySlug } from '../clinics/clinic.service.js'
 import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
 import { notifyTestBooked } from '../notifications/notification.service.js'
@@ -53,7 +54,8 @@ export async function getPublicServices(slug) {
 }
 
 // Visit times are stored as clinic-local times, so "already passed" is judged by the clinic's clock.
-const hasPassed = (clinic, date, time) => new Date(`${date}T${time}:00.000Z`) <= clinicNow(clinic.timezone)
+// combineDateTime rolls times past midnight ('25:00', hours that run into the next day) over.
+const hasPassed = (clinic, date, time) => combineDateTime(date, time) <= clinicNow(clinic.timezone)
 
 export async function getPublicSlots(slug, query) {
   const clinic = await getPublicClinicBySlug(slug)
@@ -109,40 +111,53 @@ export async function createPublicTestBooking(slug, input) {
   if (hasPassed(clinic, input.date, input.startTime)) {
     throw new ApiError(400, 'This time has already passed; choose a later one')
   }
-  return bookVisit(clinic, input, async (patientId) => {
-    const appointment = await createTestAppointment(
+  return bookVisit(
+    clinic,
+    input,
+    (patientId) => createTestAppointment(
       clinic._id,
       { patientId, serviceId: input.serviceId, date: input.date, startTime: input.startTime, notes: input.reason || '' },
       { source: BOOKING_SOURCE.ONLINE },
-    )
-    await notifyTestBooked(clinic._id, { ...appointment, _id: appointment.id })
-    return appointment
-  })
+    ),
+    // After the hold is let go: the desk's notice doesn't keep other bookings waiting.
+    (appointment) => notifyTestBooked(clinic._id, { ...appointment, _id: appointment.id }),
+  )
 }
 
 /** Opens (or finds) the visitor's file, books the visit, and answers with only what the visitor typed. */
-async function bookVisit(clinic, input, book) {
-  const patient = await findOrCreateOnlinePatient(clinic._id, {
-    firstName: input.firstName,
-    lastName: input.lastName,
-    phone: input.phone,
-    email: input.email || '',
-    dateOfBirth: input.dateOfBirth,
-    gender: input.gender,
-  })
-
-  let appointment
-  try {
-    appointment = await book(patient._id.toString())
-  } catch (error) {
-    // A refused booking (slot just taken, outside hours) leaves no new file behind.
-    if (patient.$locals.justCreated) await Patient.deleteOne({ _id: patient._id, clinicId: clinic._id })
-    throw error
-  }
+async function bookVisit(clinic, input, book, afterBooked = null) {
+  // One online booking at a time per phone number: a second one (a double submit, another
+  // tab) can't find a file this one just opened and book on it while this one may still
+  // remove it. Bookings for other numbers never share a file, so they don't wait.
+  const { patient, appointment } = await withPhoneLock(
+    clinic._id,
+    input.phone,
+    async () => {
+      const patient = await findOrCreateOnlinePatient(clinic._id, {
+        firstName: input.firstName,
+        lastName: input.lastName,
+        phone: input.phone,
+        email: input.email || '',
+        dateOfBirth: input.dateOfBirth,
+        gender: input.gender,
+      })
+      try {
+        return { patient, appointment: await book(patient._id.toString()) }
+      } catch (error) {
+        // A refused booking (slot just taken, outside hours) leaves no new file behind,
+        // unless a visit was booked on it meanwhile (by the desk).
+        if (patient.$locals.justCreated && !(await Appointment.exists({ clinicId: clinic._id, patientId: patient._id }))) {
+          await Patient.deleteOne({ _id: patient._id, clinicId: clinic._id })
+        }
+        throw error
+      }
+    },
+  )
 
   if (!patient.$locals?.justCreated) {
     await Appointment.updateOne({ _id: appointment.id, clinicId: clinic._id }, { $set: { detailsLocked: true } })
   }
+  if (afterBooked) await afterBooked(appointment)
 
   if (input.screening) {
     // The booking stands even if the test can't be kept.

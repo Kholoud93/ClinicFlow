@@ -5,6 +5,7 @@ import test from 'node:test'
 process.env.MONGODB_URI = (process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/clinicflow-test').replace(/\/([^/?]+)(\?|$)/, '/$1-desk$2')
 
 const { default: mongoose } = await import('mongoose')
+const { freshDatabase } = await import('./helpers/fresh-database.js')
 const { createApp } = await import('../src/app.js')
 const { connectDatabase } = await import('../src/config/database.js')
 const { env } = await import('../src/config/env.js')
@@ -23,7 +24,7 @@ async function request(path, { method = 'GET', token, clinicId, body } = {}) {
 
 test.before(async () => {
   await connectDatabase(env.mongodbUri)
-  await mongoose.connection.dropDatabase()
+  await freshDatabase()
   server = createApp().listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   baseUrl = `http://127.0.0.1:${server.address().port}/api/v1`
@@ -411,20 +412,37 @@ test('expected turn on the visit page, and calling off a clinician day', async (
   assert.deepEqual(mine.map((item) => [item.doctorName, item.date, item.count]), [['Mona Sherif', day, 2]])
   assert.equal((await request('/appointments/days-off', desk)).json.data.length, 2)
 
-  // Only the clinician takes their day off back; a time booked meanwhile stays cancelled.
+  // While the day is off nothing can be booked with the clinician that day: not by the desk, not on the site,
+  // and a visit cancelled by hand can't be brought back onto it.
+  const taker = await addPatient('Kamla', '+201000000713')
+  const refused = await request('/appointments', { method: 'POST', ...desk, body: { patientId: taker, doctorId, specialtyId, serviceId, date: day, startTime: '10:40', status: 'confirmed' } })
+  assert.equal(refused.status, 409)
+  assert.deepEqual((await request(`/appointments/availability?doctorId=${doctorId}&date=${day}&serviceId=${serviceId}`, desk)).json.data, [])
+  assert.equal((await request(`/appointments/${first.id}/status`, { method: 'PATCH', ...desk, body: { status: 'confirmed' } })).status, 409)
+  // Nor through the edit form, with the same day and time.
+  assert.equal((await request(`/appointments/${first.id}`, { method: 'PATCH', ...desk, body: { status: 'confirmed' } })).status, 409)
+  assert.equal((await request(`/appointments/${first.id}`, owner)).json.data.status, 'cancelled')
+
+  // Who may take each day back: the clinician their own, the owner anyone's, the desk only
+  // a clinician with no login (who could never do it themselves).
+  const canUndo = async (who) => Object.fromEntries((await request('/appointments/days-off', who)).json.data.map((item) => [item.doctorId, item.canUndo]))
+  assert.deepEqual(await canUndo(doctor), { [doctorId]: true })
+  assert.deepEqual(await canUndo(owner), { [doctorId]: true, [other]: true })
+  assert.deepEqual(await canUndo(desk), { [doctorId]: false, [other]: true })
+
+  // Only the clinician takes their day off back; then the day opens again.
   assert.equal((await request('/appointments/day-off/undo', { method: 'POST', ...desk, body: { doctorId, date: day } })).status, 403)
   assert.equal((await request('/appointments/day-off/undo', { method: 'POST', ...doctor, body: { doctorId: other, date: day } })).status, 403)
-  const taker = await addPatient('Kamla', '+201000000713')
-  assert.equal((await request('/appointments', { method: 'POST', ...desk, body: { patientId: taker, doctorId, specialtyId, serviceId, date: day, startTime: '10:40', status: 'confirmed' } })).status, 201)
   const undo = await request('/appointments/day-off/undo', { method: 'POST', ...doctor, body: { doctorId, date: day } })
   assert.equal(undo.status, 200)
-  assert.deepEqual(undo.json.data, { restored: 1, kept: 1 })
+  assert.deepEqual(undo.json.data, { restored: 2, kept: 0, retry: 0 })
   assert.equal((await request(`/appointments/${second.id}`, owner)).json.data.status, 'confirmed')
-  assert.equal((await request(`/appointments/${third.id}`, owner)).json.data.status, 'cancelled')
+  assert.equal((await request(`/appointments/${third.id}`, owner)).json.data.status, 'confirmed')
   assert.equal((await request(`/public/visits/${second.visitToken}`)).json.data.visit.doctorOff, false)
+  assert.equal((await request('/appointments', { method: 'POST', ...desk, body: { patientId: taker, doctorId, specialtyId, serviceId, date: day, startTime: '10:00', status: 'confirmed' } })).status, 201)
   const back = (await request('/notifications', desk)).json.data.filter((item) => item.type === 'doctor-back')
   assert.equal(back.length, 1)
-  assert.equal(back[0].count, 1)
+  assert.equal(back[0].count, 2)
 
   // The desk closes the list and it is gone.
   const left = (await request('/appointments/absences', desk)).json.data
@@ -432,4 +450,82 @@ test('expected turn on the visit page, and calling off a clinician day', async (
   const closed = await request('/appointments/absences/close', { method: 'POST', ...desk, body: { ids: left.map((item) => item.id) } })
   assert.equal(closed.json.data.closed, left.length)
   assert.equal((await request('/appointments/absences', desk)).json.data.length, 0)
+
+  // The desk takes back the day of the clinician with no login; their visit comes back.
+  const deskUndo = await request('/appointments/day-off/undo', { method: 'POST', ...desk, body: { doctorId: other, date: day } })
+  assert.equal(deskUndo.status, 200)
+  assert.deepEqual(deskUndo.json.data, { restored: 1, kept: 0, retry: 0 })
+  assert.equal((await request(`/appointments/${othersVisit.id}`, owner)).json.data.status, 'confirmed')
+  assert.deepEqual((await request('/appointments/days-off', desk)).json.data, [])
+})
+
+test('calling off and taking back a day: past times, visits set straight to arrived, a time booked meanwhile, two take-backs at once', async () => {
+  const { owner, desk, doctor, specialtyId, serviceId, doctorId, addPatient } = await setUpClinic('keptday', 6)
+  const day = workday(6)
+  const book = async (patientId, date, startTime) => {
+    const created = await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId, date, startTime, status: 'confirmed' } })
+    assert.equal(created.status, 201, JSON.stringify(created.json))
+    return created.json.data
+  }
+  const a = await book(await addPatient('Rana', '+201000000610'), day, '10:00')
+  const c = await book(await addPatient('Sara', '+201000000611'), day, '11:00')
+
+  // A day that has passed can't be called off.
+  assert.equal((await request('/appointments/day-off', { method: 'POST', ...desk, body: { doctorId, date: addDays(clinicToday('Africa/Cairo'), -1) } })).status, 400)
+  // Nor taken back.
+  assert.equal((await request('/appointments/day-off/undo', { method: 'POST', ...doctor, body: { doctorId, date: addDays(clinicToday('Africa/Cairo'), -1) } })).status, 400)
+
+  const off = await request('/appointments/day-off', { method: 'POST', ...doctor, body: { doctorId, date: day } })
+  assert.equal(off.json.data.cancelled, 2)
+  // A cancelled visit can't be set straight to arrived on the called-off day either.
+  assert.equal((await request(`/appointments/${a.id}/status`, { method: 'PATCH', ...owner, body: { status: 'arrived' } })).status, 409)
+  assert.equal((await request(`/appointments/${a.id}`, { method: 'PATCH', ...owner, body: { status: 'arrived' } })).status, 409)
+
+  // Another visit ends up at a's time (booking that day is refused, so it is moved there directly).
+  const b = await book(await addPatient('Tala', '+201000000612'), workday(7), '10:00')
+  const appointments = mongoose.connection.collection('appointments')
+  const aSaved = await appointments.findOne({ _id: new mongoose.Types.ObjectId(a.id) })
+  await appointments.updateOne({ _id: new mongoose.Types.ObjectId(b.id) }, { $set: { date: day, startAt: aSaved.startAt, endAt: aSaved.endAt } })
+
+  // Two take-backs at once bring each visit back once: c comes back, a stays cancelled.
+  const undo = () => request('/appointments/day-off/undo', { method: 'POST', ...doctor, body: { doctorId, date: day } })
+  const results = await Promise.all([undo(), undo()])
+  assert.deepEqual(results.map((item) => item.status), [200, 200])
+  assert.equal(results.reduce((sum, item) => sum + item.json.data.restored, 0), 1)
+  assert.equal(results.reduce((sum, item) => sum + item.json.data.kept, 0), 1)
+  assert.equal((await request(`/appointments/${c.id}`, owner)).json.data.status, 'confirmed')
+  assert.equal((await request(`/appointments/${a.id}`, owner)).json.data.status, 'cancelled')
+  const back = (await request('/notifications', desk)).json.data.filter((item) => item.type === 'doctor-back')
+  assert.equal(back.length, 1)
+  // The day is no longer called off, but the desk still has a's patient to message.
+  assert.deepEqual((await request('/appointments/days-off', doctor)).json.data, [])
+  assert.ok((await request('/appointments/absences', desk)).json.data.some((item) => item.id === a.id))
+
+  // A visit busy for a moment when its day is taken back isn't lost: the day stays listed
+  // and taking it back again brings the visit back.
+  const d = await book(await addPatient('Wafa', '+201000000615'), workday(8), '10:00')
+  const dDay = d.date
+  assert.equal((await request('/appointments/day-off', { method: 'POST', ...doctor, body: { doctorId, date: dDay } })).json.data.cancelled, 1)
+  const dId = new mongoose.Types.ObjectId(d.id)
+  await appointments.updateOne({ _id: dId }, { $set: { changeLockUntil: new Date(Date.now() + 60_000) } })
+  const busy = await request('/appointments/day-off/undo', { method: 'POST', ...doctor, body: { doctorId, date: dDay } })
+  assert.deepEqual(busy.json.data, { restored: 0, kept: 0, retry: 1 })
+  assert.deepEqual((await request('/appointments/days-off', doctor)).json.data.map((item) => item.date), [dDay])
+  await appointments.updateOne({ _id: dId }, { $set: { changeLockUntil: null } })
+  const again = await request('/appointments/day-off/undo', { method: 'POST', ...doctor, body: { doctorId, date: dDay } })
+  assert.deepEqual(again.json.data, { restored: 1, kept: 0, retry: 0 })
+  assert.equal((await request(`/appointments/${d.id}`, owner)).json.data.status, 'confirmed')
+
+  // Calling off today leaves visits whose time has gone (outside the first and last half hour of the day).
+  const today = clinicToday('Africa/Cairo')
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
+  if (time > '00:30' && time < '23:00') {
+    const early = await book(await addPatient('Uma', '+201000000613'), today, '00:00')
+    const late = await book(await addPatient('Vera', '+201000000614'), today, '23:30')
+    assert.equal((await request(`/appointments/day-off?date=${today}`, doctor)).json.data.open, 1)
+    const todayOff = await request('/appointments/day-off', { method: 'POST', ...doctor, body: { doctorId, date: today } })
+    assert.equal(todayOff.json.data.cancelled, 1)
+    assert.equal((await request(`/appointments/${early.id}`, owner)).json.data.status, 'confirmed')
+    assert.equal((await request(`/appointments/${late.id}`, owner)).json.data.status, 'cancelled')
+  }
 })

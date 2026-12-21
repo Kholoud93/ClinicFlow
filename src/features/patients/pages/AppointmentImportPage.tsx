@@ -239,7 +239,7 @@ export function AppointmentImportPage() {
             </div>
             <div className={`${cardClass} p-4`}>
               <p className="text-sm text-slate-500">{t('recordImport.otherSkipped')}</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{count('no-patient', 'shared-phone', 'no-doctor', 'no-service', 'past')}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">{count('no-patient', 'shared-phone', 'no-doctor', 'no-service', 'past', 'day-off', 'closed', 'busy')}</p>
             </div>
           </div>
 

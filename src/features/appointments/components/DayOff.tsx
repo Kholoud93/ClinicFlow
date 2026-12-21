@@ -61,7 +61,7 @@ export function DayOffDialog({ open, onClose, doctors }: { open: boolean; onClos
               {openCount ? t('appointments.dayOff.willCancel', { count: openCount, date: formatVisitDate(date, i18n.language) }) : t('appointments.dayOff.nothing')}
             </p>
           ) : null}
-          <DaysOffList myDoctorId={me?.id} enabled={open} />
+          <DaysOffList enabled={open} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={close}>{t('common.cancel')}</Button>
             <Button
@@ -78,8 +78,8 @@ export function DayOffDialog({ open, onClose, doctors }: { open: boolean; onClos
   )
 }
 
-/** The days already called off; only the clinician themselves can take one back. */
-function DaysOffList({ myDoctorId, enabled }: { myDoctorId?: string; enabled: boolean }) {
+/** The days already called off; the server says who may take each one back. */
+function DaysOffList({ enabled }: { enabled: boolean }) {
   const { t, i18n } = useTranslation()
   const days = useDaysOff(enabled)
   const undo = useUndoDayOff()
@@ -96,7 +96,7 @@ function DaysOffList({ myDoctorId, enabled }: { myDoctorId?: string; enabled: bo
               <p className="truncate text-sm font-medium">{item.doctorName}</p>
               <p className="text-xs text-slate-500">{formatVisitDate(item.date, i18n.language)} · {t('appointments.dayOff.cancelledCount', { count: item.count })}</p>
             </div>
-            {item.doctorId === myDoctorId ? (
+            {item.canUndo ? (
               <Button
                 variant="secondary"
                 size="sm"
@@ -108,6 +108,7 @@ function DaysOffList({ myDoctorId, enabled }: { myDoctorId?: string; enabled: bo
                     onSuccess: (result) => {
                       toast.success(t('appointments.dayOff.undone', { count: result.restored }))
                       if (result.kept) toast.warning(t('appointments.dayOff.keptTaken', { count: result.kept }))
+                      if (result.retry) toast.warning(t('appointments.dayOff.retryLater', { count: result.retry }))
                       void days.refetch()
                     },
                     onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))),

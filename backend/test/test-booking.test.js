@@ -5,9 +5,11 @@ import test from 'node:test'
 process.env.MONGODB_URI = (process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/clinicflow-test').replace(/\/([^/?]+)(\?|$)/, '/$1-tests$2')
 
 const { default: mongoose } = await import('mongoose')
+const { freshDatabase } = await import('./helpers/fresh-database.js')
 const { createApp } = await import('../src/app.js')
 const { connectDatabase } = await import('../src/config/database.js')
 const { env } = await import('../src/config/env.js')
+const { clinicToday, addDays } = await import('../src/utils/clinic-time.js')
 
 let server
 let baseUrl
@@ -22,7 +24,7 @@ async function request(path, { method = 'GET', token, clinicId, body } = {}) {
 
 test.before(async () => {
   await connectDatabase(env.mongodbUri)
-  await mongoose.connection.dropDatabase()
+  await freshDatabase()
   server = createApp().listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   baseUrl = `http://127.0.0.1:${server.address().port}/api/v1`
@@ -120,4 +122,83 @@ test('staff book a test without a clinician; a test told apart by its name count
   const unlisted = await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: { serviceId: iqId, date: '2027-01-05', startTime: '10:00', firstName: 'Un', lastName: 'Listed', phone: '+201000000989', dateOfBirth: '1990-01-01', gender: 'female' } })
   assert.equal(unlisted.status, 201)
   assert.equal(unlisted.json.data.appointment.doctorId, doctorId)
+})
+
+test('a test is never filed under a clinician who called the day off', async () => {
+  const { owner, specialtyId, doctorId } = shared
+  const iqId = (await request('/public/clinics/tests-clinic/services')).json.data.find((item) => item.name === 'IQ test').id
+  const day = '2027-01-06'
+  const slots = async () => (await request(`/public/clinics/tests-clinic/test-slots?serviceId=${iqId}&date=${day}`)).json.data
+  const visitor = (phone, startTime) => ({ serviceId: iqId, date: day, startTime, firstName: 'Off', lastName: 'Day', phone, dateOfBirth: '1990-01-01', gender: 'female' })
+
+  // The only clinician of the test's specialty calls the day off: no times, and booking is refused.
+  assert.equal((await request('/appointments/day-off', { method: 'POST', ...owner, body: { doctorId, date: day } })).status, 200)
+  assert.deepEqual(await slots(), [])
+  assert.equal((await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('+201000000990', '10:00') })).status, 409)
+
+  // Another clinician of the specialty is in that day: the test is filed under them.
+  const hours = Array.from({ length: 7 }, (_, d) => ({ day: d, enabled: true, start: '10:00', end: '14:00' }))
+  const second = (await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Dr', lastName: 'Second', specialtyId, email: 'second@tests.test', phone: '+201000000991', serviceIds: [], workingHours: hours } })).json.data.id
+  assert.equal((await slots()).length, 4)
+  // Two visitors at the same moment, with different phones, don't hold each other up.
+  const [a, b] = await Promise.all([
+    request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('+201000000992', '10:00') }),
+    request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('+201000000993', '11:00') }),
+  ])
+  assert.equal(a.status, 201, JSON.stringify(a.json))
+  assert.equal(b.status, 201, JSON.stringify(b.json))
+  assert.equal(a.json.data.appointment.doctorId, second)
+  assert.equal(b.json.data.appointment.doctorId, second)
+
+  // A phone typed in Arabic digits books, and matches the same file when typed in Latin digits later.
+  const arabic = await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: { ...visitor('٠١٠٠٠٠٠٠٩٩٤', '12:00'), firstName: 'Arabic' } })
+  assert.equal(arabic.status, 201, JSON.stringify(arabic.json))
+  const latin = await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: { ...visitor('01000000994', '13:00'), firstName: 'Arabic' } })
+  assert.equal(latin.status, 201, JSON.stringify(latin.json))
+  const found = (await request('/patients?search=01000000994', owner)).json.data
+  assert.equal((Array.isArray(found) ? found : found.items).length, 1)
+  // A phone with no digits at all is refused up front.
+  assert.equal((await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('no digits here', '12:00') })).status, 400)
+})
+
+test('a test filed under a clinician leaves their time free; dollar tests, times past midnight, one file per mobile', async () => {
+  const { owner, specialtyId } = shared
+  const iqId = (await request('/public/clinics/tests-clinic/services')).json.data.find((item) => item.name === 'IQ test').id
+  const hours = Array.from({ length: 7 }, (_, d) => ({ day: d, enabled: true, start: '10:00', end: '14:00' }))
+  const consult = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 60, name: 'Consultation', price: 500 } })).json.data
+  const third = (await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Dr', lastName: 'Third', specialtyId, email: 'third@tests.test', phone: '+201000000970', serviceIds: [consult.id], workingHours: hours } })).json.data.id
+  // Only Dr Third is in on this day, so the test is filed under them.
+  const day = '2027-01-07'
+  for (const doctor of (await request('/doctors', owner)).json.data.filter((item) => item.id !== third)) {
+    assert.equal((await request('/appointments/day-off', { method: 'POST', ...owner, body: { doctorId: doctor.id, date: day } })).status, 200)
+  }
+  const visitor = (phone, startTime, extra = {}) => ({ serviceId: iqId, date: day, startTime, firstName: 'Mona', lastName: 'Filed', phone, dateOfBirth: '1990-01-01', gender: 'female', ...extra })
+  const test10 = await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('+201000000971', '10:00') })
+  assert.equal(test10.status, 201, JSON.stringify(test10.json))
+  assert.equal(test10.json.data.appointment.doctorId, third)
+  // Dr Third's own 10:00 is still free for a consultation.
+  const slots = (await request(`/appointments/availability?doctorId=${third}&date=${day}&serviceId=${consult.id}`, owner)).json.data
+  assert.equal(slots.find((slot) => slot.time === '10:00')?.available, true)
+  const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Desk', lastName: 'Consult', phone: '+201000000972', dateOfBirth: '1990-01-01', gender: 'male' } })).json.data.id
+  assert.equal((await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId: third, specialtyId, serviceId: consult.id, date: day, startTime: '10:00' } })).status, 201)
+
+  // A test priced in dollars is never filed under a clinician who isn't the owner.
+  const usd = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 60, name: 'Dollar test', price: 100, currency: 'USD', visitType: 'test' } })).json.data
+  assert.equal((await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: { ...visitor('+201000000973', '11:00'), serviceId: usd.id } })).status, 400)
+
+  // A clinician working past midnight: yesterday's 01:00 (stored as 25:00) has passed.
+  const late = Array.from({ length: 7 }, (_, d) => ({ day: d, enabled: true, start: '18:00', end: '02:00' }))
+  const night = (await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Dr', lastName: 'Night', specialtyId, email: 'night@tests.test', phone: '+201000000974', serviceIds: [consult.id], workingHours: late } })).json.data.id
+  const yesterday = addDays(clinicToday('Africa/Cairo'), -1)
+  const past = await request('/public/clinics/tests-clinic/bookings', { method: 'POST', body: { doctorId: night, specialtyId, serviceId: consult.id, date: yesterday, startTime: '25:00', firstName: 'Late', lastName: 'Night', phone: '+201000000975', dateOfBirth: '1990-01-01', gender: 'male' } })
+  assert.equal(past.status, 400, JSON.stringify(past.json))
+  const nightSlots = (await request(`/public/clinics/tests-clinic/slots?doctorId=${night}&date=${yesterday}&serviceId=${consult.id}`)).json.data
+  assert.equal(nightSlots.some((slot) => slot.time >= '24:00'), false)
+
+  // The desk's file for 01001234567 is the one a booking typed as +20 100 123 4567 joins.
+  assert.equal((await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Salma', lastName: 'One', phone: '01001234567', dateOfBirth: '1990-01-01', gender: 'female' } })).status, 201)
+  const online = await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('+20 100 123 4567', '12:00', { firstName: 'Salma', lastName: 'One' }) })
+  assert.equal(online.status, 201, JSON.stringify(online.json))
+  const files = (await request('/patients?search=Salma', owner)).json.data
+  assert.equal((Array.isArray(files) ? files : files.items).length, 1)
 })

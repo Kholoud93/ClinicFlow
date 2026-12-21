@@ -13,6 +13,7 @@ import { refreshRiskFlagAfterNoteLeft, syncRiskFlagFromRecord } from '../patient
 import { assertCanReadPatient, scopeFilter } from '../clinical-access/clinical-access.js'
 import { Prescription } from '../prescriptions/prescription.model.js'
 import { MedicalRecord, PSYCHIATRIC_RECORD_TYPES, RECORD_STATUS, RECORD_TYPE } from './medical-record.model.js'
+import { phoneDigits } from '../../utils/phone-digits.js'
 
 async function assertLinks(clinicId, input) {
   await assertClinicRecordType(clinicId, input.type)
@@ -227,7 +228,7 @@ export async function listRecords(ctx, query) {
 
 function patientSearch(clinicId, search) {
   const words = search.split(/\s+/).filter(Boolean).slice(0, 5)
-  const digits = search.replace(/\D/g, '')
+  const digits = phoneDigits(search)
   const byName = { $and: words.map((word) => ({ $or: [{ firstName: looseNameRegExp(word) }, { lastName: looseNameRegExp(word) }] })) }
   const or = [byName]
   if (digits.length >= 4) or.push({ phoneDigits: new RegExp(escapeRegExp(digits)) })

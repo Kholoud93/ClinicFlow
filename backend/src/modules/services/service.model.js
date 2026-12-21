@@ -27,6 +27,8 @@ const serviceSchema = new mongoose.Schema(
     // Deleted by the clinic owner while visits still use it: gone from every list
     // and picker, kept only so those visits still show its name.
     deletedAt: { type: Date, default: null },
+    // Held while a test (a service of the test kind) is being booked: one booking of it at a time.
+    testBookingLockUntil: { type: Date, default: null, select: false },
   },
   { timestamps: true },
 )

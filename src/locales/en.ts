@@ -1379,6 +1379,9 @@ export const en = {
       'no-doctor': 'No clinician',
       'no-service': 'No service',
       conflict: 'Clinician already booked at this time',
+      'day-off': 'Clinician called this day off',
+      closed: 'Clinician doesn\'t work at this time',
+      busy: 'Another booking with the clinician was being saved; import the file again',
     },
   },
   recordImport: {
@@ -1779,6 +1782,8 @@ export const en = {
       undone_other: '{{count}} visits are booked again.',
       keptTaken_one: '1 visit stays cancelled: its time was booked by someone else.',
       keptTaken_other: '{{count}} visits stay cancelled: their times were booked by others.',
+      retryLater_one: '1 visit was busy for a moment and did not come back. Take the day back again shortly.',
+      retryLater_other: '{{count}} visits were busy for a moment and did not come back. Take the day back again shortly.',
       selectAll: 'Select all',
       sendAll_one: 'Send to the patient',
       sendAll_other: 'Send to all ({{count}})',

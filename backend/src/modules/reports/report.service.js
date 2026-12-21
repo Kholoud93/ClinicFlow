@@ -1,5 +1,6 @@
 import { PAYMENT_METHODS } from '../../constants/roles.js'
 import { Appointment } from '../appointments/appointment.model.js'
+import { openUntil } from '../appointments/open-until.js'
 import { Expense } from '../finance/expense.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Patient } from '../patients/patient.model.js'
@@ -45,6 +46,30 @@ function fullName(person) {
 }
 
 /**
+ * The next visits still to come. Today's arrival-order visits are filed at the
+ * opening time but stay to come until the clinician's day closes.
+ */
+async function nextOpenVisits(clinic, mine, today) {
+  const now = clinicNow(clinic.timezone)
+  const open = { clinicId: clinic._id, ...mine, status: { $in: ['pending', 'confirmed'] } }
+  const load = (filter, limit) => {
+    const query = Appointment.find(filter).sort({ startAt: 1 })
+    if (limit) query.limit(limit)
+    return query.populate('patientId', 'firstName lastName').populate('doctorId', 'firstName lastName')
+  }
+  // Fetched apart, so a day of arrival-order visits left open after closing can't
+  // crowd the visits still to come out of the list.
+  const [coming, arrivalToday] = await Promise.all([
+    load({ ...open, startAt: { $gte: now } }, 5),
+    load({ ...open, byArrival: true, date: today, startAt: { $lt: now } }),
+  ])
+  const until = await openUntil(clinic._id, arrivalToday)
+  return [...arrivalToday.filter((item) => until(item) > now), ...coming]
+    .sort((a, b) => a.startAt - b.startAt)
+    .slice(0, 5)
+}
+
+/**
  * Home-page figures. Revenue is only included for billing roles, and the
  * upcoming visits (with patient names) only for staff who work with patients.
  */
@@ -65,13 +90,7 @@ export async function dashboard(clinic, { revenue, upcoming, own = null }) {
       { $group: { _id: '$date', value: { $sum: 1 } } },
     ]),
     revenue ? revenueByMonth(clinicId, months) : null,
-    upcoming
-      ? Appointment.find({ clinicId, ...mine, startAt: { $gte: clinicNow(clinic.timezone) }, status: { $in: ['pending', 'confirmed'] } })
-          .sort({ startAt: 1 })
-          .limit(5)
-          .populate('patientId', 'firstName lastName')
-          .populate('doctorId', 'firstName lastName')
-      : [],
+    upcoming ? nextOpenVisits(clinic, mine, today) : [],
   ])
 
   const byDay = new Map(perDay.map((row) => [row._id, row.value]))

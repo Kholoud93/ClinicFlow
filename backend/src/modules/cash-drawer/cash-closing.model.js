@@ -18,6 +18,8 @@ const cashClosingSchema = new mongoose.Schema(
     difference: { type: Number, required: true },
     // Net amount per method (cash, card, InstaPay...), for the record.
     byMethod: { type: Map, of: Number, default: {} },
+    // The same for dollars, counted apart: never part of the expected cash in pounds.
+    byMethodUsd: { type: Map, of: Number, default: {} },
     movements: { type: Number, default: 0 },
     notes: { type: String, default: '', trim: true },
   },
@@ -37,6 +39,7 @@ cashClosingSchema.methods.toSafeObject = function toSafeObject() {
     countedCash: this.countedCash,
     difference: this.difference,
     byMethod: Object.fromEntries(this.byMethod ?? []),
+    byMethodUsd: Object.fromEntries(this.byMethodUsd ?? []),
     movements: this.movements,
     notes: this.notes,
     createdAt: this.createdAt,

@@ -162,6 +162,26 @@ export async function getPayment(clinicId, paymentId) {
 }
 
 export async function deletePayment(clinicId, paymentId) {
+  const found = await Payment.findOne({ _id: paymentId, clinicId })
+  if (!found) {
+    throw new ApiError(404, 'Payment not found')
+  }
+  const invoiceId = found.invoiceId
+  const invoice = await Invoice.findOne({ _id: invoiceId, clinicId }).select('patientId')
+  if (!invoice) {
+    // A payment left without its invoice: nothing else to keep in step.
+    if (found.method === 'contract') throw new ApiError(409, 'Reopen the claim instead')
+    await found.deleteOne()
+    return { id: paymentId }
+  }
+  // Under the patient's money lock, as saving a payment or a refund is, and read again
+  // inside it: a refund can't be saved on a payment between the check and the delete.
+  await withPatientLock(clinicId, invoice.patientId, () => deletePaymentLocked(clinicId, paymentId))
+  await refreshInvoiceStatus(clinicId, invoiceId)
+  return { id: paymentId }
+}
+
+async function deletePaymentLocked(clinicId, paymentId) {
   const payment = await Payment.findOne({ _id: paymentId, clinicId })
   if (!payment) {
     throw new ApiError(404, 'Payment not found')
@@ -169,32 +189,25 @@ export async function deletePayment(clinicId, paymentId) {
   if (payment.method === 'contract') {
     throw new ApiError(409, 'Reopen the claim instead')
   }
+  const invoice = await Invoice.findOne({ _id: payment.invoiceId, clinicId })
+  // A cancelled invoice holds nothing: its payments and refunds stay as they were.
+  if (invoice?.status === INVOICE_STATUS.VOID) {
+    throw new ApiError(409, 'This invoice is cancelled; its payments can no longer be changed')
+  }
   if (payment.kind !== 'refund' && (await Payment.exists({ clinicId, refundOf: payment._id }))) {
     throw new ApiError(409, 'Delete the refunds of this payment first')
   }
-  const invoiceId = payment.invoiceId
-  if (payment.kind === 'refund') {
-    // Taking back a refund counts its money as paid again: under the patient's lock,
-    // it must fit in what is left on the invoice and, for a refund to the balance,
-    // must not leave the balance negative.
-    const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
-    if (invoice) {
-      await withPatientLock(clinicId, invoice.patientId, async () => {
-        const paid = await paidBySource(clinicId, invoiceId)
-        const patientDue = invoiceTotals(invoice).total - (invoice.contractShare ?? 0)
-        if (paid.patient + payment.amount > patientDue + EPSILON) {
-          throw new ApiError(409, 'The invoice was paid again after this refund; deleting it would count more than the invoice total')
-        }
-        if (payment.method === 'balance') {
-          await assertBalanceCovers(clinicId, invoice.patientId, payment.amount)
-        }
-        await payment.deleteOne()
-      })
-      await refreshInvoiceStatus(clinicId, invoiceId)
-      return { id: paymentId }
+  if (payment.kind === 'refund' && invoice) {
+    // Taking back a refund counts its money as paid again: it must fit in what is left
+    // on the invoice and, for a refund to the balance, must not leave the balance negative.
+    const paid = await paidBySource(clinicId, invoice._id)
+    const patientDue = invoiceTotals(invoice).total - (invoice.contractShare ?? 0)
+    if (paid.patient + payment.amount > patientDue + EPSILON) {
+      throw new ApiError(409, 'The invoice was paid again after this refund; deleting it would count more than the invoice total')
+    }
+    if (payment.method === 'balance') {
+      await assertBalanceCovers(clinicId, invoice.patientId, payment.amount)
     }
   }
   await payment.deleteOne()
-  await refreshInvoiceStatus(clinicId, invoiceId)
-  return { id: paymentId }
 }

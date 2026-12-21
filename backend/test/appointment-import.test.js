@@ -5,6 +5,7 @@ import test from 'node:test'
 process.env.MONGODB_URI = (process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/clinicflow-test').replace(/\/([^/?]+)(\?|$)/, '/$1-appointment-import$2')
 
 const { default: mongoose } = await import('mongoose')
+const { freshDatabase } = await import('./helpers/fresh-database.js')
 const { createApp } = await import('../src/app.js')
 const { connectDatabase } = await import('../src/config/database.js')
 const { env } = await import('../src/config/env.js')
@@ -23,7 +24,7 @@ async function request(path, { method = 'GET', token, clinicId, body } = {}) {
 
 test.before(async () => {
   await connectDatabase(env.mongodbUri)
-  await mongoose.connection.dropDatabase()
+  await freshDatabase()
   server = createApp().listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   baseUrl = `http://127.0.0.1:${server.address().port}/api/v1`
@@ -48,7 +49,9 @@ test('appointment import: upcoming bookings from another system, once only, clea
   const doctorId = (await request('/doctors', {
     method: 'POST',
     ...owner,
-    body: { firstName: 'Mohamed', lastName: 'Hamza', specialtyId, email: 'hamza@appts.test', phone: '+201000000842', serviceIds: [first.id, followUp.id] },
+    // Evening hours every day: the file's bookings are in the evening, and a booking outside
+    // the clinician's hours is left out as it would be refused here.
+    body: { firstName: 'Mohamed', lastName: 'Hamza', specialtyId, email: 'hamza@appts.test', phone: '+201000000842', serviceIds: [first.id, followUp.id], workingHours: Array.from({ length: 7 }, (_, day) => ({ day, enabled: true, start: '09:00', end: '23:00' })) },
   })).json.data.id
   await request('/patients/import', { method: 'POST', ...owner, body: { rows: [{ line: 2, firstName: 'منى', lastName: 'عادل', phone: '01000000843' }, { line: 3, firstName: 'سامي', lastName: 'نور', phone: '01000000844' }] } })
 

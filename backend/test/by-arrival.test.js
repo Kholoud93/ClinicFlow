@@ -5,6 +5,7 @@ import test from 'node:test'
 process.env.MONGODB_URI = (process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/clinicflow-test').replace(/\/([^/?]+)(\?|$)/, '/$1-arrival$2')
 
 const { default: mongoose } = await import('mongoose')
+const { freshDatabase } = await import('./helpers/fresh-database.js')
 const { createApp } = await import('../src/app.js')
 const { connectDatabase } = await import('../src/config/database.js')
 const { env } = await import('../src/config/env.js')
@@ -23,7 +24,7 @@ async function request(path, { method = 'GET', token, clinicId, body } = {}) {
 
 test.before(async () => {
   await connectDatabase(env.mongodbUri)
-  await mongoose.connection.dropDatabase()
+  await freshDatabase()
   server = createApp().listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   baseUrl = `http://127.0.0.1:${server.address().port}/api/v1`
@@ -130,6 +131,10 @@ test('by arrival order, the front desk sees each patient numbered by when they r
   assert.deepEqual(await board(), [[d, 3], [b, 4], [a, null]])
   await status(a, 'arrived')
   assert.deepEqual(await board(), [[d, 3], [b, 4], [a, 5]])
+  // Three are here but numbers run to 5: the page counts from the last number given.
+  const aToken = (await request(`/appointments/${a}`, owner)).json.data.visitToken
+  const aTurn = (await request(`/public/visits/${aToken}`)).json.data.dayTurn
+  assert.deepEqual([aTurn.number, aTurn.total], [5, 5])
 
   // The clinician's hours change after some bookings, so the day holds two opening
   // times: everyone still lines up by number.

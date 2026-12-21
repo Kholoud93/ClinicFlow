@@ -3,6 +3,7 @@
 //
 // Errors stop a row from being imported. Warnings do not: the patient is
 // imported and the unreadable value is left empty for staff to complete.
+import { phoneDigits } from '../../utils/phone-digits.js'
 
 export const IMPORT_FIELDS = [
   'firstName',
@@ -58,7 +59,7 @@ function clean(value, max) {
  */
 export function normalizePhone(value) {
   const raw = clean(value, 40)
-  const digits = raw.replace(/\D/g, '')
+  const digits = phoneDigits(raw)
   if (/^(?:0020|20)1\d{9}$/.test(digits)) return `0${digits.slice(-10)}`
   if (/^1[0125]\d{8}$/.test(digits)) return `0${digits}`
   if (/^01[0125]\d{8}$/.test(digits)) return digits
@@ -260,7 +261,7 @@ export function normalizeImportRow(row, today) {
       firstName,
       lastName,
       phone,
-      phoneDigits: phone.replace(/\D/g, ''),
+      phoneDigits: phoneDigits(phone),
       email,
       dateOfBirth,
       gender,

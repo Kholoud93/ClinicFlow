@@ -3,6 +3,7 @@ import { ApiError } from '../../utils/api-error.js'
 import { clinicNow } from '../../utils/clinic-time.js'
 import { sendMail } from '../../utils/mailer.js'
 import { Appointment } from '../appointments/appointment.model.js'
+import { stillUpcoming } from '../appointments/open-until.js'
 import { Clinic } from '../clinics/clinic.model.js'
 import { Doctor } from '../doctors/doctor.model.js'
 import { Patient } from '../patients/patient.model.js'
@@ -115,7 +116,8 @@ export function notifyDayOff(clinicId, appointments, bookUrl) {
   const run = async () => {
     const clinic = await Clinic.findById(clinicId)
     if (!clinic) return
-    for (const item of appointments) {
+    // Never asks a patient to rebook a visit whose time has already gone.
+    for (const item of await stillUpcoming(clinic._id, appointments, clinicNow(clinic.timezone))) {
       const [patient, doctor] = await Promise.all([
         Patient.findOne({ _id: item.patientId, clinicId: clinic._id }),
         Doctor.findOne({ _id: item.doctorId, clinicId: clinic._id }),
@@ -139,7 +141,8 @@ export function notifyCancellation(clinicId, appointments) {
     const clinic = await Clinic.findById(clinicId)
     if (!clinic || clinic.reminders?.cancellationEmail === false) return
     const now = clinicNow(clinic.timezone)
-    const upcoming = appointments.filter((item) => item.startAt > now)
+    // A timed visit counts if it hadn't started; an arrival-order one while its day is still open.
+    const upcoming = await stillUpcoming(clinic._id, appointments, now)
     const byPatient = new Map()
     for (const item of upcoming) {
       const key = item.patientId.toString()
