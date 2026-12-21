@@ -90,6 +90,45 @@ test('a general clinic sells a laser package; finishing a laser visit takes a se
   assert.equal((await request(`/packages/enrollments?patientId=${patientId}`, owner)).json.data[0].sessionsUsed, 0)
 })
 
+test('a package given by mistake can be taken back with its invoice, once nothing is left paid and no session was used', async () => {
+  const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Undo Owner', email: 'undo-package@example.com', phone: '+201000000920', password: 'password123' } })).json.data.token }
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: { name: 'مركز تجربة', slug: 'undo-package-centre', type: 'general', phone: '+201000000921', email: 'centre@undo.test', address: 'Street 92', city: 'Cairo', country: 'Egypt' },
+  })).json.data.clinic.id
+  const specialtyId = (await request('/specialties', { method: 'POST', ...owner, body: { name: 'الليزر', department: 'general' } })).json.data.id
+  const laser = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, name: 'ليزر', durationMinutes: 30, price: 1000 } })).json.data.id
+  const doctorId = (await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Mona', lastName: 'Adel', specialtyId, email: 'mona@undo.test', phone: '+201000000922', serviceIds: [laser] } })).json.data.id
+  const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'هالة', lastName: 'سمير', phone: '+201000000923', dateOfBirth: '1990-01-01', gender: 'female' } })).json.data.id
+  const packageId = (await request('/packages', { method: 'POST', ...owner, body: { department: 'general', name: '3 جلسات', sessionCount: 3, price: 2500, validityDays: 90, serviceIds: [laser] } })).json.data.id
+  const sell = async () => (await request('/packages/enrollments', { method: 'POST', ...owner, body: { packageId, patientId, purchasedOn: today() } })).json.data
+  const remove = (id) => request(`/packages/enrollments/${id}`, { method: 'DELETE', ...owner })
+  const invoiceStatus = async (id) => (await request(`/invoices/${id}`, owner)).status
+
+  // Unpaid and unused: the package and its invoice both go.
+  const first = await sell()
+  assert.equal((await remove(first.id)).status, 200)
+  assert.equal(await invoiceStatus(first.invoiceId), 404)
+
+  // Paid: refused until the money is refunded, then it goes with its payments.
+  const second = await sell()
+  const paid = await request('/payments', { method: 'POST', ...owner, body: { invoiceId: second.invoiceId, amount: 2500, method: 'cash', paidOn: today() } })
+  assert.equal(paid.status, 201)
+  assert.equal((await remove(second.id)).status, 409)
+  assert.equal((await request(`/payments/${paid.json.data.id}/refund`, { method: 'POST', ...owner, body: { amount: 2500, paidOn: today(), reason: 'باقة بالغلط' } })).status, 201)
+  assert.equal((await remove(second.id)).status, 200)
+  assert.equal(await invoiceStatus(second.invoiceId), 404)
+  assert.equal((await request(`/payments?invoiceId=${second.invoiceId}`, owner)).json.data.length, 0)
+
+  // Used: it stays.
+  const third = await sell()
+  const visit = (await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: laser, date: '2027-03-01', startTime: '10:00', status: 'confirmed' } })).json.data.id
+  assert.equal((await request(`/appointments/${visit}/status`, { method: 'PATCH', ...owner, body: { status: 'completed' } })).status, 200)
+  assert.equal((await remove(third.id)).status, 409)
+  assert.equal(await invoiceStatus(third.invoiceId), 200)
+})
+
 test('a pulse package: each laser session takes its pulses, the rest is billed by the pulse', async () => {
   const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Laser Owner', email: 'laser@example.com', phone: '+201000000910', password: 'password123' } })).json.data.token }
   owner.clinicId = (await request('/clinics', {

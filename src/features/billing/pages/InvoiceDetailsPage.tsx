@@ -30,6 +30,7 @@ import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatMoney, todayIso } from '../../../utils/formatDate.ts'
 import { amountPaid, invoiceBalance, invoiceStatus, invoiceSubtotal, invoiceTotal, refundable } from '../../../utils/invoice.ts'
 import { findName } from '../../../utils/people.ts'
+import { PaymentForm } from './BillingPage.tsx'
 
 function RefundForm({ payment, max, onDone }: { payment: Payment; max: number; onDone: () => void }) {
   const { t, i18n } = useTranslation()
@@ -85,6 +86,8 @@ export function InvoiceDetailsPage() {
   const patients = usePatients()
   const clinic = useCurrentClinic().data
   const canManage = useCan('billing.refund')
+  const canPay = useCan('billing.edit')
+  const [paying, setPaying] = useState(false)
   const canClaims = useCan('finance.view')
   const contracts = useContracts()
   const voidInvoice = useVoidInvoice()
@@ -133,6 +136,9 @@ export function InvoiceDetailsPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={invoiceStatus(current, allPayments)} />
+              {canPay && !current.voided && invoiceBalance(current, allPayments) > 0 ? (
+                <Button onClick={() => setPaying(true)}>{t('billing.addPayment')}</Button>
+              ) : null}
               {canManage && !current.voided ? (
                 <Button variant="secondary" onClick={() => setCancelling(true)}>{t('billing.void')}</Button>
               ) : null}
@@ -274,6 +280,9 @@ export function InvoiceDetailsPage() {
       ) : (
         <EmptyState title={t('billing.notFound')} description={t('billing.notFoundDescription')} />
       )}
+      <Modal open={paying} title={t('billing.addPayment')} onClose={() => setPaying(false)}>
+        {paying && current ? <PaymentForm invoiceId={current.id} onDone={() => setPaying(false)} /> : null}
+      </Modal>
     </QueryState>
   )
 }

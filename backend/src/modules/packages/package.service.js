@@ -2,7 +2,10 @@ import { DEPARTMENT } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { assertClinicDepartment } from '../clinics/clinic-type.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
-import { createInvoice } from '../invoices/invoice.service.js'
+import { createInvoice, dropInvoiceAndPayments } from '../invoices/invoice.service.js'
+import { Invoice } from '../invoices/invoice.model.js'
+import { withPatientLock } from '../payments/patient-lock.js'
+import { Payment } from '../payments/payment.model.js'
 import { Patient } from '../patients/patient.model.js'
 import { Service } from '../services/service.model.js'
 import { clinicToday } from '../../utils/clinic-time.js'
@@ -346,16 +349,33 @@ export async function deletePackage(clinicId, packageId) {
   return { id: packageId }
 }
 
+/**
+ * Takes back a package given by mistake, with the invoice it was sold on. Only
+ * while none of it was used, and only once nothing is left paid on that invoice:
+ * money taken is refunded first.
+ */
 export async function deleteEnrollment(clinicId, enrollmentId) {
   const enrollment = await PatientPackage.findOne({ _id: enrollmentId, clinicId })
   if (!enrollment) {
     throw new ApiError(404, 'Package assignment not found')
   }
-  if (enrollment.sessionsUsed > 0 || enrollment.pulsesUsed > 0 || enrollment.invoiceId) {
+  if (enrollment.sessionsUsed > 0 || enrollment.pulsesUsed > 0) {
     throw new ApiError(409, 'Package assignment is in use')
   }
-  await enrollment.deleteOne()
-  return { id: enrollmentId }
+  // Under the patient's money lock, so no payment lands on the invoice meanwhile.
+  return withPatientLock(clinicId, enrollment.patientId, async () => {
+    const invoice = enrollment.invoiceId ? await Invoice.findOne({ _id: enrollment.invoiceId, clinicId }) : null
+    if (invoice) {
+      const payments = await Payment.find({ clinicId, invoiceId: invoice._id }).select('kind amount')
+      const paid = payments.reduce((sum, item) => sum + (item.kind === 'refund' ? -item.amount : item.amount), 0)
+      if (paid > 0) throw new ApiError(409, 'Refund the payments on this package before removing it')
+    }
+    // Only if no visit took a session meanwhile.
+    const { deletedCount } = await PatientPackage.deleteOne({ _id: enrollment._id, clinicId, sessionsUsed: 0, pulsesUsed: 0 })
+    if (!deletedCount) throw new ApiError(409, 'Package assignment is in use')
+    if (invoice) await dropInvoiceAndPayments(clinicId, invoice)
+    return { id: enrollmentId }
+  })
 }
 
 export async function useEnrollment(clinicId, enrollmentId) {
