@@ -53,10 +53,12 @@ test('the demo refresh closes past visits, bills them on their day and fills the
     const invoice = await Invoice.findOne({ appointmentId: visit._id })
     if (invoice) assert.equal(String(invoice.issuedOn instanceof Date ? invoice.issuedOn.toISOString() : invoice.issuedOn).slice(0, 10), yesterday)
   }
-  // Each of the next three days has visits.
-  for (let offset = 1; offset <= 3; offset += 1) {
-    assert.ok(await Appointment.countDocuments({ clinicId, date: addDays(today, offset), status: { $ne: 'cancelled' } }) > 0, `nothing on day +${offset}`)
+  // The coming days have visits (a day the clinic is closed, like Friday, stays empty).
+  let filled = 0
+  for (let offset = 1; offset <= 4; offset += 1) {
+    if (await Appointment.countDocuments({ clinicId, date: addDays(today, offset), status: { $ne: 'cancelled' } })) filled += 1
   }
+  assert.ok(filled >= 3, `only ${filled} of the next 4 days have visits`)
 
   // Once a day: later runs the same day leave the clinic alone.
   const before = await Appointment.countDocuments({ clinicId })
