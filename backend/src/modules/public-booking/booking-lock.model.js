@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import { ApiError } from '../../utils/api-error.js'
+import { phoneDigits } from '../../utils/phone-digits.js'
 
 /**
  * A short hold on one phone number at one clinic while an online booking finds or
@@ -26,7 +27,7 @@ const TRIES = 50
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export async function withPhoneLock(clinicId, phone, work) {
-  const phoneDigits = String(phone ?? '').replace(/\D/g, '')
+  const digits = phoneDigits(phone)
   let taken = null
   for (let attempt = 0; attempt < TRIES && !taken; attempt += 1) {
     const now = new Date()
@@ -34,7 +35,7 @@ export async function withPhoneLock(clinicId, phone, work) {
       // Takes a free or expired hold, or makes the first one; a hold someone else has
       // makes the insert clash on the unique key.
       taken = await BookingLock.findOneAndUpdate(
-        { clinicId, phoneDigits, $or: [{ until: null }, { until: { $lt: now } }] },
+        { clinicId, phoneDigits: digits, $or: [{ until: null }, { until: { $lt: now } }] },
         { $set: { until: new Date(now.getTime() + HOLD_MS) } },
         { upsert: true, returnDocument: 'after' },
       )

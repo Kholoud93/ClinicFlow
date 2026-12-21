@@ -147,4 +147,14 @@ test('a test is never filed under a clinician who called the day off', async () 
   assert.equal(b.status, 201, JSON.stringify(b.json))
   assert.equal(a.json.data.appointment.doctorId, second)
   assert.equal(b.json.data.appointment.doctorId, second)
+
+  // A phone typed in Arabic digits books, and matches the same file when typed in Latin digits later.
+  const arabic = await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: { ...visitor('٠١٠٠٠٠٠٠٩٩٤', '12:00'), firstName: 'Arabic' } })
+  assert.equal(arabic.status, 201, JSON.stringify(arabic.json))
+  const latin = await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: { ...visitor('01000000994', '13:00'), firstName: 'Arabic' } })
+  assert.equal(latin.status, 201, JSON.stringify(latin.json))
+  const found = (await request('/patients?search=01000000994', owner)).json.data
+  assert.equal((Array.isArray(found) ? found : found.items).length, 1)
+  // A phone with no digits at all is refused up front.
+  assert.equal((await request('/public/clinics/tests-clinic/test-bookings', { method: 'POST', body: visitor('no digits here', '12:00') })).status, 400)
 })

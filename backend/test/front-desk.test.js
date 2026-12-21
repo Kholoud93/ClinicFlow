@@ -457,3 +457,57 @@ test('expected turn on the visit page, and calling off a clinician day', async (
   assert.equal((await request(`/appointments/${othersVisit.id}`, owner)).json.data.status, 'confirmed')
   assert.deepEqual((await request('/appointments/days-off', desk)).json.data, [])
 })
+
+test('calling off and taking back a day: past times, visits set straight to arrived, a time booked meanwhile, two take-backs at once', async () => {
+  const { owner, desk, doctor, specialtyId, serviceId, doctorId, addPatient } = await setUpClinic('keptday', 6)
+  const day = workday(6)
+  const book = async (patientId, date, startTime) => {
+    const created = await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId, date, startTime, status: 'confirmed' } })
+    assert.equal(created.status, 201, JSON.stringify(created.json))
+    return created.json.data
+  }
+  const a = await book(await addPatient('Rana', '+201000000610'), day, '10:00')
+  const c = await book(await addPatient('Sara', '+201000000611'), day, '11:00')
+
+  // A day that has passed can't be called off.
+  assert.equal((await request('/appointments/day-off', { method: 'POST', ...desk, body: { doctorId, date: addDays(clinicToday('Africa/Cairo'), -1) } })).status, 400)
+
+  const off = await request('/appointments/day-off', { method: 'POST', ...doctor, body: { doctorId, date: day } })
+  assert.equal(off.json.data.cancelled, 2)
+  // A cancelled visit can't be set straight to arrived on the called-off day either.
+  assert.equal((await request(`/appointments/${a.id}/status`, { method: 'PATCH', ...owner, body: { status: 'arrived' } })).status, 409)
+  assert.equal((await request(`/appointments/${a.id}`, { method: 'PATCH', ...owner, body: { status: 'arrived' } })).status, 409)
+
+  // Another visit ends up at a's time (booking that day is refused, so it is moved there directly).
+  const b = await book(await addPatient('Tala', '+201000000612'), workday(7), '10:00')
+  const appointments = mongoose.connection.collection('appointments')
+  const aSaved = await appointments.findOne({ _id: new mongoose.Types.ObjectId(a.id) })
+  await appointments.updateOne({ _id: new mongoose.Types.ObjectId(b.id) }, { $set: { date: day, startAt: aSaved.startAt, endAt: aSaved.endAt } })
+
+  // Two take-backs at once bring each visit back once: c comes back, a stays cancelled.
+  const undo = () => request('/appointments/day-off/undo', { method: 'POST', ...doctor, body: { doctorId, date: day } })
+  const results = await Promise.all([undo(), undo()])
+  assert.deepEqual(results.map((item) => item.status), [200, 200])
+  assert.equal(results.reduce((sum, item) => sum + item.json.data.restored, 0), 1)
+  assert.equal(results.reduce((sum, item) => sum + item.json.data.kept, 0), 1)
+  assert.equal((await request(`/appointments/${c.id}`, owner)).json.data.status, 'confirmed')
+  assert.equal((await request(`/appointments/${a.id}`, owner)).json.data.status, 'cancelled')
+  const back = (await request('/notifications', desk)).json.data.filter((item) => item.type === 'doctor-back')
+  assert.equal(back.length, 1)
+  // The day is no longer called off, but the desk still has a's patient to message.
+  assert.deepEqual((await request('/appointments/days-off', doctor)).json.data, [])
+  assert.ok((await request('/appointments/absences', desk)).json.data.some((item) => item.id === a.id))
+
+  // Calling off today leaves visits whose time has gone (outside the first and last half hour of the day).
+  const today = clinicToday('Africa/Cairo')
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
+  if (time > '00:30' && time < '23:00') {
+    const early = await book(await addPatient('Uma', '+201000000613'), today, '00:00')
+    const late = await book(await addPatient('Vera', '+201000000614'), today, '23:30')
+    assert.equal((await request(`/appointments/day-off?date=${today}`, doctor)).json.data.open, 1)
+    const todayOff = await request('/appointments/day-off', { method: 'POST', ...doctor, body: { doctorId, date: today } })
+    assert.equal(todayOff.json.data.cancelled, 1)
+    assert.equal((await request(`/appointments/${early.id}`, owner)).json.data.status, 'confirmed')
+    assert.equal((await request(`/appointments/${late.id}`, owner)).json.data.status, 'cancelled')
+  }
+})

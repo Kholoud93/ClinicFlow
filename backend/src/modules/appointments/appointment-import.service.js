@@ -9,6 +9,7 @@ import { normalizeFileNumber, normalizePhone } from '../patients/patient-import.
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
 import { Appointment } from './appointment.model.js'
+import { phoneDigits } from '../../utils/phone-digits.js'
 
 export const MAX_APPOINTMENT_IMPORT_ROWS = 300
 const LAST_MINUTE = 23 * 60 + 59
@@ -105,7 +106,7 @@ export async function importAppointments(req, { rows, doctors: chosen = [], dryR
     const patient = (item.fileNumber && patientByNumber.get(item.fileNumber)) || patientByPhone(item.phone, item.patientName)
     const entry = perName.get(item.doctorName)
     entry.count += 1
-    const sharedPhone = !patient && !item.fileNumber && !item.patientName && (patientsByPhone.get(item.phone.replace(/\D/g, '')) ?? []).length > 1
+    const sharedPhone = !patient && !item.fileNumber && !item.patientName && (patientsByPhone.get(phoneDigits(item.phone)) ?? []).length > 1
     const base = { ...item, patient, doctor: entry.doctor, picked: entry.picked }
     if (item.sourceId && imported.has(item.sourceId)) return { ...base, status: 'duplicate' }
     if (item.date < today) return { ...base, status: 'past' }

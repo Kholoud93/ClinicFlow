@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { phoneDigits } from '../../utils/phone-digits.js'
 import { screeningInput } from '../screenings/screening.validation.js'
 
 export const slugSchema = z.object({
@@ -31,7 +32,7 @@ const visitorFields = {
   startTime: z.string().regex(/^\d{2}:\d{2}$/),
   firstName: z.string().trim().min(2).max(80),
   lastName: z.string().trim().min(2).max(80),
-  phone: z.string().trim().min(8).max(30),
+  phone: z.string().trim().min(8).max(30).refine((value) => phoneDigits(value).length >= 8, 'Enter a phone number with at least 8 digits'),
   email: z.string().trim().email().or(z.literal('')).optional(),
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   gender: z.enum(['female', 'male']),
