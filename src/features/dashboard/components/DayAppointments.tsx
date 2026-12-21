@@ -16,6 +16,7 @@ import {
   useCan,
   useCanBook,
   useCancelAppointment,
+  useCurrentClinic,
   useDayAppointments,
   useDoctors,
   useIsClinicalRole,
@@ -26,7 +27,7 @@ import {
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { AppointmentStatus, DayAppointment } from '../../../types/appointment.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatTime, formatVisitDate, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
+import { clinicTodayIso, clinicWallNow, formatTime, formatVisitDate, parseDateOnly } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
 import { turnIsSoon } from '../../../utils/queue-soon.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
@@ -85,16 +86,19 @@ function isPast(item: DayAppointment, now: Date) {
   return closed && new Date(`${item.date}T${item.endTime || item.time}:00`).getTime() < now.getTime()
 }
 
-/** Ticks once a minute so waiting times stay current. */
-function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointment; now: Date; canEdit: boolean; canFinish: boolean }) {
+/**
+ * Ticks once a minute so waiting times stay current. `now` is the real time (for check-in
+ * and session stamps); `wallNow` is the clinic's clock, compared with the visit's hours.
+ */
+function AppointmentCard({ item, now, wallNow, canEdit, canFinish }: { item: DayAppointment; now: Date; wallNow: Date; canEdit: boolean; canFinish: boolean }) {
   const { t, i18n } = useTranslation()
   const setStatus = useAppointmentStatus()
   const cancel = useCancelAppointment()
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [editing, setEditing] = useState(false)
-  const status = boardStatus(item, now)
-  // The patient can't be here yet for a visit on a later day.
-  const laterDay = item.date > format(now, 'yyyy-MM-dd')
+  const status = boardStatus(item, wallNow)
+  // The patient can't be here yet for a visit on a later day (the clinic's calendar).
+  const laterDay = item.date > format(wallNow, 'yyyy-MM-dd')
   const busy = setStatus.isPending || cancel.isPending
 
   function move(next: AppointmentStatus, message: string) {
@@ -108,7 +112,7 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
   }
 
   let progress = ''
-  if (status === 'late') progress = t('dayBoard.lateBy', { count: minutesSince(startOf(item).toISOString(), now) })
+  if (status === 'late') progress = t('dayBoard.lateBy', { count: minutesSince(startOf(item).toISOString(), wallNow) })
   if (status === 'missed') progress = t('dayBoard.missedHint')
   if (item.status === 'arrived') {
     const waited = minutesSince(item.arrivedAt, now)
@@ -274,7 +278,7 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
                 <MenuItem onSelect={() => move('confirmed', 'dayBoard.undoneToast')}>{t('dayBoard.undoArrival')}</MenuItem>
               ) : null}
               {/* A no-show only once the visit's time has come. */}
-              {open && status !== 'missed' && now.getTime() >= startOf(item).getTime() ? <MenuItem onSelect={() => move('no-show', 'dayBoard.noShowToast')}>{t('dayBoard.markNoShow')}</MenuItem> : null}
+              {open && status !== 'missed' && wallNow.getTime() >= startOf(item).getTime() ? <MenuItem onSelect={() => move('no-show', 'dayBoard.noShowToast')}>{t('dayBoard.markNoShow')}</MenuItem> : null}
               <MenuItem onSelect={() => setConfirmCancel(true)}>
                 <span className="text-rose-600">{t('dayBoard.cancel')}</span>
               </MenuItem>
@@ -312,7 +316,13 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
 export function DayAppointments() {
   const { t, i18n } = useTranslation()
   const now = useNow()
-  const [date, setDate] = useState(todayIso())
+  const clinic = useCurrentClinic()
+  // Visit hours are the clinic's: compared with its clock, not the browser's (as the server does).
+  const wallNow = clinicWallNow(clinic.data?.timezone)
+  // The clinic's today until a day is picked (null), so it follows the clinic once loaded.
+  const today = clinicTodayIso(clinic.data?.timezone)
+  const [chosenDate, setDate] = useState<string | null>(null)
+  const date = chosenDate ?? today
   const role = useMyClinicRole()
   const me = useMyClinicianProfile()
   const doctors = useDoctors()
@@ -334,11 +344,11 @@ export function DayAppointments() {
   const list = day.data ?? []
   const counts = new Map<BoardStatus, number>()
   for (const item of list) {
-    const status = boardStatus(item, now)
+    const status = boardStatus(item, wallNow)
     counts.set(status, (counts.get(status) ?? 0) + 1)
   }
   const visible = list.filter(
-    (item) => (statuses.length === 0 || statuses.includes(boardStatus(item, now))) && (showPast || !isPast(item, now)),
+    (item) => (statuses.length === 0 || statuses.includes(boardStatus(item, wallNow))) && (showPast || !isPast(item, wallNow)),
   )
   const shift = (days: number) => setDate(format(addDays(parseDateOnly(date), days), 'yyyy-MM-dd'))
   const toggle = (status: BoardStatus) =>
@@ -387,8 +397,8 @@ export function DayAppointments() {
           <Button variant="secondary" size="icon" aria-label={t('dayBoard.nextDay')} onClick={() => shift(1)}>
             <ChevronLeft className="h-4 w-4 ltr:-scale-x-100" />
           </Button>
-          {date !== todayIso() ? (
-            <Button variant="ghost" onClick={() => setDate(todayIso())}>{t('dayBoard.today')}</Button>
+          {date !== today ? (
+            <Button variant="ghost" onClick={() => setDate(null)}>{t('dayBoard.today')}</Button>
           ) : null}
         </div>
         {ownOnly ? null : <Select
@@ -446,7 +456,7 @@ export function DayAppointments() {
       ) : (
         <ul className="mt-3 flex flex-col gap-3">
           {visible.map((item) => (
-            <AppointmentCard key={item.id} item={item} now={now} canEdit={canEdit} canFinish={canFinish} />
+            <AppointmentCard key={item.id} item={item} now={now} wallNow={wallNow} canEdit={canEdit} canFinish={canFinish} />
           ))}
         </ul>
       )}

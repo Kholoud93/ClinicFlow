@@ -300,6 +300,7 @@ export async function listUnbilled(clinicId) {
       serviceId: item.serviceId.toString(),
       serviceName: service?.name ?? '',
       price,
+      currency: service?.currency === 'USD' ? 'USD' : 'EGP',
       // A pulse session needs its pulses recorded before it can be billed.
       needsPulses: byPulse && item.pulses == null,
       date: item.date,

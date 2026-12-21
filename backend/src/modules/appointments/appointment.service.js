@@ -897,6 +897,10 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
 
   const startAt = combineDateTime(next.date, next.startTime)
   const endAt = combineDateTime(next.date, endTime)
+  // Marked a no-show here, or a no-show moved: only once its (new) time has come.
+  if (next.status !== appointment.status || startAt.getTime() !== appointment.startAt?.getTime()) {
+    await assertNoShowDue(clinicId, next.status, startAt)
+  }
   // Under the clinician's booking lock, so the slot can't be taken between the check and the save.
   // Bringing a cancelled visit back retakes its day and slot, as a status change does.
   const retaken = rescheduled || retakesSlot(appointment.status, next.status)
@@ -1104,6 +1108,13 @@ function retakesSlot(previous, next) {
   return previous === APPOINTMENT_STATUS.CANCELLED && ![APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW].includes(next)
 }
 
+/** A no-show is only known once the visit's time has come (clinic time). */
+async function assertNoShowDue(clinicId, status, startAt) {
+  if (status !== APPOINTMENT_STATUS.NO_SHOW) return
+  const clinic = await Clinic.findById(clinicId).select('timezone')
+  if (startAt > clinicNow(clinic?.timezone)) throw new ApiError(409, 'The visit has not started yet')
+}
+
 async function changeAppointmentStatusNow(clinicId, appointmentId, status, actorId = null, role = null) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
   if (!appointment) {
@@ -1111,11 +1122,7 @@ async function changeAppointmentStatusNow(clinicId, appointmentId, status, actor
   }
   const apply = async () => {
     rejectReceptionFinish(role, appointment.status, status)
-    // A no-show is only known once the visit's time has come.
-    if (status === APPOINTMENT_STATUS.NO_SHOW && appointment.status !== status) {
-      const clinic = await Clinic.findById(clinicId).select('timezone')
-      if (appointment.startAt > clinicNow(clinic?.timezone)) throw new ApiError(409, 'The visit has not started yet')
-    }
+    if (appointment.status !== status) await assertNoShowDue(clinicId, status, appointment.startAt)
     const newlyCancelled = isNewlyCancelled(appointment.status, status)
     if (retakesSlot(appointment.status, status)) {
       // Not onto a day the clinician called off (taking the day back lifts this first).

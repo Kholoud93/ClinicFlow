@@ -2,6 +2,7 @@ import { CLINIC_ROLE, MEDICAL_RECORD_ROLES } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { sendSuccess } from '../../utils/response.js'
 import { audit } from '../audit-logs/audit-log.service.js'
+import { AuditLog } from '../audit-logs/audit-log.model.js'
 import { canReadPatient, clinicalScope } from '../clinical-access/clinical-access.js'
 import * as patientService from './patient.service.js'
 import { Patient } from './patient.model.js'
@@ -86,11 +87,12 @@ export async function remove(req, res) {
   // Named now: once deleted, the file can't say who it was.
   const before = await Patient.findOne({ _id: req.params.patientId, clinicId: req.clinicId }).select('firstName lastName').lean()
   const data = await patientService.deletePatient(req.clinicId, req.params.patientId, { force, mode })
-  await audit(req, data.archived ? 'patient.archive' : 'patient.delete', {
-    entityId: data.id,
-    patientId: data.id,
-    patientName: before ? `${before.firstName} ${before.lastName}`.trim() : '',
-  })
+  const patientName = before ? `${before.firstName} ${before.lastName}`.trim() : ''
+  // Entries written before names were kept on them would read blank once the file is gone.
+  if (patientName && !data.archived) {
+    await AuditLog.updateMany({ clinicId: req.clinicId, patientId: data.id, patientName: { $in: ['', null] } }, { $set: { patientName } })
+  }
+  await audit(req, data.archived ? 'patient.archive' : 'patient.delete', { entityId: data.id, patientId: data.id, patientName })
   return sendSuccess(res, { message: 'Patient deleted', data })
 }
 

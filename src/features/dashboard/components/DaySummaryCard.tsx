@@ -6,7 +6,7 @@ import { cardClass } from '../../../components/ui/styles.ts'
 import { useCurrentClinic, useDaySummary } from '../../../hooks/use-clinic.ts'
 import type { DaySummary } from '../../../types/front-desk.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, formatMoney, formatTime, parseDateOnly, todayIso } from '../../../utils/formatDate.ts'
+import { clinicTodayIso, formatDate, formatMoney, formatTime, parseDateOnly } from '../../../utils/formatDate.ts'
 
 type Day = 'today' | 'yesterday'
 
@@ -51,7 +51,9 @@ export function DaySummaryCard() {
   const { t, i18n } = useTranslation()
   const clinic = useCurrentClinic().data
   const [day, setDay] = useState<Day>('today')
-  const date = day === 'today' ? todayIso() : format(addDays(parseDateOnly(todayIso()), -1), 'yyyy-MM-dd')
+  // The clinic's day, wherever the browser is.
+  const today = clinicTodayIso(clinic?.timezone)
+  const date = day === 'today' ? today : format(addDays(parseDateOnly(today), -1), 'yyyy-MM-dd')
   const query = useDaySummary(date)
   const data = query.data
   const money = (value: number) => formatMoney(value, i18n.language)

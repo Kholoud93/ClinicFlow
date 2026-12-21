@@ -149,7 +149,7 @@ export function ServicesPage() {
   const [creating, setCreating] = useState(false)
   const remove = useRecordDelete(undefined, t('services.deactivatedInstead'))
   const servicePrice = (item: ClinicService) => item.pricePerPulse > 0
-    ? t('services.perPulse', { price: formatMoney(item.pricePerPulse, i18n.language) })
+    ? t('services.perPulse', { price: formatMoney(item.pricePerPulse, i18n.language, item.currency) })
     : formatMoney(item.price, i18n.language, item.currency)
   const live = (services.data ?? []).filter((item) => !item.deleted)
   // Tests are listed on their own, apart from the visits and sessions.

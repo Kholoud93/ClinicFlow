@@ -25,6 +25,14 @@ export function clinicNowKey(timezone?: string): string {
   }
 }
 
+/**
+ * The clinic's wall-clock time now as a browser-local Date, to compare with visit times
+ * read the same way (`new Date('YYYY-MM-DDTHH:mm:00')`) wherever the browser is.
+ */
+export function clinicWallNow(timezone?: string): Date {
+  return new Date(`${clinicNowKey(timezone).replace(' ', 'T')}:00`)
+}
+
 /** Today's date (YYYY-MM-DD) at the clinic, wherever the browser is. */
 export function clinicTodayIso(timezone?: string): string {
   if (!timezone) return todayIso()
