@@ -202,7 +202,7 @@ function AppointmentCard({ item, now, canEdit, canFinish }: { item: DayAppointme
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/15 px-2.5 py-1.5">
           <p className="text-xs font-semibold">
             {item.queue.booked ? <span className="me-1.5 rounded bg-white/25 px-1.5 py-0.5 text-[10px] font-bold">{t('queue.notHere')}</span> : null}
-            {item.queue.ahead === 0 && !item.queue.booked ? (item.queue.waitMinutes > 0 ? t('queue.atTime', { minutes: item.queue.waitMinutes }) : t('queue.next')) : t(item.queue.waitMinutes > 0 ? 'queue.after' : 'queue.afterNoTime', { count: item.queue.ahead, minutes: item.queue.waitMinutes })}
+            {item.queue.ahead === 0 ? (item.queue.waitMinutes > 0 ? t('queue.atTime', { minutes: item.queue.waitMinutes }) : t('queue.next')) : t(item.queue.waitMinutes > 0 ? 'queue.after' : 'queue.afterNoTime', { count: item.queue.ahead, minutes: item.queue.waitMinutes })}
             {soon ? <span className="ms-1.5 rounded bg-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">⏰ {t('queue.soon')}</span> : null}
           </p>
           {queueLink ? (

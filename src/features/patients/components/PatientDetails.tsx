@@ -251,6 +251,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
         )}
       </section>
       ) : null}
+      {clinical ? (
       <section className={cn(cardClass, 'p-5')}>
         <h2 className="mb-3 text-base font-semibold">{t('patients.history')}</h2>
         {history.length === 0 ? (
@@ -270,6 +271,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
           </ul>
         )}
       </section>
+      ) : null}
       <Modal wide open={editing} title={t('patients.edit')} onClose={() => setEditing(false)}>
         {editing ? <PatientForm key={patient.id} patient={patient} onCancel={() => setEditing(false)} onSaved={() => setEditing(false)} /> : null}
       </Modal>

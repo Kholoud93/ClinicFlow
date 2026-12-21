@@ -14,6 +14,7 @@ import { useAppointments, useCan, useCanBook, useCanDelete, useDoctors, usePatie
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
 import { cn } from '../../../utils/cn.ts'
+import { todayIso } from '../../../utils/formatDate.ts'
 import { AppointmentCalendar } from '../components/AppointmentCalendar.tsx'
 import { AppointmentFilters } from '../components/AppointmentFilters.tsx'
 import { AppointmentForm } from '../components/AppointmentForm.tsx'
@@ -51,6 +52,16 @@ export function AppointmentsPage() {
     const matchesDoctor = doctorId === 'all' || item.doctorId === doctorId
     const matchesDate = !date || item.date === date
     return matchesStatus && matchesDoctor && matchesDate
+  })
+  // Today and what's coming first (soonest on top), then past visits, latest first.
+  const today = todayIso()
+  filtered.sort((a, b) => {
+    const aKey = `${a.date} ${a.time}`
+    const bKey = `${b.date} ${b.time}`
+    const aPast = a.date < today
+    const bPast = b.date < today
+    if (aPast !== bPast) return aPast ? 1 : -1
+    return aPast ? bKey.localeCompare(aKey) : aKey.localeCompare(bKey)
   })
   const page = usePagedItems(filtered, `${status}:${doctorId}:${date}`)
 

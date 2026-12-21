@@ -10,7 +10,7 @@ import { cancellationWhatsappLink } from '../utils/cancellation-whatsapp.ts'
 export function AppointmentCancellationCard({ appointment, patient }: { appointment: Appointment; patient?: Patient }) {
   const { t, i18n } = useTranslation()
   const clinic = useCurrentClinic().data
-  const whatsapp = cancellationWhatsappLink(t, i18n.language, appointment, patient, clinic)
+  const whatsapp = cancellationWhatsappLink(i18n.getFixedT('ar'), appointment, patient, clinic)
 
   let status = t('appointments.cancellation.emailOff')
   if (clinic?.reminders.cancellationEmail) {
