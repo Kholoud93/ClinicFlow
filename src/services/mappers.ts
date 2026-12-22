@@ -316,6 +316,13 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
     currency: raw.currency === 'USD' ? 'USD' : 'EGP',
     surgery: Boolean(raw.surgery),
     pricePerPulse: Number(raw.pricePerPulse ?? 0),
+    ...(raw.doctorShare && typeof raw.doctorShare === 'object'
+      ? (() => {
+          const share = raw.doctorShare as Record<string, unknown>
+          const deductType = share.deductType === 'percent' || share.deductType === 'per-pulse' ? share.deductType : 'fixed'
+          return { doctorShare: { percent: share.percent === null || share.percent === undefined ? null : Number(share.percent), deduct: Number(share.deduct ?? 0), deductType } as const }
+        })()
+      : {}),
     active: Boolean(raw.active ?? true),
     onSite: raw.onSite !== false,
     deleted: Boolean(raw.deleted),

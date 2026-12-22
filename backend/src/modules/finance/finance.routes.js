@@ -7,6 +7,7 @@ import * as financeController from './finance.controller.js'
 import {
   createExpenseSchema,
   earningsSchema,
+  earningSessionsSchema,
   expenseIdSchema,
   onlineShareSchema,
   periodSchema,
@@ -35,6 +36,7 @@ financeRouter.get('/profit', validate(periodSchema), asyncHandler(financeControl
 financeRouter.get('/usd', validate(periodSchema), asyncHandler(financeController.usd))
 financeRouter.get('/yearly', validate(yearSchema), asyncHandler(financeController.yearly))
 financeRouter.get('/earnings', validate(earningsSchema), asyncHandler(financeController.earnings))
+financeRouter.get('/earnings/sessions', validate(earningSessionsSchema), asyncHandler(financeController.earningSessions))
 financeRouter.put('/shares/:doctorId', requirePermission('finance.edit'), validate(shareSchema), asyncHandler(financeController.setShare))
 financeRouter.put('/shares/:doctorId/online', requirePermission('finance.edit'), validate(onlineShareSchema), asyncHandler(financeController.setOnlineShare))
 financeRouter.get('/staff-cuts', asyncHandler(financeController.staffCuts))

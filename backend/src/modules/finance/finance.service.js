@@ -10,6 +10,7 @@ import { Patient } from '../patients/patient.model.js'
 import { PatientPackage, SessionPackage } from '../packages/package.model.js'
 import { Payment } from '../payments/payment.model.js'
 import { Expense, EXPENSE_CATEGORIES } from './expense.model.js'
+import { Service } from '../services/service.model.js'
 
 const round = (value) => Math.round(value * 100) / 100
 
@@ -146,6 +147,16 @@ export async function setOnlineShare(clinicId, doctorId, share) {
 }
 
 /**
+ * A clinician's share of one session of a service that sets its own: its percent of what is
+ * left once the service's deduction comes off (a fixed amount, a part of the price, or an
+ * amount for each pulse used).
+ */
+export function serviceShareOf(share, value, pulses = 0) {
+  const deduct = share.deductType === 'percent' ? (value * share.deduct) / 100 : share.deductType === 'per-pulse' ? share.deduct * pulses : share.deduct
+  return (Math.max(0, value - deduct) * share.percent) / 100
+}
+
+/**
  * What each clinician earned from the sessions they completed in a period.
  * A session's value is what its invoice charges after discount; for a
  * package session it is the package invoice (or list price) split evenly
@@ -154,12 +165,12 @@ export async function setOnlineShare(clinicId, doctorId, share) {
  * extra pulses. Sessions not yet invoiced are counted but valued at 0
  * until they are, so the report never pays on money not charged.
  */
-export async function earnings(clinicId, { from, to, mode = 'all', doctorId = null }) {
+export async function earnings(clinicId, { from, to, mode = 'all', doctorId = null }, details = null) {
   const byMode = mode === 'online' ? { mode: 'online' } : mode === 'in-person' ? { mode: { $ne: 'online' } } : {}
   const [doctors, sessions, cuts] = await Promise.all([
     Doctor.find({ clinicId, ...(doctorId ? { _id: doctorId } : {}) }).select('firstName lastName share onlineShare status userId email'),
     Appointment.find({ clinicId, status: APPOINTMENT_STATUS.COMPLETED, date: { $gte: from, $lte: to }, ...byMode, ...(doctorId ? { doctorId } : {}) }).select(
-      'doctorId patientPackageId pulseDraws mode',
+      'doctorId patientPackageId pulseDraws mode serviceId pulses date patientId',
     ),
     staffCuts(clinicId),
   ])
@@ -186,6 +197,13 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
     Invoice.find({ clinicId, _id: { $in: enrollments.map((item) => item.invoiceId).filter(Boolean) }, status: { $ne: INVOICE_STATUS.VOID } }),
     SessionPackage.find({ clinicId, _id: { $in: enrollments.map((item) => item.packageId) } }),
   ])
+  // A service with its own clinicians' share pays that on its sessions instead of the clinician's share.
+  const serviceShares = new Map(
+    (await Service.find({ clinicId, _id: { $in: [...new Set(sessions.map((item) => item.serviceId?.toString()).filter(Boolean))] }, 'doctorShare.percent': { $ne: null } }).select('doctorShare')).map((item) => [
+      item._id.toString(),
+      item.doctorShare,
+    ]),
+  )
   const invoiceBySession = new Map(invoices.map((item) => [item.appointmentId.toString(), { total: invoiceTotals(item).total, currency: item.currency ?? 'EGP' }]))
   const packageInvoiceTotal = new Map(packageInvoices.map((item) => [item._id.toString(), invoiceTotals(item).total]))
   const packagePrice = new Map(packages.map((item) => [item._id.toString(), item.price]))
@@ -240,31 +258,50 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       row.unbilledSessions += 1
       continue
     }
-    // An online session can have its own pay and its own staff cuts. The owner's own sessions
-    // take no share: what is left after the staff's cuts is the owner's.
-    const share = row.isOwner ? { type: 'none' } : online && row.onlineShare.type !== 'same' ? row.onlineShare : row.share
-    // The staff's cuts come from sessions in pounds only; dollar sessions are settled by hand.
-    const cut = currency === 'USD' ? 0 : cutFor(online, row.isOwner)
-    if (currency !== 'USD') charged[row.isOwner ? 'owner' : 'other'][online ? 1 : 0] += 1
-    row.staffCuts += cut
-    if (currency === 'USD') {
-      row.usd.sessions += 1
-      if (online) row.usd.onlineSessions += 1
-      row.usd.revenue += value
-      if (share.type === 'percent') row.usd.earned += (value * share.value) / 100
-      // A fixed amount in pounds says nothing about dollars: without a dollar amount
-      // (the in-clinic share has none; an online one left at 0) the session is settled
-      // by hand, never paid in full or zeroed.
-      const hasUsd = share.valueUsd > 0
-      if (share.type === 'fixed' && hasUsd) row.usd.earned += share.valueUsd
-      if (share.type === 'clinic-fixed' && hasUsd) row.usd.earned += Math.max(0, value - share.valueUsd)
-      continue
-    }
-    row.revenue += value
-    if (share.type === 'percent') row.earned += (value * share.value) / 100
-    if (share.type === 'fixed') row.earned += share.value
-    // The clinic keeps its fixed part; the clinician takes the rest after the staff's cuts.
-    if (share.type === 'clinic-fixed') row.earned += Math.max(0, value - share.value - cut)
+    const earnedBefore = row.earned + row.usd.earned
+    ;(() => {
+      // An online session can have its own pay and its own staff cuts. The owner's own sessions
+      // take no share: what is left after the staff's cuts is the owner's.
+      const share = row.isOwner ? { type: 'none' } : online && row.onlineShare.type !== 'same' ? row.onlineShare : row.share
+      // The staff's cuts come from sessions in pounds only; dollar sessions are settled by hand.
+      const cut = currency === 'USD' ? 0 : cutFor(online, row.isOwner)
+      if (currency !== 'USD') charged[row.isOwner ? 'owner' : 'other'][online ? 1 : 0] += 1
+      row.staffCuts += cut
+      if (currency === 'USD') {
+        row.usd.sessions += 1
+        if (online) row.usd.onlineSessions += 1
+        row.usd.revenue += value
+        if (share.type === 'percent') row.usd.earned += (value * share.value) / 100
+        // A fixed amount in pounds says nothing about dollars: without a dollar amount
+        // (the in-clinic share has none; an online one left at 0) the session is settled
+        // by hand, never paid in full or zeroed.
+        const hasUsd = share.valueUsd > 0
+        if (share.type === 'fixed' && hasUsd) row.usd.earned += share.valueUsd
+        if (share.type === 'clinic-fixed' && hasUsd) row.usd.earned += Math.max(0, value - share.valueUsd)
+        return
+      }
+      row.revenue += value
+      const serviceShare = row.isOwner ? null : serviceShares.get(session.serviceId?.toString())
+      if (serviceShare) {
+        row.earned += serviceShareOf(serviceShare, value, session.pulses ?? (session.pulseDraws ?? []).reduce((sum, draw) => sum + draw.pulses, 0))
+        return
+      }
+      if (share.type === 'percent') row.earned += (value * share.value) / 100
+      if (share.type === 'fixed') row.earned += share.value
+      // The clinic keeps its fixed part; the clinician takes the rest after the staff's cuts.
+      if (share.type === 'clinic-fixed') row.earned += Math.max(0, value - share.value - cut)
+    })()
+    details?.push({
+      appointmentId: session._id.toString(),
+      doctorId: row.doctorId,
+      date: session.date,
+      patientId: session.patientId?.toString() ?? null,
+      serviceId: session.serviceId?.toString() ?? null,
+      pulses: session.pulses ?? ((session.pulseDraws ?? []).reduce((sum, draw) => sum + draw.pulses, 0) || null),
+      currency,
+      value: round(value),
+      earned: round(row.earned + row.usd.earned - earnedBefore),
+    })
   }
   for (const row of rows.values()) {
     row.revenue = round(row.revenue)
@@ -307,6 +344,29 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
 }
 
 /** Money in, money out and what is left for each month of a year, counted the same way as profit(). */
+/** The charged sessions behind each clinician's earnings, oldest first, with names to print. */
+export async function earningSessions(clinicId, { from, to, doctorId = null }) {
+  const details = []
+  await earnings(clinicId, { from, to, doctorId }, details)
+  const [patients, services] = await Promise.all([
+    Patient.find({ clinicId, _id: { $in: [...new Set(details.map((item) => item.patientId).filter(Boolean))] } }).select('firstName lastName'),
+    Service.find({ clinicId, _id: { $in: [...new Set(details.map((item) => item.serviceId).filter(Boolean))] } }).select('name pricePerPulse'),
+  ])
+  const patientName = new Map(patients.map((item) => [item._id.toString(), `${item.firstName} ${item.lastName}`.trim()]))
+  const serviceOf = new Map(services.map((item) => [item._id.toString(), item]))
+  return details
+    .map((item) => {
+      const service = item.serviceId ? serviceOf.get(item.serviceId) : null
+      return {
+        ...item,
+        patientName: patientName.get(item.patientId) ?? '',
+        serviceName: service?.name ?? '',
+        pricePerPulse: service?.pricePerPulse || null,
+      }
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
 export async function yearly(clinicId, year) {
   const range = { $gte: `${year}-01-01`, $lte: `${year}-12-31` }
   const month = { $substrBytes: ['$paidOn', 0, 7] }

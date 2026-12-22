@@ -25,6 +25,7 @@ export async function createService(clinicId, input) {
     visitType: input.visitType ?? '',
     surgery: input.surgery ?? false,
     pricePerPulse: input.pricePerPulse ?? 0,
+    ...(input.doctorShare ? { doctorShare: input.doctorShare } : {}),
     active: input.active ?? true,
     onSite: input.onSite ?? true,
   })

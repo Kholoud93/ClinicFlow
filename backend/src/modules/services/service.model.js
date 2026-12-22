@@ -21,6 +21,14 @@ const serviceSchema = new mongoose.Schema(
     // Charged by the pulse (laser and similar): the visit bills the pulses it used
     // at this price, after any pulse package the patient has. 0: a flat-price service.
     pricePerPulse: { type: Number, default: 0, min: 0 },
+    // The clinician's share of this service, the same for every clinician (it replaces their own
+    // share on it): `percent` of what is left after `deduct` comes off (a fixed amount per session,
+    // a percentage of the price, or an amount per pulse). percent null: the clinician's own share.
+    doctorShare: {
+      percent: { type: Number, default: null, min: 0, max: 100 },
+      deduct: { type: Number, default: 0, min: 0 },
+      deductType: { type: String, enum: ['fixed', 'percent', 'per-pulse'], default: 'fixed' },
+    },
     active: { type: Boolean, default: true },
     // Offered on the clinic's booking site; off: staff still book it from the system.
     onSite: { type: Boolean, default: true },
@@ -49,6 +57,11 @@ serviceSchema.methods.toSafeObject = function toSafeObject() {
     visitType: this.visitType || '',
     surgery: Boolean(this.surgery),
     pricePerPulse: this.pricePerPulse ?? 0,
+    doctorShare: {
+      percent: this.doctorShare?.percent ?? null,
+      deduct: this.doctorShare?.deduct ?? 0,
+      deductType: this.doctorShare?.deductType ?? 'fixed',
+    },
     active: this.active,
     onSite: this.onSite !== false,
     deleted: Boolean(this.deletedAt),

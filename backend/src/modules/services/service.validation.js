@@ -12,6 +12,14 @@ export const createServiceSchema = z.object({
     visitType: z.enum(['', ...VISIT_TYPES]).optional(),
     surgery: z.boolean().optional(),
     pricePerPulse: z.number().min(0).max(100000).optional(),
+    doctorShare: z
+      .object({
+        percent: z.number().min(0).max(100).nullable(),
+        deduct: z.number().min(0).max(1_000_000),
+        deductType: z.enum(['fixed', 'percent', 'per-pulse']),
+      })
+      .refine((value) => value.deductType !== 'percent' || value.deduct <= 100, { message: 'At most 100%', path: ['deduct'] })
+      .optional(),
     active: z.boolean().optional(),
     onSite: z.boolean().optional(),
   }),
