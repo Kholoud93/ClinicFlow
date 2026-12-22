@@ -2008,7 +2008,7 @@ export const ar = {
       percent: 'نسبة الدكتور %',
       deductType: 'يتخصم قبل النسبة',
       deduct: 'قيمة الخصم',
-      types: { fixed: 'مبلغ ثابت', percent: 'نسبة من السعر %', 'per-pulse': 'مبلغ عن كل نبضة' },
+      types: { fixed: 'مبلغ ثابت', percent: 'نسبة من السعر %', 'per-pulse': 'معادلة الليزر (بالنبضات)' },
     },
     pricePerPulse: 'سعر النبضة',
     perPulse: '{{price}} / نبضة',
