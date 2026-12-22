@@ -54,7 +54,7 @@ test('the demo refresh closes past visits, bills them on their day and fills the
   await Appointment.deleteMany({ clinicId, date: emptied })
 
   const first = (await refreshDemoClinics({ force: true }))['eyadix-demo']
-  assert.deepEqual(first.errors, [])
+  assert.deepEqual(first.errors, [], JSON.stringify(first))
   assert.equal(await Appointment.countDocuments({ clinicId, date: { $lt: today }, status: { $in: ['pending', 'confirmed', 'arrived', 'in-session'] } }), 0)
   // A completed visit is billed on its own day, not the day of the refresh.
   const done = await Appointment.find({ _id: { $in: open.map((item) => item._id) }, status: 'completed' })

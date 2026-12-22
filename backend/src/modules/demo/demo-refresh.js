@@ -107,7 +107,7 @@ export async function refreshDemoClinic({ base, clinic, owner, today }) {
     }
     summary.invoices += 1
     billed += 1
-    const paid = await api('POST', '/payments', { invoiceId: invoice.data.id, amount: invoice.data.total ?? price, method: NON_CASH[billed % NON_CASH.length], paidOn: visit.date })
+    const paid = await api('POST', '/payments', { invoiceId: invoice.data?.id, amount: invoice.data?.total ?? price, method: NON_CASH[billed % NON_CASH.length], paidOn: visit.date })
     if (paid.status >= 300) note('payment', paid)
   }
 
@@ -166,7 +166,8 @@ export async function refreshDemoClinic({ base, clinic, owner, today }) {
       for (let tries = 0; have < targetFor(offset) && tries < 4; tries += 1) {
         const step = turn.get(doctor.id) ?? 0
         turn.set(doctor.id, step + 1)
-        const service = serviceById.get(services[(offset + step) % services.length])
+        // offset is negative on a past day: wrap it into the list.
+        const service = serviceById.get(services[(((offset + step) % services.length) + services.length) % services.length])
         const patientId = people.find((id, index) => index >= step % people.length && !busy.has(id)) ?? people.find((id) => !busy.has(id))
         if (!patientId) break
         const slots = await api('GET', `/appointments/availability?doctorId=${doctor.id}&date=${date}&serviceId=${service.id}`)
@@ -183,7 +184,7 @@ export async function refreshDemoClinic({ base, clinic, owner, today }) {
           status: offset < 0 ? 'completed' : offset < 3 ? 'confirmed' : 'pending',
           source: 'reception',
         })
-        if (result.status !== 201) {
+        if (result.status !== 201 || !result.data?.id) {
           note('book', result)
           continue
         }
