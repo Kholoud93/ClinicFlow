@@ -29,10 +29,13 @@ import { fieldError } from '../../../utils/forms.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
 import { matchesSearch } from '../../../utils/search-text.ts'
 
-const schema = z.object({
+// A laser / aesthetic clinic's sessions have no set length: left empty, the visit takes this long on the calendar.
+const DEFAULT_MINUTES = 30
+
+const schema = (flexibleLength: boolean) => z.object({
   specialtyId: z.string().min(1, 'required'),
   name: z.string().trim().min(2, 'min'),
-  durationMinutes: z.number({ error: 'required' }).min(10, 'required'),
+  durationMinutes: flexibleLength ? z.number().min(10, 'required').or(z.nan()) : z.number({ error: 'required' }).min(10, 'required'),
   price: z.number({ error: 'required' }).min(0, 'required'),
   mode: z.enum(appointmentModes),
   currency: z.enum(['EGP', 'USD']),
@@ -52,8 +55,10 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
   const specialties = useSpecialties()
   const liveSpecialties = (specialties.data ?? []).filter((item) => !item.deleted)
   const save = useSaveService()
+  // Aesthetic clinics (the laser tool on) price by the session and set no length.
+  const aesthetic = useSpecialtyTool('laser')
   const form = useForm<ServiceFormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(schema(aesthetic)),
     defaultValues: {
       specialtyId: service?.specialtyId ?? liveSpecialties[0]?.id ?? '',
       name: service ? contentText(t, service.nameKey, service.name) : '',
@@ -72,11 +77,11 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
   const byPulse = useWatch({ control: form.control, name: 'pricePerPulse' }) > 0
   // Pulse pricing is for laser clinics and the operation flag for surgical ones;
   // a service that already has either keeps the field so it can be changed.
-  const showPulse = useSpecialtyTool('laser') || (service?.pricePerPulse ?? 0) > 0
+  const showPulse = aesthetic || (service?.pricePerPulse ?? 0) > 0
   const showSurgery = useSpecialtyTool('surgery') || Boolean(service?.surgery)
 
   return (
-    <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: service?.id }, { onSuccess: () => { toast.success(t('services.saved')); onDone() } }))} noValidate>
+    <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate({ values: { ...values, durationMinutes: Number.isNaN(values.durationMinutes) ? DEFAULT_MINUTES : values.durationMinutes }, id: service?.id }, { onSuccess: () => { toast.success(t('services.saved')); onDone() } }))} noValidate>
       <div className="sm:col-span-2">
         <Select label={t('common.specialty')} options={liveSpecialties.map((item) => ({ value: item.id, label: hasDepartments ? `${contentText(t, item.nameKey, item.name)} · ${t(`departments.${item.department}`)}` : contentText(t, item.nameKey, item.name) }))} required {...form.register('specialtyId')} />
       </div>
@@ -90,8 +95,8 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
       <div className="sm:col-span-2">
         <Input label={t('services.name')} error={fieldError(t, form.formState.errors.name?.message)} required {...form.register('name')} />
       </div>
-      <Input label={t('common.duration')} type="number" min={10} error={fieldError(t, form.formState.errors.durationMinutes?.message)} required {...form.register('durationMinutes', { valueAsNumber: true })} />
-      <Input label={byPulse ? t('services.sessionFee') : t('common.price')} type="number" min={0} error={fieldError(t, form.formState.errors.price?.message)} required {...form.register('price', { valueAsNumber: true })} />
+      <Input label={t('common.duration')} type="number" min={10} error={fieldError(t, form.formState.errors.durationMinutes?.message)} required={!aesthetic} {...form.register('durationMinutes', { valueAsNumber: true })} />
+      <Input label={byPulse ? t('services.sessionFee') : aesthetic ? t('services.sessionPrice') : t('common.price')} type="number" min={0} error={fieldError(t, form.formState.errors.price?.message)} required {...form.register('price', { valueAsNumber: true })} />
       <div className="sm:col-span-2">
         <Select
           label={t('services.currency')}

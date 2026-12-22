@@ -1982,6 +1982,7 @@ export const ar = {
   services: {
     deactivatedInstead: 'الخدمة دي عليها مواعيد، فاتوقفت بدل ما تتمسح ومش هتظهر في الحجز.',
     sessionFee: 'سعر الجلسة (اختياري)',
+    sessionPrice: 'سعر الجلسة',
     pricePerPulse: 'سعر النبضة',
     perPulse: '{{price}} / نبضة',
     surgery: 'عملية جراحية',
