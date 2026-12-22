@@ -19,7 +19,7 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
-import { useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
+import { useAestheticClinic, useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useSaveService, useServices, useSpecialties } from '../../../hooks/use-clinic.ts'
 import { appointmentModes } from '../../../types/appointment.types.ts'
@@ -62,7 +62,7 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
   const liveSpecialties = (specialties.data ?? []).filter((item) => !item.deleted)
   const save = useSaveService()
   // Aesthetic clinics (the laser tool on) price by the session and set no length.
-  const aesthetic = useSpecialtyTool('laser')
+  const aesthetic = useAestheticClinic()
   // The clinicians' share is set by those who handle the clinic's money.
   const canSetShare = useCan('finance.edit')
   const form = useForm<FormValues>({

@@ -1,17 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { specialtyToolsApi } from '../services/specialty-tools-api.ts'
 import type { EntryTool, GrowthFormValues, NewToolEntry, PhotoUpload, SpecialtyTool, ToolEntry, ToothStatus } from '../types/specialty-tools.types.ts'
-import { useCurrentClinic } from './use-clinic.ts'
+import { useCurrentClinic, useSpecialties } from './use-clinic.ts'
 
 /** Whether the clinic switched this tool on in settings. */
 export function useSpecialtyTool(tool: SpecialtyTool) {
   return useCurrentClinic().data?.specialtyTools.includes(tool) ?? false
 }
 
-/** Aesthetic clinics (the laser tool on, no children's growth charts) ask a patient's age, not their birth date. */
+// Dermatology, cosmetic and laser specialties, by name.
+const AESTHETIC_NAME = /جلد|تجميل|ليزر|بشر[ةه]|derma|skin|aesthetic|cosmetic|laser/i
+
+/**
+ * An aesthetic clinic: the laser tool on, or a dermatology / cosmetic / laser specialty.
+ * Its services are priced by the session with no set length.
+ */
+export function useAestheticClinic() {
+  const laser = useSpecialtyTool('laser')
+  const specialties = useSpecialties()
+  return laser || (specialties.data ?? []).some((item) => !item.deleted && AESTHETIC_NAME.test(item.name))
+}
+
+/** Aesthetic clinics (without children's growth charts) ask a patient's age, not their birth date. */
 export function useAgeInsteadOfBirth() {
-  const tools = useCurrentClinic().data?.specialtyTools ?? []
-  return tools.includes('laser') && !tools.includes('growth')
+  const growth = useSpecialtyTool('growth')
+  return useAestheticClinic() && !growth
 }
 
 export function useDentalChart(patientId: string) {
