@@ -434,6 +434,7 @@ export const clinicApi = {
       pricePerPulse: values.pricePerPulse,
       active: values.active,
       onSite: values.onSite,
+      ...(values.doctorShare ? { doctorShare: values.doctorShare } : {}),
     }
     const raw = id
       ? unwrapData(await api.patch<ApiEnvelope<Record<string, unknown>>>(`/services/${id}`, payload))

@@ -42,11 +42,20 @@ export type ClinicService = {
   surgery: boolean
   /** Charged by the pulse (laser): 0 means a flat-price service. */
   pricePerPulse: number
+  /** Every clinician's share of it (finance roles only); percent null: each clinician's own share. */
+  doctorShare?: ServiceDoctorShare
   active: boolean
   /** Offered on the clinic's booking site. */
   onSite?: boolean
   // Deleted by the clinic owner; kept only so old visits still show its name.
   deleted?: boolean
+}
+
+export type ServiceDoctorShare = {
+  percent: number | null
+  /** Taken off the price before the percent: a fixed amount, a percentage, or an amount per pulse. */
+  deduct: number
+  deductType: 'fixed' | 'percent' | 'per-pulse'
 }
 
 export type ServiceFormValues = {
@@ -62,4 +71,6 @@ export type ServiceFormValues = {
   pricePerPulse: number
   active: boolean
   onSite: boolean
+  /** Sent only by those who may set it. */
+  doctorShare?: ServiceDoctorShare
 }

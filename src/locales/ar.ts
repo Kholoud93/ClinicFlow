@@ -1988,6 +1988,13 @@ export const ar = {
     deactivatedInstead: 'الخدمة دي عليها مواعيد، فاتوقفت بدل ما تتمسح ومش هتظهر في الحجز.',
     sessionFee: 'سعر الجلسة (اختياري)',
     sessionPrice: 'سعر الجلسة',
+    doctorShare: {
+      title: 'نصيب الدكتور',
+      percent: 'نسبة الدكتور %',
+      deductType: 'يتخصم قبل النسبة',
+      deduct: 'قيمة الخصم',
+      types: { fixed: 'مبلغ ثابت', percent: 'نسبة من السعر %', 'per-pulse': 'مبلغ عن كل نبضة' },
+    },
     pricePerPulse: 'سعر النبضة',
     perPulse: '{{price}} / نبضة',
     surgery: 'عملية جراحية',

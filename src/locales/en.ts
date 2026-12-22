@@ -1982,6 +1982,13 @@ export const en = {
     deactivatedInstead: 'This service has appointments, so it was switched off instead of deleted. It no longer shows for booking.',
     sessionFee: 'Session fee (optional)',
     sessionPrice: 'Session price',
+    doctorShare: {
+      title: "Doctor's share",
+      percent: "Doctor's share %",
+      deductType: 'Taken off first',
+      deduct: 'Amount taken off',
+      types: { fixed: 'Fixed amount', percent: 'Percent of the price', 'per-pulse': 'Amount per pulse' },
+    },
     pricePerPulse: 'Price per pulse',
     perPulse: '{{price}} / pulse',
     surgery: 'Operation',

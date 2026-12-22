@@ -10,6 +10,7 @@ import { Patient } from '../patients/patient.model.js'
 import { PatientPackage, SessionPackage } from '../packages/package.model.js'
 import { Payment } from '../payments/payment.model.js'
 import { Expense, EXPENSE_CATEGORIES } from './expense.model.js'
+import { Service } from '../services/service.model.js'
 
 const round = (value) => Math.round(value * 100) / 100
 
@@ -146,6 +147,16 @@ export async function setOnlineShare(clinicId, doctorId, share) {
 }
 
 /**
+ * A clinician's share of one session of a service that sets its own: its percent of what is
+ * left once the service's deduction comes off (a fixed amount, a part of the price, or an
+ * amount for each pulse used).
+ */
+export function serviceShareOf(share, value, pulses = 0) {
+  const deduct = share.deductType === 'percent' ? (value * share.deduct) / 100 : share.deductType === 'per-pulse' ? share.deduct * pulses : share.deduct
+  return (Math.max(0, value - deduct) * share.percent) / 100
+}
+
+/**
  * What each clinician earned from the sessions they completed in a period.
  * A session's value is what its invoice charges after discount; for a
  * package session it is the package invoice (or list price) split evenly
@@ -159,7 +170,7 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
   const [doctors, sessions, cuts] = await Promise.all([
     Doctor.find({ clinicId, ...(doctorId ? { _id: doctorId } : {}) }).select('firstName lastName share onlineShare status userId email'),
     Appointment.find({ clinicId, status: APPOINTMENT_STATUS.COMPLETED, date: { $gte: from, $lte: to }, ...byMode, ...(doctorId ? { doctorId } : {}) }).select(
-      'doctorId patientPackageId pulseDraws mode',
+      'doctorId patientPackageId pulseDraws mode serviceId pulses',
     ),
     staffCuts(clinicId),
   ])
@@ -186,6 +197,13 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
     Invoice.find({ clinicId, _id: { $in: enrollments.map((item) => item.invoiceId).filter(Boolean) }, status: { $ne: INVOICE_STATUS.VOID } }),
     SessionPackage.find({ clinicId, _id: { $in: enrollments.map((item) => item.packageId) } }),
   ])
+  // A service with its own clinicians' share pays that on its sessions instead of the clinician's share.
+  const serviceShares = new Map(
+    (await Service.find({ clinicId, _id: { $in: [...new Set(sessions.map((item) => item.serviceId?.toString()).filter(Boolean))] }, 'doctorShare.percent': { $ne: null } }).select('doctorShare')).map((item) => [
+      item._id.toString(),
+      item.doctorShare,
+    ]),
+  )
   const invoiceBySession = new Map(invoices.map((item) => [item.appointmentId.toString(), { total: invoiceTotals(item).total, currency: item.currency ?? 'EGP' }]))
   const packageInvoiceTotal = new Map(packageInvoices.map((item) => [item._id.toString(), invoiceTotals(item).total]))
   const packagePrice = new Map(packages.map((item) => [item._id.toString(), item.price]))
@@ -261,6 +279,11 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       continue
     }
     row.revenue += value
+    const serviceShare = row.isOwner ? null : serviceShares.get(session.serviceId?.toString())
+    if (serviceShare) {
+      row.earned += serviceShareOf(serviceShare, value, session.pulses ?? (session.pulseDraws ?? []).reduce((sum, draw) => sum + draw.pulses, 0))
+      continue
+    }
     if (share.type === 'percent') row.earned += (value * share.value) / 100
     if (share.type === 'fixed') row.earned += share.value
     // The clinic keeps its fixed part; the clinician takes the rest after the staff's cuts.
