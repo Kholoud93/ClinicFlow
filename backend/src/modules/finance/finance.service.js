@@ -146,14 +146,31 @@ export async function setOnlineShare(clinicId, doctorId, share) {
   return { doctorId, onlineShare: doctor.onlineShare }
 }
 
+/** The trial pulses a laser session starts with, left out of the doctor's count: 10, 20 or 30. */
+export function countedPulses(pulses) {
+  if (!(pulses > 0)) return 0
+  return Math.max(0, pulses - (pulses < 300 ? 10 : pulses <= 1000 ? 20 : 30))
+}
+
 /**
  * A clinician's share of one session of a service that sets its own: its percent of what is
- * left once the service's deduction comes off (a fixed amount, a part of the price, or an
- * amount for each pulse used).
+ * left once the service's deduction comes off (a fixed amount or a part of the price).
+ * A laser service ('per-pulse') pays as the clinics' sheet does: the pulses less the trial
+ * ones, less those pulses x the deduction / the pulse price, times the percent.
  */
-export function serviceShareOf(share, value, pulses = 0) {
-  const deduct = share.deductType === 'percent' ? (value * share.deduct) / 100 : share.deductType === 'per-pulse' ? share.deduct * pulses : share.deduct
+export function serviceShareOf(share, value, pulses = 0, pricePerPulse = 0) {
+  if (share.deductType === 'per-pulse') {
+    const counted = countedPulses(pulses)
+    if (!counted || !(pricePerPulse > 0)) return 0
+    return (Math.max(0, counted - (counted * share.deduct) / pricePerPulse) * share.percent) / 100
+  }
+  const deduct = share.deductType === 'percent' ? (value * share.deduct) / 100 : share.deduct
   return (Math.max(0, value - deduct) * share.percent) / 100
+}
+
+/** What a pulse cost this session: its charge over its pulses, else the service's pulse price. */
+function pulsePriceOf(value, pulses, listPrice) {
+  return pulses > 0 && value > 0 ? value / pulses : listPrice || 0
 }
 
 /**
@@ -199,9 +216,9 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
   ])
   // A service with its own clinicians' share pays that on its sessions instead of the clinician's share.
   const serviceShares = new Map(
-    (await Service.find({ clinicId, _id: { $in: [...new Set(sessions.map((item) => item.serviceId?.toString()).filter(Boolean))] }, 'doctorShare.percent': { $ne: null } }).select('doctorShare')).map((item) => [
+    (await Service.find({ clinicId, _id: { $in: [...new Set(sessions.map((item) => item.serviceId?.toString()).filter(Boolean))] }, 'doctorShare.percent': { $ne: null } }).select('doctorShare pricePerPulse')).map((item) => [
       item._id.toString(),
-      item.doctorShare,
+      { percent: item.doctorShare.percent, deduct: item.doctorShare.deduct, deductType: item.doctorShare.deductType, pricePerPulse: item.pricePerPulse },
     ]),
   )
   const invoiceBySession = new Map(invoices.map((item) => [item.appointmentId.toString(), { total: invoiceTotals(item).total, currency: item.currency ?? 'EGP' }]))
@@ -283,7 +300,8 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       row.revenue += value
       const serviceShare = row.isOwner ? null : serviceShares.get(session.serviceId?.toString())
       if (serviceShare) {
-        row.earned += serviceShareOf(serviceShare, value, session.pulses ?? (session.pulseDraws ?? []).reduce((sum, draw) => sum + draw.pulses, 0))
+        const pulses = session.pulses ?? (session.pulseDraws ?? []).reduce((sum, draw) => sum + draw.pulses, 0)
+        row.earned += serviceShareOf(serviceShare, value, pulses, pulsePriceOf(value, pulses, serviceShare.pricePerPulse))
         return
       }
       if (share.type === 'percent') row.earned += (value * share.value) / 100
@@ -361,7 +379,7 @@ export async function earningSessions(clinicId, { from, to, doctorId = null }) {
         ...item,
         patientName: patientName.get(item.patientId) ?? '',
         serviceName: service?.name ?? '',
-        pricePerPulse: service?.pricePerPulse || null,
+        pricePerPulse: item.pulses ? round(pulsePriceOf(item.value, item.pulses, service?.pricePerPulse)) || null : null,
       }
     })
     .sort((a, b) => a.date.localeCompare(b.date))

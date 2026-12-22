@@ -2002,7 +2002,7 @@ export const en = {
       percent: "Doctor's share %",
       deductType: 'Taken off first',
       deduct: 'Amount taken off',
-      types: { fixed: 'Fixed amount', percent: 'Percent of the price', 'per-pulse': 'Amount per pulse' },
+      types: { fixed: 'Fixed amount', percent: 'Percent of the price', 'per-pulse': 'Laser formula (by pulses)' },
     },
     pricePerPulse: 'Price per pulse',
     perPulse: '{{price}} / pulse',
