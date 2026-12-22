@@ -94,6 +94,8 @@ function AppointmentCard({ item, now, wallNow, canEdit, canFinish }: { item: Day
   const { t, i18n } = useTranslation()
   const setStatus = useAppointmentStatus()
   const cancel = useCancelAppointment()
+  // A clinician's board holds only their own visits: their name on each card says nothing.
+  const ownOnly = useSeesOwnOnly()
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [editing, setEditing] = useState(false)
   const status = boardStatus(item, wallNow)
@@ -185,7 +187,7 @@ function AppointmentCard({ item, now, wallNow, canEdit, canFinish }: { item: Day
             {item.patientName}
           </Link>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <span className="inline-block rounded-md bg-white/20 px-2 py-0.5 text-xs font-medium">{item.doctorName}</span>
+            {ownOnly ? null : <span className="inline-block rounded-md bg-white/20 px-2 py-0.5 text-xs font-medium">{item.doctorName}</span>}
             {item.serviceName ? <span className="text-xs opacity-80">{item.serviceName}</span> : null}
           </div>
         </div>
