@@ -3,6 +3,7 @@ import { connectDatabase } from './config/database.js'
 import { env } from './config/env.js'
 import { CLINIC_TYPE } from './constants/clinic-types.js'
 import { Clinic } from './modules/clinics/clinic.model.js'
+import { startDemoRefreshScheduler } from './modules/demo/demo-refresh.js'
 import { markLegacyPublicDemo } from './modules/demo/public-demo.js'
 import { startReminderScheduler } from './modules/reminders/reminder.service.js'
 
@@ -21,6 +22,10 @@ connectDatabase(env.mongodbUri)
     })
     if (env.remindersEnabled) {
       startReminderScheduler()
+    }
+    // The private sales demos (and only those) move their visits along with the calendar.
+    if (process.env.DEMO_REFRESH !== 'off') {
+      startDemoRefreshScheduler()
     }
   })
   .catch((error) => {
