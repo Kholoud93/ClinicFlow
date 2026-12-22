@@ -44,8 +44,17 @@ test('the demo refresh closes past visits, bills them on their day and fills the
     await Appointment.updateOne({ _id: visit._id }, { $set: { date: yesterday, startAt: shift(visit.startAt), endAt: shift(visit.endAt) } })
   }
 
+  // A day of last week the clinic was open, emptied as if the server had been off.
+  let emptied = null
+  for (let offset = -3; offset >= -6 && !emptied; offset -= 1) {
+    const day = addDays(today, offset)
+    if (await Appointment.exists({ clinicId, date: day })) emptied = day
+  }
+  assert.ok(emptied, 'the demo has no visits last week')
+  await Appointment.deleteMany({ clinicId, date: emptied })
+
   const first = (await refreshDemoClinics({ force: true }))['eyadix-demo']
-  assert.deepEqual(first.errors, [])
+  assert.deepEqual(first.errors, [], JSON.stringify(first))
   assert.equal(await Appointment.countDocuments({ clinicId, date: { $lt: today }, status: { $in: ['pending', 'confirmed', 'arrived', 'in-session'] } }), 0)
   // A completed visit is billed on its own day, not the day of the refresh.
   const done = await Appointment.find({ _id: { $in: open.map((item) => item._id) }, status: 'completed' })
@@ -53,6 +62,11 @@ test('the demo refresh closes past visits, bills them on their day and fills the
     const invoice = await Invoice.findOne({ appointmentId: visit._id })
     if (invoice) assert.equal(String(invoice.issuedOn instanceof Date ? invoice.issuedOn.toISOString() : invoice.issuedOn).slice(0, 10), yesterday)
   }
+  // A past day left empty (the server was off) gets finished, billed visits.
+  assert.equal(await Appointment.countDocuments({ clinicId, date: emptied, status: 'completed' }) > 0, true, `${emptied} was not filled`)
+  const refilled = await Appointment.findOne({ clinicId, date: emptied, status: 'completed' })
+  assert.ok(await Invoice.exists({ appointmentId: refilled._id }))
+
   // The coming days have visits (a day the clinic is closed, like Friday, stays empty).
   let filled = 0
   for (let offset = 1; offset <= 4; offset += 1) {
