@@ -33,6 +33,10 @@ export const earningsSchema = z.object({
   query: z.object({ from: day, to: day, mode: z.enum(['all', 'online', 'in-person']).optional() }),
 })
 
+export const earningSessionsSchema = z.object({
+  query: z.object({ from: day, to: day, doctorId: z.string().regex(/^[a-f0-9]{24}$/).optional() }),
+})
+
 export const shareSchema = z.object({
   params: z.object({ doctorId: z.string().min(1) }),
   body: z.discriminatedUnion('type', [

@@ -168,6 +168,13 @@ test('a service sets the share of every clinician on it: a percent of the price 
   const row = (await request('/finance/earnings?from=2027-06-01&to=2027-06-30', owner)).json.data.clinicians.find((item) => item.doctorId === doctorId)
   // (1000 - 25) x 40% + 300 x 10%.
   assert.equal(row.earned, 420)
+  // The doctor's sheet: each charged session with the patient, the service and the share.
+  const sheet = await request(`/finance/earnings/sessions?from=2027-06-01&to=2027-06-30&doctorId=${doctorId}`, owner)
+  assert.equal(sheet.status, 200)
+  assert.deepEqual(
+    sheet.json.data.map((item) => [item.date, item.patientName, item.serviceName, item.value, item.earned]),
+    [['2027-06-07', 'Mona Test', 'Filler', 1000, 390], ['2027-06-07', 'Mona Test', 'Consult', 300, 30]],
+  )
 
   // Only finance roles see or set it.
   assert.equal((await request('/staff', { method: 'POST', ...owner, body: { fullName: 'desk', email: 'desk@derma.test', phone: '+201000000724', role: 'receptionist', status: 'active', password: 'password123' } })).status, 201)
@@ -175,6 +182,7 @@ test('a service sets the share of every clinician on it: a percent of the price 
   const seen = (await request('/services', desk)).json.data
   assert.equal(seen.length, 2)
   assert.ok(seen.every((item) => !('doctorShare' in item)))
+  assert.equal((await request('/finance/earnings/sessions?from=2027-06-01&to=2027-06-30', desk)).status, 403)
   assert.equal((await request(`/services/${filler.id}`, { method: 'PATCH', ...desk, body: { doctorShare: { percent: 90, deduct: 0, deductType: 'fixed' } } })).status, 403)
   const publicServices = (await request('/public/clinics/derma-split/services')).json.data
   assert.ok(publicServices.every((item) => !('doctorShare' in item)))

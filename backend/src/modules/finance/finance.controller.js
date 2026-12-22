@@ -34,6 +34,12 @@ export async function earnings(req, res) {
   return sendSuccess(res, { message: 'Clinician earnings', data })
 }
 
+// Each charged session behind the earnings, with what the clinician took from it (the doctor's sheet).
+export async function earningSessions(req, res) {
+  const data = await financeService.earningSessions(req.clinicId, req.query)
+  return sendSuccess(res, { message: 'Clinician sessions', data })
+}
+
 export async function setOnlineShare(req, res) {
   const data = await financeService.setOnlineShare(req.clinicId, req.params.doctorId, req.body)
   return sendSuccess(res, { message: 'Online share saved', data })

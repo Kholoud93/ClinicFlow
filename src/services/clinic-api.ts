@@ -10,6 +10,7 @@ import type {
   MyEarnings,
   OnlineShare,
   EarningsReport,
+  EarningSession,
   BalanceEntryValues,
   Expense,
   ExpenseFormValues,
@@ -833,6 +834,10 @@ export const clinicApi = {
 
   async earnings(from: string, to: string, mode: EarningsMode = 'all') {
     return unwrapData(await api.get<ApiEnvelope<EarningsReport>>('/finance/earnings', { params: { from, to, mode } }))
+  },
+
+  async earningSessions(from: string, to: string, doctorId?: string) {
+    return unwrapData(await api.get<ApiEnvelope<EarningSession[]>>('/finance/earnings/sessions', { params: { from, to, ...(doctorId ? { doctorId } : {}) } }))
   },
 
   async myEarnings(from: string, to: string, mode: EarningsMode = 'all') {
