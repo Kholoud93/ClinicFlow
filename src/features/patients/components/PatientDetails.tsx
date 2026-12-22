@@ -39,7 +39,8 @@ import { DentalChartCard } from '../../specialty-tools/components/DentalChartCar
 import { GrowthCard } from '../../specialty-tools/components/GrowthCard.tsx'
 import { VaccinesCard } from '../../specialty-tools/components/VaccinesCard.tsx'
 import { EntryToolCards } from '../../specialty-tools/components/entries/EntryToolCards.tsx'
-import { useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
+import { useAgeInsteadOfBirth, useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
+import { ageFromBirth } from '../../../utils/age.ts'
 import { SummaryGrid } from './PatientSummary.tsx'
 import { visitWhen } from '../../../utils/visit-when.ts'
 
@@ -62,6 +63,7 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
   const mentalHealthCare = useClinicFeature('mental-health-care')
   const dental = useSpecialtyTool('dental')
   const photos = useSpecialtyTool('photos')
+  const byAge = useAgeInsteadOfBirth()
   const growth = useSpecialtyTool('growth')
   const { t, i18n } = useTranslation()
   const [editing, setEditing] = useState(false)
@@ -131,7 +133,9 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
       <SummaryGrid
         items={[
           { label: t('common.email'), value: patient.email || '—' },
-          { label: t('patients.dateOfBirth'), value: patient.dateOfBirth ? formatDate(patient.dateOfBirth, i18n.language) : '—' },
+          byAge
+            ? { label: t('patients.age'), value: patient.dateOfBirth ? t('patients.ageYears', { count: ageFromBirth(patient.dateOfBirth) ?? 0 }) : '—' }
+            : { label: t('patients.dateOfBirth'), value: patient.dateOfBirth ? formatDate(patient.dateOfBirth, i18n.language) : '—' },
           { label: t('patients.registered'), value: formatDate(patient.createdAt, i18n.language) },
           { label: t('patients.nationalId'), value: patient.nationalId || '—' },
           { label: t('patients.referralSource'), value: referralText },
