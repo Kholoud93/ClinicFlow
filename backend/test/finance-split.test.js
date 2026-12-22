@@ -139,7 +139,7 @@ test('a service sets the share of every clinician on it: a percent of the price 
   const { serviceShareOf } = await import('../src/modules/finance/finance.service.js')
   assert.equal(serviceShareOf({ percent: 40, deduct: 35, deductType: 'fixed' }, 1000), 386)
   assert.equal(Math.round(serviceShareOf({ percent: 40, deduct: 100 / 3, deductType: 'percent' }, 900)), 240)
-  assert.equal(serviceShareOf({ percent: 25, deduct: 20, deductType: 'per-pulse' }, 700 * 65, 700), 4550)
+  assert.equal(serviceShareOf({ percent: 25, deduct: 20, deductType: 'per-pulse' }, 700 * 65, 700), 7875)
   assert.equal(serviceShareOf({ percent: 40, deduct: 500, deductType: 'fixed' }, 300), 0)
 
   const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Derma Owner', email: 'owner@derma.test', phone: '+201000000720', password: 'password123' } })).json.data.token }
