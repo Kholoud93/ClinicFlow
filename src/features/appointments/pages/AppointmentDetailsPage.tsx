@@ -153,7 +153,7 @@ export function AppointmentDetailsPage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold">
-                {findName(patients.data, current.patientId)}
+                <Link to={`/app/patients/${current.patientId}`} className="hover:underline">{findName(patients.data, current.patientId)}</Link>
                 <RiskFlagBadge level={patients.data?.find((item) => item.id === current.patientId)?.riskFlag.level ?? 'none'} />
                 <VisitTypeBadge type={current.visitType} />
                 <SpecialDiscountBadge discount={patients.data?.find((item) => item.id === current.patientId)?.specialDiscount} withNote />
@@ -199,7 +199,8 @@ export function AppointmentDetailsPage() {
                 {t(current.status === 'arrived' && action.status === 'confirmed' ? 'appointments.undoArrival' : action.label)}
               </Button>
             ))}
-            {current.department === 'therapy' && current.status === 'completed' && records.isSuccess ? (
+            {/* The visit's own note, for every specialty: written by its clinician once the patient is in. */}
+            {(current.status === 'in-session' || current.status === 'completed') && records.isSuccess ? (
               linkedNote ? (
                 <Link className="inline-flex items-center rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white" to={`/app/records/${linkedNote.id}`}>{t('appointments.openSessionNote')}</Link>
               ) : me.data?.id === current.doctorId ? (
