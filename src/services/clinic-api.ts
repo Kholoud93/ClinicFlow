@@ -608,7 +608,7 @@ export const clinicApi = {
       unit: values.unit,
       ...(values.unit === 'pulses' ? { pulseCount: values.pulseCount } : { sessionCount: values.sessionCount }),
       price: values.price,
-      validityDays: values.validityDays,
+      validityMonths: values.validityMonths,
       serviceIds: values.serviceIds,
       active: values.active,
     }

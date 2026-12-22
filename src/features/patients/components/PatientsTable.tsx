@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { DataTable, MobileCards, THead, Th } from '../../../components/ui/Table.tsx'
 import type { Patient } from '../../../types/patient.types.ts'
+import { useAgeInsteadOfBirth } from '../../../hooks/use-specialty-tools.ts'
 import { PatientCard, PatientRow } from './PatientRow.tsx'
 
 type PatientsTableProps = {
@@ -15,6 +16,7 @@ type PatientsTableProps = {
 
 export function PatientsTable({ patients, onEdit, onDelete, selected, onSelect, onSelectPage }: PatientsTableProps) {
   const { t } = useTranslation()
+  const byAge = useAgeInsteadOfBirth()
 
   return (
     <>
@@ -35,7 +37,7 @@ export function PatientsTable({ patients, onEdit, onDelete, selected, onSelect, 
             <Th>{t('common.name')}</Th>
             <Th>{t('common.phone')}</Th>
             <Th>{t('common.email')}</Th>
-            <Th>{t('patients.dateOfBirth')}</Th>
+            <Th>{t(byAge ? 'patients.age' : 'patients.dateOfBirth')}</Th>
             <Th>{t('common.status')}</Th>
             <Th>{t('common.actions')}</Th>
           </tr>

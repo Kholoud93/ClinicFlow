@@ -16,6 +16,8 @@ import { maritalStatuses, patientTitles, referralSources, specialDiscountKinds, 
 import { fullName } from '../../../utils/people.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
+import { ageFromBirth, birthFromAge } from '../../../utils/age.ts'
+import { useAgeInsteadOfBirth } from '../../../hooks/use-specialty-tools.ts'
 
 const baseSchema = z.object({
   firstName: z.string().trim().min(2, 'min'),
@@ -23,6 +25,7 @@ const baseSchema = z.object({
   email: z.string().trim().email('email').or(z.literal('')),
   phone: z.string().trim().min(8, 'phone'),
   dateOfBirth: z.string(),
+  ageText: z.string().trim(),
   gender: z.enum(['', 'female', 'male']),
   status: z.enum(['active', 'inactive']),
   notes: z.string(),
@@ -51,13 +54,19 @@ const baseSchema = z.object({
 })
 
 /** The form keeps tags as one comma-separated line. */
-type FormValues = Omit<PatientFormValues, 'tags'> & { tagsText: string }
+type FormValues = Omit<PatientFormValues, 'tags'> & { tagsText: string; ageText: string }
 
 // Birth date and gender are required, except that an imported patient who
 // has none yet can still be edited without them.
-function schemaFor(patient: Patient | undefined) {
+function schemaFor(patient: Patient | undefined, byAge: boolean) {
   return baseSchema.superRefine((values, context) => {
-    if (!values.dateOfBirth && !(patient && !patient.dateOfBirth)) {
+    const optional = Boolean(patient && !patient.dateOfBirth)
+    if (byAge) {
+      const age = Number(values.ageText)
+      if (values.ageText ? !Number.isInteger(age) || age < 0 || age > 120 : !optional) {
+        context.addIssue({ code: 'custom', path: ['ageText'], message: 'required' })
+      }
+    } else if (!values.dateOfBirth && !optional) {
       context.addIssue({ code: 'custom', path: ['dateOfBirth'], message: 'required' })
     }
     if (!values.gender && !(patient && !patient.gender)) {
@@ -90,6 +99,7 @@ function defaults(patient: Patient | undefined, translate: TFunction): FormValue
     email: patient?.email ?? '',
     phone: patient?.phone ?? '',
     dateOfBirth: patient?.dateOfBirth ?? '',
+    ageText: patient?.dateOfBirth ? String(ageFromBirth(patient.dateOfBirth) ?? '') : '',
     gender: patient ? patient.gender : 'female',
     status: patient?.status ?? 'active',
     notes: patient ? contentText(translate, patient.notesKey, patient.notes) : '',
@@ -120,8 +130,9 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
     .filter((item) => item.active || item.id === patient?.contractId)
     .map((item) => ({ value: item.id, label: item.name }))
   const patients = usePatients()
+  const byAge = useAgeInsteadOfBirth()
   const form = useForm<FormValues>({
-    resolver: zodResolver(schemaFor(patient)),
+    resolver: zodResolver(schemaFor(patient, byAge)),
     defaultValues: defaults(patient, t),
   })
   const errors = form.formState.errors
@@ -138,7 +149,7 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
     .filter((item) => item.id !== patient?.id)
     .sort((a, b) => fullName(a).localeCompare(fullName(b)))
 
-  function onSubmit({ tagsText, referralDetails, referredByPatientId, referralSource: source, ...rest }: FormValues) {
+  function onSubmit({ tagsText, ageText, referralDetails, referredByPatientId, referralSource: source, ...rest }: FormValues) {
     const amount = Number(specialValue) || 0
     if (canSetSpecial && specialKind) {
       // Same rules as the server: a VIP says why; a colleague or other needs an amount; a percentage is at most 100.
@@ -148,6 +159,7 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
     setSpecialError('')
     const values: PatientFormValues = {
       ...rest,
+      ...(byAge ? { dateOfBirth: ageText ? birthFromAge(Number(ageText), patient?.dateOfBirth) : rest.dateOfBirth } : {}),
       referralSource: source,
       referralDetails: source === 'friend' ? '' : referralDetails,
       referredByPatientId: source === 'friend' ? referredByPatientId : '',
@@ -185,7 +197,11 @@ export function PatientForm({ patient, onSaved, onCancel }: PatientFormProps) {
         <Input label={t('patients.lastName')} error={fieldError(t, errors.lastName?.message)} required {...form.register('lastName')} />
         <Input label={t('common.phone')} dir="ltr" error={fieldError(t, errors.phone?.message)} required {...form.register('phone')} />
         <Input label={t('patients.secondPhone')} dir="ltr" error={fieldError(t, errors.secondPhone?.message)} {...form.register('secondPhone')} />
-        <Input label={t('patients.dateOfBirth')} type="date" confirmDate error={fieldError(t, errors.dateOfBirth?.message)} required {...form.register('dateOfBirth')} />
+        {byAge ? (
+          <Input label={t('patients.age')} type="number" inputMode="numeric" min={0} max={120} error={fieldError(t, errors.ageText?.message)} required={!(patient && !patient.dateOfBirth)} {...form.register('ageText')} />
+        ) : (
+          <Input label={t('patients.dateOfBirth')} type="date" confirmDate error={fieldError(t, errors.dateOfBirth?.message)} required {...form.register('dateOfBirth')} />
+        )}
         <Select
           label={t('common.gender')}
           options={[

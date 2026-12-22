@@ -219,3 +219,32 @@ test('a pulse package: each laser session takes its pulses, the rest is billed b
   // Clearing pulses works whatever the service is now.
   assert.equal((await pulses(third, null)).status, 200)
 })
+
+test('a package lasts whole months: it ends on the same day months later (the last day of a shorter month)', async () => {
+  const { addMonths } = await import('../src/modules/packages/package.service.js')
+  assert.equal(addMonths('2026-12-22', 3), '2027-03-22')
+  assert.equal(addMonths('2027-01-31', 1), '2027-02-28')
+  assert.equal(addMonths('2027-11-30', 3), '2028-02-29')
+
+  const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Months Owner', email: 'months@example.com', phone: '+201000000950', password: 'password123' } })).json.data.token }
+  owner.clinicId = (await request('/clinics', {
+    method: 'POST',
+    ...owner,
+    body: { name: 'عيادة شهور', slug: 'months-clinic', type: 'general', phone: '+201000000951', email: 'clinic@months.test', address: 'Street 9', city: 'Cairo', country: 'Egypt' },
+  })).json.data.clinic.id
+  const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'منى', lastName: 'علي', phone: '+201000000952', dateOfBirth: '1990-01-01', gender: 'female' } })).json.data.id
+
+  assert.equal((await request('/packages', { method: 'POST', ...owner, body: { department: 'general', name: 'بلا مدة', sessionCount: 2, price: 1 } })).status, 400)
+  const pack = await request('/packages', { method: 'POST', ...owner, body: { department: 'general', name: '6 جلسات', sessionCount: 6, price: 6000, validityMonths: 6 } })
+  assert.equal(pack.status, 201)
+  assert.equal(pack.json.data.validityMonths, 6)
+  assert.equal(pack.json.data.validityDays, 180)
+  const sold = await request('/packages/enrollments', { method: 'POST', ...owner, body: { packageId: pack.json.data.id, patientId, purchasedOn: '2027-01-31' } })
+  assert.equal(sold.status, 201)
+  assert.equal(sold.json.data.expiresOn, '2027-07-31')
+
+  // Changed back to days, the months go.
+  const days = await request(`/packages/${pack.json.data.id}`, { method: 'PATCH', ...owner, body: { validityDays: 45 } })
+  assert.equal(days.json.data.validityMonths, null)
+  assert.equal(days.json.data.validityDays, 45)
+})

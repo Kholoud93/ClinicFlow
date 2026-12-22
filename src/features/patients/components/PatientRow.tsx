@@ -7,6 +7,9 @@ import type { Patient } from '../../../types/patient.types.ts'
 import { formatDate } from '../../../utils/formatDate.ts'
 import { formatPhone } from '../../../utils/formatPhone.ts'
 import { fullName } from '../../../utils/people.ts'
+import { ageFromBirth } from '../../../utils/age.ts'
+import { useAgeInsteadOfBirth } from '../../../hooks/use-specialty-tools.ts'
+import type { TFunction } from 'i18next'
 import { IncompleteBadge } from './IncompleteBadge.tsx'
 import { RiskFlagBadge } from './RiskFlagBadge.tsx'
 import { SpecialDiscountBadge } from './SpecialDiscountPanel.tsx'
@@ -34,8 +37,15 @@ function SelectBox({ patient, selected, onSelect }: Pick<PatientRowProps, 'patie
   )
 }
 
+/** The birth date, or the age where the clinic asks ages (aesthetic clinics). */
+function birthOrAge(patient: Patient, byAge: boolean, t: TFunction, language: string) {
+  if (!patient.dateOfBirth) return <IncompleteBadge />
+  return byAge ? t('patients.ageYears', { count: ageFromBirth(patient.dateOfBirth) ?? 0 }) : formatDate(patient.dateOfBirth, language)
+}
+
 export function PatientRow({ patient, onEdit, onDelete, selected, onSelect }: PatientRowProps) {
   const { t, i18n } = useTranslation()
+  const byAge = useAgeInsteadOfBirth()
   const name = fullName(patient)
 
   return (
@@ -55,7 +65,7 @@ export function PatientRow({ patient, onEdit, onDelete, selected, onSelect }: Pa
       </Td>
       <Td>{formatPhone(patient.phone)}</Td>
       <Td>{patient.email}</Td>
-      <Td>{patient.dateOfBirth ? formatDate(patient.dateOfBirth, i18n.language) : <IncompleteBadge />}</Td>
+      <Td>{birthOrAge(patient, byAge, t, i18n.language)}</Td>
       <Td>
         <StatusBadge status={patient.status} />
       </Td>
@@ -73,6 +83,7 @@ export function PatientRow({ patient, onEdit, onDelete, selected, onSelect }: Pa
 
 export function PatientCard({ patient, onEdit, onDelete, selected, onSelect }: PatientRowProps) {
   const { t, i18n } = useTranslation()
+  const byAge = useAgeInsteadOfBirth()
 
   return (
     <RecordCard
@@ -85,7 +96,7 @@ export function PatientCard({ patient, onEdit, onDelete, selected, onSelect }: P
       meta={
         <>
           <p>{formatPhone(patient.phone)}</p>
-          <p>{patient.dateOfBirth ? formatDate(patient.dateOfBirth, i18n.language) : <IncompleteBadge />}</p>
+          <p>{birthOrAge(patient, byAge, t, i18n.language)}</p>
           <span className="flex flex-wrap gap-2">
             <StatusBadge status={patient.status} />
             <RiskFlagBadge level={patient.riskFlag.level} compact />

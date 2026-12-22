@@ -8,6 +8,12 @@ export function useSpecialtyTool(tool: SpecialtyTool) {
   return useCurrentClinic().data?.specialtyTools.includes(tool) ?? false
 }
 
+/** Aesthetic clinics (the laser tool on, no children's growth charts) ask a patient's age, not their birth date. */
+export function useAgeInsteadOfBirth() {
+  const tools = useCurrentClinic().data?.specialtyTools ?? []
+  return tools.includes('laser') && !tools.includes('growth')
+}
+
 export function useDentalChart(patientId: string) {
   return useQuery({ queryKey: ['dental-chart', patientId], queryFn: () => specialtyToolsApi.dentalChart(patientId) })
 }

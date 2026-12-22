@@ -18,6 +18,19 @@ async function clinicDate(clinicId) {
   return clinicToday(clinic?.timezone || 'Africa/Cairo')
 }
 
+/** The same day `months` later; a day the month doesn't have becomes its last (31 Jan + 1 = 28/29 Feb). */
+export function addMonths(iso, months) {
+  const [year, month, day] = iso.split('-').map(Number)
+  const last = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(day, last))).toISOString().slice(0, 10)
+}
+
+// A package in months also keeps a length in days (about 30 a month) for older screens.
+function withValidity(input) {
+  if (!input.validityMonths) return input
+  return { ...input, validityDays: input.validityMonths * 30 }
+}
+
 function addDays(iso, days) {
   const [year, month, day] = iso.split('-').map(Number)
   const date = new Date(Date.UTC(year, month - 1, day))
@@ -88,7 +101,8 @@ export async function createPackage(clinicId, input) {
     sessionCount: unit === PACKAGE_UNIT.PULSES ? 0 : input.sessionCount,
     pulseCount: unit === PACKAGE_UNIT.PULSES ? input.pulseCount : 0,
     price: input.price,
-    validityDays: input.validityDays,
+    validityDays: withValidity(input).validityDays,
+    validityMonths: input.validityMonths ?? null,
     serviceIds: input.serviceIds ?? [],
     active: input.active ?? true,
   })
@@ -118,7 +132,9 @@ export async function updatePackage(clinicId, packageId, input) {
   if (input.unit && input.unit !== (current.unit ?? PACKAGE_UNIT.SESSIONS) && (await PatientPackage.exists({ clinicId, packageId: current._id }))) {
     throw new ApiError(409, 'This package is already sold; make a new package to count it differently')
   }
-  Object.assign(current, input)
+  Object.assign(current, withValidity(input))
+  // A length given in days alone replaces one in months.
+  if (input.validityDays && !input.validityMonths) current.validityMonths = null
   assertPackageSize(current)
   await current.save()
   return current.toSafeObject()
@@ -136,7 +152,7 @@ export async function createEnrollment(clinicId, input) {
     packageId: pack._id,
     patientId: patient._id,
     purchasedOn: input.purchasedOn,
-    expiresOn: addDays(input.purchasedOn, pack.validityDays),
+    expiresOn: pack.validityMonths ? addMonths(input.purchasedOn, pack.validityMonths) : addDays(input.purchasedOn, pack.validityDays),
     unit: pack.unit ?? PACKAGE_UNIT.SESSIONS,
     sessionsTotal: isPulses(pack) ? 0 : pack.sessionCount,
     sessionsUsed: 0,
