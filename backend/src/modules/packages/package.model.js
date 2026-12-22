@@ -22,6 +22,8 @@ const packageSchema = new mongoose.Schema(
     pulseCount: { type: Number, default: 0, min: 0 },
     price: { type: Number, required: true, min: 0 },
     validityDays: { type: Number, required: true, min: 1 },
+    // Set: the package lasts this many calendar months from the purchase (validityDays then ~30 a month).
+    validityMonths: { type: Number, default: null, min: 1 },
     // Visits of these services draw a session when they finish. Empty: therapy sessions (mental health) only.
     serviceIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Service' }],
     active: { type: Boolean, default: true },
@@ -43,6 +45,7 @@ packageSchema.methods.toSafeObject = function toSafeObject() {
     pulseCount: this.pulseCount ?? 0,
     price: this.price,
     validityDays: this.validityDays,
+    validityMonths: this.validityMonths ?? null,
     serviceIds: (this.serviceIds ?? []).map((id) => id.toString()),
     active: this.active,
     createdAt: this.createdAt,

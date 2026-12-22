@@ -38,7 +38,7 @@ const packageSchema = z.object({
   sessionCount: z.number(),
   pulseCount: z.number(),
   price: z.number().min(0, 'required'),
-  validityDays: z.number().int().min(1, 'required'),
+  validityMonths: z.number({ error: 'required' }).int().min(1, 'required').max(36, 'required'),
   serviceIds: z.array(z.string()),
   active: z.boolean(),
 }).superRefine((value, ctx) => {
@@ -73,7 +73,8 @@ function PackageForm({ item, onDone }: { item?: SessionPackage; onDone: () => vo
       sessionCount: item?.sessionCount || 8,
       pulseCount: item?.pulseCount || 1000,
       price: item?.price ?? 0,
-      validityDays: item?.validityDays ?? 90,
+      // A package saved in days shows its length in whole months.
+      validityMonths: item?.validityMonths ?? (item ? Math.max(1, Math.round(item.validityDays / 30)) : 3),
       serviceIds: item?.serviceIds ?? [],
       active: item?.active ?? true,
     },
@@ -102,7 +103,7 @@ function PackageForm({ item, onDone }: { item?: SessionPackage; onDone: () => vo
         <Input label={t('common.name')} error={fieldError(t, form.formState.errors.name?.message)} required {...form.register('name')} />
       </div>
       <Input label={t('common.price')} type="number" min={0} required {...form.register('price', { valueAsNumber: true })} />
-      <Input label={t('packages.validity')} type="number" min={1} required {...form.register('validityDays', { valueAsNumber: true })} />
+      <Input label={t('packages.validityMonths')} type="number" min={1} max={36} error={fieldError(t, form.formState.errors.validityMonths?.message)} required {...form.register('validityMonths', { valueAsNumber: true })} />
       <fieldset className="sm:col-span-2">
         <legend className="mb-1 text-sm font-medium">{t('packages.coversServices')}</legend>
         <p className="mb-2 text-xs text-slate-500">{byPulse ? t('packages.coversHintPulses') : therapyClinic ? t('packages.coversHintTherapy') : t('packages.coversHint')}</p>
@@ -220,7 +221,7 @@ export function PackagesPage() {
                   <Td>{item.serviceIds.length ? <span className="text-sm">{item.serviceIds.map((id) => serviceNames.get(id)).filter(Boolean).join('، ')}</span> : <DepartmentBadge department={item.department} />}</Td>
                   <Td>{packageSize(t, item, i18n.language)}</Td>
                   <Td>{formatMoney(item.price, i18n.language)}</Td>
-                  <Td>{t('packages.days', { count: item.validityDays })}</Td>
+                  <Td>{item.validityMonths ? t('packages.months', { count: item.validityMonths }) : t('packages.days', { count: item.validityDays })}</Td>
                   <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
                   <Td>{canManage ? <RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/packages/${item.id}`)} /> : null}</Td>
                 </tr>
