@@ -40,6 +40,8 @@ export function DoctorsPage() {
   function unbookableSpecialties(doctor: Doctor) {
     return (specialties.data ?? [])
       .filter((item) => !item.deleted && doctor.specialtyIds.includes(item.id))
+      // Only a specialty with services to tick: one without any (an operating room) has nothing to fix here.
+      .filter((item) => (services.data ?? []).some((service) => service.active && service.specialtyId === item.id))
       .filter((item) => !(services.data ?? []).some((service) => service.active && service.specialtyId === item.id && doctor.serviceIds.includes(service.id)))
       .map((item) => contentText(t, item.nameKey, item.name))
       .join(i18n.language.startsWith('ar') ? '، ' : ', ')
