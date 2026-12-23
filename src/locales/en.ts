@@ -242,6 +242,7 @@ export const en = {
     cairo: 'Africa/Cairo',
   },
   validation: {
+    percent: 'Enter a percentage from 0 to 100.',
     discountTooHigh: 'The discount is more than the items total.',
     required: 'This field is required.',
     email: 'Enter a valid email address.',
