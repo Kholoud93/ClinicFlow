@@ -23,7 +23,8 @@ export function MyEarningsCard() {
   const month = chosenMonth ?? clinicTodayIso(clinic.data?.timezone).slice(0, 7)
   const [mode, setMode] = useState<EarningsMode>('all')
   const { from, to } = monthRange(month)
-  const mine = useMyEarnings(from, to, mode)
+  // Asked once the clinic's month is known, so the browser's month is never fetched first.
+  const mine = useMyEarnings(from, to, mode, Boolean(chosenMonth || clinic.data || clinic.isError))
   // No clinician profile linked to this account: nothing to show.
   if (mine.isSuccess && !mine.data) return null
   const data = mine.data
