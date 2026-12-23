@@ -3,7 +3,7 @@ import type { ClinicService, Specialty } from '../../../types/catalog.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatMoney } from '../../../utils/formatDate.ts'
+import { servicePriceLabel } from '../../../utils/service-price.ts'
 import { fullName } from '../../../utils/people.ts'
 import { useBookingCopy } from '../hooks/use-booking-copy.ts'
 
@@ -50,7 +50,7 @@ export function DoctorCard({ doctor, specialty, fee, selected, onSelect }: Docto
             </span>
             {fee ? (
               <span className="rounded-lg bg-teal-50 px-2 py-1 text-teal-900 dark:bg-teal-950 dark:text-teal-100">
-                {feeLabel}: {formatMoney(fee.price, i18n.language, fee.currency)}
+                {feeLabel}: {servicePriceLabel(t, fee, i18n.language)}
               </span>
             ) : null}
             <span className="rounded-lg bg-emerald-50 px-2 py-1 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">

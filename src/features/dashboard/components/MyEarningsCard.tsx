@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useMyEarnings } from '../../../hooks/use-clinic.ts'
+import { useCurrentClinic, useMyEarnings } from '../../../hooks/use-clinic.ts'
 import type { EarningsMode } from '../../../types/billing.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatMoney, formatNumber, todayIso } from '../../../utils/formatDate.ts'
+import { clinicTodayIso, formatMoney, formatNumber } from '../../../utils/formatDate.ts'
 
 function monthRange(month: string) {
   const [year, index] = month.split('-').map(Number)
@@ -17,7 +17,10 @@ function monthRange(month: string) {
 /** A clinician's own completed sessions in a month and what they earned, with an in-clinic / online filter. */
 export function MyEarningsCard() {
   const { t, i18n } = useTranslation()
-  const [month, setMonth] = useState(todayIso().slice(0, 7))
+  const clinic = useCurrentClinic()
+  // The clinic's month until one is picked (null), wherever the browser is.
+  const [chosenMonth, setMonth] = useState<string | null>(null)
+  const month = chosenMonth ?? clinicTodayIso(clinic.data?.timezone).slice(0, 7)
   const [mode, setMode] = useState<EarningsMode>('all')
   const { from, to } = monthRange(month)
   const mine = useMyEarnings(from, to, mode)

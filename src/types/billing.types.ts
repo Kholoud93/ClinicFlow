@@ -43,6 +43,8 @@ export type InvoiceFormValues = {
   dueOn: string
   items: InvoiceItem[]
   discount: number
+  /** A new invoice's currency: the one of the services on it (never pounds and dollars mixed). */
+  currency?: Currency
 }
 
 export type Payment = {

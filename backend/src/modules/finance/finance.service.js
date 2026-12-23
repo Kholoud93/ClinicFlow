@@ -225,13 +225,20 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
     const online = session.mode === 'online'
     let value = null
     let currency = 'EGP'
+    // Pulses a package (paid in pounds) covered on a session whose extra pulses were billed in dollars.
+    let poundsPart = 0
     if (session.patientPackageId) value = perUnitOfEnrollment.get(session.patientPackageId.toString()) ?? null
     else {
       const draws = session.pulseDraws ?? []
       const fromPackages = draws.reduce((sum, draw) => sum + draw.pulses * (perUnitOfEnrollment.get(draw.enrollmentId.toString()) ?? 0), 0)
       const invoiced = invoiceBySession.get(session._id.toString())
       if (draws.length || invoiced !== undefined) value = fromPackages + (invoiced?.total ?? 0)
-      if (!draws.length && invoiced) currency = invoiced.currency
+      if (invoiced?.currency === 'USD') {
+        // Dollars are never added to pounds: the invoice is the dollar part, the package the pound part.
+        currency = 'USD'
+        value = invoiced.total
+        poundsPart = fromPackages
+      }
     }
     row.sessions += 1
     if (online) row.onlineSessions += 1
@@ -248,6 +255,10 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
     if (currency !== 'USD') charged[row.isOwner ? 'owner' : 'other'][online ? 1 : 0] += 1
     row.staffCuts += cut
     if (currency === 'USD') {
+      if (poundsPart > 0) {
+        row.revenue += poundsPart
+        if (share.type === 'percent') row.earned += (poundsPart * share.value) / 100
+      }
       row.usd.sessions += 1
       if (online) row.usd.onlineSessions += 1
       row.usd.revenue += value

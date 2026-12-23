@@ -7,7 +7,8 @@ import type { Clinic } from '../../../types/clinic.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import { cn } from '../../../utils/cn.ts'
 import { contentText } from '../../../utils/content.ts'
-import { clinicTodayIso, formatDate, formatMoney, formatTime } from '../../../utils/formatDate.ts'
+import { clinicTodayIso, formatDate, formatTime } from '../../../utils/formatDate.ts'
+import { servicePriceLabel } from '../../../utils/service-price.ts'
 
 type Option = { id: string; label: string; hint?: string; run: () => void }
 type Line = { id: number; from: 'bot' | 'me'; body: ReactNode }
@@ -174,7 +175,7 @@ export function HamzaBookingChat({ slug, clinic, specialties, doctors, services,
     ask(c('whichService', { doctor: nameOf(doctor) }), list.map((item) => ({
       id: item.id,
       label: serviceName(item),
-      hint: `${formatMoney(item.price, language, item.currency)} · ${c('minutes', { count: item.durationMinutes })}`,
+      hint: `${servicePriceLabel(t, item, language)} · ${c('minutes', { count: item.durationMinutes })}`,
       run: pick(serviceName(item), () => chooseService(item)),
     })))
   }
@@ -185,7 +186,7 @@ export function HamzaBookingChat({ slug, clinic, specialties, doctors, services,
     const doctor = draft.current.doctor as Doctor
     const details = c('serviceDetails', {
       service: serviceName(service),
-      price: formatMoney(service.price, language, service.currency),
+      price: servicePriceLabel(t, service, language),
       minutes: service.durationMinutes,
       mode: service.mode === 'online' ? c('online') : c('inPerson'),
     })
@@ -293,7 +294,7 @@ export function HamzaBookingChat({ slug, clinic, specialties, doctors, services,
         <ul className="mt-1 space-y-0.5">
           <li>{nameOf(d.doctor)} · {serviceName(d.service)}</li>
           <li>{formatDate(d.date, language)} · {d.byArrival ? t('appointments.byArrival') : <span dir="ltr">{formatTime(d.time, language)}</span>}</li>
-          <li>{formatMoney(d.service.price, language, d.service.currency)}</li>
+          <li>{servicePriceLabel(t, d.service, language)}</li>
           <li>{d.name} · <span dir="ltr">{d.phone}</span></li>
         </ul>
       </>,
