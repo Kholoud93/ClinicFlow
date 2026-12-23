@@ -64,7 +64,8 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
   // Aesthetic clinics (the laser tool on) price by the session and set no length.
   const aesthetic = useAestheticClinic()
   // The clinicians' share is set by those who handle the clinic's money.
-  const canSetShare = useCan('finance.edit')
+  // Only aesthetic clinics pay their doctors per service; a service that already has a share keeps the field.
+  const canSetShare = useCan('finance.edit') && (aesthetic || service?.doctorShare?.percent != null)
   const form = useForm<FormValues>({
     resolver: zodResolver(schema(aesthetic)),
     defaultValues: {
