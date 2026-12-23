@@ -44,13 +44,13 @@ const schema = (flexibleLength: boolean) => z.object({
   onSite: z.boolean(),
   pricePerPulse: z.number().min(0, 'required'),
   active: z.boolean(),
-  sharePercent: z.number().min(0, 'required').max(100, 'required').or(z.nan()),
+  sharePercent: z.number().min(0, 'percent').max(100, 'percent').or(z.nan()),
   shareDeduct: z.number().min(0, 'required').or(z.nan()),
   shareDeductType: z.enum(['fixed', 'percent', 'per-pulse']),
 }).superRefine((value, ctx) => {
   // A flat-price service needs its price; one charged by the pulse may have none.
   if (!(value.pricePerPulse > 0) && !(value.price >= 1)) ctx.addIssue({ code: 'custom', message: 'required', path: ['price'] })
-  if (value.shareDeductType === 'percent' && value.shareDeduct > 100) ctx.addIssue({ code: 'custom', message: 'required', path: ['shareDeduct'] })
+  if (value.shareDeductType === 'percent' && value.shareDeduct > 100) ctx.addIssue({ code: 'custom', message: 'percent', path: ['shareDeduct'] })
 })
 
 type FormValues = ServiceFormValues & { sharePercent: number; shareDeduct: number; shareDeductType: ServiceDoctorShare['deductType'] }
@@ -64,7 +64,8 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
   // Aesthetic clinics (the laser tool on) price by the session and set no length.
   const aesthetic = useAestheticClinic()
   // The clinicians' share is set by those who handle the clinic's money.
-  const canSetShare = useCan('finance.edit')
+  // Only aesthetic clinics pay their doctors per service; a service that already has a share keeps the field.
+  const canSetShare = useCan('finance.edit') && (aesthetic || service?.doctorShare?.percent != null)
   const form = useForm<FormValues>({
     resolver: zodResolver(schema(aesthetic)),
     defaultValues: {

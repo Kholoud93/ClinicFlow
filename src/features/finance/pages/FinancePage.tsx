@@ -34,6 +34,7 @@ import { formatDate, formatMoney, formatMonth, formatNumber, todayIso } from '..
 import { findName, fullName } from '../../../utils/people.ts'
 import { UsdAccounts } from '../components/UsdAccounts.tsx'
 import { doctorSheet } from '../utils/doctor-sheet.ts'
+import { useAestheticClinic } from '../../../hooks/use-specialty-tools.ts'
 import { clinicApi } from '../../../services/clinic-api.ts'
 import { downloadXlsx } from '../../../utils/xlsx.ts'
 
@@ -406,6 +407,8 @@ export function FinancePage() {
   const [editingShare, setEditingShare] = useState<ClinicianEarnings | null>(null)
   const [editingCuts, setEditingCuts] = useState(false)
   const [downloading, setDownloading] = useState('')
+  // Aesthetic clinics keep a sheet per doctor; others have no use for it.
+  const showSheets = useAestheticClinic()
   // The month's sessions of one clinician (or all), as a sheet each in one workbook.
   async function downloadSheets(chosen: ClinicianEarnings[], key: string) {
     setDownloading(key)
@@ -611,9 +614,11 @@ export function FinancePage() {
                   <EmptyState title={t('common.emptyTitle')} description={t('finance.noEarnings')} />
                 ) : (
                   <section className="space-y-3">
-                    <div className="flex justify-end">
-                      <Button variant="secondary" disabled={downloading !== ''} onClick={() => void downloadSheets(clinicianRows, 'all')}>{t('finance.sheet.downloadAll')}</Button>
-                    </div>
+                    {showSheets ? (
+                      <div className="flex justify-end">
+                        <Button variant="secondary" disabled={downloading !== ''} onClick={() => void downloadSheets(clinicianRows, 'all')}>{t('finance.sheet.downloadAll')}</Button>
+                      </div>
+                    ) : null}
                     <DataTable>
                       <THead>
                         <tr>
@@ -646,7 +651,7 @@ export function FinancePage() {
                             </Td>
                             <Td>
                               <div className="flex items-center gap-1">
-                                {row.sessions > 0 ? <Button variant="ghost" disabled={downloading !== ''} onClick={() => void downloadSheets([row], row.doctorId)}>{t('finance.sheet.download')}</Button> : null}
+                                {showSheets && row.sessions > 0 ? <Button variant="ghost" disabled={downloading !== ''} onClick={() => void downloadSheets([row], row.doctorId)}>{t('finance.sheet.download')}</Button> : null}
                                 {canEdit && !row.isOwner ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}
                                 {canManage && !row.isOwner && doctors.data?.some((doctor) => doctor.id === row.doctorId && !doctor.deleted) ? <RecordActions onDelete={() => remove(`/doctors/${row.doctorId}`)} /> : null}
                               </div>
@@ -667,9 +672,9 @@ export function FinancePage() {
                               <p className="font-semibold text-emerald-700">{t('finance.clinicNet')}: {money(row.clinicNet)}</p>
                             </>
                           }
-                          action={row.sessions > 0 || (!row.isOwner && (canEdit || canManage)) ? (
+                          action={(showSheets && row.sessions > 0) || (!row.isOwner && (canEdit || canManage)) ? (
                             <div className="flex items-center gap-1">
-                              {row.sessions > 0 ? <Button variant="ghost" disabled={downloading !== ''} onClick={() => void downloadSheets([row], row.doctorId)}>{t('finance.sheet.download')}</Button> : null}
+                              {showSheets && row.sessions > 0 ? <Button variant="ghost" disabled={downloading !== ''} onClick={() => void downloadSheets([row], row.doctorId)}>{t('finance.sheet.download')}</Button> : null}
                               {canEdit && !row.isOwner ? <Button variant="ghost" onClick={() => setEditingShare(row)}>{t('finance.editShare')}</Button> : null}
                               {canManage && !row.isOwner && doctors.data?.some((doctor) => doctor.id === row.doctorId && !doctor.deleted) ? <RecordActions onDelete={() => remove(`/doctors/${row.doctorId}`)} /> : null}
                             </div>
