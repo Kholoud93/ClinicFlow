@@ -19,7 +19,7 @@ import { useContracts } from '../../../hooks/use-contracts.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { clinicNowKey, formatMoney } from '../../../utils/formatDate.ts'
+import { clinicNowKey, clinicTodayIso, formatMoney } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
 import { VisitTypeBadge } from '../components/VisitTypeBadge.tsx'
@@ -45,6 +45,14 @@ const actions: Array<{ status: AppointmentStatus; label: string }> = [
   { status: 'cancelled', label: 'appointments.markCancelled' },
   { status: 'no-show', label: 'appointments.markNoShow' },
 ]
+
+// Once the patient is here, going back to booked or waiting (or calling it a no-show) makes no sense;
+// an arrival marked by mistake is undone back to confirmed.
+const hiddenAfter: Partial<Record<AppointmentStatus, AppointmentStatus[]>> = {
+  arrived: ['pending', 'no-show'],
+  'in-session': ['pending', 'confirmed', 'no-show'],
+  completed: ['pending', 'confirmed', 'arrived', 'no-show'],
+}
 
 export function AppointmentDetailsPage() {
   const { t, i18n } = useTranslation()
@@ -76,6 +84,8 @@ export function AppointmentDetailsPage() {
   const current = appointment.data
   // A visit still to come can't be a no-show yet.
   const visitAhead = current ? `${current.date} ${current.time}` > clinicNowKey(clinic?.timezone) : false
+  // A visit on a later day can't have the patient here, in session or done yet.
+  const dayAhead = current ? current.date > clinicTodayIso(clinic?.timezone) : false
   const enrollments = usePatientPackages(current?.patientId)
   const service = services.data?.find((item) => item.id === current?.serviceId)
   const me = useMyClinicianProfile()
@@ -143,7 +153,7 @@ export function AppointmentDetailsPage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold">
-                {findName(patients.data, current.patientId)}
+                <Link to={`/app/patients/${current.patientId}`} className="hover:underline">{findName(patients.data, current.patientId)}</Link>
                 <RiskFlagBadge level={patients.data?.find((item) => item.id === current.patientId)?.riskFlag.level ?? 'none'} />
                 <VisitTypeBadge type={current.visitType} />
                 <SpecialDiscountBadge discount={patients.data?.find((item) => item.id === current.patientId)?.specialDiscount} withNote />
@@ -184,12 +194,13 @@ export function AppointmentDetailsPage() {
             <p className="sm:col-span-2"><span className="block text-xs text-slate-500">{t('appointments.reason')}</span>{contentText(t, current.reasonKey, current.reason)}</p>
           </section>
           <div className="flex flex-wrap gap-2">
-            {(canFinish || (current.status !== 'in-session' && current.status !== 'completed') ? actions : []).filter((action) => action.status !== current.status && (canFinish || action.status !== 'completed') && (action.status !== 'no-show' || !visitAhead)).map((action) => (
+            {(canFinish || (current.status !== 'in-session' && current.status !== 'completed') ? actions : []).filter((action) => action.status !== current.status && !hiddenAfter[current.status]?.includes(action.status) && (canFinish || action.status !== 'completed') && (action.status !== 'no-show' || !visitAhead) && (!dayAhead || !['arrived', 'in-session', 'completed'].includes(action.status))).map((action) => (
               <Button key={action.status} variant="secondary" disabled={updateStatus.isPending} onClick={() => changeStatus(action.status)}>
-                {t(action.label)}
+                {t(current.status === 'arrived' && action.status === 'confirmed' ? 'appointments.undoArrival' : action.label)}
               </Button>
             ))}
-            {current.department === 'therapy' && current.status === 'completed' && records.isSuccess ? (
+            {/* The visit's own note, for every specialty: written by its clinician once the patient is in. */}
+            {(current.status === 'in-session' || current.status === 'completed') && records.isSuccess ? (
               linkedNote ? (
                 <Link className="inline-flex items-center rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white" to={`/app/records/${linkedNote.id}`}>{t('appointments.openSessionNote')}</Link>
               ) : me.data?.id === current.doctorId ? (

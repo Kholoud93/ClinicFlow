@@ -34,6 +34,12 @@ export async function earnings(req, res) {
   return sendSuccess(res, { message: 'Clinician earnings', data })
 }
 
+// Each charged session behind the earnings, with what the clinician took from it (the doctor's sheet).
+export async function earningSessions(req, res) {
+  const data = await financeService.earningSessions(req.clinicId, req.query)
+  return sendSuccess(res, { message: 'Clinician sessions', data })
+}
+
 export async function setOnlineShare(req, res) {
   const data = await financeService.setOnlineShare(req.clinicId, req.params.doctorId, req.body)
   return sendSuccess(res, { message: 'Online share saved', data })
@@ -61,6 +67,8 @@ export async function mine(req, res) {
       earned: Math.round(earned * 100) / 100,
       usd: { revenue: row?.usd.revenue ?? 0, earned: Math.round(usdEarned * 100) / 100 },
       owner,
+      // No pay set for this clinician yet: their part can't be shown as 0.
+      hasShare: owner || (scope.doctor.share?.type ?? 'none') !== 'none' || (scope.doctor.onlineShare?.type ?? 'same') !== 'same',
       staffCuts: row?.staffCuts ?? 0,
     },
   })

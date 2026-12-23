@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useCurrentClinic, useDayAppointments, useDoctors, useMarkWhatsappReminded } from '../../../hooks/use-clinic.ts'
+import { useCurrentClinic, useDayAppointments, useDoctors, useMarkWhatsappReminded, useSeesOwnOnly } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { DayAppointment } from '../../../types/appointment.types.ts'
 import type { Clinic } from '../../../types/clinic.types.ts'
@@ -52,6 +52,7 @@ export function WhatsappReminders() {
   const { t, i18n } = useTranslation()
   const clinic = useCurrentClinic().data
   const doctors = useDoctors()
+  const ownOnly = useSeesOwnOnly()
   const [day, setDay] = useState<Day>('tomorrow')
   // Counted from the clinic's day, wherever the browser is.
   const date = format(addDays(parseDateOnly(clinicTodayIso(clinic?.timezone)), DAY_OFFSET[day]), 'yyyy-MM-dd')
@@ -107,7 +108,7 @@ export function WhatsappReminders() {
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-50">{item.patientName}</span>
                   <span className="block text-xs text-slate-500">
-                    <span dir="ltr">{visitHour(t, item, i18n.language)}</span> · {item.doctorName}
+                    <span dir="ltr">{visitHour(t, item, i18n.language)}</span>{ownOnly ? null : ` · ${item.doctorName}`}
                   </span>
                   {item.whatsappRemindedAt ? (
                     <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">

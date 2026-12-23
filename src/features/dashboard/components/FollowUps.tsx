@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useCurrentClinic, useFollowUpsDue, useSetFollowUp } from '../../../hooks/use-clinic.ts'
+import { useCurrentClinic, useFollowUpsDue, useSeesOwnOnly, useSetFollowUp } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { FollowUpChange, FollowUpDue } from '../../../types/front-desk.types.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -20,6 +20,7 @@ const DAY = 24 * 60 * 60 * 1000
 export function FollowUps() {
   const { t, i18n } = useTranslation()
   const clinic = useCurrentClinic().data
+  const ownOnly = useSeesOwnOnly()
   const query = useFollowUpsDue()
   const change = useSetFollowUp()
   const items = query.data ?? []
@@ -59,7 +60,7 @@ export function FollowUps() {
                       {item.patientName}
                     </Link>
                     <span className="block text-xs text-slate-500">
-                      {item.doctorName} · {t('followUps.lastVisit', { date: formatDate(item.visitDate, i18n.language) })}
+                      {ownOnly ? '' : `${item.doctorName} · `}{t('followUps.lastVisit', { date: formatDate(item.visitDate, i18n.language) })}
                     </span>
                   </span>
                   <span

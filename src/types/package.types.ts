@@ -17,6 +17,8 @@ export type SessionPackage = {
   pulseCount: number
   price: number
   validityDays: number
+  /** Set: the package lasts this many calendar months. */
+  validityMonths: number | null
   /** Visits of these services draw a session when they finish. Empty: therapy sessions only. */
   serviceIds: string[]
   active: boolean
@@ -30,7 +32,7 @@ export type PackageFormValues = {
   sessionCount: number
   pulseCount: number
   price: number
-  validityDays: number
+  validityMonths: number
   serviceIds: string[]
   active: boolean
 }

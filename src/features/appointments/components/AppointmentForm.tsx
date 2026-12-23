@@ -85,7 +85,8 @@ export function AppointmentForm({
   const form = useForm<AppointmentFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      patientId: appointment?.patientId ?? initialPatientId ?? patients[0]?.id ?? '',
+      // Picked on purpose: a preselected patient is too easy to book by mistake.
+      patientId: appointment?.patientId ?? initialPatientId ?? '',
       doctorId: appointment?.doctorId ?? initialDoctorId ?? doctors.find((item) => !item.deleted)?.id ?? '',
       serviceId: appointment?.serviceId ?? '',
       date: appointment?.date ?? initialDate ?? '',
@@ -99,7 +100,7 @@ export function AppointmentForm({
       meetingUrl: appointment?.meetingUrl ?? '',
       repeatEvery: '',
       repeatCount: 6,
-      contractId: appointment ? appointment.contractId ?? '' : patients.find((item) => item.id === (initialPatientId ?? patients[0]?.id))?.contractId ?? '',
+      contractId: appointment ? appointment.contractId ?? '' : patients.find((item) => item.id === initialPatientId)?.contractId ?? '',
       approvalNumber: appointment?.approvalNumber ?? '',
       depositAmount: 0,
       depositMethod: 'cash',
@@ -198,7 +199,7 @@ export function AppointmentForm({
 
   return (
     <form className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Select searchable label={t('common.patient')} options={patients.filter((item) => !item.deleted || item.id === appointment?.patientId).map((item) => ({ value: item.id, label: fullName(item) }))} error={fieldError(t, form.formState.errors.patientId?.message)} required {...form.register('patientId', {
+      <Select searchable label={t('common.patient')} options={[{ value: '', label: t('common.select') }, ...patients.filter((item) => !item.deleted || item.id === appointment?.patientId).map((item) => ({ value: item.id, label: fullName(item) }))]} error={fieldError(t, form.formState.errors.patientId?.message)} required {...form.register('patientId', {
         // A patient on a contract is booked through it unless the desk changes it.
         onChange: (event) => {
           if (!appointment) form.setValue('contractId', patients.find((item) => item.id === event.target.value)?.contractId ?? '')
@@ -302,7 +303,7 @@ export function AppointmentForm({
 
       {contractOptions.length ? (
         <>
-          <Select label={t('contracts.payer')} options={[{ value: '', label: t('contracts.cash') }, ...contractOptions]} {...form.register('contractId')} />
+          <Select label={t('contracts.payer')} options={[{ value: '', label: t('contracts.cash') }, ...contractOptions]} value={contractId ?? ''} {...form.register('contractId')} />
           {contractId ? (
             <Input label={t('contracts.approvalNumber')} dir="ltr" hint={coverage.data?.requiresApproval ? t('contracts.approvalRequired') : undefined} {...form.register('approvalNumber')} />
           ) : (

@@ -155,6 +155,7 @@ test('online sessions: pounds and dollars apart, their own pay and desk cut, and
     { sessions: mine.sessions, revenue: mine.revenue, earned: mine.earned, usd: mine.usd },
     { sessions: 1, revenue: 1000, earned: 695, usd: { revenue: 0, earned: 0 } },
   )
+  assert.equal(mine.hasShare, true)
   const desk = { token: (await request('/auth/login', { method: 'POST', body: { email: 'desk1@online.test', password: 'password123' } })).json.data.token, clinicId: owner.clinicId }
   assert.equal((await request(`/finance/mine${july}`, desk)).status, 404)
   // The owner's own card: their sessions are theirs (no desk cut from them until one is set), not zero for lack of a share.
@@ -163,6 +164,7 @@ test('online sessions: pounds and dollars apart, their own pay and desk cut, and
     { sessions: ownerMine.sessions, earned: ownerMine.earned, usd: ownerMine.usd, owner: ownerMine.owner, staffCuts: ownerMine.staffCuts },
     { sessions: 1, earned: 0, usd: { revenue: 100, earned: 100 }, owner: true, staffCuts: 0 },
   )
+  assert.equal(ownerMine.hasShare, true)
   // A desk cut from the owner's sessions is in pounds only: the owner's dollar session pays none.
   assert.equal((await request('/finance/staff-cuts', {
     method: 'PUT',

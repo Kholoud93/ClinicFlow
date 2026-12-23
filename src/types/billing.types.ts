@@ -129,6 +129,21 @@ export type ProfitSummary = {
 /** clinic-fixed: the clinic keeps `value` per session and the clinician takes the rest after staff cuts. */
 export type ClinicianShare = { type: 'none' | 'percent' | 'fixed' | 'clinic-fixed'; value: number }
 
+/** One charged session behind a clinician's earnings (the doctor's sheet). */
+export type EarningSession = {
+  appointmentId: string
+  doctorId: string
+  date: string
+  patientName: string
+  serviceId: string | null
+  serviceName: string
+  pulses: number | null
+  pricePerPulse: number | null
+  currency: 'EGP' | 'USD'
+  value: number
+  earned: number
+}
+
 export type ClinicianEarnings = {
   doctorId: string
   name: string
@@ -163,6 +178,8 @@ export type MyEarnings = {
   usd: { revenue: number; earned: number }
   /** The clinic owner: their part is what is left after any share and the staff's cuts. */
   owner?: boolean
+  /** False when the clinic hasn't set this clinician's pay yet. */
+  hasShare?: boolean
   staffCuts?: number
 }
 

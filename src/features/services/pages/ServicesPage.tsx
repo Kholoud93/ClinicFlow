@@ -10,7 +10,7 @@ import { SearchInput } from '../../../components/common/SearchInput.tsx'
 import { QueryState } from '../../../components/shared/QueryState.tsx'
 import { DepartmentBadge } from '../../../components/shared/DepartmentBadge.tsx'
 import { DepartmentFilter, type DepartmentFilterValue } from '../../../components/shared/DepartmentFilter.tsx'
-import { useHasDepartments } from '../../../hooks/use-clinic.ts'
+import { useCan, useHasDepartments } from '../../../hooks/use-clinic.ts'
 import { StatusBadge } from '../../../components/shared/StatusBadge.tsx'
 import { Button } from '../../../components/ui/Button.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
@@ -19,20 +19,23 @@ import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
-import { useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
+import { useAestheticClinic, useSpecialtyTool } from '../../../hooks/use-specialty-tools.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { useSaveService, useServices, useSpecialties } from '../../../hooks/use-clinic.ts'
 import { appointmentModes } from '../../../types/appointment.types.ts'
-import type { ClinicService, ServiceFormValues } from '../../../types/catalog.types.ts'
+import type { ClinicService, ServiceDoctorShare, ServiceFormValues } from '../../../types/catalog.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { fieldError } from '../../../utils/forms.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
 import { matchesSearch } from '../../../utils/search-text.ts'
 
-const schema = z.object({
+// A laser / aesthetic clinic's sessions have no set length: left empty, the visit takes this long on the calendar.
+const DEFAULT_MINUTES = 30
+
+const schema = (flexibleLength: boolean) => z.object({
   specialtyId: z.string().min(1, 'required'),
   name: z.string().trim().min(2, 'min'),
-  durationMinutes: z.number({ error: 'required' }).min(10, 'required'),
+  durationMinutes: flexibleLength ? z.number().min(10, 'required').or(z.nan()) : z.number({ error: 'required' }).min(10, 'required'),
   price: z.number({ error: 'required' }).min(0, 'required'),
   mode: z.enum(appointmentModes),
   currency: z.enum(['EGP', 'USD']),
@@ -41,10 +44,16 @@ const schema = z.object({
   onSite: z.boolean(),
   pricePerPulse: z.number().min(0, 'required'),
   active: z.boolean(),
+  sharePercent: z.number().min(0, 'required').max(100, 'required').or(z.nan()),
+  shareDeduct: z.number().min(0, 'required').or(z.nan()),
+  shareDeductType: z.enum(['fixed', 'percent', 'per-pulse']),
 }).superRefine((value, ctx) => {
   // A flat-price service needs its price; one charged by the pulse may have none.
   if (!(value.pricePerPulse > 0) && !(value.price >= 1)) ctx.addIssue({ code: 'custom', message: 'required', path: ['price'] })
+  if (value.shareDeductType === 'percent' && value.shareDeduct > 100) ctx.addIssue({ code: 'custom', message: 'required', path: ['shareDeduct'] })
 })
+
+type FormValues = ServiceFormValues & { sharePercent: number; shareDeduct: number; shareDeductType: ServiceDoctorShare['deductType'] }
 
 function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () => void }) {
   const { t } = useTranslation()
@@ -52,8 +61,12 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
   const specialties = useSpecialties()
   const liveSpecialties = (specialties.data ?? []).filter((item) => !item.deleted)
   const save = useSaveService()
-  const form = useForm<ServiceFormValues>({
-    resolver: zodResolver(schema),
+  // Aesthetic clinics (the laser tool on) price by the session and set no length.
+  const aesthetic = useAestheticClinic()
+  // The clinicians' share is set by those who handle the clinic's money.
+  const canSetShare = useCan('finance.edit')
+  const form = useForm<FormValues>({
+    resolver: zodResolver(schema(aesthetic)),
     defaultValues: {
       specialtyId: service?.specialtyId ?? liveSpecialties[0]?.id ?? '',
       name: service ? contentText(t, service.nameKey, service.name) : '',
@@ -67,16 +80,33 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
       pricePerPulse: service?.pricePerPulse ?? 0,
       active: service?.active ?? true,
       onSite: service?.onSite ?? true,
+      sharePercent: service?.doctorShare?.percent ?? Number.NaN,
+      shareDeduct: service?.doctorShare?.deduct || Number.NaN,
+      shareDeductType: service?.doctorShare?.deductType ?? 'fixed',
     },
   })
+  const shareSet = !Number.isNaN(useWatch({ control: form.control, name: 'sharePercent' }))
+  const deductType = useWatch({ control: form.control, name: 'shareDeductType' })
+
+  function submit({ sharePercent, shareDeduct, shareDeductType, ...values }: FormValues) {
+    const doctorShare: ServiceDoctorShare | undefined = canSetShare
+      ? Number.isNaN(sharePercent)
+        ? { percent: null, deduct: 0, deductType: 'fixed' }
+        : { percent: sharePercent, deduct: Number.isNaN(shareDeduct) ? 0 : shareDeduct, deductType: shareDeductType }
+      : undefined
+    save.mutate(
+      { values: { ...values, durationMinutes: Number.isNaN(values.durationMinutes) ? DEFAULT_MINUTES : values.durationMinutes, doctorShare }, id: service?.id },
+      { onSuccess: () => { toast.success(t('services.saved')); onDone() } },
+    )
+  }
   const byPulse = useWatch({ control: form.control, name: 'pricePerPulse' }) > 0
   // Pulse pricing is for laser clinics and the operation flag for surgical ones;
   // a service that already has either keeps the field so it can be changed.
-  const showPulse = useSpecialtyTool('laser') || (service?.pricePerPulse ?? 0) > 0
+  const showPulse = aesthetic || (service?.pricePerPulse ?? 0) > 0
   const showSurgery = useSpecialtyTool('surgery') || Boolean(service?.surgery)
 
   return (
-    <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: service?.id }, { onSuccess: () => { toast.success(t('services.saved')); onDone() } }))} noValidate>
+    <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(submit)} noValidate>
       <div className="sm:col-span-2">
         <Select label={t('common.specialty')} options={liveSpecialties.map((item) => ({ value: item.id, label: hasDepartments ? `${contentText(t, item.nameKey, item.name)} · ${t(`departments.${item.department}`)}` : contentText(t, item.nameKey, item.name) }))} required {...form.register('specialtyId')} />
       </div>
@@ -90,8 +120,8 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
       <div className="sm:col-span-2">
         <Input label={t('services.name')} error={fieldError(t, form.formState.errors.name?.message)} required {...form.register('name')} />
       </div>
-      <Input label={t('common.duration')} type="number" min={10} error={fieldError(t, form.formState.errors.durationMinutes?.message)} required {...form.register('durationMinutes', { valueAsNumber: true })} />
-      <Input label={byPulse ? t('services.sessionFee') : t('common.price')} type="number" min={0} error={fieldError(t, form.formState.errors.price?.message)} required {...form.register('price', { valueAsNumber: true })} />
+      <Input label={t('common.duration')} type="number" min={10} error={fieldError(t, form.formState.errors.durationMinutes?.message)} required={!aesthetic} {...form.register('durationMinutes', { valueAsNumber: true })} />
+      <Input label={byPulse ? t('services.sessionFee') : aesthetic ? t('services.sessionPrice') : t('common.price')} type="number" min={0} error={fieldError(t, form.formState.errors.price?.message)} required {...form.register('price', { valueAsNumber: true })} />
       <div className="sm:col-span-2">
         <Select
           label={t('services.currency')}
@@ -115,6 +145,23 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
         <div className="sm:col-span-2">
           <Input label={t('services.pricePerPulse')} type="number" min={0} step="0.01" error={fieldError(t, form.formState.errors.pricePerPulse?.message)} {...form.register('pricePerPulse', { valueAsNumber: true })} />
         </div>
+      ) : null}
+      {canSetShare ? (
+        <fieldset className="grid gap-4 rounded-xl border border-slate-200 p-4 sm:col-span-2 sm:grid-cols-3 dark:border-slate-700">
+          <legend className="px-1 text-sm font-semibold">{t('services.doctorShare.title')}</legend>
+          <Input label={t('services.doctorShare.percent')} type="number" min={0} max={100} step="0.01" error={fieldError(t, form.formState.errors.sharePercent?.message)} {...form.register('sharePercent', { valueAsNumber: true })} />
+          {shareSet ? (
+            <>
+              <Select
+                label={t('services.doctorShare.deductType')}
+                value={deductType}
+                options={(['fixed', 'percent', ...(showPulse ? ['per-pulse' as const] : [])] as const).map((item) => ({ value: item, label: t(`services.doctorShare.types.${item}`) }))}
+                {...form.register('shareDeductType')}
+              />
+              <Input label={t('services.doctorShare.deduct')} type="number" min={0} step="0.01" error={fieldError(t, form.formState.errors.shareDeduct?.message)} {...form.register('shareDeduct', { valueAsNumber: true })} />
+            </>
+          ) : null}
+        </fieldset>
       ) : null}
       {showSurgery ? (
         <label className="flex items-start gap-2 text-sm sm:col-span-2">

@@ -85,7 +85,7 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
   const form = useForm<MedicalRecordFormValues>({
     resolver: zodResolver(schema) as never,
     defaultValues: {
-      patientId: record?.patientId ?? defaultPatientId ?? patients.data?.[0]?.id ?? '',
+      patientId: record?.patientId ?? defaultPatientId ?? '',
       // The author is always the signed-in clinician; the server enforces it too.
       doctorId: record?.doctorId ?? me.data?.id ?? '',
       type: record?.type ?? (me.data?.department === 'therapy' ? 'therapy-session' : 'psychiatric-assessment'),
@@ -200,13 +200,13 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Select label={t('common.patient')} disabled={Boolean(appointmentId)} options={(patients.data ?? []).filter((patient) => !patient.deleted || patient.id === form.getValues('patientId')).map((patient) => ({ value: patient.id, label: fullName(patient) }))} required {...form.register('patientId')} />
+      <Select label={t('common.patient')} searchable disabled={Boolean(appointmentId)} options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).filter((patient) => !patient.deleted || patient.id === form.getValues('patientId')).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} error={fieldError(t, errors.patientId?.message)} required {...form.register('patientId')} />
       <Input
         label={t('records.clinician')}
         readOnly
         value={doctor ? (hasDepartments ? `${fullName(doctor)} · ${t(`departments.${doctor.department}`)}` : fullName(doctor)) : ''}
       />
-      <Select label={t('records.noteType')} options={options} {...form.register('type')} />
+      <Select label={t('records.noteType')} options={options} {...form.register('type')} value={type} />
       <Input label={t('common.date')} type="date" error={fieldError(t, errors.date?.message)} required {...form.register('date')} />
 
       <div className={cn('relative', assessment ? undefined : 'sm:col-span-2')}>

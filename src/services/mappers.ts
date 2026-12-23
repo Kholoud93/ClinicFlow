@@ -316,6 +316,13 @@ export function mapService(raw: Record<string, unknown>): ClinicService {
     currency: raw.currency === 'USD' ? 'USD' : 'EGP',
     surgery: Boolean(raw.surgery),
     pricePerPulse: Number(raw.pricePerPulse ?? 0),
+    ...(raw.doctorShare && typeof raw.doctorShare === 'object'
+      ? (() => {
+          const share = raw.doctorShare as Record<string, unknown>
+          const deductType = share.deductType === 'percent' || share.deductType === 'per-pulse' ? share.deductType : 'fixed'
+          return { doctorShare: { percent: share.percent === null || share.percent === undefined ? null : Number(share.percent), deduct: Number(share.deduct ?? 0), deductType } as const }
+        })()
+      : {}),
     active: Boolean(raw.active ?? true),
     onSite: raw.onSite !== false,
     deleted: Boolean(raw.deleted),
@@ -369,6 +376,7 @@ export function mapRecord(raw: Record<string, unknown>): MedicalRecord {
       : [],
     permissions: {
       canEdit: Boolean(permissions.canEdit),
+      canDelete: Boolean(permissions.canDelete),
       canSign: Boolean(permissions.canSign),
       canAddAddendum: Boolean(permissions.canAddAddendum),
     },
@@ -419,6 +427,7 @@ export function mapPackage(raw: Record<string, unknown>): SessionPackage {
     pulseCount: Number(raw.pulseCount ?? 0),
     price: Number(raw.price ?? 0),
     validityDays: Number(raw.validityDays ?? 0),
+    validityMonths: raw.validityMonths ? Number(raw.validityMonths) : null,
     serviceIds: Array.isArray(raw.serviceIds) ? raw.serviceIds.map(String) : [],
     active: Boolean(raw.active ?? true),
   }
@@ -546,6 +555,7 @@ export function mapStaff(raw: Record<string, unknown>): StaffMember {
     email: String(raw.email ?? ''),
     phone: String(raw.phone ?? ''),
     role: fromApiStaffRole(String(raw.role ?? 'receptionist')),
+    isOwner: raw.role === 'owner',
     status: (String(raw.status) === 'invited' ? 'invited' : 'active') as StaffStatus,
     awaitingAcceptance: Boolean(raw.awaitingAcceptance),
   }

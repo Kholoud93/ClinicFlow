@@ -122,7 +122,7 @@ async function resolveOwner(ownerInput, session) {
   return { user, created: true }
 }
 
-async function createSpecialties(clinicId, specialties, session) {
+export async function createSpecialties(clinicId, specialties, session) {
   const docs = normalizeSpecialties(specialties).map((item) => ({
     clinicId,
     department: item.department,
@@ -133,7 +133,8 @@ async function createSpecialties(clinicId, specialties, session) {
   if (docs.length === 0) {
     return []
   }
-  const created = await Specialty.create(docs, session ? { session } : undefined)
+  // Inside a transaction Mongoose saves several documents only one after another (ordered).
+  const created = await Specialty.create(docs, session ? { session, ordered: true } : undefined)
   return created.map((item) => item.toSafeObject())
 }
 

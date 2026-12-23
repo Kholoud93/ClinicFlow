@@ -6,7 +6,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useCan, useMyClinicianProfile, useSaveCareTeam } from '../../../hooks/use-clinic.ts'
+import { useCan, useHasTherapists, useMyClinicianProfile, useSaveCareTeam } from '../../../hooks/use-clinic.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import type { Patient } from '../../../types/patient.types.ts'
@@ -18,6 +18,8 @@ export function CareTeamCard({ patient, doctors }: { patient: Patient; doctors: 
   const { t } = useTranslation()
   const me = useMyClinicianProfile()
   const canEdit = useCan('patients.edit')
+  // A clinic without therapists (or a patient without one) has no therapist slot.
+  const showTherapist = useHasTherapists() || Boolean(patient.primaryTherapistId)
   const save = useSaveCareTeam()
   const [editing, setEditing] = useState(false)
   const [doctorId, setDoctorId] = useState(patient.primaryDoctorId ?? '')
@@ -40,10 +42,10 @@ export function CareTeamCard({ patient, doctors }: { patient: Patient; doctors: 
           </Button>
         ) : null}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className={cn('grid gap-3', showTherapist && 'sm:grid-cols-2')}>
         {([
           ['primaryDoctor', patient.primaryDoctorId],
-          ['primaryTherapist', patient.primaryTherapistId],
+          ...(showTherapist ? [['primaryTherapist', patient.primaryTherapistId]] as const : []),
         ] as const).map(([key, id]) => (
           <div key={key} className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 dark:border-teal-900 dark:bg-teal-950/40">
             <p className="text-xs font-medium text-teal-800 dark:text-teal-200">{t(`patients.${key}`)}</p>
@@ -72,7 +74,7 @@ export function CareTeamCard({ patient, doctors }: { patient: Patient; doctors: 
           }}
         >
           <Select searchable label={t('patients.primaryDoctor')} options={options} value={doctorId} onChange={(event) => setDoctorId(event.target.value)} />
-          <Select searchable label={t('patients.primaryTherapist')} options={options} value={therapistId} onChange={(event) => setTherapistId(event.target.value)} />
+          {showTherapist ? <Select searchable label={t('patients.primaryTherapist')} options={options} value={therapistId} onChange={(event) => setTherapistId(event.target.value)} /> : null}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setEditing(false)}>{t('common.cancel')}</Button>
             <Button type="submit" disabled={save.isPending}>{save.isPending ? t('common.saving') : t('common.save')}</Button>

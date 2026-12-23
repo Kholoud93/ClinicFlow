@@ -50,7 +50,11 @@ export async function getPublicDoctor(slug, doctorId) {
 export async function getPublicServices(slug) {
   const clinic = await getPublicClinicBySlug(slug)
   const services = await Service.find({ clinicId: clinic._id, active: true, onSite: { $ne: false } }).sort({ name: 1 })
-  return services.map((item) => item.toSafeObject())
+  // The clinicians' share stays inside the clinic.
+  return services.map((item) => {
+    const { doctorShare: _hidden, ...rest } = item.toSafeObject()
+    return rest
+  })
 }
 
 // Visit times are stored as clinic-local times, so "already passed" is judged by the clinic's clock.

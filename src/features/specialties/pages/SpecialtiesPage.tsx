@@ -18,7 +18,7 @@ import { Select } from '../../../components/ui/Select.tsx'
 import { RecordActions } from '../../../components/ui/RecordActions.tsx'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
-import { useCurrentClinic, useSaveSpecialty, useSpecialties } from '../../../hooks/use-clinic.ts'
+import { useCurrentClinic, useHasDepartments, useSaveSpecialty, useSpecialties } from '../../../hooks/use-clinic.ts'
 import { clinicTypeProfile } from '../../../types/clinic-type.ts'
 import type { Specialty, SpecialtyFormValues } from '../../../types/catalog.types.ts'
 import { departments } from '../../../types/department.types.ts'
@@ -103,6 +103,7 @@ export function SpecialtiesPage() {
   const { t } = useTranslation()
   const clinic = useCurrentClinic()
   const mentalHealth = clinicTypeProfile(clinic.data?.type).departments.includes('psychiatry')
+  const hasDepartments = useHasDepartments()
   const query = useSpecialties()
   const [search, setSearch] = useState('')
   const [department, setDepartment] = useState<DepartmentFilterValue>('all')
@@ -123,12 +124,12 @@ export function SpecialtiesPage() {
       {filtered.length === 0 ? <EmptyState title={t('common.emptyTitle')} description={t('specialties.empty')} /> : (
         <>
           <DataTable>
-            <THead><tr><Th>{t('common.name')}</Th><Th>{t('departments.label')}</Th><Th>{t('common.status')}</Th><Th>{t('common.actions')}</Th></tr></THead>
+            <THead><tr><Th>{t('common.name')}</Th>{hasDepartments ? <Th>{t('departments.label')}</Th> : null}<Th>{t('common.status')}</Th><Th>{t('common.actions')}</Th></tr></THead>
             <tbody>
               {filtered.map((item) => (
                 <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                   <Td className="font-medium">{contentText(t, item.nameKey, item.name)}</Td>
-                  <Td><DepartmentBadge department={item.department} /></Td>
+                  {hasDepartments ? <Td><DepartmentBadge department={item.department} /></Td> : null}
                   <Td><StatusBadge status={item.active ? 'active' : 'inactive'} /></Td>
                   <Td><RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/specialties/${item.id}`)} /></Td>
                 </tr>
@@ -137,7 +138,7 @@ export function SpecialtiesPage() {
           </DataTable>
           <MobileCards>
             {filtered.map((item) => (
-              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex gap-2"><DepartmentBadge department={item.department} /><StatusBadge status={item.active ? 'active' : 'inactive'} /></div>} action={<RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/specialties/${item.id}`)} />} />
+              <RecordCard key={item.id} title={contentText(t, item.nameKey, item.name)} meta={<div className="flex gap-2">{hasDepartments ? <DepartmentBadge department={item.department} /> : null}<StatusBadge status={item.active ? 'active' : 'inactive'} /></div>} action={<RecordActions onEdit={() => setEditing(item)} onDelete={() => remove(`/specialties/${item.id}`)} />} />
             ))}
           </MobileCards>
         </>

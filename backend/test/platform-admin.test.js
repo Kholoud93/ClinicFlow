@@ -12,6 +12,7 @@ const { env } = await import('../src/config/env.js')
 const { User } = await import('../src/modules/users/user.model.js')
 const { Clinic } = await import('../src/modules/clinics/clinic.model.js')
 const { hashPassword } = await import('../src/utils/password.js')
+const { createSpecialties } = await import('../src/modules/platform/platform.service.js')
 
 let server
 let baseUrl
@@ -242,4 +243,21 @@ test('platform admin: discounts, partial payments, collections and fixing a wron
   const ownerToken = (await request('/auth/login', { method: 'POST', body: { email: 'owner@first-price.test', password: 'password123' } })).json.data.token
   const own = await request('/clinics/current', { token: ownerToken, clinicId: firstYear })
   assert.equal(JSON.stringify(own.json).includes('4500'), false)
+})
+
+// The live database runs clinic creation in a transaction (this suite's doesn't, so it never
+// took that path): several specialties saved with a session must not be refused.
+test('platform admin: a new clinic with several specialties saves them within a session', async () => {
+  const session = await mongoose.startSession()
+  try {
+    const clinicId = new mongoose.Types.ObjectId()
+    const saved = await createSpecialties(clinicId, [
+      { name: 'Pediatrics', department: 'general' },
+      { name: 'Dermatology', department: 'general' },
+      { name: 'Dentistry', department: 'general' },
+    ], session)
+    assert.equal(saved.length, 3)
+  } finally {
+    await session.endSession()
+  }
 })

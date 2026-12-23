@@ -47,7 +47,7 @@ export function MyEarningsCard() {
         ))}
       </div>
       {data ? (
-        <dl className="grid gap-4 text-sm sm:grid-cols-3">
+        <dl className={cn('grid gap-4 text-sm', data.hasShare === false ? 'sm:grid-cols-2' : 'sm:grid-cols-3')}>
           <div>
             <dt className="text-xs text-slate-500">{t('myEarnings.sessions')}</dt>
             <dd className="text-xl font-semibold">{formatNumber(data.sessions, i18n.language)}</dd>
@@ -58,11 +58,11 @@ export function MyEarningsCard() {
             <dd className="text-xl font-semibold">{money(data.revenue)}</dd>
             {data.usd.revenue > 0 ? <dd className="font-semibold">{dollars(data.usd.revenue)}</dd> : null}
           </div>
-          <div>
+          {data.hasShare === false ? null : <div>
             <dt className="text-xs text-slate-500">{t('myEarnings.earned')}</dt>
             <dd className="text-xl font-semibold text-emerald-700">{money(data.earned)}</dd>
             {data.usd.earned > 0 ? <dd className="font-semibold text-emerald-700">{dollars(data.usd.earned)}</dd> : null}
-          </div>
+          </div>}
         </dl>
       ) : null}
     </section>
