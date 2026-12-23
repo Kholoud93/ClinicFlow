@@ -478,7 +478,20 @@ export async function listAppointments(clinicId, query) {
  * dashboard's day view. Cancelled visits are included so they can be shown.
  */
 export async function dayBoard(clinicId, { date, doctorId, timezone }) {
-  const filter = { clinicId, date }
+  // With the visits of the day before that run past midnight into this one (25:00 is
+  // 01:00 here) and are still open, so the desk keeps them after the date turns.
+  const filter = {
+    clinicId,
+    $or: [
+      { date },
+      {
+        date: addDays(date, -1),
+        byArrival: { $ne: true },
+        startAt: { $gte: combineDateTime(date, '00:00') },
+        status: { $in: [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED, APPOINTMENT_STATUS.ARRIVED, APPOINTMENT_STATUS.IN_SESSION] },
+      },
+    ],
+  }
   if (doctorId) filter.doctorId = doctorId
   // Visit times are stored as clinic-local times, so the queue counts from the clinic's own clock.
   const queue = await queuePositions(clinicId, date, clinicNow(timezone))

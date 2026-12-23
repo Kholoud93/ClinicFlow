@@ -19,7 +19,7 @@ import { useContracts } from '../../../hooks/use-contracts.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { clinicNowKey, clinicTodayIso, formatMoney } from '../../../utils/formatDate.ts'
+import { clinicTodayIso, clinicWallNow, formatMoney, wallDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
 import { VisitTypeBadge } from '../components/VisitTypeBadge.tsx'
@@ -83,7 +83,8 @@ export function AppointmentDetailsPage() {
   const isError = appointment.isError || patients.isError || doctors.isError || services.isError || appointments.isError
   const current = appointment.data
   // A visit still to come can't be a no-show yet.
-  const visitAhead = current ? `${current.date} ${current.time}` > clinicNowKey(clinic?.timezone) : false
+  // Read as the server does: a time past 24:00 is the next morning.
+  const visitAhead = current ? wallDate(current.date, current.time).getTime() > clinicWallNow(clinic?.timezone).getTime() : false
   // A visit on a later day can't have the patient here, in session or done yet.
   const dayAhead = current ? current.date > clinicTodayIso(clinic?.timezone) : false
   const enrollments = usePatientPackages(current?.patientId)
