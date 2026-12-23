@@ -26,6 +26,16 @@ export function clinicNowKey(timezone?: string): string {
 }
 
 /**
+ * A visit's date and time ('HH:mm', past 24:00 for one running after midnight) as a
+ * browser-local Date: hours from 24 on roll into the next day, as the server reads them.
+ */
+export function wallDate(date: string, time: string): Date {
+  const [year, month, day] = date.split('-').map(Number)
+  const [hours, minutes] = time.split(':').map(Number)
+  return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1, 0, (hours ?? 0) * 60 + (minutes ?? 0))
+}
+
+/**
  * The clinic's wall-clock time now as a browser-local Date, to compare with visit times
  * read the same way (`new Date('YYYY-MM-DDTHH:mm:00')`) wherever the browser is.
  */

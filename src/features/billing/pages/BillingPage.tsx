@@ -26,6 +26,7 @@ import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../comp
 import { useCan, useCanDelete, useDashboard, useMyClinicRole, useInvoices, usePatientBalance, usePatients, usePayments, useSaveInvoice, useSavePayment, useServices } from '../../../hooks/use-clinic.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
 import { paymentSources, type Invoice, type InvoiceFormValues, type PaymentFormValues } from '../../../types/billing.types.ts'
+import type { Currency } from '../../../types/catalog.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { todayIso, formatDate, formatMoney } from '../../../utils/formatDate.ts'
 import { fieldError } from '../../../utils/forms.ts'
@@ -43,7 +44,8 @@ const invoiceSchema = z.object({
     descriptionKey: z.string(),
     description: z.string().min(1, 'required'),
     quantity: z.number().min(1, 'required'),
-    unitPrice: z.number().min(1, 'required'),
+    // As the server allows: a free package or a price per pulse under one pound.
+    unitPrice: z.number().min(0, 'required'),
   })).min(1, 'items'),
   discount: z.number().min(0, 'required'),
 }).refine((values) => values.discount <= values.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0), {
@@ -64,6 +66,8 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
   const services = useServices()
   const save = useSaveInvoice()
   const [serviceId, setServiceId] = useState('')
+  // The invoice's currency: the first service line sets it on a new invoice.
+  const [currency, setCurrency] = useState<Currency>(invoice?.currency ?? 'EGP')
   const form = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceSchema),
     defaultValues: {
@@ -93,11 +97,21 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
   function addLine() {
     const service = services.data?.find((item) => item.id === serviceId)
     if (service) {
+      const serviceCurrency = service.currency ?? 'EGP'
+      if (serviceCurrency !== currency) {
+        // One invoice is in one currency: a dollar service starts its own invoice.
+        if (lines.fields.length > 0 || invoice) {
+          toast.error(t('billing.mixedCurrency'))
+          return
+        }
+        setCurrency(serviceCurrency)
+      }
       lines.append({
         descriptionKey: service.nameKey,
         description: contentText(t, service.nameKey, service.name),
         quantity: 1,
-        unitPrice: service.price,
+        // A service charged by the pulse: its price per pulse, the quantity being the pulses.
+        unitPrice: service.pricePerPulse > 0 ? service.pricePerPulse : service.price,
       })
       setServiceId('')
       return
@@ -111,7 +125,7 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
   }
 
   return (
-    <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate({ values, id: invoice?.id, canDiscount }, { onSuccess: () => { toast.success(t('billing.savedInvoice')); onDone() }, onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))) }))} noValidate>
+    <form className="space-y-4" onSubmit={form.handleSubmit((values) => save.mutate({ values: { ...values, currency }, id: invoice?.id, canDiscount }, { onSuccess: () => { toast.success(t('billing.savedInvoice')); onDone() }, onError: (error) => toast.error(getApiErrorMessage(error, t('common.errorMessage'))) }))} noValidate>
       <Select label={t('common.patient')} disabled={Boolean(invoice)} options={[{ value: '', label: t('common.select') }, ...(patients.data ?? []).filter((patient) => !patient.deleted || patient.id === invoice?.patientId).map((patient) => ({ value: patient.id, label: fullName(patient) }))]} required {...form.register('patientId')} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label={t('billing.issued')} type="date" disabled={Boolean(invoice)} required {...form.register('issuedOn')} />
@@ -129,7 +143,7 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
           <li key={line.id} className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1fr_90px_120px_auto] dark:border-slate-700">
             <Input label={t('common.description')} required {...form.register(`items.${index}.description`)} />
             <Input label={t('billing.quantity')} type="number" min={1} required {...form.register(`items.${index}.quantity`, { valueAsNumber: true })} />
-            <Input label={t('billing.unitPrice')} type="number" min={1} required {...form.register(`items.${index}.unitPrice`, { valueAsNumber: true })} />
+            <Input label={t('billing.unitPrice')} type="number" min={0} step="any" required {...form.register(`items.${index}.unitPrice`, { valueAsNumber: true })} />
             <Button variant="ghost" onClick={() => lines.remove(index)}>{t('billing.remove')}</Button>
           </li>
         ))}
@@ -162,7 +176,7 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
           {...form.register('discount', { valueAsNumber: true })}
         />
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          {t('billing.totalAfterDiscount')}: <strong>{formatMoney(Math.max(subtotal - (Number.isFinite(watchedDiscount) ? watchedDiscount : 0), 0), i18n.language)}</strong>
+          {t('billing.totalAfterDiscount')}: <strong>{formatMoney(Math.max(subtotal - (Number.isFinite(watchedDiscount) ? watchedDiscount : 0), 0), i18n.language, currency)}</strong>
         </p>
       </div>
       <div className="flex justify-end gap-2">

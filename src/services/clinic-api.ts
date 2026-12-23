@@ -786,6 +786,7 @@ export const clinicApi = {
         dueOn: values.dueOn,
         status: 'open',
         items,
+        ...(values.currency ? { currency: values.currency } : {}),
         ...discount,
       }))
     return mapInvoice(raw)

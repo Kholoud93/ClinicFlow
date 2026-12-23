@@ -22,6 +22,7 @@ import type { Doctor } from '../../../types/doctor.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
+import { servicePriceLabel } from '../../../utils/service-price.ts'
 import { useBookingCopy } from '../hooks/use-booking-copy.ts'
 import { DepartmentIcon } from './DepartmentIcon.tsx'
 import { DoctorCard } from './DoctorCard.tsx'
@@ -62,7 +63,10 @@ export function MentalHealthLanding({
     .map((department) => {
       const departmentSpecialties = specialties.filter((item) => item.department === department)
       const departmentServices = services.filter((item) => item.active && item.department === department)
-      const fromPrice = departmentServices.length > 0 ? Math.min(...departmentServices.map((item) => item.price)) : null
+      // "From" the cheapest session in pounds: dollar sessions and ones charged by the pulse
+      // (no set price) aren't compared with them.
+      const priced = departmentServices.filter((item) => (item.currency ?? 'EGP') === 'EGP' && !(item.pricePerPulse > 0) && item.price > 0)
+      const fromPrice = priced.length > 0 ? Math.min(...priced.map((item) => item.price)) : null
       return {
         department,
         specialties: departmentSpecialties,
@@ -334,7 +338,7 @@ export function MentalHealthLanding({
                     </span>
                   </span>
                   <span className="shrink-0 font-medium text-slate-900 dark:text-slate-50">
-                    {formatMoney(service.price, i18n.language, service.currency)}
+                    {servicePriceLabel(t, service, i18n.language)}
                   </span>
                 </li>
               ))}

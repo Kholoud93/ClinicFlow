@@ -27,7 +27,7 @@ import {
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import type { AppointmentStatus, DayAppointment } from '../../../types/appointment.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { clinicTodayIso, clinicWallNow, formatTime, formatVisitDate, parseDateOnly } from '../../../utils/formatDate.ts'
+import { clinicTodayIso, clinicWallNow, wallDate, formatTime, formatVisitDate, parseDateOnly } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
 import { turnIsSoon } from '../../../utils/queue-soon.ts'
 import { visitUrl } from '../../../utils/visit-link.ts'
@@ -66,9 +66,10 @@ function minutesSince(value: string | null | undefined, now: Date) {
 
 const LATE_AFTER_MINUTES = 5
 
-const startOf = (item: DayAppointment) => new Date(`${item.date}T${item.time}:00`)
+// Read as the server does: a time past 24:00 belongs to the next morning.
+const startOf = (item: DayAppointment) => wallDate(item.date, item.time)
 /** The end of the slot; a booking without one counts as half an hour. */
-const endOf = (item: DayAppointment) => (item.endTime ? new Date(`${item.date}T${item.endTime}:00`) : new Date(startOf(item).getTime() + 30 * 60_000))
+const endOf = (item: DayAppointment) => (item.endTime ? wallDate(item.date, item.endTime) : new Date(startOf(item).getTime() + 30 * 60_000))
 
 function boardStatus(item: DayAppointment, now: Date): BoardStatus {
   // A day booked by arrival order has no hour to be late for.
@@ -83,7 +84,7 @@ function boardStatus(item: DayAppointment, now: Date): BoardStatus {
 /** Whether the visit is over and its time has passed, so it can be hidden. */
 function isPast(item: DayAppointment, now: Date) {
   const closed = item.status === 'completed' || item.status === 'cancelled' || item.status === 'no-show'
-  return closed && new Date(`${item.date}T${item.endTime || item.time}:00`).getTime() < now.getTime()
+  return closed && endOf(item).getTime() < now.getTime()
 }
 
 /**
