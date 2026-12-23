@@ -305,10 +305,15 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
     row.staffCuts += cut
     if (currency === 'USD') {
       // The pulses a pound package covered stay in pounds, beside the dollar invoice, and are
-      // paid as any pound session is (a fixed share once, on this part).
+      // paid as any pound session is.
       if (poundsPart > 0) {
         row.revenue += poundsPart
-        row.earned += poundShare(poundsPart, packagePulses, 0)
+        // A fixed or clinic-fixed share is settled once: on the dollar invoice when the share has a
+        // dollar amount (the pound part then goes to the clinician whole, or not at all for a fixed
+        // share), else on the pound part, the dollar part being settled by hand.
+        const settledInDollars = !serviceShare && share.valueUsd > 0 && ['fixed', 'clinic-fixed'].includes(share.type)
+        if (!settledInDollars) row.earned += poundShare(poundsPart, packagePulses, 0)
+        else if (share.type === 'clinic-fixed') row.earned += poundsPart
       }
       row.usd.sessions += 1
       if (online) row.usd.onlineSessions += 1
@@ -317,8 +322,8 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       if (share.type === 'percent') row.usd.earned += (value * share.value) / 100
       // A fixed amount in pounds says nothing about dollars: without a dollar amount
       // (the in-clinic share has none; an online one left at 0) the session is settled
-      // by hand, never paid in full or zeroed. A fixed share already paid on the pound part isn't paid twice.
-      const hasUsd = share.valueUsd > 0 && !(poundsPart > 0 && !serviceShare)
+      // by hand, never paid in full or zeroed.
+      const hasUsd = share.valueUsd > 0
       if (share.type === 'fixed' && hasUsd) row.usd.earned += share.valueUsd
       if (share.type === 'clinic-fixed' && hasUsd) row.usd.earned += Math.max(0, value - share.valueUsd)
     } else {
