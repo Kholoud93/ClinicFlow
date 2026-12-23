@@ -2379,6 +2379,7 @@ export const ar = {
     issued: 'تاريخ الإصدار',
     items: 'البنود',
     addLine: 'إضافة بند',
+    mixedCurrency: 'الفاتورة الواحدة بعملة واحدة؛ أصدر فاتورة منفصلة للخدمة بعملة أخرى',
     quantity: 'الكمية',
     unitPrice: 'سعر الوحدة',
     remove: 'حذف',

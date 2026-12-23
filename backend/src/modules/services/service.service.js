@@ -89,6 +89,14 @@ export async function updateService(clinicId, serviceId, input) {
   if (input.currency === 'USD' && service.currency !== 'USD') {
     const offering = await Doctor.find({ clinicId, serviceIds: service._id }).select('userId email')
     for (const clinician of offering) await assertDollarServicesAllowed(clinicId, clinician, [{ currency: 'USD' }])
+    // A deposit is in pounds and never pays a dollar invoice: visits holding one, not billed yet, keep it pounds.
+    const held = await Appointment.find({ clinicId, serviceId: service._id, status: { $ne: APPOINTMENT_STATUS.CANCELLED }, 'deposit.amount': { $gt: 0 } }).select('_id')
+    if (held.length) {
+      const billed = await Invoice.distinct('appointmentId', { clinicId, appointmentId: { $in: held.map((item) => item._id) }, status: { $ne: INVOICE_STATUS.VOID } })
+      if (billed.length < held.length) {
+        throw new ApiError(409, 'Visits of this service hold a deposit in pounds; bill them or remove the deposit before pricing it in dollars')
+      }
+    }
   }
 
   const stopsPulses = service.pricePerPulse > 0 && input.pricePerPulse === 0

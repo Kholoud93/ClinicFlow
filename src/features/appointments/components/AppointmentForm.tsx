@@ -314,8 +314,8 @@ export function AppointmentForm({
               {coverage.data.covered
                 ? t('contracts.coveredHint', {
                     percent: coverage.data.coveragePercent,
-                    share: formatMoney(coverage.data.contractShare, i18n.language),
-                    patient: formatMoney(coverage.data.price - coverage.data.contractShare, i18n.language),
+                    share: formatMoney(coverage.data.contractShare, i18n.language, chosenService?.currency ?? 'EGP'),
+                    patient: formatMoney(coverage.data.price - coverage.data.contractShare, i18n.language, chosenService?.currency ?? 'EGP'),
                   })
                 : t(`contracts.problems.${coverage.data.problem}`)}
             </p>

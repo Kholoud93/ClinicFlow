@@ -2373,6 +2373,7 @@ export const en = {
     issued: 'Issued',
     items: 'Line items',
     addLine: 'Add line',
+    mixedCurrency: 'An invoice is in one currency: bill a service in another currency on its own invoice',
     quantity: 'Qty',
     unitPrice: 'Unit price',
     remove: 'Remove',
