@@ -89,6 +89,7 @@ export async function updateService(clinicId, serviceId, input) {
   if (!service) {
     throw new ApiError(404, 'Service not found')
   }
+  const departmentBefore = service.department
 
   if (input.specialtyId && input.specialtyId !== service.specialtyId.toString()) {
     const specialty = await Specialty.findOne({ _id: input.specialtyId, clinicId })
@@ -111,32 +112,26 @@ export async function updateService(clinicId, serviceId, input) {
     await assertNoPoundDeposits(clinicId, service._id)
   }
   const turnsDollars = input.currency === 'USD' && service.currency !== 'USD'
-  const beforeCurrency = service.currency
 
   const stopsPulses = service.pricePerPulse > 0 && input.pricePerPulse === 0
   const before = { price: service.price, pricePerPulse: service.pricePerPulse }
   if (stopsPulses) await assertNoPulsesToBill(clinicId, service, input.price ?? service.price)
+  // Everything this change touches, as it was: a check failing after the save undoes all of it.
+  const snapshot = Object.fromEntries(Object.keys(input).map((key) => {
+    const value = service.get(key)
+    return [key, value && typeof value === 'object' && typeof value.toObject === 'function' ? value.toObject() : value]
+  }))
+  snapshot.department = departmentBefore
   Object.assign(service, input)
   await service.save()
-  if (turnsDollars) {
-    // Checked again once saved: a deposit taken meanwhile undoes the change.
-    try {
-      await assertNoPoundDeposits(clinicId, service._id)
-    } catch (error) {
-      service.currency = beforeCurrency
-      await service.save()
-      throw error
-    }
-  }
-  if (stopsPulses) {
-    // Checked again once saved: pulses recorded meanwhile undo the change.
-    try {
-      await assertNoPulsesToBill(clinicId, { ...before, _id: service._id }, service.price)
-    } catch (error) {
-      Object.assign(service, before)
-      await service.save()
-      throw error
-    }
+  try {
+    // Checked again once saved: a deposit taken, or pulses recorded, meanwhile undo the change.
+    if (turnsDollars) await assertNoPoundDeposits(clinicId, service._id)
+    if (stopsPulses) await assertNoPulsesToBill(clinicId, { ...before, _id: service._id }, service.price)
+  } catch (error) {
+    service.set(snapshot)
+    await service.save()
+    throw error
   }
   return service.toSafeObject()
 }

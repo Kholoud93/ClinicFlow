@@ -14,7 +14,7 @@ import { Select } from '../../../components/ui/Select.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { DataTable, MobileCards, RecordCard, THead, Td, Th } from '../../../components/ui/Table.tsx'
 import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
-import { useCan, useDoctors, useMyClinicRole, useStaff, useEarnings, useExpenses, useInvoices, usePatients, usePayments, useProfit, useSaveExpense, useSaveOnlineShare, useSaveShare, useSaveStaffCuts, useServices, useStaffCuts, useYearSummary } from '../../../hooks/use-clinic.ts'
+import { useCan, useCurrentClinic, useDoctors, useMyClinicRole, useStaff, useEarnings, useExpenses, useInvoices, usePatients, usePayments, useProfit, useSaveExpense, useSaveOnlineShare, useSaveShare, useSaveStaffCuts, useServices, useStaffCuts, useYearSummary } from '../../../hooks/use-clinic.ts'
 import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import {
@@ -30,7 +30,7 @@ import {
   type StaffEarnings,
 } from '../../../types/billing.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, formatMoney, formatMonth, formatNumber, todayIso } from '../../../utils/formatDate.ts'
+import { clinicTodayIso, formatDate, formatMoney, formatMonth, formatNumber, todayIso } from '../../../utils/formatDate.ts'
 import { findName, fullName } from '../../../utils/people.ts'
 import { UsdAccounts } from '../components/UsdAccounts.tsx'
 import { doctorSheet } from '../utils/doctor-sheet.ts'
@@ -392,11 +392,16 @@ function StaffCutsForm({ onDone }: { onDone: () => void }) {
 
 export function FinancePage() {
   const { t, i18n } = useTranslation()
-  const [month, setMonth] = useState(todayIso().slice(0, 7))
+  const clinic = useCurrentClinic()
+  // The clinic's month and year until one is picked (null), wherever the browser is.
+  const clinicToday = clinicTodayIso(clinic.data?.timezone)
+  const [chosenMonth, setMonth] = useState<string | null>(null)
+  const month = chosenMonth ?? clinicToday.slice(0, 7)
   const [tab, setTab] = useState('profit')
   // Seeing finance is not enough to change expenses or clinicians' pay.
   const canEdit = useCan('finance.edit')
-  const [year, setYear] = useState(Number(todayIso().slice(0, 4)))
+  const [chosenYear, setYear] = useState<number | null>(null)
+  const year = chosenYear ?? Number(clinicToday.slice(0, 4))
   const { from, to } = monthRange(month)
   const profit = useProfit(from, to)
   const expenses = useExpenses(from, to)

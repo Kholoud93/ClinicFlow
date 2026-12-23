@@ -10,11 +10,15 @@ const round = (value: number) => Math.round(value * 100) / 100
  * side, then the revenue, share and count of each service.
  */
 export function doctorSheet(name: string, sessions: EarningSession[], t: TFunction): XlsxSheet {
+  // Dollar lines get their own block, so pounds and dollars are never added together. A session
+  // a pound package partly covered beside a dollar invoice has a line in each.
   const byService = new Map<string, EarningSession[]>()
   for (const session of sessions) {
-    const key = session.serviceName || t('finance.sheet.noService')
+    const service = session.serviceName || t('finance.sheet.noService')
+    const key = session.currency === 'USD' ? t('finance.sheet.inDollars', { service }) : service
     byService.set(key, [...(byService.get(key) ?? []), session])
   }
+  const sessionCount = (items: EarningSession[]) => new Set(items.map((item) => item.appointmentId)).size
   const blocks = [...byService.entries()].map(([service, items]) => {
     const pulsed = items.some((item) => (item.pulses ?? 0) > 0)
     const header = pulsed
@@ -31,18 +35,22 @@ export function doctorSheet(name: string, sessions: EarningSession[], t: TFuncti
       rows,
       revenue: round(items.reduce((sum, item) => sum + item.value, 0)),
       share: round(items.reduce((sum, item) => sum + item.earned, 0)),
-      count: items.length,
+      count: sessionCount(items),
+      usd: items[0]?.currency === 'USD',
     }
   })
 
+  // A total per currency; the count is of sessions, each counted once.
+  const totalOf = (label: string, usd: boolean) => {
+    const part = blocks.filter((block) => block.usd === usd)
+    const items = sessions.filter((item) => (item.currency === 'USD') === usd)
+    return [label, round(part.reduce((sum, block) => sum + block.revenue, 0)), round(part.reduce((sum, block) => sum + block.share, 0)), sessionCount(items)]
+  }
+  const hasUsd = blocks.some((block) => block.usd)
   const summary: XlsxCell[][] = [
     ...blocks.map((block) => [block.service, block.revenue, block.share, block.count]),
-    [
-      t('finance.sheet.total'),
-      round(blocks.reduce((sum, block) => sum + block.revenue, 0)),
-      round(blocks.reduce((sum, block) => sum + block.share, 0)),
-      blocks.reduce((sum, block) => sum + block.count, 0),
-    ],
+    totalOf(t('finance.sheet.total'), false),
+    ...(hasUsd ? [totalOf(t('finance.sheet.totalUsd'), true)] : []),
   ]
   const columns = [
     ...blocks.map((block) => ({ header: block.header, rows: block.rows })),

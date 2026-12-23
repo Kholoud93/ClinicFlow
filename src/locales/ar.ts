@@ -2476,6 +2476,8 @@ export const ar = {
       revenue: 'الإيراد',
       count: 'العدد',
       total: 'الإجمالي',
+      totalUsd: 'الإجمالي بالدولار',
+      inDollars: '{{service}} (دولار)',
       noService: 'بدون خدمة',
     },
     title: 'المالية',
