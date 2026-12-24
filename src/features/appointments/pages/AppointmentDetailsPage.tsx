@@ -53,7 +53,8 @@ const actions: Array<{ status: AppointmentStatus; label: string }> = [
 const hiddenAfter: Partial<Record<AppointmentStatus, AppointmentStatus[]>> = {
   arrived: ['pending', 'no-show'],
   'in-session': ['pending', 'confirmed', 'no-show'],
-  completed: ['pending', 'confirmed', 'arrived', 'no-show'],
+  // A finished visit isn't cancelled; one finished by mistake goes back to in session first.
+  completed: ['pending', 'confirmed', 'arrived', 'no-show', 'cancelled'],
 }
 
 export function AppointmentDetailsPage() {

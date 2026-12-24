@@ -2475,6 +2475,7 @@ export const en = {
     refund: 'Refund',
   },
   finance: {
+    perOnlineSession: '{{amount}} per online session',
     sheet: {
       download: 'Sheet',
       downloadAll: "Download the doctors' sheets",
