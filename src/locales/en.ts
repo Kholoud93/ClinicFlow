@@ -400,6 +400,7 @@ export const en = {
   auth: {
     loginTitle: 'Sign in',
     loginDescription: 'Sign in with your clinic’s Eyadix account.',
+    loginDescriptionClinic: 'Sign in with your clinic account.',
     forgot: 'Forgot password',
     demoTitle: 'Demo access',
     clinicDemo: 'Clinic owner',

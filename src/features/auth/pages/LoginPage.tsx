@@ -1,3 +1,4 @@
+import { clinicSlugForHost } from '../../../config/clinic-domains.ts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState, type FormEvent } from 'react'
 import { useForm } from 'react-hook-form'
@@ -187,7 +188,7 @@ export function LoginPage() {
         <span className="mb-2 block h-1.5 w-14 rounded-full bg-gradient-to-r from-teal-500 via-sky-500 to-amber-400 rtl:bg-gradient-to-l" />
         {t('auth.loginTitle')}
       </h1>
-      <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t('auth.loginDescription')}</p>
+      <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t(clinicSlugForHost() ? 'auth.loginDescriptionClinic' : 'auth.loginDescription')}</p>
       <form className="mt-6 space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <Input label={t('common.email')} type="email" autoComplete="username" error={fieldError(t, form.formState.errors.email?.message)} required {...form.register('email')} />
         <Input label={t('common.password')} type="password" autoComplete="current-password" error={fieldError(t, form.formState.errors.password?.message)} required {...form.register('password')} />
