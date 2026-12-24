@@ -1087,6 +1087,13 @@ export function HamzaClinicSite({
                 <Phone className="h-4 w-4 shrink-0" aria-hidden />
                 <a href={`tel:${clinicLine}`} dir="ltr" className="hover:underline">{clinicLine}</a>
               </li>
+              {/* The clinic's landlines, next to its mobile. */}
+              {['034784202', '034784203'].map((line) => (
+                <li key={line} className="flex items-center gap-2">
+                  <Phone className="h-4 w-4 shrink-0" aria-hidden />
+                  <a href={`tel:${line}`} dir="ltr" className="hover:underline">{line}</a>
+                </li>
+              ))}
               {clinic.email ? (
                 <li className="flex items-center gap-2">
                   <Mail className="h-4 w-4 shrink-0" aria-hidden />
