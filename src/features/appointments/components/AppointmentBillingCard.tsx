@@ -12,7 +12,7 @@ import { cn } from '../../../utils/cn.ts'
 import { formatMoney } from '../../../utils/formatDate.ts'
 
 /** The session's invoice, or a button to raise one at the service price. */
-export function AppointmentBillingCard({ appointment, price, currency = 'EGP', byPulse = false }: { appointment: Appointment; price?: number; currency?: Currency; byPulse?: boolean }) {
+export function AppointmentBillingCard({ appointment, price, currency = 'EGP', byPulse = false, fromPackage = false }: { appointment: Appointment; price?: number; currency?: Currency; byPulse?: boolean; fromPackage?: boolean }) {
   const needsPulses = byPulse && appointment.pulses == null
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -21,6 +21,8 @@ export function AppointmentBillingCard({ appointment, price, currency = 'EGP', b
   const invoice = (invoices.data ?? []).find((item) => !item.voided)
 
   if (appointment.patientPackageId || invoices.isLoading) return null
+  // A session the patient's package will pay for gets no bill of its own (one raised before stays shown).
+  if (fromPackage && !invoice) return null
 
   return (
     <section className={cn(cardClass, 'p-5')}>

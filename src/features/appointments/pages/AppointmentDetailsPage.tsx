@@ -188,7 +188,7 @@ export function AppointmentDetailsPage() {
               {current.contractId ? <bdi>{contract?.name ?? t('contracts.title')}</bdi> : t('contracts.cash')}
               {current.approvalNumber ? <span className="ms-2 text-xs text-slate-500">{t('contracts.approvalNumber')}: <span dir="ltr">{current.approvalNumber}</span></span> : null}
             </p>
-            {current.contractId || service?.currency === 'USD' ? null : <DepositLine appointment={current} canEdit={canBill && current.status !== 'cancelled'} />}
+            {current.contractId || service?.currency === 'USD' || (coveredName && !current.deposit) ? null : <DepositLine appointment={current} canEdit={canBill && current.status !== 'cancelled'} />}
             {current.seriesId ? (
               <p><span className="block text-xs text-slate-500">{t('appointments.repeat')}</span>{t('appointments.partOfSeries')}</p>
             ) : null}
@@ -237,6 +237,7 @@ export function AppointmentDetailsPage() {
           {canBill ? (
             <AppointmentBillingCard
               appointment={current}
+              fromPackage={Boolean(coveredName)}
               price={byPulse && service ? (current.pulses == null ? undefined : pulseCharge(service, current).amount) : coveredName ? undefined : service?.price}
               currency={service?.currency ?? 'EGP'}
               byPulse={byPulse}

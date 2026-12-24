@@ -974,6 +974,8 @@ async function drawPackageSession(clinicId, appointment) {
     }
     return
   }
+  // A session the desk already billed is paid for by that bill, not by the package as well.
+  if (await Invoice.exists({ clinicId, appointmentId: appointment._id, status: { $ne: INVOICE_STATUS.VOID } })) return
   const enrollment = await findActiveEnrollment(clinicId, appointment.patientId.toString(), appointment)
   if (!enrollment) return
   await consumeEnrollment(clinicId, enrollment._id.toString(), appointment.patientId.toString())
