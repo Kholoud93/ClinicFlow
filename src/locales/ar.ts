@@ -2481,6 +2481,7 @@ export const ar = {
     refund: 'استرداد',
   },
   finance: {
+    perOnlineSession: '{{amount}} للجلسة الأونلاين',
     sheet: {
       download: 'الشيت',
       downloadAll: 'تنزيل شيتات الدكاترة',

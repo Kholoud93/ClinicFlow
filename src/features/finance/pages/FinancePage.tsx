@@ -707,6 +707,7 @@ export function FinancePage() {
                             <span className="ms-2 text-xs text-slate-500">
                               {t(`audit.roles.${row.role}`, { defaultValue: row.role })}
                               {row.amount > 0 ? ` · ${t('finance.perSession', { amount: money(row.amount) })}` : ''}
+                              {row.onlineAmount > 0 && row.onlineAmount !== row.amount ? ` · ${t('finance.perOnlineSession', { amount: money(row.onlineAmount) })}` : ''}
                             </span>
                           </span>
                           <span className="flex items-center gap-2">
