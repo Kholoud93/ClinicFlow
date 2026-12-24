@@ -2484,6 +2484,8 @@ export const en = {
       revenue: 'Revenue',
       count: 'Count',
       total: 'Total',
+      totalUsd: 'Total in dollars',
+      inDollars: '{{service}} (USD)',
       noService: 'No service',
     },
     title: 'Finance',

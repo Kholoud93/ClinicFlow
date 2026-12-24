@@ -65,11 +65,31 @@ async function assertNoPulsesToBill(clinicId, service, newPrice) {
   }
 }
 
+/**
+ * A deposit is in pounds and never pays a dollar invoice: a service whose visits still to
+ * be billed hold one stays in pounds. A no-show's kept deposit is never billed, so it
+ * doesn't count.
+ */
+async function assertNoPoundDeposits(clinicId, serviceId) {
+  const held = await Appointment.find({
+    clinicId,
+    serviceId,
+    status: { $nin: [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW] },
+    'deposit.amount': { $gt: 0 },
+  }).select('_id')
+  if (!held.length) return
+  const billed = await Invoice.distinct('appointmentId', { clinicId, appointmentId: { $in: held.map((item) => item._id) }, status: { $ne: INVOICE_STATUS.VOID } })
+  if (billed.length < held.length) {
+    throw new ApiError(409, 'Visits of this service hold a deposit in pounds; bill them or remove the deposit before pricing it in dollars')
+  }
+}
+
 export async function updateService(clinicId, serviceId, input) {
   const service = await Service.findOne({ _id: serviceId, clinicId, deletedAt: null })
   if (!service) {
     throw new ApiError(404, 'Service not found')
   }
+  const departmentBefore = service.department
 
   if (input.specialtyId && input.specialtyId !== service.specialtyId.toString()) {
     const specialty = await Specialty.findOne({ _id: input.specialtyId, clinicId })
@@ -89,30 +109,29 @@ export async function updateService(clinicId, serviceId, input) {
   if (input.currency === 'USD' && service.currency !== 'USD') {
     const offering = await Doctor.find({ clinicId, serviceIds: service._id }).select('userId email')
     for (const clinician of offering) await assertDollarServicesAllowed(clinicId, clinician, [{ currency: 'USD' }])
-    // A deposit is in pounds and never pays a dollar invoice: visits holding one, not billed yet, keep it pounds.
-    const held = await Appointment.find({ clinicId, serviceId: service._id, status: { $ne: APPOINTMENT_STATUS.CANCELLED }, 'deposit.amount': { $gt: 0 } }).select('_id')
-    if (held.length) {
-      const billed = await Invoice.distinct('appointmentId', { clinicId, appointmentId: { $in: held.map((item) => item._id) }, status: { $ne: INVOICE_STATUS.VOID } })
-      if (billed.length < held.length) {
-        throw new ApiError(409, 'Visits of this service hold a deposit in pounds; bill them or remove the deposit before pricing it in dollars')
-      }
-    }
+    await assertNoPoundDeposits(clinicId, service._id)
   }
+  const turnsDollars = input.currency === 'USD' && service.currency !== 'USD'
 
   const stopsPulses = service.pricePerPulse > 0 && input.pricePerPulse === 0
   const before = { price: service.price, pricePerPulse: service.pricePerPulse }
   if (stopsPulses) await assertNoPulsesToBill(clinicId, service, input.price ?? service.price)
+  // Everything this change touches, as it was: a check failing after the save undoes all of it.
+  const snapshot = Object.fromEntries(Object.keys(input).map((key) => {
+    const value = service.get(key)
+    return [key, value && typeof value === 'object' && typeof value.toObject === 'function' ? value.toObject() : value]
+  }))
+  snapshot.department = departmentBefore
   Object.assign(service, input)
   await service.save()
-  if (stopsPulses) {
-    // Checked again once saved: pulses recorded meanwhile undo the change.
-    try {
-      await assertNoPulsesToBill(clinicId, { ...before, _id: service._id }, service.price)
-    } catch (error) {
-      Object.assign(service, before)
-      await service.save()
-      throw error
-    }
+  try {
+    // Checked again once saved: a deposit taken, or pulses recorded, meanwhile undo the change.
+    if (turnsDollars) await assertNoPoundDeposits(clinicId, service._id)
+    if (stopsPulses) await assertNoPulsesToBill(clinicId, { ...before, _id: service._id }, service.price)
+  } catch (error) {
+    service.set(snapshot)
+    await service.save()
+    throw error
   }
   return service.toSafeObject()
 }

@@ -1,5 +1,20 @@
 import { APPOINTMENT_STATUS, DEPARTMENT } from '../../constants/roles.js'
 import { Appointment } from '../appointments/appointment.model.js'
+import { addDays } from '../../utils/clinic-time.js'
+import { combineDateTime } from '../../utils/hours.js'
+
+/**
+ * A clinic day's visits: its own, and the day before's that run past midnight into it
+ * (25:00 is 01:00 here), so the desk keeps them after the date turns.
+ */
+export function onClinicDay(date) {
+  return {
+    $or: [
+      { date },
+      { date: addDays(date, -1), byArrival: { $ne: true }, startAt: { $gte: combineDateTime(date, '00:00') } },
+    ],
+  }
+}
 
 const { ARRIVED, IN_SESSION, PENDING, CONFIRMED } = APPOINTMENT_STATUS
 const MINUTE = 60_000
@@ -111,6 +126,6 @@ export function compareKeys(a, b) {
 
 /** The queue position of every patient waiting at the clinic on a day, and of those due soon. */
 export async function queuePositions(clinicId, date, now = new Date()) {
-  const visits = await Appointment.find({ clinicId, date, status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId department status startAt endAt arrivedAt startedAt byArrival arrivalNumber createdAt')
+  const visits = await Appointment.find({ clinicId, ...onClinicDay(date), status: { $in: [PENDING, CONFIRMED, ARRIVED, IN_SESSION] } }).select('doctorId department status startAt endAt arrivedAt startedAt byArrival arrivalNumber createdAt')
   return buildQueues(visits, now).positions
 }

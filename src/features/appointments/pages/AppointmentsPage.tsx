@@ -10,11 +10,11 @@ import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { TabPanel, Tabs } from '../../../components/ui/Tabs.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
-import { useAppointments, useCan, useCanBook, useCanDelete, useDoctors, usePatients, useServices } from '../../../hooks/use-clinic.ts'
+import { useAppointments, useCan, useCurrentClinic, useCanBook, useCanDelete, useDoctors, usePatients, useServices } from '../../../hooks/use-clinic.ts'
 import { usePagedItems } from '../../../hooks/use-paged-items.ts'
 import type { Appointment } from '../../../types/appointment.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { todayIso } from '../../../utils/formatDate.ts'
+import { clinicTodayIso } from '../../../utils/formatDate.ts'
 import { AppointmentCalendar } from '../components/AppointmentCalendar.tsx'
 import { AppointmentFilters } from '../components/AppointmentFilters.tsx'
 import { AppointmentForm } from '../components/AppointmentForm.tsx'
@@ -24,6 +24,7 @@ import { DayOffDialog, DayOffPatients } from '../components/DayOff.tsx'
 export function AppointmentsPage() {
   const { t } = useTranslation()
   const appointments = useAppointments()
+  const clinic = useCurrentClinic()
   const patients = usePatients()
   const doctors = useDoctors()
   const services = useServices()
@@ -54,7 +55,7 @@ export function AppointmentsPage() {
     return matchesStatus && matchesDoctor && matchesDate
   })
   // Today and what's coming first (soonest on top), then past visits, latest first.
-  const today = todayIso()
+  const today = clinicTodayIso(clinic.data?.timezone)
   filtered.sort((a, b) => {
     const aKey = `${a.date} ${a.time}`
     const bKey = `${b.date} ${b.time}`

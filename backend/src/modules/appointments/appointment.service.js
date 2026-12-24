@@ -18,7 +18,7 @@ import { notifyDoctorAbsent, notifyVisitStep } from '../notifications/notificati
 import { notifyCancellation, notifyDayOff } from '../reminders/reminder.service.js'
 import { Service } from '../services/service.model.js'
 import { Specialty } from '../specialties/specialty.model.js'
-import { arrivalNumbers, compareKeys, queuePositions } from '../queue/queue.service.js'
+import { arrivalNumbers, compareKeys, onClinicDay, queuePositions } from '../queue/queue.service.js'
 import { ArrivalCounter } from './arrival-counter.model.js'
 import { DoctorDayOff, assertNotDayOff, isDayOff } from './day-off.model.js'
 import { withDoctorLock } from '../doctors/doctor-lock.js'
@@ -478,7 +478,9 @@ export async function listAppointments(clinicId, query) {
  * dashboard's day view. Cancelled visits are included so they can be shown.
  */
 export async function dayBoard(clinicId, { date, doctorId, timezone }) {
-  const filter = { clinicId, date }
+  // With the day before's visits that run past midnight into this one, open or closed, as
+  // the day's own are listed.
+  const filter = { clinicId, ...onClinicDay(date) }
   if (doctorId) filter.doctorId = doctorId
   // Visit times are stored as clinic-local times, so the queue counts from the clinic's own clock.
   const queue = await queuePositions(clinicId, date, clinicNow(timezone))
@@ -855,6 +857,7 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
   const kept = !rebooked && next.specialtyId === appointment.specialtyId.toString()
   const samePatient = next.patientId === appointment.patientId.toString()
   const { patient, doctor, specialty, service } = await loadScopedEntities(clinicId, next, { checkDollars: rebooked, kept, samePatient })
+  assertDepositStillUsable(appointment, next.status, service)
   // Only a change to who, what or when is checked against today's hours and bookings.
   const rescheduled = !kept || next.date !== appointment.date || next.startTime !== appointment.startTime
   // Coverage is checked again only when something it depends on changes, so a
@@ -1108,6 +1111,16 @@ function retakesSlot(previous, next) {
   return previous === APPOINTMENT_STATUS.CANCELLED && ![APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW].includes(next)
 }
 
+/**
+ * A no-show that kept a deposit (in pounds) brought back to be seen and billed: refused once
+ * its service is priced in dollars, as a dollar invoice can't take a pound deposit.
+ */
+function assertDepositStillUsable(appointment, nextStatus, service) {
+  if (appointment.status !== APPOINTMENT_STATUS.NO_SHOW || nextStatus === APPOINTMENT_STATUS.NO_SHOW) return
+  if (!(appointment.deposit?.amount > 0) || service?.currency !== 'USD') return
+  throw new ApiError(409, 'This visit holds a deposit in pounds and its service is now priced in dollars; remove the deposit first')
+}
+
 /** A no-show is only known once the visit's time has come (clinic time). */
 async function assertNoShowDue(clinicId, status, startAt) {
   if (status !== APPOINTMENT_STATUS.NO_SHOW) return
@@ -1123,6 +1136,9 @@ async function changeAppointmentStatusNow(clinicId, appointmentId, status, actor
   const apply = async () => {
     rejectReceptionFinish(role, appointment.status, status)
     if (appointment.status !== status) await assertNoShowDue(clinicId, status, appointment.startAt)
+    if (appointment.status === APPOINTMENT_STATUS.NO_SHOW && appointment.deposit?.amount > 0) {
+      assertDepositStillUsable(appointment, status, await Service.findOne({ _id: appointment.serviceId, clinicId }).select('currency'))
+    }
     const newlyCancelled = isNewlyCancelled(appointment.status, status)
     if (retakesSlot(appointment.status, status)) {
       // Not onto a day the clinician called off (taking the day back lifts this first).

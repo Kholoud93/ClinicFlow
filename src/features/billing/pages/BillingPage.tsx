@@ -94,6 +94,12 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
     if (!canDiscount && !invoice) setValue('discount', standing)
   }, [canDiscount, invoice, standing, setValue])
 
+  function removeLine(index: number) {
+    lines.remove(index)
+    // A new invoice left with no lines is in pounds again, until a service line says otherwise.
+    if (!invoice && lines.fields.length <= 1) setCurrency('EGP')
+  }
+
   function addLine() {
     const service = services.data?.find((item) => item.id === serviceId)
     if (service) {
@@ -144,7 +150,7 @@ function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => voi
             <Input label={t('common.description')} required {...form.register(`items.${index}.description`)} />
             <Input label={t('billing.quantity')} type="number" min={1} required {...form.register(`items.${index}.quantity`, { valueAsNumber: true })} />
             <Input label={t('billing.unitPrice')} type="number" min={0} step="any" required {...form.register(`items.${index}.unitPrice`, { valueAsNumber: true })} />
-            <Button variant="ghost" onClick={() => lines.remove(index)}>{t('billing.remove')}</Button>
+            <Button variant="ghost" onClick={() => removeLine(index)}>{t('billing.remove')}</Button>
           </li>
         ))}
       </ul>

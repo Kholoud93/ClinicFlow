@@ -282,56 +282,74 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       row.unbilledSessions += 1
       continue
     }
-    const earnedBefore = row.earned + row.usd.earned
-    ;(() => {
-      // An online session can have its own pay and its own staff cuts. The owner's own sessions
-      // take no share: what is left after the staff's cuts is the owner's.
-      const share = row.isOwner ? { type: 'none' } : online && row.onlineShare.type !== 'same' ? row.onlineShare : row.share
-      // The staff's cuts come from sessions in pounds only; dollar sessions are settled by hand.
-      const cut = currency === 'USD' ? 0 : cutFor(online, row.isOwner)
-      if (currency !== 'USD') charged[row.isOwner ? 'owner' : 'other'][online ? 1 : 0] += 1
-      row.staffCuts += cut
-      if (currency === 'USD') {
-        // The pulses a pound package covered stay in pounds, beside the dollar invoice.
-        if (poundsPart > 0) {
-          row.revenue += poundsPart
-          if (share.type === 'percent') row.earned += (poundsPart * share.value) / 100
-        }
-        row.usd.sessions += 1
-        if (online) row.usd.onlineSessions += 1
-        row.usd.revenue += value
-        if (share.type === 'percent') row.usd.earned += (value * share.value) / 100
-        // A fixed amount in pounds says nothing about dollars: without a dollar amount
-        // (the in-clinic share has none; an online one left at 0) the session is settled
-        // by hand, never paid in full or zeroed.
-        const hasUsd = share.valueUsd > 0
-        if (share.type === 'fixed' && hasUsd) row.usd.earned += share.valueUsd
-        if (share.type === 'clinic-fixed' && hasUsd) row.usd.earned += Math.max(0, value - share.valueUsd)
-        return
-      }
-      row.revenue += value
-      const serviceShare = row.isOwner ? null : serviceShares.get(session.serviceId?.toString())
-      if (serviceShare) {
-        const pulses = session.pulses ?? (session.pulseDraws ?? []).reduce((sum, draw) => sum + draw.pulses, 0)
-        row.earned += serviceShareOf(serviceShare, value, pulses, pulsePriceOf(value, pulses, serviceShare.pricePerPulse))
-        return
-      }
-      if (share.type === 'percent') row.earned += (value * share.value) / 100
-      if (share.type === 'fixed') row.earned += share.value
+    const draws = session.pulseDraws ?? []
+    const allPulses = session.pulses ?? draws.reduce((sum, draw) => sum + draw.pulses, 0)
+    const packagePulses = draws.reduce((sum, draw) => sum + draw.pulses, 0)
+    // An online session can have its own pay and its own staff cuts. The owner's own sessions
+    // take no share: what is left after the staff's cuts is the owner's.
+    const share = row.isOwner ? { type: 'none' } : online && row.onlineShare.type !== 'same' ? row.onlineShare : row.share
+    const serviceShare = row.isOwner ? null : serviceShares.get(session.serviceId?.toString())
+    // What the clinician takes from a value in pounds, by the service's own share when it has one.
+    const poundShare = (amount, pulses, cut) => {
+      if (serviceShare) return serviceShareOf(serviceShare, amount, pulses, pulsePriceOf(amount, pulses, serviceShare.pricePerPulse))
+      if (share.type === 'percent') return (amount * share.value) / 100
+      if (share.type === 'fixed') return share.value
       // The clinic keeps its fixed part; the clinician takes the rest after the staff's cuts.
-      if (share.type === 'clinic-fixed') row.earned += Math.max(0, value - share.value - cut)
-    })()
-    details?.push({
+      if (share.type === 'clinic-fixed') return Math.max(0, amount - share.value - cut)
+      return 0
+    }
+    const earnedBefore = { egp: row.earned, usd: row.usd.earned }
+    // The staff's cuts come from sessions in pounds only; dollar sessions are settled by hand.
+    const cut = currency === 'USD' ? 0 : cutFor(online, row.isOwner)
+    if (currency !== 'USD') charged[row.isOwner ? 'owner' : 'other'][online ? 1 : 0] += 1
+    row.staffCuts += cut
+    if (currency === 'USD') {
+      // The pulses a pound package covered stay in pounds, beside the dollar invoice, and are
+      // paid as any pound session is.
+      if (poundsPart > 0) {
+        row.revenue += poundsPart
+        // A fixed or clinic-fixed share is settled once: on the dollar invoice when the share has a
+        // dollar amount (the pound part then goes to the clinician whole, or not at all for a fixed
+        // share), else on the pound part, the dollar part being settled by hand.
+        const settledInDollars = !serviceShare && share.valueUsd > 0 && ['fixed', 'clinic-fixed'].includes(share.type)
+        if (!settledInDollars) row.earned += poundShare(poundsPart, packagePulses, 0)
+        else if (share.type === 'clinic-fixed') row.earned += poundsPart
+      }
+      row.usd.sessions += 1
+      if (online) row.usd.onlineSessions += 1
+      row.usd.revenue += value
+      // A service's own share is set in pounds: the dollar part is paid by the clinician's share.
+      if (share.type === 'percent') row.usd.earned += (value * share.value) / 100
+      // A fixed amount in pounds says nothing about dollars: without a dollar amount
+      // (the in-clinic share has none; an online one left at 0) the session is settled
+      // by hand, never paid in full or zeroed.
+      const hasUsd = share.valueUsd > 0
+      if (share.type === 'fixed' && hasUsd) row.usd.earned += share.valueUsd
+      if (share.type === 'clinic-fixed' && hasUsd) row.usd.earned += Math.max(0, value - share.valueUsd)
+    } else {
+      row.revenue += value
+      row.earned += poundShare(value, allPulses, cut)
+    }
+    const line = (lineCurrency, lineValue, pulses, earned) => details?.push({
       appointmentId: session._id.toString(),
       doctorId: row.doctorId,
       date: session.date,
       patientId: session.patientId?.toString() ?? null,
       serviceId: session.serviceId?.toString() ?? null,
-      pulses: session.pulses ?? ((session.pulseDraws ?? []).reduce((sum, draw) => sum + draw.pulses, 0) || null),
-      currency,
-      value: round(value),
-      earned: round(row.earned + row.usd.earned - earnedBefore),
+      pulses: pulses || null,
+      currency: lineCurrency,
+      value: round(lineValue),
+      earned: round(earned),
     })
+    if (currency === 'USD' && poundsPart > 0) {
+      // One line per currency, so neither is added to the other.
+      line('EGP', poundsPart, packagePulses, row.earned - earnedBefore.egp)
+      line('USD', value, Math.max(0, allPulses - packagePulses), row.usd.earned - earnedBefore.usd)
+    } else if (currency === 'USD') {
+      line('USD', value, allPulses, row.usd.earned - earnedBefore.usd)
+    } else {
+      line('EGP', value, allPulses, row.earned - earnedBefore.egp)
+    }
   }
   for (const row of rows.values()) {
     row.revenue = round(row.revenue)
