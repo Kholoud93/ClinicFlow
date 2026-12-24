@@ -1,3 +1,4 @@
+import { clinicSlugForHost } from '../config/clinic-domains.ts'
 import { lazy, Suspense, type ComponentType } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useCurrentClinic } from '../hooks/use-clinic.ts'
@@ -86,6 +87,8 @@ const LandingPage = page(() => import('../features/landing/pages/LandingPage.tsx
 
 function HomePage() {
   const { session } = useAuth()
+  // On a clinic's own domain the home page is its booking page.
+  if (clinicSlugForHost()) return <BookingPage />
   if (!session) return <LandingPage />
   return <Navigate to={session.role === 'platform' ? '/admin' : '/app'} replace />
 }
