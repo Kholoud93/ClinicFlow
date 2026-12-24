@@ -20,7 +20,8 @@ export const appointmentModes = ['in-person', 'online'] as const
 export type AppointmentMode = (typeof appointmentModes)[number]
 
 /** How often a recurring series repeats ('' books a single session). */
-export const repeatOptions = ['', 'week', '2weeks'] as const
+export const repeatOptions = ['', 'week', '2weeks', 'custom'] as const
+export const repeatUnits = ['day', 'week', 'month'] as const
 export type RepeatEvery = (typeof repeatOptions)[number]
 
 export type Appointment = {
@@ -109,6 +110,9 @@ export type AppointmentFormValues = {
   meetingUrl: string
   repeatEvery: RepeatEvery
   repeatCount: number
+  /** A custom repeat: every `repeatInterval` days, weeks or months. */
+  repeatInterval?: number
+  repeatUnit?: (typeof repeatUnits)[number]
   /** '' = cash. */
   contractId: string
   approvalNumber: string

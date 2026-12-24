@@ -436,6 +436,10 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       earned: round(earned),
       // How much of the value is collected (the whole of it unless shares are paid on collected money).
       paid: round(currency === 'EGP' && onCollected ? (paidValue ?? 0) : lineValue),
+      // The share's terms, for the sheet: the percent and what comes off first.
+      percent: serviceShare ? serviceShare.percent : share.type === 'percent' ? share.value : null,
+      deduct: serviceShare ? serviceShare.deduct : null,
+      deductType: serviceShare ? serviceShare.deductType : null,
     })
     if (currency === 'USD' && poundsPart > 0) {
       // One line per currency, so neither is added to the other.

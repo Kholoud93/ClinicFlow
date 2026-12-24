@@ -30,7 +30,8 @@ import { cn } from '../../../utils/cn.ts'
 import { formatDate, formatMoney, todayIso } from '../../../utils/formatDate.ts'
 import { amountPaid, invoiceBalance, invoiceStatus, invoiceSubtotal, invoiceTotal, refundable } from '../../../utils/invoice.ts'
 import { findName } from '../../../utils/people.ts'
-import { PaymentForm } from './BillingPage.tsx'
+import { useAestheticClinic } from '../../../hooks/use-specialty-tools.ts'
+import { InvoiceForm, PaymentForm } from './BillingPage.tsx'
 
 function RefundForm({ payment, max, onDone }: { payment: Payment; max: number; onDone: () => void }) {
   const { t, i18n } = useTranslation()
@@ -93,6 +94,10 @@ export function InvoiceDetailsPage() {
   const canManage = useCan('billing.refund')
   const canPay = useCan('billing.edit')
   const [paying, setPaying] = useState(false)
+  // Aesthetic clinics fix a wrong line or a case's own price here, until the first payment.
+  const [editing, setEditing] = useState(false)
+  const aesthetic = useAestheticClinic()
+  const canEditHere = aesthetic && canPay
   const canClaims = useCan('finance.view')
   const contracts = useContracts()
   const voidInvoice = useVoidInvoice()
@@ -143,6 +148,9 @@ export function InvoiceDetailsPage() {
               <StatusBadge status={invoiceStatus(current, allPayments)} />
               {canPay && !current.voided && invoiceBalance(current, allPayments) > 0 ? (
                 <Button onClick={() => setPaying(true)}>{t('billing.addPayment')}</Button>
+              ) : null}
+              {canEditHere && !current.voided && paid <= 0 ? (
+                <Button variant="secondary" onClick={() => setEditing(true)}>{t('billing.editInvoice')}</Button>
               ) : null}
               {canManage && !current.voided ? (
                 <Button variant="secondary" onClick={() => setCancelling(true)}>{t('billing.void')}</Button>
@@ -287,6 +295,9 @@ export function InvoiceDetailsPage() {
       )}
       <Modal open={paying} title={t('billing.addPayment')} onClose={() => setPaying(false)}>
         {paying && current ? <PaymentForm invoiceId={current.id} onDone={() => setPaying(false)} /> : null}
+      </Modal>
+      <Modal wide open={editing} title={t('billing.editInvoice')} onClose={() => setEditing(false)}>
+        {editing && current ? <InvoiceForm key={current.id} invoice={current} onDone={() => setEditing(false)} /> : null}
       </Modal>
     </QueryState>
   )

@@ -422,7 +422,7 @@ export function FinancePage() {
       const sheets = chosen
         .map((row) => ({ row, items: sessions.filter((item) => item.doctorId === row.doctorId) }))
         .filter(({ items }) => items.length > 0 || chosen.length === 1)
-        .map(({ row, items }) => doctorSheet(row.name, items, t))
+        .map(({ row, items }) => doctorSheet(row.name, items, t, { from, to }))
       if (!sheets.length) return toast.error(t('finance.sheet.empty'))
       downloadXlsx(`${chosen.length === 1 ? chosen[0].name : t('finance.sheet.allName')} ${month}`, sheets)
     } catch (error) {

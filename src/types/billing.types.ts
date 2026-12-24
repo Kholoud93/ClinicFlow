@@ -142,6 +142,11 @@ export type EarningSession = {
   currency: 'EGP' | 'USD'
   value: number
   earned: number
+  /** How much of the value is collected; the share's percent and what comes off first. */
+  paid?: number
+  percent?: number | null
+  deduct?: number | null
+  deductType?: 'fixed' | 'percent' | 'per-pulse' | null
 }
 
 export type ClinicianEarnings = {

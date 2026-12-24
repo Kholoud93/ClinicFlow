@@ -13,7 +13,7 @@ import { VisitPackage } from './VisitPackage.tsx'
 import { useVisitPackage } from '../utils/visit-package.ts'
 import { useContracts, useCoverage } from '../../../hooks/use-contracts.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
-import { appointmentModes, appointmentStatuses, depositMethods, repeatOptions, type Appointment, type AppointmentFormValues, visitTypes } from '../../../types/appointment.types.ts'
+import { appointmentModes, appointmentStatuses, depositMethods, repeatOptions, repeatUnits, type Appointment, type AppointmentFormValues, visitTypes } from '../../../types/appointment.types.ts'
 import type { ClinicService } from '../../../types/catalog.types.ts'
 import type { Doctor } from '../../../types/doctor.types.ts'
 import type { Patient } from '../../../types/patient.types.ts'
@@ -40,11 +40,14 @@ const schema = z.object({
   meetingUrl: z.string().trim().refine((value) => value === '' || /^https?:\/\/\S+$/i.test(value), 'url'),
   repeatEvery: z.enum(repeatOptions),
   repeatCount: z.number().int().min(2, 'repeatCount').max(12, 'repeatCount'),
+  repeatInterval: z.number().int().min(1, 'min').max(365, 'max').or(z.nan()).optional(),
+  repeatUnit: z.enum(repeatUnits).optional(),
   contractId: z.string(),
   approvalNumber: z.string().trim().max(60),
   depositAmount: z.number().min(0, 'min'),
   depositMethod: z.enum(['cash', 'card', 'transfer', 'instapay', 'wallet']),
 }).refine((values) => values.doctorId !== '' || values.visitType === 'test', { path: ['doctorId'], message: 'required' })
+  .refine((values) => values.repeatEvery !== 'custom' || (values.repeatInterval ?? 0) >= 1, { path: ['repeatInterval'], message: 'required' })
 
 type AppointmentFormProps = {
   appointment?: Appointment
@@ -108,6 +111,8 @@ export function AppointmentForm({
       meetingUrl: appointment?.meetingUrl ?? '',
       repeatEvery: '',
       repeatCount: 6,
+      repeatInterval: Number.NaN,
+      repeatUnit: 'week',
       contractId: appointment ? appointment.contractId ?? '' : patients.find((item) => item.id === initialPatientId)?.contractId ?? '',
       approvalNumber: appointment?.approvalNumber ?? '',
       depositAmount: 0,
@@ -363,9 +368,26 @@ export function AppointmentForm({
         <>
           <Select
             label={t('appointments.repeat')}
-            options={repeatOptions.map((item) => ({ value: item, label: t(`appointments.repeatOptions.${item || 'none'}`) }))}
+            options={repeatOptions.filter((item) => item !== 'custom' || aesthetic).map((item) => ({ value: item, label: t(`appointments.repeatOptions.${item || 'none'}`) }))}
             {...form.register('repeatEvery')}
           />
+          {repeatEvery === 'custom' ? (
+            <div className="grid grid-cols-2 gap-3 sm:col-span-2">
+              <Input
+                label={t('appointments.repeatInterval')}
+                type="number"
+                min={1}
+                max={365}
+                error={fieldError(t, form.formState.errors.repeatInterval?.message)}
+                {...form.register('repeatInterval', { valueAsNumber: true })}
+              />
+              <Select
+                label={t('appointments.repeatUnit')}
+                options={repeatUnits.map((item) => ({ value: item, label: t(`appointments.repeatUnits.${item}`) }))}
+                {...form.register('repeatUnit')}
+              />
+            </div>
+          ) : null}
           {repeatEvery ? (
             <Input
               label={t('appointments.repeatCount')}

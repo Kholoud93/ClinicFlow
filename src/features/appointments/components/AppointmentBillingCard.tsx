@@ -36,9 +36,14 @@ export function AppointmentBillingCard({ appointment, price, currency = 'EGP', b
       ) : appointment.status === 'cancelled' ? (
         <p className="mt-2 text-sm text-slate-500">{t('appointments.billing.cancelled')}</p>
       ) : needsPulses ? (
-        <p className="mt-2 text-sm text-slate-500">{t('pulses.recordFirst')}</p>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-3 py-2 dark:bg-amber-950/40">
+          <p className="text-sm font-medium text-amber-800 dark:text-amber-200">{t('pulses.recordFirst')}</p>
+          {appointment.status === 'no-show' ? null : (
+            <Button variant="secondary" onClick={() => window.dispatchEvent(new Event('open-pulses'))}>{t('pulses.recordNow')}</Button>
+          )}
+        </div>
       ) : byPulse && price === 0 ? (
-        <p className="mt-2 text-sm text-slate-500">{t('pulses.covered')}</p>
+        <p className="mt-2 text-sm text-slate-500">{t('pulses.covered')} {t('pulses.coveredShare', { count: appointment.pulses ?? 0 })}</p>
       ) : (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-slate-600 dark:text-slate-300">

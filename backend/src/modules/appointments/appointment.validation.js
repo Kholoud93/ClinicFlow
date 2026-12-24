@@ -39,9 +39,12 @@ export const createAppointmentSchema = z.object({
 export const createSeriesSchema = z.object({
   body: createAppointmentSchema.shape.body.extend({
     repeat: z.object({
-      every: z.enum(Object.keys(REPEAT_INTERVAL_DAYS)),
+      // 'custom': every `interval` days, weeks or months, as the clinician asked.
+      every: z.enum([...Object.keys(REPEAT_INTERVAL_DAYS), 'custom']),
       count: z.number().int().min(2).max(12),
-    }),
+      interval: z.number().int().min(1).max(365).optional(),
+      unit: z.enum(['day', 'week', 'month']).optional(),
+    }).refine((value) => value.every !== 'custom' || (value.interval && value.unit), { message: 'A custom repeat needs its interval and unit' }),
   }),
 })
 
