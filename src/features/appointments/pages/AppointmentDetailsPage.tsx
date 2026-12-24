@@ -1,3 +1,5 @@
+import { CancelMoneyNote } from '../components/CancelMoneyNote.tsx'
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 import { isAxiosError } from 'axios'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -78,6 +80,7 @@ export function AppointmentDetailsPage() {
   const [justCancelled, setJustCancelled] = useState(false)
   const clinic = useCurrentClinic().data
   const cancelAppointment = useCancelAppointment()
+  const [confirmingCancel, setConfirmingCancel] = useState(false)
   const canBill = useCan('billing.edit')
   const isLoading = appointment.isLoading || patients.isLoading || doctors.isLoading || services.isLoading || appointments.isLoading
   const isError = appointment.isError || patients.isError || doctors.isError || services.isError || appointments.isError
@@ -129,6 +132,11 @@ export function AppointmentDetailsPage() {
       setCancellingSeries(true)
       return
     }
+    if (status === 'cancelled' && !confirmingCancel) {
+      setConfirmingCancel(true)
+      return
+    }
+    setConfirmingCancel(false)
     updateStatus.mutate(
       { id: current.id, status },
       {
@@ -243,7 +251,19 @@ export function AppointmentDetailsPage() {
               byPulse={byPulse}
             />
           ) : null}
+          <ConfirmDialog
+            open={confirmingCancel}
+            title={t('dayBoard.cancelTitle')}
+            message={t('dayBoard.cancelMessage', { name: findName(patients.data, current.patientId) })}
+            confirmLabel={t('dayBoard.cancel')}
+            cancelLabel={t('common.back')}
+            onCancel={() => setConfirmingCancel(false)}
+            onConfirm={() => changeStatus('cancelled')}
+          >
+            {confirmingCancel ? <CancelMoneyNote appointmentId={current.id} deposit={current.deposit?.amount} /> : null}
+          </ConfirmDialog>
           <Modal open={cancellingSeries} title={t('appointments.cancelSeriesTitle')} onClose={() => setCancellingSeries(false)}>
+            {cancellingSeries ? <CancelMoneyNote appointmentId={current.id} deposit={current.deposit?.amount} /> : null}
             <p className="text-sm text-slate-600 dark:text-slate-300">{t('appointments.cancelSeriesMessage')}</p>
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <Button variant="secondary" onClick={() => setCancellingSeries(false)}>{t('common.cancel')}</Button>

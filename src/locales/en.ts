@@ -1732,6 +1732,10 @@ export const en = {
     },
   },
   appointments: {
+    cancelMoney: {
+      paid: 'This visit has a paid invoice ({{number}}). Cancelling does not give the money back: refund it or move it to the patient’s balance from the invoice.',
+      deposit: 'The deposit ({{amount}}) stays in the patient’s balance: it goes toward a later invoice or is refunded.',
+    },
     package: {
       sell: 'Sell a package with the visit',
       none: 'No package',

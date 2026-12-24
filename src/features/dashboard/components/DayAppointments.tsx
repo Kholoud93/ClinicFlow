@@ -1,3 +1,4 @@
+import { CancelMoneyNote } from '../../appointments/components/CancelMoneyNote.tsx'
 import { addDays, differenceInMinutes, format } from 'date-fns'
 import { useNow } from '../../../hooks/use-now.ts'
 import { CalendarDays, ChevronLeft, ChevronRight, MessageCircle, MoreVertical, Pencil, Plus, UserPlus } from 'lucide-react'
@@ -307,7 +308,9 @@ function AppointmentCard({ item, now, wallNow, canEdit, canFinish }: { item: Day
             },
           )
         }}
-      />
+      >
+        {confirmCancel ? <CancelMoneyNote appointmentId={item.id} deposit={item.deposit?.amount} /> : null}
+      </ConfirmDialog>
     </li>
   )
 }
