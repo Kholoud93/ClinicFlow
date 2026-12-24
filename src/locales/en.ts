@@ -3357,7 +3357,7 @@ export const en = {
       heroOnline: 'online',
       heroNow: 'now',
       heroSubtitle: 'Choose a doctor and a specialty, then pick a time. The clinic calls you to confirm the booking.',
-      heroBody: 'A clinic for psychiatry and addiction treatment. It sees adults, children, and adolescents, with a consultant psychiatrist and clinical psychologists. You choose the person who fits, pick a time, and the clinic calls you to confirm the visit before you come.',
+      heroBody: 'A safe space to speak freely. We offer psychiatry and addiction treatment for adults, children, and adolescents, in the clinic or online, with a team that listens and stays with you every step of the way.',
       careTitle: 'Areas of care',
       careLead: 'We start from what the person actually needs: an assessment, treatment, or follow-up. Each member of the team works within their own experience, and the plan is explained before you go further.',
       careGeneralTitle: 'General psychiatry',
