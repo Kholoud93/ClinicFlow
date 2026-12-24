@@ -26,7 +26,9 @@ export const env = {
   nodeEnv,
   port,
   mongodbUri: required('MONGODB_URI'),
-  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  clientOrigin: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',')[0].trim(),
+  // Every address the web app is served from (Eyadix's own and clinics' own domains), comma-separated.
+  clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((item) => item.trim().replace(/\/$/, '')).filter(Boolean),
   jwtSecret,
   // Encrypts authenticator secrets. Set it separately so rotating JWT_SECRET
   // does not lock out users who use two-step verification.
@@ -37,7 +39,7 @@ export const env = {
   // Nginx), so rate limits see each visitor's address rather than the proxy's.
   trustProxy: Number(process.env.TRUST_PROXY || 0),
   // Public address of the web app, used in links sent by email.
-  appUrl: (process.env.APP_URL || process.env.CLIENT_ORIGIN || 'http://localhost:5173').replace(/\/$/, ''),
+  appUrl: (process.env.APP_URL || (process.env.CLIENT_ORIGIN || '').split(',')[0].trim() || 'http://localhost:5173').replace(/\/$/, ''),
   passwordResetMinutes: Number(process.env.PASSWORD_RESET_MINUTES || 30),
   // Emails patients a reminder before their appointment (checked every few minutes).
   remindersEnabled: process.env.REMINDERS_ENABLED !== 'false' && nodeEnv !== 'test',

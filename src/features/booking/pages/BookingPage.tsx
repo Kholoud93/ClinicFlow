@@ -1,3 +1,4 @@
+import { clinicSlugForHost } from '../../../config/clinic-domains.ts'
 import { LegalLinks } from '../../legal/LegalPage.tsx'
 import { useClinicBrand } from '../../../hooks/use-clinic-brand.ts'
 import { useClinicLook } from '../../../hooks/use-clinic-look.ts'
@@ -39,7 +40,8 @@ import type { Specialty } from '../../../types/catalog.types.ts'
 import type { BookingPatientValues, BookingStep } from '../types/booking.types.ts'
 
 export function BookingPage() {
-  const { clinicSlug = '' } = useParams()
+  const { clinicSlug: fromPath = '' } = useParams()
+  const clinicSlug = fromPath || clinicSlugForHost()
   const query = useBookingPortal(clinicSlug)
   useClinicLook(clinicLook(query.data?.clinic.name, query.data?.specialties))
   useClinicBrand(query.data?.clinic)

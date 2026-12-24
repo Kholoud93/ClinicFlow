@@ -284,6 +284,14 @@ export async function dayOffPreview(req, res) {
   return sendSuccess(res, { message: 'Open visits', data: { doctorId, date: req.query.date, open } })
 }
 
+/** The clinic's booking link, on the address the desk is using (a clinic's own domain opens its page). */
+function bookingUrl(req) {
+  if (!req.clinic.slug) return ''
+  const origin = String(req.get('origin') || '').replace(/\/$/, '')
+  if (origin && origin !== env.appUrl && env.clientOrigins.includes(origin)) return origin
+  return `${env.appUrl}/book/${req.clinic.slug}`
+}
+
 /** The clinician can't come in: cancels the day's open visits and lists the patients to message. */
 export async function cancelDay(req, res) {
   const { doctorId, own } = await dayOffDoctor(req, req.body.doctorId)
@@ -295,7 +303,7 @@ export async function cancelDay(req, res) {
     fromClinician: Boolean(own),
     today: clinicToday(req.clinic.timezone),
     now: clinicNow(req.clinic.timezone),
-    bookUrl: req.clinic.slug ? `${env.appUrl}/book/${req.clinic.slug}` : '',
+    bookUrl: bookingUrl(req),
   })
   if (data.cancelled > 0) await audit(req, 'appointment.cancel-day')
   return sendSuccess(res, { message: 'Day called off', data })

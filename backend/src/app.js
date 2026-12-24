@@ -18,7 +18,7 @@ export function createApp({ demoBuilder = false } = {}) {
   }
   app.use(helmet())
   app.use(cors({
-    origin: env.clientOrigin,
+    origin: env.clientOrigins.length > 1 ? env.clientOrigins : env.clientOrigin,
     exposedHeaders: ['RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
   }))
   // A clinic's whole patient list comes in one request; everything else stays small.
