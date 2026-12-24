@@ -490,7 +490,7 @@ export const ar = {
     kind: {
       payment: 'دفع فاتورة',
       refund: 'مرتجع',
-      deposit: 'عربون على الرصيد',
+      deposit: 'إيداع في الرصيد',
       withdraw: 'سحب من الرصيد',
     },
     closeTitle: 'قفل الشيفت',
@@ -1808,7 +1808,7 @@ export const ar = {
     repeatCountHint: 'نفس اليوم والساعة كل مرة. المواعيد المحجوزة يتم تخطيها.',
     partOfSeries: 'ضمن سلسلة جلسات متكررة',
     seriesBooked: 'عدد الجلسات المحجوزة: {{count}}.',
-    depositNotTaken: 'الحجز اتعمل، بس العربون متسجلش. سجّله من صفحة الزيارة.',
+    depositNotTaken: 'الحجز اتعمل، بس الديبوزيت متسجلش. سجّله من صفحة الزيارة.',
     seriesSkipped: 'هذه التواريخ كانت محجوزة ولم تُحجز: {{dates}}',
     seriesCancelled: 'عدد الجلسات الملغاة: {{count}}.',
     seriesKept: 'جلسات لسه محجوزة: {{count}}. عليها فاتورة نبضات أو كانت بتتعدل؛ افتحيها والغيها.',

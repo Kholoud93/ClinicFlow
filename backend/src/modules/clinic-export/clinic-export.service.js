@@ -38,7 +38,7 @@ const AR = {
   role: { owner: 'صاحب العيادة', admin: 'مدير', doctor: 'طبيب', psychiatrist: 'طبيب نفسي', therapist: 'معالج نفسي', receptionist: 'استقبال', accountant: 'محاسب' },
   plan: { active: 'شغالة', paused: 'متوقفة', completed: 'خلصت' },
   prescription: { active: 'سارية', cancelled: 'ملغية' },
-  credit: { deposit: 'عربون', withdraw: 'سحب' },
+  credit: { deposit: 'إيداع', withdraw: 'سحب' },
   stage: { before: 'قبل', after: 'بعد', progress: 'أثناء العلاج' },
   file: { lab: 'تحاليل', radiology: 'أشعة', report: 'تقرير', referral: 'تحويل', other: 'أخرى' },
 }
