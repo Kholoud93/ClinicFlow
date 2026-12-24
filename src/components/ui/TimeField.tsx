@@ -35,13 +35,13 @@ export function TimeField({ value, onChange, disabled, className, 'aria-label': 
   }
 
   return (
-    <span dir="ltr" className={cn('inline-flex w-full items-center gap-1', className)} role="group" aria-label={label}>
-      <select className={cn(selectClass, 'flex-1')} value={hour12} disabled={disabled} onChange={(event) => update({ hour: Number(event.target.value) })}>
+    <span dir="ltr" className={cn('inline-flex items-center gap-1', className)} role="group" aria-label={label}>
+      <select className={selectClass} value={hour12} disabled={disabled} onChange={(event) => update({ hour: Number(event.target.value) })}>
         {set ? null : <option value="">--</option>}
         {HOURS.map((item) => <option key={item} value={item}>{item}</option>)}
       </select>
       <span aria-hidden>:</span>
-      <select className={cn(selectClass, 'flex-1')} value={minute} disabled={disabled} onChange={(event) => update({ minute: event.target.value })}>
+      <select className={selectClass} value={minute} disabled={disabled} onChange={(event) => update({ minute: event.target.value })}>
         {set ? null : <option value="">--</option>}
         {minuteOptions.map((item) => <option key={item} value={item}>{item}</option>)}
       </select>

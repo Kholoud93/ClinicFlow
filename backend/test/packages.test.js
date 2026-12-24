@@ -95,6 +95,17 @@ test('a general clinic sells a laser package; finishing a laser visit takes a se
   const aheadDone = await request(`/appointments/${ahead.json.data.id}/status`, { method: 'PATCH', ...owner, body: { status: 'completed' } })
   assert.equal(aheadDone.json.data.patientPackageId, null)
   assert.equal((await request(`/packages/enrollments?patientId=${patientId}`, owner)).json.data[0].sessionsUsed, 0)
+
+  // A paid visit that is cancelled: once its money is refunded, its invoice closes with it.
+  const later = await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: botox, date: '2027-03-02', startTime: '10:00', status: 'confirmed' } })
+  const laterBill = (await request('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: later.json.data.id } })).json.data
+  const laterPaid = (await request('/payments', { method: 'POST', ...owner, body: { invoiceId: laterBill.id, amount: 3500, method: 'cash', paidOn: today() } })).json.data
+  assert.equal((await request(`/appointments/${later.json.data.id}/status`, { method: 'PATCH', ...owner, body: { status: 'cancelled' } })).status, 200)
+  const half = await request(`/payments/${laterPaid.id}/refund`, { method: 'POST', ...owner, body: { amount: 1500, paidOn: today(), reason: 'cancelled' } })
+  assert.equal(half.status, 201)
+  assert.equal((await request(`/invoices/${laterBill.id}`, owner)).json.data.status, 'partial')
+  await request(`/payments/${laterPaid.id}/refund`, { method: 'POST', ...owner, body: { amount: 2000, paidOn: today(), reason: 'cancelled' } })
+  assert.equal((await request(`/invoices/${laterBill.id}`, owner)).json.data.status, 'void')
 })
 
 test('a package given by mistake can be taken back with its invoice, once nothing is left paid and no session was used', async () => {
