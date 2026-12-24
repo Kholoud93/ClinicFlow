@@ -1,3 +1,4 @@
+import { formatTime } from '../../../utils/formatDate.ts'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -71,7 +72,7 @@ export function DoctorDetailsPage() {
               {current.workingHours.map((item) => (
                 <li key={item.day} className="flex justify-between gap-3">
                   <span>{t(`days.${dayKeys[item.day]}`)}</span>
-                  <span>{item.enabled ? `${item.start} – ${item.end}` : t('common.closed')}</span>
+                  <span>{item.enabled ? `${formatTime(item.start, i18n.language)} – ${formatTime(item.end, i18n.language)}` : t('common.closed')}</span>
                 </li>
               ))}
             </ul>

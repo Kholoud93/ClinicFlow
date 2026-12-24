@@ -6,7 +6,7 @@ import { useCurrentClinic, useMyClinicRole } from '../../../hooks/use-clinic.ts'
 import { useSpecialtyTool, useToolsDue } from '../../../hooks/use-specialty-tools.ts'
 import { useNow } from '../../../hooks/use-now.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, isoDate } from '../../../utils/formatDate.ts'
+import { formatDate, isoDate, formatTime } from '../../../utils/formatDate.ts'
 import { daysBetween } from '../../specialty-tools/components/entries/entry-utils.ts'
 import { whatsappLink } from '../../../utils/whatsapp.ts'
 
@@ -47,7 +47,7 @@ export function ToolsDue() {
             const firstName = item.patient.name.split(' ')[0] ?? item.patient.name
             const what = item.type === 'milestone' ? t(`tools.pregnancy.milestone.${item.label}`) : item.type === 'contraception' ? t(`tools.gyn.method.${item.label}`) : item.label
             const link = whatsappLink(item.patient.phone, t(`tools.due.message.${item.type}`, {
-              name: firstName, what, date: formatDate(item.date, lang), time: item.time, hospital: item.hospital, clinic: clinic?.name ?? '', phone: clinic?.phone ?? '',
+              name: firstName, what, date: formatDate(item.date, lang), time: item.time ? formatTime(item.time, lang) : '', hospital: item.hospital, clinic: clinic?.name ?? '', phone: clinic?.phone ?? '',
             }))
             return (
               <li key={`${item.type}-${item.id}-${item.label}`} className="flex items-start justify-between gap-3 py-3">
@@ -57,7 +57,7 @@ export function ToolsDue() {
                   </Link>
                   <span className="block text-xs text-slate-500">
                     {t(`tools.due.type.${item.type}`)}{what ? `: ${what}` : ''}
-                    {item.time ? <> · <bdi dir="ltr">{item.time}</bdi></> : null}
+                    {item.time ? <> · <bdi dir="ltr">{formatTime(item.time, lang)}</bdi></> : null}
                     {item.hospital ? ` · ${item.hospital}` : ''}
                   </span>
                   {link ? (

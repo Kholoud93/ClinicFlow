@@ -5,6 +5,7 @@ import { Patient } from '../patients/patient.model.js'
 import { Service } from '../services/service.model.js'
 import { User } from '../users/user.model.js'
 import { sendPush } from '../push/push.service.js'
+import { time12 } from '../../utils/time12.js'
 import { Notification } from './notification.model.js'
 
 const name = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
@@ -98,12 +99,12 @@ export async function notifyVisitStep(clinicId, appointment, status, actorId) {
 
 const CHOICE_TEXT = {
   ar: {
-    'patient-confirmed': (patient, doctor, date, time) => ['المريض أكد ميعاده', `${patient} أكد ميعاده مع ${doctor} يوم ${date} الساعة ${time}.`],
-    'patient-cancelled': (patient, doctor, date, time) => ['المريض لغى ميعاده', `${patient} لغى ميعاده مع ${doctor} يوم ${date} الساعة ${time}.`],
+    'patient-confirmed': (patient, doctor, date, time) => ['المريض أكد ميعاده', `${patient} أكد ميعاده مع ${doctor} يوم ${date} الساعة ${time12(time)}.`],
+    'patient-cancelled': (patient, doctor, date, time) => ['المريض لغى ميعاده', `${patient} لغى ميعاده مع ${doctor} يوم ${date} الساعة ${time12(time)}.`],
   },
   en: {
-    'patient-confirmed': (patient, doctor, date, time) => ['Patient confirmed', `${patient} confirmed their visit with ${doctor} on ${date} at ${time}.`],
-    'patient-cancelled': (patient, doctor, date, time) => ['Patient cancelled', `${patient} cancelled their visit with ${doctor} on ${date} at ${time}.`],
+    'patient-confirmed': (patient, doctor, date, time) => ['Patient confirmed', `${patient} confirmed their visit with ${doctor} on ${date} at ${time12(time, 'en')}.`],
+    'patient-cancelled': (patient, doctor, date, time) => ['Patient cancelled', `${patient} cancelled their visit with ${doctor} on ${date} at ${time12(time, 'en')}.`],
   },
 }
 
@@ -148,8 +149,8 @@ export async function notifyPatientChoice(clinicId, appointment, type) {
 }
 
 const TEST_TEXT = {
-  ar: (patient, test, date, time) => ['حجز اختبار من الموقع', `${patient} حجز ${test} يوم ${date} الساعة ${time}.`],
-  en: (patient, test, date, time) => ['Test booked online', `${patient} booked ${test} on ${date} at ${time}.`],
+  ar: (patient, test, date, time) => ['حجز اختبار من الموقع', `${patient} حجز ${test} يوم ${date} الساعة ${time12(time)}.`],
+  en: (patient, test, date, time) => ['Test booked online', `${patient} booked ${test} on ${date} at ${time12(time, 'en')}.`],
 }
 
 /**

@@ -14,7 +14,7 @@ import { getApiErrorMessage } from '../../../lib/api.ts'
 import { refreshClinicData } from '../../../lib/query-client.ts'
 import { clinicApi } from '../../../services/clinic-api.ts'
 import type { AppointmentImportDoctor, AppointmentImportResult, AppointmentImportRow } from '../../../types/record.types.ts'
-import { formatDate } from '../../../utils/formatDate.ts'
+import { formatDate, formatTime } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
 import { backupAppointmentRows, isBackupAppointments } from '../utils/dentolize-backup.ts'
 import { downloadCsv, toCsv } from '../utils/export.ts'
@@ -252,7 +252,7 @@ export function AppointmentImportPage() {
                     <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
                       <bdi className="font-medium">{row.patientName || '—'}</bdi>
                       {row.fileNumber ? <span className="text-slate-500">#{row.fileNumber}</span> : null}
-                      <span className="text-slate-500 tabular-nums">{formatDate(row.date, i18n.language)} · <bdi>{row.startTime}</bdi></span>
+                      <span className="text-slate-500 tabular-nums">{formatDate(row.date, i18n.language)} · <bdi>{formatTime(row.startTime, i18n.language)}</bdi></span>
                       {row.doctor ? <bdi className="text-slate-500">{row.doctor}</bdi> : null}
                     </span>
                     <Badge tone={row.status === 'duplicate' ? 'info' : 'warning'}>{t(`appointmentImport.status.${row.status}`)}</Badge>

@@ -94,11 +94,14 @@ export function formatMonth(value: string, language = 'en'): string {
   })
 }
 
+/** A wall-clock time ('HH:mm') on the 12-hour clock: 3:30 م / 3:30 PM. */
 export function formatTime(value: string, language = 'en'): string {
   const [hours, minutes] = value.split(':').map(Number)
-  const date = new Date()
-  date.setHours(hours ?? 0, minutes ?? 0, 0, 0)
-  return format(date, 'p', { locale: dateLocale(language) })
+  if (!Number.isFinite(hours)) return value
+  // A visit running past midnight is stored as 24:xx and later.
+  const hour = (hours ?? 0) % 24
+  const suffix = language.startsWith('ar') ? (hour < 12 ? 'ص' : 'م') : hour < 12 ? 'AM' : 'PM'
+  return `${hour % 12 || 12}:${String(minutes || 0).padStart(2, '0')} ${suffix}`
 }
 
 export function formatDateTime(date: string, time: string, language = 'en'): string {
@@ -113,7 +116,7 @@ export function formatTimestamp(value: string, language = 'en'): string {
   }
   if (language.startsWith('ar')) {
     // date-fns' pattern mixes Latin punctuation into Arabic text, which the browser reorders.
-    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date)
+    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).format(date)
   }
   return format(date, 'd MMM yyyy, p', { locale: dateLocale(language) })
 }

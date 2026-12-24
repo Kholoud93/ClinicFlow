@@ -7,7 +7,10 @@ import { z } from 'zod'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Input } from '../../../components/ui/Input.tsx'
 import { Select } from '../../../components/ui/Select.tsx'
-import { useCan, useCreateSeries, useCurrentClinic, useIsClinicalRole, useSaveAppointment } from '../../../hooks/use-clinic.ts'
+import { useAssignPackage, useCan, useCreateSeries, useCurrentClinic, useIsClinicalRole, useSaveAppointment } from '../../../hooks/use-clinic.ts'
+import { useAestheticClinic } from '../../../hooks/use-specialty-tools.ts'
+import { VisitPackage } from './VisitPackage.tsx'
+import { useVisitPackage } from '../utils/visit-package.ts'
 import { useContracts, useCoverage } from '../../../hooks/use-contracts.ts'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { appointmentModes, appointmentStatuses, depositMethods, repeatOptions, type Appointment, type AppointmentFormValues, visitTypes } from '../../../types/appointment.types.ts'
@@ -20,7 +23,7 @@ import { fullName } from '../../../utils/people.ts'
 import { buildSlots, buildTestSlots } from '../../../utils/slots.ts'
 import { isTest, isTestService } from '../../../utils/service-kind.ts'
 import { servicePriceLabel } from '../../../utils/service-price.ts'
-import { formatDate, formatMoney, formatTime } from '../../../utils/formatDate.ts'
+import { formatDate, formatMoney, formatTime, clinicTodayIso } from '../../../utils/formatDate.ts'
 
 const schema = z.object({
   patientId: z.string().min(1, 'required'),
@@ -157,14 +160,35 @@ export function AppointmentForm({
   }, [arrivalTime, form])
   const coverage = useCoverage(contractId, doctorId, serviceId, date)
   const notCovered = Boolean(contractId && coverage.data && !coverage.data.covered)
-  const pending = save.isPending || createSeries.isPending
   // What the patient still owes for this visit once the deposit is in: their share under a contract, else the service price.
   const chosenService = services.find((item) => item.id === serviceId)
+  // Aesthetic clinics book package sessions here: the package the patient has, or one sold with the booking.
+  const aesthetic = useAestheticClinic()
+  const assignPackage = useAssignPackage()
+  const patientId = useWatch({ control: form.control, name: 'patientId' })
+  const [sellId, setSellId] = useState('')
+  const visitPackage = useVisitPackage(patientId, chosenService, clinic.data?.timezone)
+  const withPackages = aesthetic && !appointment && !testOnly
+  const sellingId = withPackages && !visitPackage.held && visitPackage.forSale.some((item) => item.id === sellId) ? sellId : ''
+  // A visit paid from a package takes no deposit.
+  const fromPackage = withPackages && (Boolean(visitPackage.held) || Boolean(sellingId))
+  const pending = save.isPending || createSeries.isPending || assignPackage.isPending
   const visitPrice = chosenService
     ? contractId && coverage.data?.covered ? coverage.data.price - coverage.data.contractShare : chosenService.price
     : null
 
-  function onSubmit(values: AppointmentFormValues) {
+  async function onSubmit(input: AppointmentFormValues) {
+    const values = fromPackage ? { ...input, depositAmount: 0 } : input
+    if (sellingId) {
+      try {
+        await assignPackage.mutateAsync({ packageId: sellingId, patientId: values.patientId, purchasedOn: clinicTodayIso(clinic.data?.timezone) })
+        setSellId('')
+        toast.success(t('appointments.package.sold'))
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, t('common.errorMessage')))
+        return
+      }
+    }
     if (!appointment && values.repeatEvery && !testOnly) {
       createSeries.mutate(values, {
         onSuccess: (result) => {
@@ -357,7 +381,10 @@ export function AppointmentForm({
         {...form.register('source')}
       />
       {/* A deposit is in pounds; a session priced in dollars is paid directly. */}
-      {canTakeDeposit && services.find((item) => item.id === serviceId)?.currency !== 'USD' ? (
+      {withPackages && patientId && chosenService ? (
+        <VisitPackage held={visitPackage.held} heldPackage={visitPackage.heldPackage} forSale={visitPackage.forSale} sellId={sellingId} onSell={setSellId} />
+      ) : null}
+      {canTakeDeposit && !fromPackage && services.find((item) => item.id === serviceId)?.currency !== 'USD' ? (
         <>
           <Input
             label={t('deposit.amount')}
