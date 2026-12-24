@@ -23,7 +23,7 @@ import { fullName } from '../../../utils/people.ts'
 import { buildSlots, buildTestSlots } from '../../../utils/slots.ts'
 import { isTest, isTestService } from '../../../utils/service-kind.ts'
 import { servicePriceLabel } from '../../../utils/service-price.ts'
-import { formatDate, formatMoney, formatTime, clinicTodayIso } from '../../../utils/formatDate.ts'
+import { formatDate, formatMoney, formatTime, clinicTodayIso, clinicWallNow } from '../../../utils/formatDate.ts'
 
 const schema = z.object({
   patientId: z.string().min(1, 'required'),
@@ -62,6 +62,11 @@ type AppointmentFormProps = {
 }
 
 const NEW_VISIT_STATUSES: string[] = ['pending', 'confirmed', 'arrived']
+
+function toMinutes(value: string) {
+  const [hours, minutes] = value.split(':').map(Number)
+  return (hours ?? 0) * 60 + (minutes ?? 0)
+}
 
 export function AppointmentForm({
   appointment,
@@ -151,9 +156,16 @@ export function AppointmentForm({
   }, [testOnly, form])
   // Times are offered for as long as the chosen service lasts, as the server books them.
   const slotMinutes = services.find((item) => item.id === serviceId)?.durationMinutes ?? 30
-  const slots = testOnly
+  const allSlots = testOnly
     ? (serviceId && date ? buildTestSlots(clinic.data?.workingHours ?? [], appointments, serviceId, date, slotMinutes) : [])
     : doctor && date ? buildSlots(doctor.workingHours, byArrival ? [] : appointments, doctor.id, date, appointment?.id, slotMinutes) : []
+  // Today, a time already over isn't offered (the one under way still is, for a walk-in);
+  // an edited visit keeps its own time.
+  const wallNow = clinicWallNow(clinic.data?.timezone)
+  const nowMinutes = date === clinicTodayIso(clinic.data?.timezone) ? wallNow.getHours() * 60 + wallNow.getMinutes() : -1
+  const slots = byArrival || nowMinutes < 0
+    ? allSlots
+    : allSlots.filter((slot) => slot === appointment?.time || toMinutes(slot) + slotMinutes > nowMinutes)
   const arrivalTime = byArrival ? slots[0] ?? '' : ''
   useEffect(() => {
     if (arrivalTime && form.getValues('time') !== arrivalTime) form.setValue('time', arrivalTime, { shouldValidate: true })
