@@ -99,6 +99,10 @@ test('a general clinic sells a laser package; finishing a laser visit takes a se
   // A paid visit that is cancelled: once its money is refunded, its invoice closes with it.
   const later = await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: botox, date: '2027-03-02', startTime: '10:00', status: 'confirmed' } })
   const laterBill = (await request('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: later.json.data.id } })).json.data
+  // Moved after it was billed: the bill names the new day.
+  const moved = await request(`/appointments/${later.json.data.id}`, { method: 'PATCH', ...owner, body: { date: '2027-03-03' } })
+  assert.equal(moved.status, 200, JSON.stringify(moved.json))
+  assert.equal((await request(`/invoices/${laterBill.id}`, owner)).json.data.items[0].description, 'بوتوكس · 2027-03-03')
   const laterPaid = (await request('/payments', { method: 'POST', ...owner, body: { invoiceId: laterBill.id, amount: 3500, method: 'cash', paidOn: today() } })).json.data
   assert.equal((await request(`/appointments/${later.json.data.id}/status`, { method: 'PATCH', ...owner, body: { status: 'cancelled' } })).status, 200)
   const half = await request(`/payments/${laterPaid.id}/refund`, { method: 'POST', ...owner, body: { amount: 1500, paidOn: today(), reason: 'cancelled' } })

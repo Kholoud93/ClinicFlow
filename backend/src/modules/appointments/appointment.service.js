@@ -929,6 +929,7 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
     appointment.specialtyId = specialty._id
     appointment.serviceId = service._id
     appointment.department = specialty.department
+    const previousDate = appointment.date
     appointment.date = next.date
     appointment.startTime = next.startTime
     appointment.endTime = endTime
@@ -952,11 +953,27 @@ async function updateAppointmentNow(clinicId, appointmentId, input, actorId = nu
     appointment.status = next.status
     await settleArrivalNumber(clinicId, appointment, { moved: movedDay })
     await appointment.save()
+    if (previousDate !== appointment.date) await redateInvoiceLines(clinicId, appointment._id, previousDate, appointment.date)
     await returnHeldPulses(clinicId, appointment)
     if (newlyCancelled) notifyCancellation(clinicId, [appointment])
     if (statusChanged) await notifyVisitStep(clinicId, appointment, next.status, actorId)
     return appointment.toSafeObject()
   })
+}
+
+/** A visit billed ahead and then moved: its bill's lines name the new day. */
+async function redateInvoiceLines(clinicId, appointmentId, from, to) {
+  const invoices = await Invoice.find({ clinicId, appointmentId, status: { $ne: INVOICE_STATUS.VOID } })
+  for (const invoice of invoices) {
+    let changed = false
+    for (const item of invoice.items) {
+      if (item.description?.endsWith(` · ${from}`)) {
+        item.description = `${item.description.slice(0, -from.length)}${to}`
+        changed = true
+      }
+    }
+    if (changed) await invoice.save()
+  }
 }
 
 async function drawPackageSession(clinicId, appointment) {
