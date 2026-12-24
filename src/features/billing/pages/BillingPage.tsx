@@ -224,6 +224,13 @@ function PaymentFields({ onDone, onCreateInvoice, invoiceId = '' }: PaymentFormP
   const selectedBalance = selectedInvoice ? invoiceBalance(selectedInvoice, payments.data ?? []) : 0
   const method = useWatch({ control: form.control, name: 'method' })
   const credit = usePatientBalance(selectedInvoice?.patientId, method === 'balance')
+  // Paying from the balance: the amount starts at what the balance can cover.
+  const available = method === 'balance' ? credit.data?.balance : undefined
+  useEffect(() => {
+    if (available === undefined) return
+    const amount = form.getValues('amount')
+    if (available >= 0 && amount > available) form.setValue('amount', Math.max(0, Math.round(available * 100) / 100), { shouldValidate: true })
+  }, [available, form])
 
   if (openInvoices.length === 0) {
     return (

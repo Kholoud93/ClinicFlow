@@ -264,10 +264,10 @@ export function AppointmentDetailsPage() {
             {confirmingCancel ? <CancelMoneyNote appointmentId={current.id} deposit={current.deposit?.amount} /> : null}
           </ConfirmDialog>
           <Modal open={cancellingSeries} title={t('appointments.cancelSeriesTitle')} onClose={() => setCancellingSeries(false)}>
-            {cancellingSeries ? <CancelMoneyNote appointmentId={current.id} deposit={current.deposit?.amount} /> : null}
             <p className="text-sm text-slate-600 dark:text-slate-300">{t('appointments.cancelSeriesMessage')}</p>
+            {cancellingSeries ? <div className="mt-4"><CancelMoneyNote appointmentId={current.id} deposit={current.deposit?.amount} /></div> : null}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" onClick={() => setCancellingSeries(false)}>{t('common.cancel')}</Button>
+              <Button variant="secondary" onClick={() => setCancellingSeries(false)}>{t('common.back')}</Button>
               <Button variant="secondary" disabled={cancelAppointment.isPending} onClick={() => cancelSeries('one')}>{t('appointments.cancelOnlyThis')}</Button>
               <Button variant="danger" disabled={cancelAppointment.isPending} onClick={() => cancelSeries('following')}>{t('appointments.cancelThisAndFollowing')}</Button>
             </div>
