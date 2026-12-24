@@ -491,6 +491,32 @@ html.dark[data-brand="gold"] .app-canvas {
   transform-style: preserve-3d;
 }
 
+/* A clinic's own sign-in panel: soft gold, its text dark on light and light on dark. */
+.app-canvas .clinic-panel,
+.app-canvas .clinic-panel .glass-slab {
+  color: #4a3408;
+}
+html.dark .app-canvas .clinic-panel,
+html.dark .app-canvas .clinic-panel .glass-slab {
+  color: #f8e7b0;
+}
+.clinic-panel .glass-slab {
+  border-color: rgba(176, 128, 16, 0.35);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 22px 36px -22px rgba(122, 82, 8, 0.55);
+}
+.clinic-panel .glass-slab svg {
+  color: #c8960c;
+}
+html.dark .clinic-panel .glass-slab {
+  border-color: rgba(248, 224, 144, 0.32);
+  background: rgba(248, 224, 144, 0.14);
+  box-shadow: 0 22px 36px -22px rgba(0, 0, 0, 0.8);
+}
+html.dark .clinic-panel .glass-slab svg {
+  color: #f0cc4e;
+}
+
 .glass-slab {
   position: absolute;
   display: flex;

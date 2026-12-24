@@ -406,6 +406,7 @@ export const ar = {
   auth: {
     loginTitle: 'تسجيل الدخول',
     loginDescription: 'سجّل الدخول بحساب Eyadix الخاص بعيادتك.',
+    loginDescriptionClinic: 'سجّل الدخول بحسابك في العيادة.',
     forgot: 'نسيت كلمة المرور',
     demoTitle: 'دخول تجريبي',
     clinicDemo: 'صاحب العيادة',

@@ -58,17 +58,20 @@
         var booking = /^\/book\/([^/]+)/.exec(path)
         var gold = booking && /hamza|حمزة|حمزه/i.test(decodeURIComponent(booking[1]))
         if (!gold && /^\/(app|queue|v)(\/|$)/.test(path) && localStorage.getItem('clinicflow-brand') === 'gold') gold = true
+        // Dr Hamza's own domain is his clinic's on every page, tab icon and title included.
+        var ownDomain = /(^|\.)doctorhamza\.com$/i.test(location.hostname)
+        if (ownDomain) { gold = true; document.title = 'Dr Hamza Clinic' }
         if (gold) {
           document.documentElement.dataset.brand = 'gold'
           var themeColor = document.querySelector('meta[name="theme-color"]')
           if (themeColor) themeColor.setAttribute('content', '#e8b010')
           // Installed from here, the app carries the clinic's own name and logo.
           var manifest = document.querySelector('link[rel="manifest"]')
-          if (manifest) manifest.setAttribute('href', booking ? '/brand/hamza-site.webmanifest' : '/brand/hamza-app.webmanifest')
+          if (manifest) manifest.setAttribute('href', booking || (ownDomain && path === '/') ? '/brand/hamza-site.webmanifest' : '/brand/hamza-app.webmanifest')
           var touchIcon = document.querySelector('link[rel="apple-touch-icon"]')
           if (touchIcon) touchIcon.setAttribute('href', '/brand/hamza-apple-touch-icon-v2.png')
           // The tab icon is the clinic's only on its own booking site; signed in, it stays Eyadix.
-          var favicon = booking && document.querySelector('link[rel="icon"]')
+          var favicon = (booking || ownDomain) && document.querySelector('link[rel="icon"]')
           if (favicon) { favicon.setAttribute('type', 'image/png'); favicon.setAttribute('href', '/brand/hamza-icon-192-v2.png') }
         }
       } catch (error) {
@@ -80,7 +83,8 @@
     <script>
       // On the Hamza clinic's booking site, show its logo until the page is ready.
       try {
-        if (/^\/book\/[^/]+/.test(location.pathname) && document.documentElement.dataset.brand === 'gold') {
+        var siteHome = /^\/book\/[^/]+/.test(location.pathname) || (location.pathname === '/' && /(^|\.)doctorhamza\.com$/i.test(location.hostname))
+        if (siteHome && document.documentElement.dataset.brand === 'gold') {
           var loader = document.createElement('div')
           loader.id = 'hamza-loader'
           loader.setAttribute('aria-hidden', 'true')
