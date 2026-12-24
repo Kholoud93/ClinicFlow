@@ -204,6 +204,7 @@ export function mapAppointment(raw: Record<string, unknown>): Appointment {
     seriesId: raw.seriesId ? String(raw.seriesId) : null,
     reminderSentAt: raw.reminderSentAt ? String(raw.reminderSentAt) : null,
     whatsappRemindedAt: raw.whatsappRemindedAt ? String(raw.whatsappRemindedAt) : null,
+    confirmationSentAt: raw.confirmationSentAt ? String(raw.confirmationSentAt) : null,
     followUpOn: String(raw.followUpOn ?? ''),
     visitToken: String(raw.visitToken ?? ''),
     followUpContactedAt: raw.followUpContactedAt ? String(raw.followUpContactedAt) : null,

@@ -332,6 +332,14 @@ export const clinicApi = {
     return unwrapData(await api.get<ApiEnvelope<DaySummary>>('/reports/day-summary', { params: date ? { date } : {} }))
   },
 
+  async onlineRequests(): Promise<DayAppointment[]> {
+    return unwrapData(await api.get<ApiEnvelope<Array<Record<string, unknown>>>>('/appointments/online-requests')).map(mapDayAppointment)
+  },
+
+  async markConfirmationSent(id: string) {
+    return mapAppointment(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/confirmation-sent`)))
+  },
+
   async markWhatsappReminded(id: string) {
     return mapAppointment(unwrapData(await api.post<ApiEnvelope<Record<string, unknown>>>(`/appointments/${id}/whatsapp-reminded`)))
   },

@@ -1,4 +1,4 @@
-import { CheckCircle2 } from 'lucide-react'
+import { CheckCircle2, PhoneCall } from 'lucide-react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { cardClass } from '../../../components/ui/styles.ts'
 import { cn } from '../../../utils/cn.ts'
@@ -46,6 +46,11 @@ export function BookingConfirmation({
         <h2 className="mt-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">{t('booking.successTitle')}</h2>
         <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600 dark:text-slate-300">
           {bt('successDescription')}
+        </p>
+        {/* The request is not a confirmed time until the clinic has reached the patient. */}
+        <p className="mx-auto mt-4 flex max-w-xl items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-start text-sm font-medium text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-100 dark:ring-amber-900">
+          <PhoneCall className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>{t('booking.confirmCallNote', { phone })}</span>
         </p>
         <p className="mt-4 text-sm">
           <span className="text-slate-500">{t('booking.reference')}: </span>

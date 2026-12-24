@@ -521,6 +521,53 @@ export async function dayBoard(clinicId, { date, doctorId, timezone }) {
   }))
 }
 
+/**
+ * Visits booked on the clinic's website that the desk hasn't confirmed yet, from today on:
+ * each needs a confirmation message (or call) before it counts as a set time.
+ */
+export async function onlineRequests(clinicId, { today, doctorId = null }) {
+  const items = await Appointment.find({
+    clinicId,
+    source: BOOKING_SOURCE.ONLINE,
+    status: APPOINTMENT_STATUS.PENDING,
+    date: { $gte: today },
+    ...(doctorId ? { doctorId } : {}),
+  })
+    .sort({ startAt: 1 })
+    .limit(200)
+    .populate('patientId', 'firstName lastName phone fileNumber')
+    .populate('doctorId', 'firstName lastName')
+    .populate('serviceId', 'name')
+  const name = (person) => (person ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() : '')
+  return items.map((item) => ({
+    ...item.toSafeObject(),
+    patientId: item.patientId?._id?.toString() ?? String(item.patientId),
+    doctorId: item.doctorId?._id?.toString() ?? String(item.doctorId),
+    serviceId: item.serviceId?._id?.toString() ?? String(item.serviceId),
+    patientName: name(item.patientId),
+    patientPhone: item.patientId?.phone ?? '',
+    patientFileNumber: item.patientId?.fileNumber ?? null,
+    doctorName: name(item.doctorId),
+    serviceName: item.serviceId?.name ?? '',
+    queue: null,
+    arrivalNumber: null,
+  }))
+}
+
+/** Notes that the desk sent a website booking its confirmation message. */
+export async function markConfirmationSent(clinicId, appointmentId) {
+  const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })
+  if (!appointment) {
+    throw new ApiError(404, 'Appointment not found')
+  }
+  if (![APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(appointment.status)) {
+    throw new ApiError(409, 'Only upcoming appointments can be confirmed')
+  }
+  appointment.confirmationSentAt = new Date()
+  await appointment.save()
+  return appointment.toSafeObject()
+}
+
 /** Notes that the front desk sent a WhatsApp reminder for an upcoming visit. */
 export async function markWhatsappReminded(clinicId, appointmentId) {
   const appointment = await Appointment.findOne({ _id: appointmentId, clinicId })

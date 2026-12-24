@@ -27,14 +27,18 @@ type PatientInformationFormProps = {
   pending: boolean
   onBack: () => void
   onSubmit: (values: BookingPatientValues) => void
+  /** Filled in again when the patient comes back to this step. */
+  initialValues?: BookingPatientValues | null
+  /** The button's label when the time is picked after this step. */
+  submitLabel?: string
 }
 
-export function PatientInformationForm({ pending, onBack, onSubmit }: PatientInformationFormProps) {
+export function PatientInformationForm({ pending, onBack, onSubmit, initialValues, submitLabel }: PatientInformationFormProps) {
   const { t } = useTranslation()
   const { bt, isMentalHealth } = useBookingCopy()
   const form = useForm<BookingPatientValues>({
     resolver: zodResolver(schema),
-    defaultValues: {
+    defaultValues: initialValues ?? {
       firstName: '',
       lastName: '',
       phone: '',
@@ -95,7 +99,7 @@ export function PatientInformationForm({ pending, onBack, onSubmit }: PatientInf
           {t('common.back')}
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? t('common.saving') : t('booking.confirm')}
+          {pending ? t('common.saving') : submitLabel ?? t('booking.confirm')}
         </Button>
       </div>
     </form>

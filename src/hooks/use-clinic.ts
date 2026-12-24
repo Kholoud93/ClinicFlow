@@ -172,6 +172,16 @@ export function useRemindAppointment() {
   return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.remindAppointment(id)) })
 }
 
+/** Website bookings still waiting for the desk to confirm them with the patient. */
+export function useOnlineRequests() {
+  const enabled = useMayLoad('appointments.edit')
+  return useQuery({ queryKey: ['appointments', 'online-requests'], queryFn: () => clinicApi.onlineRequests(), enabled, refetchInterval: 30_000 })
+}
+
+export function useMarkConfirmationSent() {
+  return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.markConfirmationSent(id)) })
+}
+
 export function useMarkWhatsappReminded() {
   return useMutation({ mutationFn: (id: string) => saved(() => clinicApi.markWhatsappReminded(id)) })
 }

@@ -602,6 +602,8 @@ export function HamzaClinicSite({
     const qualifications = textList(`profiles.${profile.id}.qualifications`)
     const courses = textList(`profiles.${profile.id}.courses`)
     const focus = textList(`profiles.${profile.id}.focus`)
+    // The lines under the main photo card; the first qualification and post otherwise.
+    const cardLines = textList(`profiles.${profile.id}.card`)
     const doctor = activeDoctors.find((item) => profile.match.test(doctorName(item)))
     const profileText = [field('name'), field('search'), field('role'), field('focusIntro'), ...experience, ...qualifications, ...courses, ...focus].join(' ')
     const matchesSpecialty = !applied.specialtyId
@@ -615,6 +617,7 @@ export function HamzaClinicSite({
       qualifications,
       courses,
       focus,
+      cardLines,
       doctor,
       visible: (!needle || foldText(profileText).includes(needle)) && matchesSpecialty,
     }
@@ -885,8 +888,14 @@ export function HamzaClinicSite({
                       </div>
                     </div>
                     <div className="mx-auto mt-4 max-w-md space-y-2 text-sm leading-relaxed text-[#5c4a28]">
-                      {profile.qualifications[0] ? <p>{profile.qualifications[0]}</p> : null}
-                      {profile.experience[0] ? <p>{profile.experience[0]}</p> : null}
+                      {profile.cardLines.length
+                        ? profile.cardLines.map((line) => <p key={line}>{line}</p>)
+                        : (
+                          <>
+                            {profile.qualifications[0] ? <p>{profile.qualifications[0]}</p> : null}
+                            {profile.experience[0] ? <p>{profile.experience[0]}</p> : null}
+                          </>
+                        )}
                     </div>
                     <button
                       type="button"

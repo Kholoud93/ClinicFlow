@@ -38,6 +38,7 @@ appointmentRouter.post('/day-off/undo', requirePermission('appointments.edit'), 
 appointmentRouter.post('/absences/close', validate(closeAbsencesSchema), asyncHandler(appointmentController.closeAbsences))
 appointmentRouter.get('/absences', validate(absencesSchema), asyncHandler(appointmentController.absences))
 appointmentRouter.get('/follow-ups', asyncHandler(appointmentController.followUps))
+appointmentRouter.get('/online-requests', asyncHandler(appointmentController.onlineRequests))
 appointmentRouter.get('/', validate(listAppointmentsSchema), asyncHandler(appointmentController.list))
 appointmentRouter.post('/', validate(createAppointmentSchema), asyncHandler(appointmentController.create))
 // Owner and admin only: it books for every clinician at once.
@@ -52,5 +53,6 @@ appointmentRouter.delete('/:appointmentId', requirePermission('appointments.dele
 appointmentRouter.post('/:appointmentId/cancel', validate(cancelAppointmentSchema), asyncHandler(appointmentController.cancel))
 appointmentRouter.post('/:appointmentId/remind', keepDemoClinic, validate(appointmentIdSchema), asyncHandler(appointmentController.remind))
 appointmentRouter.patch('/:appointmentId/follow-up', validate(followUpSchema), asyncHandler(appointmentController.followUp))
+appointmentRouter.post('/:appointmentId/confirmation-sent', validate(appointmentIdSchema), asyncHandler(appointmentController.confirmationSent))
 appointmentRouter.post('/:appointmentId/whatsapp-reminded', validate(appointmentIdSchema), asyncHandler(appointmentController.whatsappReminded))
 appointmentRouter.post('/:appointmentId/absence-messaged', validate(appointmentIdSchema), asyncHandler(appointmentController.absenceMessaged))

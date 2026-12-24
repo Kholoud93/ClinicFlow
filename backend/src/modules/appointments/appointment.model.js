@@ -42,6 +42,8 @@ const appointmentSchema = new mongoose.Schema(
     reminderSentAt: { type: Date, default: null },
     // When the front desk last sent a WhatsApp reminder by hand (wa.me), so others can see it was done.
     whatsappRemindedAt: { type: Date, default: null },
+    // When the desk sent a website booking its confirmation message.
+    confirmationSentAt: { type: Date, default: null },
     // Cancelled because the clinician called off the whole day, and when the desk messaged the patient about it.
     absenceCancelledAt: { type: Date, default: null },
     // Booked from the site onto a file already on record: its visit page link never shows
@@ -147,6 +149,7 @@ appointmentSchema.methods.toSafeObject = function toSafeObject() {
     seriesId: this.seriesId ? this.seriesId.toString() : null,
     reminderSentAt: this.reminderSentAt,
     whatsappRemindedAt: this.whatsappRemindedAt,
+    confirmationSentAt: this.confirmationSentAt,
     absenceCancelledAt: this.absenceCancelledAt ?? null,
     absenceMessagedAt: this.absenceMessagedAt ?? null,
     followUpOn: this.followUpOn ?? '',
