@@ -254,7 +254,8 @@ export function RecordForm({ record, defaultPatientId, defaultDate, appointmentI
           <Textarea label={t('records.interventions')} {...form.register('session.interventions')} />
           <Textarea label={t('records.response')} {...form.register('session.response')} />
           <Textarea label={t('records.homework')} rows={2} {...form.register('session.homework')} />
-          {record || packageAlreadyUsed ? (
+          {/* A visit's own note: the visit takes a session from a package that covers its service when it finishes. */}
+          {record || packageAlreadyUsed || appointmentId ? (
             packageAlreadyUsed ? <p className="text-sm text-slate-500">{t('records.packageAlreadyUsed')}</p> : null
           ) : (
             <Select
