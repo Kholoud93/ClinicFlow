@@ -1,6 +1,7 @@
-import { INVOICE_STATUS } from '../../constants/roles.js'
+import { APPOINTMENT_STATUS, INVOICE_STATUS } from '../../constants/roles.js'
 import { ApiError } from '../../utils/api-error.js'
 import { buildMeta, parsePagination } from '../../utils/pagination.js'
+import { Appointment } from '../appointments/appointment.model.js'
 import { Invoice, invoiceTotals } from '../invoices/invoice.model.js'
 import { assertBalanceCovers } from './credit.service.js'
 import { withPatientLock } from './patient-lock.js'
@@ -140,7 +141,23 @@ async function saveRefund(clinicId, paymentId, input) {
     currency: payment.currency ?? 'EGP',
   })
   await refreshInvoiceStatus(clinicId, payment.invoiceId)
+  await voidIfVisitCancelled(clinicId, payment.invoiceId)
   return refund.toSafeObject()
+}
+
+/**
+ * A cancelled visit's invoice that has given all its money back is closed with it, so it
+ * doesn't linger among the bills the patient still owes.
+ */
+async function voidIfVisitCancelled(clinicId, invoiceId) {
+  const invoice = await Invoice.findOne({ _id: invoiceId, clinicId })
+  if (!invoice?.appointmentId || invoice.status === INVOICE_STATUS.VOID) return
+  if ((await netPaid(clinicId, invoiceId)) > EPSILON) return
+  if (!(await Appointment.exists({ _id: invoice.appointmentId, clinicId, status: APPOINTMENT_STATUS.CANCELLED }))) return
+  invoice.status = INVOICE_STATUS.VOID
+  invoice.voidReason = 'الموعد اتلغى واترجعت فلوسه'
+  invoice.voidedAt = new Date()
+  await invoice.save()
 }
 
 export async function listPayments(clinicId, query) {

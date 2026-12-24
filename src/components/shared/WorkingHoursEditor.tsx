@@ -21,9 +21,9 @@ export function WorkingHoursEditor({ value, onChange }: WorkingHoursEditorProps)
       {value.map((item) => (
         <div
           key={item.day}
-          className="grid items-center gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] dark:border-slate-800"
+          className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800"
         >
-          <label className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-100">
+          <label className="flex w-28 items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-100">
             <input
               type="checkbox"
               checked={item.enabled}
@@ -31,11 +31,11 @@ export function WorkingHoursEditor({ value, onChange }: WorkingHoursEditorProps)
             />
             {t(`days.${dayKeys[item.day]}`)}
           </label>
-          <label className="text-xs text-slate-500">
+          <label className="flex flex-col text-xs text-slate-500">
             {t('common.start')}
             <TimeField className="mt-1" value={item.start} disabled={!item.enabled} onChange={(value) => update(item.day, { start: value })} />
           </label>
-          <label className="text-xs text-slate-500">
+          <label className="flex flex-col text-xs text-slate-500">
             {t('common.end')}
             <TimeField className="mt-1" value={item.end} disabled={!item.enabled} onChange={(value) => update(item.day, { end: value })} />
           </label>
