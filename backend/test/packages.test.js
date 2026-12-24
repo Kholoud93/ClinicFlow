@@ -88,6 +88,13 @@ test('a general clinic sells a laser package; finishing a laser visit takes a se
   // Undoing the finish gives the session back.
   await request(`/appointments/${laserVisit.id}/status`, { method: 'PATCH', ...owner, body: { status: 'in-session' } })
   assert.equal((await request(`/packages/enrollments?patientId=${patientId}`, owner)).json.data[0].sessionsUsed, 0)
+
+  // A laser visit the desk billed before it finished is paid by that bill: the package keeps its session.
+  const ahead = await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: laser, date: '2027-03-01', startTime: '14:00', status: 'confirmed' } })
+  assert.equal((await request('/invoices/from-appointment', { method: 'POST', ...owner, body: { appointmentId: ahead.json.data.id } })).status, 201)
+  const aheadDone = await request(`/appointments/${ahead.json.data.id}/status`, { method: 'PATCH', ...owner, body: { status: 'completed' } })
+  assert.equal(aheadDone.json.data.patientPackageId, null)
+  assert.equal((await request(`/packages/enrollments?patientId=${patientId}`, owner)).json.data[0].sessionsUsed, 0)
 })
 
 test('a package given by mistake can be taken back with its invoice, once nothing is left paid and no session was used', async () => {

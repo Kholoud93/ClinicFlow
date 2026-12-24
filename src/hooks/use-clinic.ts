@@ -462,7 +462,10 @@ export function useClinicFeature(feature: ClinicFeature) {
 }
 
 export function useTreatmentPlans(patientId?: string) {
-  const enabled = useClinicFeature('treatment-plans')
+  // Plans are clinical: the front desk doesn't read them.
+  const feature = useClinicFeature('treatment-plans')
+  const clinical = useIsClinicalRole()
+  const enabled = feature && clinical
   return useQuery({
     queryKey: ['treatment-plans', patientId ?? 'all'],
     queryFn: () => clinicApi.treatmentPlans(patientId),
