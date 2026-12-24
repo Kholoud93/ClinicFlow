@@ -1,3 +1,4 @@
+import { TimeField } from '../ui/TimeField.tsx'
 import { useTranslation } from 'react-i18next'
 import type { WorkingHours } from '../../types/doctor.types.ts'
 
@@ -32,23 +33,11 @@ export function WorkingHoursEditor({ value, onChange }: WorkingHoursEditorProps)
           </label>
           <label className="text-xs text-slate-500">
             {t('common.start')}
-            <input
-              type="time"
-              value={item.start}
-              disabled={!item.enabled}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950"
-              onChange={(event) => update(item.day, { start: event.target.value })}
-            />
+            <TimeField className="mt-1" value={item.start} disabled={!item.enabled} onChange={(value) => update(item.day, { start: value })} />
           </label>
           <label className="text-xs text-slate-500">
             {t('common.end')}
-            <input
-              type="time"
-              value={item.end}
-              disabled={!item.enabled}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950"
-              onChange={(event) => update(item.day, { end: event.target.value })}
-            />
+            <TimeField className="mt-1" value={item.end} disabled={!item.enabled} onChange={(value) => update(item.day, { end: value })} />
           </label>
         </div>
       ))}

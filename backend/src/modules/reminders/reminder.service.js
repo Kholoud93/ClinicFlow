@@ -23,6 +23,7 @@ function when(appointment, locale) {
     month: 'long',
     hour: 'numeric',
     minute: '2-digit',
+    hour12: true,
   }).format(appointment.startAt)
 }
 

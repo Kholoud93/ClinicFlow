@@ -20,7 +20,7 @@ import type { Prescription } from '../../../types/prescription.types.ts'
 import { PrescriptionForm } from '../../prescriptions/components/PrescriptionForm.tsx'
 import { SessionPrescriptions } from './SessionPrescriptions.tsx'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, isoDate, todayIso } from '../../../utils/formatDate.ts'
+import { formatDate, formatTime, isoDate, todayIso } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { contentText } from '../../../utils/content.ts'
 
@@ -255,7 +255,7 @@ function NewSessionForm({
           onChange={(event) => setAppointmentId(event.target.value)}
           options={[
             { value: '', label: t('followUp.noAppointment') },
-            ...sameDay.map((item) => ({ value: item.id, label: `${formatDate(item.date, i18n.language)} · ${item.time}` })),
+            ...sameDay.map((item) => ({ value: item.id, label: `${formatDate(item.date, i18n.language)} · ${formatTime(item.time, i18n.language)}` })),
           ]}
         />
         <div className="sm:col-span-2">

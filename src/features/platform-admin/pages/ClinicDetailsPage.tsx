@@ -22,7 +22,7 @@ import { ClinicLog } from '../components/ClinicLog.tsx'
 import { SubscriptionPanel } from '../components/SubscriptionBilling.tsx'
 import type { ClinicStatus } from '../../../types/clinic.types.ts'
 import { cn } from '../../../utils/cn.ts'
-import { formatDate, formatNumber } from '../../../utils/formatDate.ts'
+import { formatDate, formatNumber, formatTime } from '../../../utils/formatDate.ts'
 import { fullName } from '../../../utils/people.ts'
 
 export function ClinicDetailsPage() {
@@ -264,7 +264,7 @@ export function ClinicDetailsPage() {
                 <li key={item.day} className="flex justify-between gap-3">
                   <span>{t(`days.${['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][item.day]}`)}</span>
                   <span className="text-slate-500">
-                    {item.enabled ? `${item.start} – ${item.end}` : t('booking.closedDay')}
+                    {item.enabled ? `${formatTime(item.start, i18n.language)} – ${formatTime(item.end, i18n.language)}` : t('booking.closedDay')}
                   </span>
                 </li>
               ))}

@@ -1,3 +1,4 @@
+import { TimeField } from '../../../../components/ui/TimeField.tsx'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -54,7 +55,10 @@ function OperationForm({ patientId, entry, onDone }: { patientId: string; entry?
       <Input label={t('tools.surgery.name')} required minLength={2} maxLength={160} value={name} onChange={(event) => setName(event.target.value)} />
       <div className="grid gap-3 sm:grid-cols-3">
         <DateInput label={t('tools.surgery.date')} value={takenOn} onChange={setTakenOn} />
-        <Input label={t('tools.surgery.time')} type="time" value={time} onChange={(event) => setTime(event.target.value)} />
+        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+          {t('tools.surgery.time')}
+          <TimeField className="mt-1" value={time} onChange={setTime} aria-label={t('tools.surgery.time')} />
+        </label>
         <Input label={t('tools.surgery.hospital')} maxLength={160} value={hospital} onChange={(event) => setHospital(event.target.value)} />
       </div>
       <NumberFields
