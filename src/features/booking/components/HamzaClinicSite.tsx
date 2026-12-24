@@ -19,6 +19,9 @@ import { isTest } from '../../../utils/service-kind.ts'
 import { fullName } from '../../../utils/people.ts'
 import { foldText } from '../../../utils/search-text.ts'
 
+/** Where the site sends someone in crisis outside the clinic's hours. */
+const EMERGENCY_HOSPITAL = { phone: '01066649149', map: 'https://maps.app.goo.gl/6joxLET6EfjRi5XA7' }
+
 type HamzaClinicSiteProps = {
   clinic: Clinic
   specialties: Specialty[]
@@ -808,6 +811,32 @@ export function HamzaClinicSite({
                   {t('booking.mentalHealth.crisis.callClinic')} <span dir="ltr">{clinicLine}</span>
                 </a>
               ) : null}
+              <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-[#ecdcae] bg-white/80 p-3 sm:flex-row sm:items-center">
+                <a
+                  href={EMERGENCY_HOSPITAL.map}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={copy('emergencyHospital.map')}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fbecc0] text-[#8a6914] transition hover:bg-[#f5dc8f]"
+                >
+                  <MapPin className="h-5 w-5" aria-hidden />
+                </a>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-[#a67c12]">{copy('emergencyHospital.label')}</p>
+                  <p className="font-semibold text-[#1c1608]">{copy('emergencyHospital.name')}</p>
+                  <p className="text-[#5c4a28]">{copy('emergencyHospital.address')}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <a href={`tel:${EMERGENCY_HOSPITAL.phone}`} className="inline-flex items-center gap-1.5 rounded-full bg-[#1c1608] px-4 py-2 text-xs font-semibold text-[#f8e7a8] hover:bg-[#2e2410]">
+                    <Phone className="h-3.5 w-3.5" aria-hidden />
+                    <span dir="ltr">{EMERGENCY_HOSPITAL.phone}</span>
+                  </a>
+                  <a href={EMERGENCY_HOSPITAL.map} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-[#e6b422] px-4 py-2 text-xs font-semibold text-[#8a6914] hover:bg-[#fbecc0]">
+                    <MapPin className="h-3.5 w-3.5" aria-hidden />
+                    {copy('emergencyHospital.map')}
+                  </a>
+                </div>
+              </div>
             </div>
           </section>
         ) : null}

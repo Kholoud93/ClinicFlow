@@ -3190,7 +3190,7 @@ export const en = {
       },
       crisis: {
         title: 'Need help right now?',
-        body: 'If you are in danger or thinking about harming yourself or ending your life, do not wait for an appointment. Call your local emergency number or go to the nearest hospital emergency department now. Online booking requests are not answered around the clock.',
+        body: 'If you are in danger or thinking about harming yourself or ending your life, do not wait for an appointment. Call your local emergency number or go to the nearest psychiatric hospital emergency department now. Online booking requests are not answered around the clock.',
         callClinic: 'During working hours, call the clinic:',
       },
       paths: {
@@ -3429,6 +3429,12 @@ export const en = {
       fee: 'Consultation fee',
       noResults: 'No doctor matches this search.',
       clearSearch: 'Clear search',
+      emergencyHospital: {
+        label: 'Nearest psychiatric emergency',
+        name: 'New Nozha Hospital',
+        address: 'Al Rusafa Street, Moharam Bek, opposite the Institute of Social Work',
+        map: 'Open in maps',
+      },
       whyTitle: 'Why book with us',
       whyFollowTitle: 'A clear confirmation',
       whyFollowBody: 'After you send a request, you are not left waiting in silence. The clinic calls to confirm the time and to answer where to come and what to bring.',
