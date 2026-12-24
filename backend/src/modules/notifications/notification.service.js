@@ -196,6 +196,50 @@ export async function notifyTestBooked(clinicId, appointment) {
   }
 }
 
+const ONLINE_TEXT = {
+  ar: (patient, doctor, date, time) => ['حجز جديد من الموقع', `${patient} حجز مع ${doctor} يوم ${date} الساعة ${time12(time)}. ابعتله رسالة تأكيد.`],
+  en: (patient, doctor, date, time) => ['New website booking', `${patient} booked with ${doctor} on ${date} at ${time12(time, 'en')}. Send them a confirmation.`],
+}
+
+/**
+ * A patient booked a visit on the clinic's website: tells the front desk, who confirm it
+ * with the patient. A clinic with no active front desk account tells its owner and admins.
+ */
+export async function notifyOnlineBooked(clinicId, appointment) {
+  try {
+    const [patient, doctor] = await Promise.all([
+      Patient.findOne({ _id: appointment.patientId, clinicId }).select('firstName lastName'),
+      Doctor.findOne({ _id: appointment.doctorId, clinicId }).select('firstName lastName'),
+    ])
+    let members = await Membership.find({ clinicId, role: CLINIC_ROLE.RECEPTIONIST, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
+    if (!members.length) {
+      members = await Membership.find({ clinicId, role: { $in: [CLINIC_ROLE.OWNER, CLINIC_ROLE.ADMIN] }, status: MEMBERSHIP_STATUS.ACTIVE }).select('userId')
+    }
+    const recipients = [...new Set(members.map((item) => String(item.userId)))]
+    if (!recipients.length) return
+    await Notification.insertMany(
+      recipients.map((userId) => ({
+        clinicId,
+        userId,
+        type: 'online-booked',
+        appointmentId: appointment._id,
+        patientId: appointment.patientId,
+        patientName: name(patient),
+        doctorName: name(doctor),
+        visitDate: appointment.date,
+        visitTime: appointment.startTime,
+      })),
+    )
+    void sendPush(recipients, (language) => {
+      const [title, body] = (ONLINE_TEXT[language] ?? ONLINE_TEXT.ar)(name(patient), name(doctor), appointment.date, appointment.startTime)
+      return { title, body, url: '/app?confirm=1', tag: `online-booked:${appointment._id}` }
+    })
+  } catch (error) {
+    // A missed notice must never undo the booking.
+    console.error(`[notifications] could not save the website booking notice: ${error.message}`)
+  }
+}
+
 const ASSIGNED_TEXT = {
   ar: (patient, by) => ['مريض جديد ليك', by ? `${by} بعتلك ${patient} على فريق علاجه.` : `اتضاف ${patient} لفريقك العلاجي.`],
   en: (patient, by) => ['New patient for you', by ? `${by} added ${patient} to your care.` : `${patient} was added to your care.`],

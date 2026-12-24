@@ -6,6 +6,7 @@ import { cn } from '../../../utils/cn.ts'
 import { DashboardStats } from '../components/DashboardStats.tsx'
 import { DashboardInvoices } from '../components/DashboardInvoices.tsx'
 import { DayAppointments } from '../components/DayAppointments.tsx'
+import { OnlineRequests } from '../components/OnlineRequests.tsx'
 import { WhatsappReminders } from '../components/WhatsappReminders.tsx'
 import { DaySummaryCard } from '../components/DaySummaryCard.tsx'
 import { FollowUps } from '../components/FollowUps.tsx'
@@ -40,6 +41,7 @@ export function DashboardPage() {
               {sideColumn ? (
                 <div className="space-y-6">
                   {seesFinance ? <DaySummaryCard /> : null}
+                  {remindsPatients ? <OnlineRequests /> : null}
                   {remindsPatients ? <WhatsappReminders /> : null}
                   {remindsPatients ? <FollowUps /> : null}
                   <ToolsDue />

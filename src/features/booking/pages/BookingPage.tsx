@@ -65,12 +65,17 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
   const [reference, setReference] = useState('')
   const [visitToken, setVisitToken] = useState<string | null>(null)
   const [patient, setPatient] = useState<BookingPatientValues | null>(null)
+  // The patient's details, kept while the time is picked after them.
+  const [draft, setDraft] = useState<BookingPatientValues | null>(null)
   // A test booked from the site's test button: no clinician picked.
   const [testId, setTestId] = useState('')
   // Back from a test's details reopens the test picker with what was chosen.
   const [reopenTest, setReopenTest] = useState(false)
   const testReturn = reopenTest && testId ? { testId, date, time: pickedTime } : null
   const data = query.data
+  const isGoldClinic = Boolean(data && data.clinic.status !== 'suspended' && clinicBrand(data.clinic) === 'gold')
+  // Dr Hamza's clinic asks who is booking first, then the time.
+  const detailsFirst = isGoldClinic
   const stepNow = useRef(step)
 
   // Each booking step is its own history entry, so the phone's back button and
@@ -173,6 +178,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
     setTime('')
     setReference('')
     setPatient(null)
+    setDraft(null)
   }
 
   function startSpecialty(id: string) {
@@ -209,7 +215,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
     setChosenServiceId('')
     setDate('')
     setTime('')
-    setStep('schedule')
+    setStep(detailsFirst ? 'details' : 'schedule')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -280,7 +286,6 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
     }
   }
 
-  const isGoldClinic = Boolean(data && data.clinic.status !== 'suspended' && clinicBrand(data.clinic) === 'gold')
 
   if (isGoldClinic && data && step === 'landing') {
     return (
@@ -318,7 +323,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
             <EmptyState title={t('booking.suspended')} description={t('booking.suspendedDescription')} />
           ) : (
             <div key={step} className="page-enter space-y-6">
-              <BookingProgress step={step} />
+              <BookingProgress step={step} detailsFirst={detailsFirst} />
               {step === 'landing' && isMentalHealth ? (
                 <MentalHealthLanding
                   clinic={data.clinic}
@@ -423,6 +428,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                     {sessionOptions.length > 1 ? (
                       <SessionTypeSelector
                         services={sessionOptions}
+                        hideDuration={isGoldClinic}
                         value={serviceId ?? ''}
                         onChange={(next) => {
                           setChosenServiceId(next)
@@ -447,7 +453,13 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                     ) : null}
                     <div className="flex justify-between gap-2">
                       <Button variant="secondary" onClick={goBack}>{t('common.back')}</Button>
-                      <Button disabled={!date || !time} onClick={() => setStep('details')}>{t('booking.continue')}</Button>
+                      {detailsFirst && draft ? (
+                        <Button disabled={!date || !time || create.isPending} onClick={() => submit(draft)}>
+                          {create.isPending ? t('common.saving') : t('booking.confirm')}
+                        </Button>
+                      ) : (
+                        <Button disabled={!date || !time} onClick={() => setStep('details')}>{t('booking.continue')}</Button>
+                      )}
                     </div>
                   </div>
                   <div className="space-y-4">
@@ -516,18 +528,26 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                     <PatientInformationForm
                       pending={create.isPending}
                       onBack={goBack}
-                      onSubmit={submit}
+                      initialValues={draft}
+                      submitLabel={detailsFirst ? t('booking.continue') : undefined}
+                      onSubmit={detailsFirst ? (values) => {
+                        setDraft(values)
+                        setStep('schedule')
+                        window.scrollTo({ top: 0 })
+                      } : submit}
                     />
                   </div>
-                  <BookingSummary
-                    clinicName={data.clinic.name}
-                    specialtyName={contentText(t, specialty.nameKey, specialty.name)}
-                    doctorName={fullName(doctor)}
-                    date={date}
-                    time={time}
-                    byArrival={doctor?.byArrival}
-                    service={service}
-                  />
+                  {date && time ? (
+                    <BookingSummary
+                      clinicName={data.clinic.name}
+                      specialtyName={contentText(t, specialty.nameKey, specialty.name)}
+                      doctorName={fullName(doctor)}
+                      date={date}
+                      time={time}
+                      byArrival={doctor?.byArrival}
+                      service={service}
+                    />
+                  ) : null}
                 </section>
               ) : null}
 

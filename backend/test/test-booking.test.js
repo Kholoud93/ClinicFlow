@@ -202,3 +202,32 @@ test('a test filed under a clinician leaves their time free; dollar tests, times
   const files = (await request('/patients?search=Salma', owner)).json.data
   assert.equal((Array.isArray(files) ? files : files.items).length, 1)
 })
+
+test('a visit booked on the site tells the desk and waits in the list to confirm', async () => {
+  const { owner, specialtyId, doctorId } = shared
+  const consult = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 30, name: 'Site consult', price: 500 } })).json.data
+  assert.equal((await request(`/doctors/${doctorId}`, { method: 'PATCH', ...owner, body: { serviceIds: [consult.id] } })).status, 200)
+  const booked = await request('/public/clinics/tests-clinic/bookings', { method: 'POST', body: { doctorId, specialtyId, serviceId: consult.id, date: '2027-01-11', startTime: '10:00', firstName: 'Web', lastName: 'Booker', phone: '+201000000970', dateOfBirth: '1990-01-01', gender: 'female' } })
+  assert.equal(booked.status, 201, JSON.stringify(booked.json))
+  const id = booked.json.data.appointment.id
+
+  // No front desk account here, so the owner hears of it.
+  const notice = (await request('/notifications', owner)).json.data.find((item) => item.type === 'online-booked')
+  assert.ok(notice)
+  assert.equal(notice.patientName, 'Web Booker')
+  assert.equal(notice.visitDate, '2027-01-11')
+
+  const list = async () => (await request('/appointments/online-requests', owner)).json.data
+  const row = (await list()).find((item) => item.id === id)
+  assert.ok(row)
+  assert.equal(row.patientPhone, '+201000000970')
+  assert.equal(row.confirmationSentAt, null)
+
+  const sent = await request(`/appointments/${id}/confirmation-sent`, { method: 'POST', ...owner })
+  assert.equal(sent.status, 200)
+  assert.ok((await list()).find((item) => item.id === id).confirmationSentAt)
+
+  // Confirmed with the patient: off the list.
+  assert.equal((await request(`/appointments/${id}/status`, { method: 'PATCH', ...owner, body: { status: 'confirmed' } })).status, 200)
+  assert.equal((await list()).some((item) => item.id === id), false)
+})

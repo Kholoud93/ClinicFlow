@@ -251,6 +251,18 @@ export async function followUps(req, res) {
   return sendSuccess(res, { message: 'Follow-ups due', data })
 }
 
+export async function onlineRequests(req, res) {
+  const own = await ownDoctorId(req)
+  const data = await appointmentService.onlineRequests(req.clinicId, { today: clinicToday(req.clinic.timezone), doctorId: own })
+  return sendSuccess(res, { message: 'Website bookings to confirm', data })
+}
+
+export async function confirmationSent(req, res) {
+  await assertOwnAppointment(req)
+  const data = await appointmentService.markConfirmationSent(req.clinicId, req.params.appointmentId)
+  return sendSuccess(res, { message: 'Confirmation message noted', data })
+}
+
 export async function whatsappReminded(req, res) {
   await assertOwnAppointment(req)
   const data = await appointmentService.markWhatsappReminded(req.clinicId, req.params.appointmentId)

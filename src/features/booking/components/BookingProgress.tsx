@@ -2,16 +2,18 @@ import { cn } from '../../../utils/cn.ts'
 import { useBookingCopy } from '../hooks/use-booking-copy.ts'
 import type { BookingStep } from '../types/booking.types.ts'
 
-const flowSteps = ['specialty', 'doctor', 'schedule', 'details', 'done'] as const
+const defaultSteps = ['specialty', 'doctor', 'schedule', 'details', 'done'] as const
+const detailsFirstSteps = ['specialty', 'doctor', 'details', 'schedule', 'done'] as const
 
-export function BookingProgress({ step }: { step: BookingStep }) {
+export function BookingProgress({ step, detailsFirst = false }: { step: BookingStep; detailsFirst?: boolean }) {
+  const flowSteps: readonly BookingStep[] = detailsFirst ? detailsFirstSteps : defaultSteps
   const { bt } = useBookingCopy()
   if (step === 'landing') {
     return null
   }
 
   const activeIndex = flowSteps.indexOf(step)
-  const labels = {
+  const labels: Record<string, string> = {
     specialty: bt('stepSpecialty'),
     doctor: bt('stepDoctor'),
     schedule: bt('stepSchedule'),

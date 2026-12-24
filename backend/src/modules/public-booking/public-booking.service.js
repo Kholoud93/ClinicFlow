@@ -10,7 +10,7 @@ import { Clinic } from '../clinics/clinic.model.js'
 import { withPhoneLock } from './booking-lock.model.js'
 import { getPublicClinicBySlug } from '../clinics/clinic.service.js'
 import { Doctor, doctorSpecialtyFilter } from '../doctors/doctor.model.js'
-import { notifyTestBooked } from '../notifications/notification.service.js'
+import { notifyOnlineBooked, notifyTestBooked } from '../notifications/notification.service.js'
 import { Patient } from '../patients/patient.model.js'
 import { findOrCreateOnlinePatient } from '../patients/patient.service.js'
 import { Service } from '../services/service.model.js'
@@ -100,7 +100,7 @@ export async function createPublicBooking(slug, input) {
       createdBy: null,
       source: BOOKING_SOURCE.ONLINE,
     },
-  ))
+  ), (appointment) => notifyOnlineBooked(clinic._id, { ...appointment, _id: appointment.id }))
 }
 
 export async function getPublicTestSlots(slug, query) {

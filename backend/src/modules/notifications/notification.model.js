@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 
-export const NOTIFICATION_TYPES = ['patient-arrived', 'session-started', 'session-finished', 'patient-confirmed', 'patient-cancelled', 'doctor-absent', 'doctor-back', 'test-booked', 'patient-assigned']
+export const NOTIFICATION_TYPES = ['patient-arrived', 'session-started', 'session-finished', 'patient-confirmed', 'patient-cancelled', 'doctor-absent', 'doctor-back', 'test-booked', 'patient-assigned', 'online-booked']
 
 // In-app notices for one member of a clinic, e.g. "your patient has arrived".
 const notificationSchema = new mongoose.Schema(

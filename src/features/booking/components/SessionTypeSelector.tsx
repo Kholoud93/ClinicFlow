@@ -9,10 +9,12 @@ type SessionTypeSelectorProps = {
   services: ClinicService[]
   value: string
   onChange: (serviceId: string) => void
+  /** Leaves out how long the session lasts. */
+  hideDuration?: boolean
 }
 
 /** Lets the patient choose between the clinician's session types, e.g. in clinic or online. */
-export function SessionTypeSelector({ services, value, onChange }: SessionTypeSelectorProps) {
+export function SessionTypeSelector({ services, value, onChange, hideDuration = false }: SessionTypeSelectorProps) {
   const { t, i18n } = useTranslation()
 
   return (
@@ -41,7 +43,7 @@ export function SessionTypeSelector({ services, value, onChange }: SessionTypeSe
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{t(`appointments.modes.${service.mode}`)}</span>
                 <span className={cn('block text-xs', selected ? 'text-teal-50' : 'text-slate-500 dark:text-slate-400')}>
-                  {contentText(t, service.nameKey, service.name)} · {t('common.minutes', { count: service.durationMinutes })}
+                  {contentText(t, service.nameKey, service.name)}{hideDuration ? '' : ` · ${t('common.minutes', { count: service.durationMinutes })}`}
                 </span>
               </span>
               <span className="text-sm font-semibold whitespace-nowrap">{servicePriceLabel(t, service, i18n.language)}</span>

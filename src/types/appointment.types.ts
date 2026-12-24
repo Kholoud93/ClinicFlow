@@ -60,6 +60,7 @@ export type Appointment = {
   reminderSentAt: string | null
   /** When the front desk last sent a WhatsApp reminder by hand. */
   whatsappRemindedAt: string | null
+  confirmationSentAt: string | null
   followUpOn: string
   /** For the patient's own page about this visit: /v/<visitToken>. */
   visitToken: string

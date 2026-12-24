@@ -175,7 +175,7 @@ export function HamzaBookingChat({ slug, clinic, specialties, doctors, services,
     ask(c('whichService', { doctor: nameOf(doctor) }), list.map((item) => ({
       id: item.id,
       label: serviceName(item),
-      hint: `${servicePriceLabel(t, item, language)} · ${c('minutes', { count: item.durationMinutes })}`,
+      hint: servicePriceLabel(t, item, language),
       run: pick(serviceName(item), () => chooseService(item)),
     })))
   }
@@ -187,7 +187,6 @@ export function HamzaBookingChat({ slug, clinic, specialties, doctors, services,
     const details = c('serviceDetails', {
       service: serviceName(service),
       price: servicePriceLabel(t, service, language),
-      minutes: service.durationMinutes,
       mode: service.mode === 'online' ? c('online') : c('inPerson'),
     })
     say('bot', only ? `${nameOf(doctor)} · ${details}` : details)
