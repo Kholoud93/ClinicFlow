@@ -86,7 +86,8 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
       shareDeductType: service?.doctorShare?.deductType ?? 'fixed',
     },
   })
-  const shareSet = !Number.isNaN(useWatch({ control: form.control, name: 'sharePercent' }))
+  const sharePercent = useWatch({ control: form.control, name: 'sharePercent' })
+  const shareSet = !Number.isNaN(sharePercent)
   const deductType = useWatch({ control: form.control, name: 'shareDeductType' })
 
   function submit({ sharePercent, shareDeduct, shareDeductType, ...values }: FormValues) {
@@ -151,16 +152,17 @@ function ServiceForm({ service, onDone }: { service?: ClinicService; onDone: () 
         <fieldset className="grid gap-4 rounded-xl border border-slate-200 p-4 sm:col-span-2 sm:grid-cols-3 dark:border-slate-700">
           <legend className="px-1 text-sm font-semibold">{t('services.doctorShare.title')}</legend>
           <Input label={t('services.doctorShare.percent')} type="number" min={0} max={100} step="0.01" error={fieldError(t, form.formState.errors.sharePercent?.message)} {...form.register('sharePercent', { valueAsNumber: true })} />
-          {shareSet ? (
-            <>
+          <>
               <Select
                 label={t('services.doctorShare.deductType')}
                 value={deductType}
                 options={(['fixed', 'percent', ...(showPulse ? ['per-pulse' as const] : [])] as const).map((item) => ({ value: item, label: t(`services.doctorShare.types.${item}`) }))}
                 {...form.register('shareDeductType')}
               />
-              <Input label={t('services.doctorShare.deduct')} type="number" min={0} step="0.01" error={fieldError(t, form.formState.errors.shareDeduct?.message)} {...form.register('shareDeduct', { valueAsNumber: true })} />
-            </>
+              <Input label={deductType === 'per-pulse' ? t('services.doctorShare.deductPiasters') : t('services.doctorShare.deduct')} type="number" min={0} step="0.01" error={fieldError(t, form.formState.errors.shareDeduct?.message)} {...form.register('shareDeduct', { valueAsNumber: true })} />
+          </>
+          {!shareSet || sharePercent === 0 ? (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 sm:col-span-3 dark:bg-amber-950/40 dark:text-amber-200">{t('services.doctorShare.noShare')}</p>
           ) : null}
         </fieldset>
       ) : null}

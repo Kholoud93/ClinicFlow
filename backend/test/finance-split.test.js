@@ -139,10 +139,12 @@ test('a service sets the share of every clinician on it: a percent of the price 
   const { serviceShareOf } = await import('../src/modules/finance/finance.service.js')
   assert.equal(serviceShareOf({ percent: 40, deduct: 35, deductType: 'fixed' }, 1000), 386)
   assert.equal(Math.round(serviceShareOf({ percent: 40, deduct: 100 / 3, deductType: 'percent' }, 900)), 240)
-  // The sheet's laser rows: 732 pulses at 65 -> 712 counted -> (712 - 712 x 20 / 65) x 25% = 123.23; 282 at 50 -> 40.8.
-  assert.equal(Math.round(serviceShareOf({ percent: 25, deduct: 20, deductType: 'per-pulse' }, 732 * 65, 732, 65) * 100) / 100, 123.23)
-  assert.equal(Math.round(serviceShareOf({ percent: 25, deduct: 20, deductType: 'per-pulse' }, 282 * 50, 282, 50) * 100) / 100, 40.8)
-  assert.equal(serviceShareOf({ percent: 25, deduct: 20, deductType: 'per-pulse' }, 0, 0, 65), 0)
+  // The sheet's laser rows, prices in piasters there and in pounds here: 732 pulses at 0.65 -> 712
+  // counted -> (712 - 712 x 20 / 65) x 25% = 123.23; 282 at 0.50 -> 40.8; 340 at 0.65 -> 55.38.
+  assert.equal(Math.round(serviceShareOf({ percent: 25, deduct: 20, deductType: 'per-pulse' }, 732 * 0.65, 732, 0.65) * 100) / 100, 123.23)
+  assert.equal(Math.round(serviceShareOf({ percent: 25, deduct: 20, deductType: 'per-pulse' }, 282 * 0.5, 282, 0.5) * 100) / 100, 40.8)
+  assert.equal(Math.round(serviceShareOf({ percent: 25, deduct: 20, deductType: 'per-pulse' }, 340 * 0.65, 340, 0.65) * 100) / 100, 55.38)
+  assert.equal(serviceShareOf({ percent: 25, deduct: 20, deductType: 'per-pulse' }, 0, 0, 0.65), 0)
   assert.equal(serviceShareOf({ percent: 40, deduct: 500, deductType: 'fixed' }, 300), 0)
 
   const owner = { token: (await request('/auth/register', { method: 'POST', body: { fullName: 'Derma Owner', email: 'owner@derma.test', phone: '+201000000720', password: 'password123' } })).json.data.token }
@@ -162,15 +164,32 @@ test('a service sets the share of every clinician on it: a percent of the price 
   assert.equal((await request(`/finance/shares/${doctorId}`, { method: 'PUT', ...owner, body: { type: 'percent', value: 10 } })).status, 200)
 
   const patientId = (await request('/patients', { method: 'POST', ...owner, body: { firstName: 'Mona', lastName: 'Test', phone: '+201000000723', dateOfBirth: '1990-01-01', gender: 'female' } })).json.data.id
+  const invoiceIds = []
   for (const [serviceId, price, startTime] of [[filler.id, 1000, '10:00'], [consult.id, 300, '11:00']]) {
     const appointment = (await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId, date: '2027-06-07', startTime, status: 'confirmed' } })).json.data
     assert.equal((await request(`/appointments/${appointment.id}/status`, { method: 'PATCH', ...owner, body: { status: 'completed' } })).status, 200)
     const invoice = await request('/invoices', { method: 'POST', ...owner, body: { patientId, appointmentId: appointment.id, issuedOn: '2027-06-07', dueOn: '2027-06-07', items: [{ description: 'x', quantity: 1, unitPrice: price }] } })
     assert.equal(invoice.status, 201)
+    invoiceIds.push(invoice.json.data.id)
   }
-  const row = (await request('/finance/earnings?from=2027-06-01&to=2027-06-30', owner)).json.data.clinicians.find((item) => item.doctorId === doctorId)
-  // (1000 - 25) x 40% + 300 x 10%.
+  const earningsRow = async () => (await request('/finance/earnings?from=2027-06-01&to=2027-06-30', owner)).json.data.clinicians.find((item) => item.doctorId === doctorId)
+  // An aesthetic clinic pays on collected money: nothing paid yet, nothing earned, though
+  // (1000 - 25) x 40% + 300 x 10% = 420 is what the sessions will pay once paid.
+  let row = await earningsRow()
+  assert.equal(row.earned, 0)
+  assert.equal(row.expectedEarned, 420)
+  assert.equal(row.unpaidSessions, 2)
+  const pay = (invoiceId, amount) => request('/payments', { method: 'POST', ...owner, body: { invoiceId, amount, method: 'cash', paidOn: '2027-06-07' } })
+  // 600 of the filler's 1000: 60% of its 390.
+  assert.equal((await pay(invoiceIds[0], 600)).status, 201)
+  row = await earningsRow()
+  assert.equal(row.earned, 234)
+  assert.equal(row.revenue, 600)
+  assert.equal((await pay(invoiceIds[0], 400)).status, 201)
+  assert.equal((await pay(invoiceIds[1], 300)).status, 201)
+  row = await earningsRow()
   assert.equal(row.earned, 420)
+  assert.equal(row.unpaidSessions, 0)
   // The doctor's sheet: each charged session with the patient, the service and the share.
   const sheet = await request(`/finance/earnings/sessions?from=2027-06-01&to=2027-06-30&doctorId=${doctorId}`, owner)
   assert.equal(sheet.status, 200)
@@ -189,4 +208,13 @@ test('a service sets the share of every clinician on it: a percent of the price 
   assert.equal((await request(`/services/${filler.id}`, { method: 'PATCH', ...desk, body: { doctorShare: { percent: 90, deduct: 0, deductType: 'fixed' } } })).status, 403)
   const publicServices = (await request('/public/clinics/derma-split/services')).json.data
   assert.ok(publicServices.every((item) => !('doctorShare' in item)))
+
+  // Paid ahead for a session later in the month: its share shows as due later, not earned yet.
+  const ahead = (await request('/appointments', { method: 'POST', ...owner, body: { patientId, doctorId, specialtyId, serviceId: filler.id, date: '2027-06-20', startTime: '10:00', status: 'confirmed' } })).json.data
+  const aheadInvoice = (await request('/invoices', { method: 'POST', ...owner, body: { patientId, appointmentId: ahead.id, issuedOn: '2027-06-07', dueOn: '2027-06-07', items: [{ description: 'x', quantity: 1, unitPrice: 1000 }] } })).json.data
+  assert.equal((await pay(aheadInvoice.id, 1000)).status, 201)
+  row = await earningsRow()
+  assert.equal(row.earned, 420)
+  assert.equal(row.dueLater, 390)
+  assert.equal(row.dueLaterSessions, 1)
 })

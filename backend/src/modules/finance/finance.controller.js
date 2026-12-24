@@ -70,6 +70,12 @@ export async function mine(req, res) {
       // No pay set for this clinician yet: their part can't be shown as 0.
       hasShare: owner || (scope.doctor.share?.type ?? 'none') !== 'none' || (scope.doctor.onlineShare?.type ?? 'same') !== 'same',
       staffCuts: row?.staffCuts ?? 0,
+      // Paid on collected money: the share once every session is paid, and what sessions paid ahead will pay.
+      onCollected: report.onCollected,
+      expectedEarned: row?.expectedEarned ?? 0,
+      unpaidSessions: row?.unpaidSessions ?? 0,
+      dueLater: row?.dueLater ?? 0,
+      dueLaterSessions: row?.dueLaterSessions ?? 0,
     },
   })
 }
