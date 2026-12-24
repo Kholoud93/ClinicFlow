@@ -3474,10 +3474,9 @@ export const en = {
           role: 'Consultant psychiatrist',
           card: ['Consultant psychiatrist for adults, children, and older adults', 'More than 15 years of experience'],
           experience: [
-            'Medical director of Musanadah Center for Rehabilitation and Psychiatric Services since December 2019',
             'Consultant psychiatrist at Maamoura Hospital for Mental Health in Alexandria, and in private practice',
-            'Specialist in child and adolescent psychiatry at Maamoura Hospital, and head of the female adolescent department',
-            'Specialist in general psychiatry at Maamoura Hospital and New Nozha Hospital',
+            'Formerly specialist in child and adolescent psychiatry at Maamoura Hospital, and head of the female adolescent department',
+            'Formerly specialist in general psychiatry at Maamoura Hospital and New Nozha Hospital',
           ],
           qualifications: [
             'Arab Board of Health Specializations in Psychiatry',
