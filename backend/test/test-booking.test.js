@@ -238,7 +238,8 @@ test('on the clinic site an Egyptian books the pound session and anyone else the
   const pounds = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 30, name: 'Online EGP', price: 1500 } })).json.data
   const dollars = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 30, name: 'Online USD', price: 100, currency: 'USD' } })).json.data
   assert.equal(dollars.currency, 'USD')
-  const created = await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Dr', lastName: 'Online', specialtyId, email: 'online@tests.test', phone: '+201000000961', serviceIds: [pounds.id, dollars.id], workingHours: hours } })
+  // Dollar sessions are the owner's own, so this is the owner's profile.
+  const created = await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Dr', lastName: 'Online', specialtyId, email: 'owner@tests.test', phone: '+201000000961', serviceIds: [pounds.id, dollars.id], workingHours: hours } })
   assert.equal(created.status, 201, JSON.stringify(created.json))
   const doctorId = created.json.data.id
   const book = (serviceId, nationalityCode, nationality, phone, startTime) => request('/public/clinics/tests-clinic/bookings', {
