@@ -994,21 +994,6 @@ export function HamzaClinicSite({
             {visibleProfiles.filter((profile) => profile.id === openProfile && profile.id !== 'hamza').map((profile) => (
               <TeamProfileCard key={profile.id} profile={profile} copy={copy} />
             ))}
-            {filtered ? null : (
-              <div className="mt-14">
-                <h3 className="text-2xl font-semibold text-[#1c1608]">{copy('staffTitle')}</h3>
-                <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:max-w-3xl">
-                  {clinicStaff.map((member) => (
-                    <figure key={member.id} className="card-float">
-                      <div className="aspect-[4/5] overflow-hidden rounded-[1.75rem] border-[3px] border-[#e6b422] bg-[#1c1608]">
-                        <img src={member.photo} alt={copy(`staff.${member.id}`)} loading="lazy" className={`h-full w-full object-cover ${member.frame}`} />
-                      </div>
-                      <figcaption className="mt-3 text-center text-base font-semibold text-[#1c1608]">{copy(`staff.${member.id}`)}</figcaption>
-                    </figure>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         </section>
 
@@ -1110,6 +1095,20 @@ export function HamzaClinicSite({
 
         <GoldRule />
         <HamzaJoinTeam slug={clinic.slug} />
+
+        <section className="mx-auto max-w-6xl px-4 pb-14">
+          <h2 className="text-2xl font-semibold text-[#1c1608]">{copy('staffTitle')}</h2>
+          <div className="mt-6 flex flex-wrap gap-4 sm:gap-6">
+            {clinicStaff.map((member) => (
+              <figure key={member.id} className="w-24 text-center sm:w-28">
+                <div className="mx-auto h-24 w-24 overflow-hidden rounded-full sm:h-28 sm:w-28 border-[3px] border-[#e6b422] bg-[#1c1608]">
+                  <img src={member.photo} alt={copy(`staff.${member.id}`)} loading="lazy" className={`h-full w-full object-cover ${member.frame}`} />
+                </div>
+                <figcaption className="mt-2 text-sm font-semibold text-[#1c1608]">{copy(`staff.${member.id}`)}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
 
         <GoldRule />
         <section className="mx-auto max-w-6xl px-4 py-14">
