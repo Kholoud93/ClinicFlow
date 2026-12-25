@@ -38,6 +38,7 @@ import { useBookingPortal, useBookingSlots, useSubmitBooking, useSubmitTestBooki
 import type { Department } from '../../../types/department.types.ts'
 import type { Specialty } from '../../../types/catalog.types.ts'
 import type { BookingPatientValues, BookingStep } from '../types/booking.types.ts'
+import { EGYPT, fullPhone, nationalityText } from '../utils/countries.ts'
 
 export function BookingPage() {
   const { clinicSlug: fromPath = '' } = useParams()
@@ -123,10 +124,13 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
       return []
     }
     const allServices = clinicBrand(data.clinic) === 'gold'
+    // On the clinic's own site an Egyptian books the pound sessions, anyone else the dollar ones.
+    const currency = allServices && draft?.nationality ? (draft.nationality === EGYPT ? 'EGP' : 'USD') : ''
     return data.services
       .filter((item) => item.active && doctor.serviceIds.includes(item.id) && (allServices || item.specialtyId === specialtyId))
+      .filter((item) => !currency || item.currency === currency)
       .sort((a, b) => (a.mode === b.mode ? a.price - b.price : a.mode === 'in-person' ? -1 : 1))
-  }, [data, doctor, specialtyId])
+  }, [data, doctor, specialtyId, draft])
   const [chosenServiceId, setChosenServiceId] = useState('')
   // A test from the clinic's site the visitor chose to send with this booking.
   const [screening, setScreening] = useState<SiteScreeningInput | null>(null)
@@ -260,6 +264,8 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
         date,
         time,
         ...values,
+        phone: fullPhone(values.phone, values.phoneCountry),
+        ...(values.nationality ? { nationality: nationalityText(values.nationality, 'ar'), nationalityCode: values.nationality } : {}),
         screening,
       },
       {
@@ -436,6 +442,9 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                         }}
                       />
                     ) : null}
+                    {!sessionOptions.length && draft?.nationality ? (
+                      <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-100 dark:ring-amber-900">{t('booking.noSessionForNationality')}</p>
+                    ) : <>
                     <DateSelector
                       dates={days}
                       value={date}
@@ -451,6 +460,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                         <TimeSlotSelector slots={slots} value={time} onChange={setTime} />
                       )
                     ) : null}
+                    </>}
                     <div className="flex justify-between gap-2">
                       <Button variant="secondary" onClick={goBack}>{t('common.back')}</Button>
                       {detailsFirst && draft ? (
@@ -529,6 +539,7 @@ function BookingFlow({ clinicSlug, query }: { clinicSlug: string; query: ReturnT
                       pending={create.isPending}
                       onBack={goBack}
                       initialValues={draft}
+                      withCountry={isGoldClinic}
                       submitLabel={detailsFirst ? t('booking.continue') : undefined}
                       onSubmit={detailsFirst ? (values) => {
                         setDraft(values)

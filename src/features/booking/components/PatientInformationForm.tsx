@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useEffect, useRef } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { Button } from '../../../components/ui/Button.tsx'
@@ -9,6 +10,7 @@ import { Textarea } from '../../../components/ui/Textarea.tsx'
 import { fieldError } from '../../../utils/forms.ts'
 import { useBookingCopy } from '../hooks/use-booking-copy.ts'
 import type { BookingPatientValues } from '../types/booking.types.ts'
+import { COUNTRIES, EGYPT, flagOf } from '../utils/countries.ts'
 
 const schema = z.object({
   firstName: z.string().trim().min(2, 'min'),
@@ -21,7 +23,11 @@ const schema = z.object({
   gender: z.enum(['female', 'male']),
   dateOfBirth: z.string().min(1, 'required'),
   reason: z.string().trim(),
+  phoneCountry: z.string().optional(),
+  nationality: z.string().optional(),
 })
+// On the clinic's own site the nationality is asked for too.
+const countrySchema = schema.extend({ nationality: z.string().min(1, 'required') })
 
 type PatientInformationFormProps = {
   pending: boolean
@@ -31,13 +37,20 @@ type PatientInformationFormProps = {
   initialValues?: BookingPatientValues | null
   /** The button's label when the time is picked after this step. */
   submitLabel?: string
+  /** Asks for the phone's country key and the nationality (the clinic's own site). */
+  withCountry?: boolean
 }
 
-export function PatientInformationForm({ pending, onBack, onSubmit, initialValues, submitLabel }: PatientInformationFormProps) {
-  const { t } = useTranslation()
+export function PatientInformationForm({ pending, onBack, onSubmit, initialValues, submitLabel, withCountry = false }: PatientInformationFormProps) {
+  const { t, i18n } = useTranslation()
+  const arabic = i18n.language === 'ar'
+  const countryName = (code: string) => {
+    const country = COUNTRIES.find((item) => item.code === code)
+    return country ? (arabic ? country.ar : country.en) : ''
+  }
   const { bt, isMentalHealth } = useBookingCopy()
   const form = useForm<BookingPatientValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(withCountry ? countrySchema : schema),
     defaultValues: initialValues ?? {
       firstName: '',
       lastName: '',
@@ -46,8 +59,16 @@ export function PatientInformationForm({ pending, onBack, onSubmit, initialValue
       gender: 'female',
       dateOfBirth: '',
       reason: '',
+      ...(withCountry ? { phoneCountry: EGYPT, nationality: '' } : {}),
     },
   })
+  // The phone key follows the nationality until it is chosen by hand.
+  const nationality = useWatch({ control: form.control, name: 'nationality' })
+  const phoneCountry = useWatch({ control: form.control, name: 'phoneCountry' })
+  const keyChosen = useRef(false)
+  useEffect(() => {
+    if (withCountry && nationality && !keyChosen.current) form.setValue('phoneCountry', nationality)
+  }, [form, nationality, withCountry])
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
@@ -62,11 +83,49 @@ export function PatientInformationForm({ pending, onBack, onSubmit, initialValue
         error={fieldError(t, form.formState.errors.lastName?.message)}
         required {...form.register('lastName')}
       />
-      <Input
-        label={t('common.phone')}
-        error={fieldError(t, form.formState.errors.phone?.message)}
-        required {...form.register('phone')}
-      />
+      {withCountry ? (
+        <Select
+          label={t('booking.nationality')}
+          searchable
+          options={[{ value: '', label: '' }, ...COUNTRIES.map((item) => ({ value: item.code, label: `${flagOf(item.code)} ${countryName(item.code)}` }))]}
+          error={fieldError(t, form.formState.errors.nationality?.message)}
+          required
+          {...form.register('nationality')}
+        />
+      ) : null}
+      {withCountry ? (
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium text-slate-700 dark:text-slate-200">{t('common.phone')}<span className="ms-0.5 text-rose-600" aria-hidden>*</span></span>
+          <div className="flex gap-2" dir="ltr">
+            <div className="w-36 shrink-0">
+              <Select
+                label={t('booking.phoneKey')}
+                hideLabel
+                searchable
+                options={COUNTRIES.map((item) => ({ value: item.code, label: `${flagOf(item.code)} +${item.dial} ${countryName(item.code)}` }))}
+                {...form.register('phoneCountry', { onChange: () => { keyChosen.current = true } })}
+                value={phoneCountry ?? EGYPT}
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <Input
+                label={t('common.phone')}
+                hideLabel
+                type="tel"
+                inputMode="tel"
+                error={fieldError(t, form.formState.errors.phone?.message)}
+                required {...form.register('phone')}
+              />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <Input
+          label={t('common.phone')}
+          error={fieldError(t, form.formState.errors.phone?.message)}
+          required {...form.register('phone')}
+        />
+      )}
       <Input
         label={t('booking.emailOptional')}
         type="email"

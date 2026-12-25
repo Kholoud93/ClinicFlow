@@ -37,6 +37,9 @@ const visitorFields = {
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   gender: z.enum(['female', 'male']),
   reason: z.string().trim().max(2000).optional(),
+  // From a clinic's own site: the nationality as the file shows it, and its country code.
+  nationality: z.string().trim().max(60).optional(),
+  nationalityCode: z.string().regex(/^[A-Z]{2}$/).optional(),
 }
 
 export const publicBookSchema = z.object({

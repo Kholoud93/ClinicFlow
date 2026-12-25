@@ -21,6 +21,9 @@ export type BookingPatientValues = {
   gender: 'female' | 'male'
   dateOfBirth: string
   reason: string
+  /** On a clinic's own site: the phone's country and the nationality (ISO codes). */
+  phoneCountry?: string
+  nationality?: string
 }
 
 export type BookingSelection = {
