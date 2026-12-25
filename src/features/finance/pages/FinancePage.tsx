@@ -422,7 +422,7 @@ export function FinancePage() {
       const sheets = chosen
         .map((row) => ({ row, items: sessions.filter((item) => item.doctorId === row.doctorId) }))
         .filter(({ items }) => items.length > 0 || chosen.length === 1)
-        .map(({ row, items }) => doctorSheet(row.name, items, t))
+        .map(({ row, items }) => doctorSheet(row.name, items, t, { from, to }))
       if (!sheets.length) return toast.error(t('finance.sheet.empty'))
       downloadXlsx(`${chosen.length === 1 ? chosen[0].name : t('finance.sheet.allName')} ${month}`, sheets)
     } catch (error) {
@@ -647,9 +647,14 @@ export function FinancePage() {
                               {formatNumber(row.sessions - row.usd.sessions, i18n.language)}
                               {mode === 'all' && row.onlineSessions - row.usd.onlineSessions > 0 ? <span className="block text-xs text-slate-500">{t('finance.onlineCount', { count: row.onlineSessions - row.usd.onlineSessions })}</span> : null}
                               {row.unbilledSessions > 0 ? <span className="block text-xs text-amber-700">{t('finance.unbilled', { count: row.unbilledSessions })}</span> : null}
+                              {(row.unpaidSessions ?? 0) > 0 ? <span className="block text-xs text-amber-700">{t('finance.unpaidSessions', { count: row.unpaidSessions })}</span> : null}
                             </Td>
                             <Td>{money(row.revenue)}</Td>
-                            <Td>{money(row.earned)}</Td>
+                            <Td>
+                              {money(row.earned)}
+                              {(row.expectedEarned ?? 0) > row.earned ? <span className="block text-xs text-amber-700">{t('finance.expectedShare', { amount: money(row.expectedEarned ?? 0) })}</span> : null}
+                              {(row.dueLater ?? 0) > 0 ? <span className="block text-xs text-sky-700 dark:text-sky-300">{t('finance.dueLater', { amount: money(row.dueLater ?? 0) })}</span> : null}
+                            </Td>
                             <Td>{money(row.staffCuts)}</Td>
                             <Td className={cn('font-semibold', row.clinicNet < 0 ? 'text-rose-600' : 'text-emerald-700')}>
                               {money(row.clinicNet)}

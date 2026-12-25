@@ -53,15 +53,18 @@ export function MyEarningsCard() {
             <dt className="text-xs text-slate-500">{t('myEarnings.sessions')}</dt>
             <dd className="text-xl font-semibold">{formatNumber(data.sessions, i18n.language)}</dd>
             {data.unbilledSessions > 0 ? <dd className="text-xs text-amber-700">{t('finance.unbilled', { count: data.unbilledSessions })}</dd> : null}
+            {(data.unpaidSessions ?? 0) > 0 ? <dd className="text-xs text-amber-700">{t('finance.unpaidSessions', { count: data.unpaidSessions })}</dd> : null}
           </div>
           <div>
-            <dt className="text-xs text-slate-500">{t('myEarnings.revenue')}</dt>
+            <dt className="text-xs text-slate-500">{data.onCollected ? t('myEarnings.revenueCollected') : t('myEarnings.revenue')}</dt>
             <dd className="text-xl font-semibold">{money(data.revenue)}</dd>
             {data.usd.revenue > 0 ? <dd className="font-semibold">{dollars(data.usd.revenue)}</dd> : null}
           </div>
           {data.hasShare === false ? null : <div>
-            <dt className="text-xs text-slate-500">{t('myEarnings.earned')}</dt>
+            <dt className="text-xs text-slate-500">{data.onCollected ? t('myEarnings.earnedCollected') : t('myEarnings.earned')}</dt>
             <dd className="text-xl font-semibold text-emerald-700">{money(data.earned)}</dd>
+            {data.onCollected && (data.expectedEarned ?? 0) > data.earned ? <dd className="text-xs text-amber-700">{t('finance.expectedShare', { amount: money(data.expectedEarned ?? 0) })}</dd> : null}
+            {(data.dueLater ?? 0) > 0 ? <dd className="text-xs text-sky-700 dark:text-sky-300">{t('finance.dueLater', { amount: money(data.dueLater ?? 0) })}</dd> : null}
             {data.usd.earned > 0 ? <dd className="font-semibold text-emerald-700">{dollars(data.usd.earned)}</dd> : null}
           </div>}
         </dl>

@@ -253,7 +253,9 @@ export const clinicApi = {
       await api.post<ApiEnvelope<{ created: Record<string, unknown>[]; skipped: SeriesResult['skipped']; depositRefused?: boolean }>>('/appointments/series', {
         ...appointmentPayload(values, specialtyId),
         ...depositPayload(values),
-        repeat: { every: values.repeatEvery, count: values.repeatCount },
+        repeat: values.repeatEvery === 'custom'
+          ? { every: 'custom', count: values.repeatCount, interval: values.repeatInterval, unit: values.repeatUnit }
+          : { every: values.repeatEvery, count: values.repeatCount },
       }),
     )
     return { created: raw.created.map((item) => mapAppointment(item)), skipped: raw.skipped, ...(raw.depositRefused ? { depositRefused: true } : {}) }

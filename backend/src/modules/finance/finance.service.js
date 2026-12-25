@@ -11,6 +11,28 @@ import { PatientPackage, SessionPackage } from '../packages/package.model.js'
 import { Payment } from '../payments/payment.model.js'
 import { Expense, EXPENSE_CATEGORIES } from './expense.model.js'
 import { Service } from '../services/service.model.js'
+import { Specialty } from '../specialties/specialty.model.js'
+
+// Dermatology, cosmetic and laser specialties, by name (as the app tells an aesthetic clinic).
+const AESTHETIC_NAME = /جلد|تجميل|ليزر|بشر[ةه]|derma|skin|aesthetic|cosmetic|laser/i
+
+/** An aesthetic clinic pays its doctors on the money it has collected, not on what it billed. */
+export async function paysOnCollected(clinicId) {
+  const specialties = await Specialty.find({ clinicId, deletedAt: null }).select('name')
+  return specialties.some((item) => AESTHETIC_NAME.test(item.name))
+}
+
+/** What each invoice has collected so far: its payments less their refunds. */
+async function collectedByInvoice(clinicId, invoiceIds) {
+  if (!invoiceIds.length) return new Map()
+  const payments = await Payment.find({ clinicId, invoiceId: { $in: invoiceIds } }).select('invoiceId amount kind')
+  const paid = new Map()
+  for (const item of payments) {
+    const key = item.invoiceId.toString()
+    paid.set(key, (paid.get(key) ?? 0) + (item.kind === 'refund' ? -item.amount : item.amount))
+  }
+  return paid
+}
 
 const round = (value) => Math.round(value * 100) / 100
 
@@ -156,13 +178,16 @@ export function countedPulses(pulses) {
  * A clinician's share of one session of a service that sets its own: its percent of what is
  * left once the service's deduction comes off (a fixed amount or a part of the price).
  * A laser service ('per-pulse') pays as the clinics' sheet does: the pulses less the trial
- * ones, less those pulses x the deduction / the pulse price, times the percent.
+ * ones, less those pulses x the deduction / the pulse price, times the percent. The sheet
+ * writes the deduction and the pulse price in piasters (20 off a 75-piaster pulse); the pulse
+ * price is kept in pounds (0.75), so it is turned into piasters here.
  */
 export function serviceShareOf(share, value, pulses = 0, pricePerPulse = 0) {
   if (share.deductType === 'per-pulse') {
     const counted = countedPulses(pulses)
     if (!counted || !(pricePerPulse > 0)) return 0
-    return (Math.max(0, counted - (counted * share.deduct) / pricePerPulse) * share.percent) / 100
+    const piasters = pricePerPulse * 100
+    return (Math.max(0, counted - (counted * share.deduct) / piasters) * share.percent) / 100
   }
   const deduct = share.deductType === 'percent' ? (value * share.deduct) / 100 : share.deduct
   return (Math.max(0, value - deduct) * share.percent) / 100
@@ -184,13 +209,26 @@ function pulsePriceOf(value, pulses, listPrice) {
  */
 export async function earnings(clinicId, { from, to, mode = 'all', doctorId = null }, details = null) {
   const byMode = mode === 'online' ? { mode: 'online' } : mode === 'in-person' ? { mode: { $ne: 'online' } } : {}
-  const [doctors, sessions, cuts] = await Promise.all([
+  const onCollected = await paysOnCollected(clinicId)
+  // Paid for ahead of a session not done yet: its share falls due once it is, shown meanwhile.
+  const upcoming = onCollected
+    ? await Appointment.find({
+      clinicId,
+      status: { $in: [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED, APPOINTMENT_STATUS.ARRIVED, APPOINTMENT_STATUS.IN_SESSION] },
+      date: { $gte: from },
+      ...byMode,
+      ...(doctorId ? { doctorId } : {}),
+    }).select('doctorId patientPackageId pulseDraws mode serviceId pulses date patientId')
+    : []
+  const upcomingIds = new Set(upcoming.map((item) => item._id.toString()))
+  const [doctors, completed, cuts] = await Promise.all([
     Doctor.find({ clinicId, ...(doctorId ? { _id: doctorId } : {}) }).select('firstName lastName share onlineShare status userId email'),
     Appointment.find({ clinicId, status: APPOINTMENT_STATUS.COMPLETED, date: { $gte: from, $lte: to }, ...byMode, ...(doctorId ? { doctorId } : {}) }).select(
       'doctorId patientPackageId pulseDraws mode serviceId pulses date patientId',
     ),
     staffCuts(clinicId),
   ])
+  const sessions = [...completed, ...upcoming]
   const paidCuts = cuts.filter((cut) => cut.amount > 0 || cut.onlineAmount > 0 || cut.ownerAmount > 0)
   // What one member takes from a session: from the owner's own sessions, their owner amount when set.
   // The owner's own sessions pay only what was set for them (none until set), and never to clinicians.
@@ -221,8 +259,17 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       { percent: item.doctorShare.percent, deduct: item.doctorShare.deduct, deductType: item.doctorShare.deductType, pricePerPulse: item.pricePerPulse },
     ]),
   )
-  const invoiceBySession = new Map(invoices.map((item) => [item.appointmentId.toString(), { total: invoiceTotals(item).total, currency: item.currency ?? 'EGP' }]))
+  const collected = onCollected ? await collectedByInvoice(clinicId, [...invoices, ...packageInvoices].map((item) => item._id)) : new Map()
+  const paidOf = (invoice, total) => Math.max(0, Math.min(total, collected.get(invoice._id.toString()) ?? 0))
+  const invoiceBySession = new Map(invoices.map((item) => {
+    const { total } = invoiceTotals(item)
+    return [item.appointmentId.toString(), { total, paid: onCollected ? paidOf(item, total) : total, currency: item.currency ?? 'EGP' }]
+  }))
   const packageInvoiceTotal = new Map(packageInvoices.map((item) => [item._id.toString(), invoiceTotals(item).total]))
+  const packageInvoicePaid = new Map(packageInvoices.map((item) => {
+    const { total } = invoiceTotals(item)
+    return [item._id.toString(), onCollected ? paidOf(item, total) : total]
+  }))
   const packagePrice = new Map(packages.map((item) => [item._id.toString(), item.price]))
   // What one session (or, for a pulse package, one pulse) of each package is worth.
   const perUnitOfEnrollment = new Map(
@@ -230,6 +277,15 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       const total = item.invoiceId ? packageInvoiceTotal.get(item.invoiceId.toString()) : undefined
       const units = item.unit === 'pulses' ? item.pulsesTotal : item.sessionsTotal
       return [item._id.toString(), units > 0 ? (total ?? packagePrice.get(item.packageId.toString()) ?? 0) / units : 0]
+    }),
+  )
+  // The same, of the money the package has collected so far (all of it when shares are paid on billing).
+  const paidPerUnitOfEnrollment = new Map(
+    enrollments.map((item) => {
+      const units = item.unit === 'pulses' ? item.pulsesTotal : item.sessionsTotal
+      const paid = item.invoiceId ? packageInvoicePaid.get(item.invoiceId.toString()) : undefined
+      const perUnit = perUnitOfEnrollment.get(item._id.toString()) ?? 0
+      return [item._id.toString(), paid === undefined || !onCollected ? perUnit : units > 0 ? paid / units : 0]
     }),
   )
 
@@ -251,6 +307,13 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
         clinicNet: 0,
         // Sessions priced in dollars, kept apart from pounds.
         usd: { sessions: 0, onlineSessions: 0, revenue: 0, earned: 0, clinicNet: 0 },
+        // Paying on collected money: what the sessions billed and would pay once fully paid,
+        // sessions with nothing collected yet, and the share of sessions paid ahead of time.
+        billed: 0,
+        expectedEarned: 0,
+        unpaidSessions: 0,
+        dueLater: 0,
+        dueLaterSessions: 0,
       },
     ]),
   )
@@ -262,12 +325,20 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
     let currency = 'EGP'
     // Pulses a package (paid in pounds) covered on a session whose extra pulses were billed in dollars.
     let poundsPart = 0
-    if (session.patientPackageId) value = perUnitOfEnrollment.get(session.patientPackageId.toString()) ?? null
-    else {
+    // Of the value, what has been collected (the whole of it unless shares are paid on collected money).
+    let paidValue = null
+    if (session.patientPackageId) {
+      value = perUnitOfEnrollment.get(session.patientPackageId.toString()) ?? null
+      paidValue = paidPerUnitOfEnrollment.get(session.patientPackageId.toString()) ?? value
+    } else {
       const draws = session.pulseDraws ?? []
       const fromPackages = draws.reduce((sum, draw) => sum + draw.pulses * (perUnitOfEnrollment.get(draw.enrollmentId.toString()) ?? 0), 0)
+      const paidFromPackages = draws.reduce((sum, draw) => sum + draw.pulses * (paidPerUnitOfEnrollment.get(draw.enrollmentId.toString()) ?? 0), 0)
       const invoiced = invoiceBySession.get(session._id.toString())
-      if (draws.length || invoiced !== undefined) value = fromPackages + (invoiced?.total ?? 0)
+      if (draws.length || invoiced !== undefined) {
+        value = fromPackages + (invoiced?.total ?? 0)
+        paidValue = paidFromPackages + (invoiced?.paid ?? 0)
+      }
       if (invoiced?.currency === 'USD') {
         // Dollars are never added to pounds: the invoice is the dollar part, the package the pound part.
         currency = 'USD'
@@ -275,13 +346,18 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
         poundsPart = fromPackages
       }
     }
-    row.sessions += 1
-    if (online) row.onlineSessions += 1
+    const later = upcomingIds.has(session._id.toString())
+    if (!later) {
+      row.sessions += 1
+      if (online) row.onlineSessions += 1
+    }
     if (value === null) {
       // Not charged yet: no pay and no staff cut until it is.
-      row.unbilledSessions += 1
+      if (!later) row.unbilledSessions += 1
       continue
     }
+    // The part of the session's value collected so far.
+    const paidRatio = onCollected && value > 0 ? Math.max(0, Math.min(1, (paidValue ?? 0) / value)) : 1
     const draws = session.pulseDraws ?? []
     const allPulses = session.pulses ?? draws.reduce((sum, draw) => sum + draw.pulses, 0)
     const packagePulses = draws.reduce((sum, draw) => sum + draw.pulses, 0)
@@ -298,10 +374,20 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       if (share.type === 'clinic-fixed') return Math.max(0, amount - share.value - cut)
       return 0
     }
+    if (later) {
+      // Paid for ahead: the share it will pay once the session is done, on what is collected.
+      if (currency !== 'USD' && paidRatio > 0) {
+        row.dueLater += poundShare(value, allPulses, 0) * paidRatio
+        row.dueLaterSessions += 1
+      }
+      continue
+    }
     const earnedBefore = { egp: row.earned, usd: row.usd.earned }
     // The staff's cuts come from sessions in pounds only; dollar sessions are settled by hand.
-    const cut = currency === 'USD' ? 0 : cutFor(online, row.isOwner)
-    if (currency !== 'USD') charged[row.isOwner ? 'owner' : 'other'][online ? 1 : 0] += 1
+    // Paid on collected money, a session with nothing collected yet pays no one until it is.
+    const unpaid = onCollected && currency !== 'USD' && paidRatio === 0
+    const cut = currency === 'USD' || unpaid ? 0 : cutFor(online, row.isOwner)
+    if (currency !== 'USD' && !unpaid) charged[row.isOwner ? 'owner' : 'other'][online ? 1 : 0] += 1
     row.staffCuts += cut
     if (currency === 'USD') {
       // The pulses a pound package covered stay in pounds, beside the dollar invoice, and are
@@ -326,6 +412,14 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       const hasUsd = share.valueUsd > 0
       if (share.type === 'fixed' && hasUsd) row.usd.earned += share.valueUsd
       if (share.type === 'clinic-fixed' && hasUsd) row.usd.earned += Math.max(0, value - share.valueUsd)
+    } else if (onCollected) {
+      // The share of what the session would pay in full, paid on the part collected.
+      const full = poundShare(value, allPulses, cut)
+      row.billed += value
+      row.expectedEarned += full
+      if (unpaid) row.unpaidSessions += 1
+      row.revenue += value * paidRatio
+      row.earned += full * paidRatio
     } else {
       row.revenue += value
       row.earned += poundShare(value, allPulses, cut)
@@ -340,6 +434,12 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
       currency: lineCurrency,
       value: round(lineValue),
       earned: round(earned),
+      // How much of the value is collected (the whole of it unless shares are paid on collected money).
+      paid: round(currency === 'EGP' && onCollected ? (paidValue ?? 0) : lineValue),
+      // The share's terms, for the sheet: the percent and what comes off first.
+      percent: serviceShare ? serviceShare.percent : share.type === 'percent' ? share.value : null,
+      deduct: serviceShare ? serviceShare.deduct : null,
+      deductType: serviceShare ? serviceShare.deductType : null,
     })
     if (currency === 'USD' && poundsPart > 0) {
       // One line per currency, so neither is added to the other.
@@ -359,8 +459,11 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
     row.usd.revenue = round(row.usd.revenue)
     row.usd.earned = round(row.usd.earned)
     row.usd.clinicNet = round(row.usd.revenue - row.usd.earned)
+    row.billed = round(row.billed)
+    row.expectedEarned = round(row.expectedEarned)
+    row.dueLater = round(row.dueLater)
   }
-  const list = [...rows.values()].filter((row) => row.sessions > 0 || (mode === 'all' && (row.share.type !== 'none' || row.isOwner)))
+  const list = [...rows.values()].filter((row) => row.sessions > 0 || row.dueLater > 0 || (mode === 'all' && (row.share.type !== 'none' || row.isOwner)))
   const staff = paidCuts
     .map((cut) => {
       let sessionsPaid = 0
@@ -388,6 +491,9 @@ export async function earnings(clinicId, { from, to, mode = 'all', doctorId = nu
     totalStaff: round(staff.reduce((sum, row) => sum + row.earned, 0)),
     clinicNet: total('clinicNet'),
     usd: { totalRevenue: totalUsd('revenue'), totalEarned: totalUsd('earned'), clinicNet: totalUsd('clinicNet') },
+    onCollected,
+    totalExpectedEarned: total('expectedEarned'),
+    totalDueLater: total('dueLater'),
   }
 }
 

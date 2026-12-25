@@ -142,6 +142,11 @@ export type EarningSession = {
   currency: 'EGP' | 'USD'
   value: number
   earned: number
+  /** How much of the value is collected; the share's percent and what comes off first. */
+  paid?: number
+  percent?: number | null
+  deduct?: number | null
+  deductType?: 'fixed' | 'percent' | 'per-pulse' | null
 }
 
 export type ClinicianEarnings = {
@@ -160,6 +165,12 @@ export type ClinicianEarnings = {
   staffCuts: number
   clinicNet: number
   usd: { sessions: number; onlineSessions: number; revenue: number; earned: number; clinicNet: number }
+  /** Clinics that pay on collected money: billed value, the share once all is paid, unpaid sessions, and paid-ahead share. */
+  billed?: number
+  expectedEarned?: number
+  unpaidSessions?: number
+  dueLater?: number
+  dueLaterSessions?: number
 }
 
 export type OnlineShare = { type: 'same' | 'percent' | 'fixed' | 'clinic-fixed'; value: number; valueUsd: number }
@@ -181,6 +192,12 @@ export type MyEarnings = {
   /** False when the clinic hasn't set this clinician's pay yet. */
   hasShare?: boolean
   staffCuts?: number
+  /** Paid on collected money: the share once every session is paid, and the share of sessions paid ahead. */
+  onCollected?: boolean
+  expectedEarned?: number
+  unpaidSessions?: number
+  dueLater?: number
+  dueLaterSessions?: number
 }
 
 /** A staff member's fixed cut from every charged session. */

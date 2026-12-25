@@ -415,8 +415,21 @@ async function finishPastVisit(clinicId, appointment) {
   return appointment.toSafeObject()
 }
 
+/** The date of the `index`th session of a series (0 is the first). */
+export function repeatDate(date, repeat, index) {
+  if (repeat.every !== 'custom') return addDays(date, index * REPEAT_INTERVAL_DAYS[repeat.every])
+  if (repeat.unit === 'day') return addDays(date, index * repeat.interval)
+  if (repeat.unit === 'week') return addDays(date, index * repeat.interval * 7)
+  // Months: the same day of the month, or the month's last day when it is shorter.
+  const [year, month, day] = date.split('-').map(Number)
+  const target = new Date(Date.UTC(year, month - 1 + index * repeat.interval, 1))
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate()
+  target.setUTCDate(Math.min(day, last))
+  return target.toISOString().slice(0, 10)
+}
+
 /**
- * Books the same session every week (or every two weeks). Sessions whose
+ * Books the same session every week (or every two weeks, or every N days, weeks or months). Sessions whose
  * slot is already taken are skipped and reported, so reception can place
  * them by hand.
  */
@@ -425,7 +438,7 @@ export async function createSeries(clinicId, input, options = {}) {
   const seriesId = new mongoose.Types.ObjectId()
   const created = []
   const skipped = []
-  const dates = Array.from({ length: repeat.count }, (_, index) => addDays(first.date, index * REPEAT_INTERVAL_DAYS[repeat.every]))
+  const dates = Array.from({ length: repeat.count }, (_, index) => repeatDate(first.date, repeat, index))
 
   // Coverage depends on the date (a contract can end mid-series), so check
   // every date before booking any, rather than failing halfway through.

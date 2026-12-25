@@ -1,5 +1,6 @@
 import { CancelMoneyNote } from '../components/CancelMoneyNote.tsx'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
+import { useAestheticClinic } from '../../../hooks/use-specialty-tools.ts'
 import { isAxiosError } from 'axios'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,7 +22,7 @@ import { useContracts } from '../../../hooks/use-contracts.ts'
 import type { AppointmentStatus } from '../../../types/appointment.types.ts'
 import { contentText } from '../../../utils/content.ts'
 import { cn } from '../../../utils/cn.ts'
-import { clinicTodayIso, clinicWallNow, formatMoney, wallDate } from '../../../utils/formatDate.ts'
+import { clinicTodayIso, clinicWallNow, formatDate, formatMoney, wallDate } from '../../../utils/formatDate.ts'
 import { findName } from '../../../utils/people.ts'
 import { RiskFlagBadge } from '../../patients/components/RiskFlagBadge.tsx'
 import { VisitTypeBadge } from '../components/VisitTypeBadge.tsx'
@@ -82,6 +83,9 @@ export function AppointmentDetailsPage() {
   const clinic = useCurrentClinic().data
   const cancelAppointment = useCancelAppointment()
   const [confirmingCancel, setConfirmingCancel] = useState(false)
+  // Aesthetic clinics can mark a visit on a later day as here or done, after a warning.
+  const aesthetic = useAestheticClinic()
+  const [earlyStatus, setEarlyStatus] = useState<AppointmentStatus | null>(null)
   const canBill = useCan('billing.edit')
   const isLoading = appointment.isLoading || patients.isLoading || doctors.isLoading || services.isLoading || appointments.isLoading
   const isError = appointment.isError || patients.isError || doctors.isError || services.isError || appointments.isError
@@ -137,6 +141,11 @@ export function AppointmentDetailsPage() {
       setConfirmingCancel(true)
       return
     }
+    if (dayAhead && ['arrived', 'in-session', 'completed'].includes(status) && earlyStatus !== status) {
+      setEarlyStatus(status)
+      return
+    }
+    setEarlyStatus(null)
     setConfirmingCancel(false)
     updateStatus.mutate(
       { id: current.id, status },
@@ -204,7 +213,7 @@ export function AppointmentDetailsPage() {
             <p className="sm:col-span-2"><span className="block text-xs text-slate-500">{t('appointments.reason')}</span>{contentText(t, current.reasonKey, current.reason)}</p>
           </section>
           <div className="flex flex-wrap gap-2">
-            {(canFinish || (current.status !== 'in-session' && current.status !== 'completed') ? actions : []).filter((action) => action.status !== current.status && !hiddenAfter[current.status]?.includes(action.status) && (canFinish || action.status !== 'completed') && (action.status !== 'no-show' || !visitAhead) && (!dayAhead || !['arrived', 'in-session', 'completed'].includes(action.status))).map((action) => (
+            {(canFinish || (current.status !== 'in-session' && current.status !== 'completed') ? actions : []).filter((action) => action.status !== current.status && !hiddenAfter[current.status]?.includes(action.status) && (canFinish || action.status !== 'completed') && (action.status !== 'no-show' || !visitAhead) && (!dayAhead || aesthetic || !['arrived', 'in-session', 'completed'].includes(action.status))).map((action) => (
               <Button key={action.status} variant="secondary" disabled={updateStatus.isPending} onClick={() => changeStatus(action.status)}>
                 {t(current.status === 'arrived' && action.status === 'confirmed' ? 'appointments.undoArrival' : action.label)}
               </Button>
@@ -252,6 +261,15 @@ export function AppointmentDetailsPage() {
               byPulse={byPulse}
             />
           ) : null}
+          <ConfirmDialog
+            open={earlyStatus !== null}
+            title={t('appointments.earlyTitle')}
+            message={t('appointments.earlyMessage', { date: formatDate(current.date, i18n.language) })}
+            confirmLabel={t('appointments.earlyConfirm')}
+            cancelLabel={t('common.back')}
+            onCancel={() => setEarlyStatus(null)}
+            onConfirm={() => earlyStatus && changeStatus(earlyStatus)}
+          />
           <ConfirmDialog
             open={confirmingCancel}
             title={t('dayBoard.cancelTitle')}

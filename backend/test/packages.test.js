@@ -214,7 +214,9 @@ test('a pulse package: each laser session takes its pulses, the rest is billed b
   const earnings = (await request('/finance/earnings?from=2027-03-01&to=2027-03-01', owner)).json.data
   const dina = earnings.clinicians.find((row) => row.doctorId === doctorId)
   assert.equal(dina.unbilledSessions, 0)
-  assert.equal(dina.revenue, 400 * 1.5 + 200)
+  // A laser clinic pays on collected money: billed in full, nothing collected yet.
+  assert.equal(dina.billed, 400 * 1.5 + 200)
+  assert.equal(dina.revenue, 0)
 
   // A cancelled session gives its pulses back.
   assert.equal((await request(`/appointments/${first}/cancel`, { method: 'POST', ...owner, body: {} })).status, 200)

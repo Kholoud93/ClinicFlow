@@ -60,7 +60,7 @@ const paymentSchema = z.object({
   paidOn: z.string().min(1, 'required'),
 })
 
-function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => void }) {
+export function InvoiceForm({ invoice, onDone }: { invoice?: Invoice; onDone: () => void }) {
   const { t, i18n } = useTranslation()
   const patients = usePatients()
   const services = useServices()
