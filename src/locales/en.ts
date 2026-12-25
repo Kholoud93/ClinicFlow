@@ -3460,6 +3460,8 @@ export const en = {
       search: 'Search',
       specialtiesTitle: 'Specialties',
       expertiseLead: 'The areas the clinic team works in.',
+      staffTitle: 'The clinic staff',
+      staff: { mirna: 'Ms. Mirna Khaled', mahmoud: 'Mr. Mahmoud El-Nahhas', adel: 'Mr. Adel Farag' },
       teamTitle: 'The clinic team',
       teamEmpty: 'The clinic team will appear here',
       teamEmptyHint: 'Until the doctors are added, you can call the clinic to book.',

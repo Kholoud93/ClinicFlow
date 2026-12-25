@@ -3466,6 +3466,8 @@ export const ar = {
       search: 'بحث',
       specialtiesTitle: 'التخصصات',
       expertiseLead: 'المجالات التي يعمل فيها فريق العيادة.',
+      staffTitle: 'فريق عمل العيادة',
+      staff: { mirna: 'أ/ ميرنا خالد', mahmoud: 'أ/ محمود النحاس', adel: 'أ/ عادل فرج' },
       teamTitle: 'فريق العيادة',
       teamEmpty: 'سيظهر فريق العيادة هنا',
       teamEmptyHint: 'إلى أن تُضاف أسماء الأطباء، يمكنك الاتصال بالعيادة لحجز موعد.',
