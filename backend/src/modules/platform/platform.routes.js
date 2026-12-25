@@ -12,6 +12,7 @@ import {
   clinicLogoSchema,
   clinicNotesSchema,
   ownerPasswordSchema,
+  ownerEmailSchema,
   platformLogsSchema,
   renewClinicSchema,
   collectPaymentSchema,
@@ -67,6 +68,7 @@ platformRouter.delete(
 platformRouter.post('/clinics/:clinicId/renew', validate(renewClinicSchema), asyncHandler(platformController.renew))
 platformRouter.put('/clinics/:clinicId/notes', validate(clinicNotesSchema), asyncHandler(platformController.saveNotes))
 platformRouter.post('/clinics/:clinicId/owner-password', validate(ownerPasswordSchema), asyncHandler(platformController.ownerPassword))
+platformRouter.post('/clinics/:clinicId/owner-email', validate(ownerEmailSchema), asyncHandler(platformController.ownerEmail))
 platformRouter.put('/clinics/:clinicId/logo', validate(clinicLogoSchema), asyncHandler(platformController.saveLogo))
 platformRouter.delete('/clinics/:clinicId/logo', validate(clinicLogoParamsSchema), asyncHandler(platformController.removeLogo))
 platformRouter.post('/clinics/:clinicId/collections', validate(collectPaymentSchema), asyncHandler(platformController.collect))

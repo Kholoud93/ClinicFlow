@@ -214,6 +214,11 @@ export const platformApi = {
     return data.data
   },
 
+  async changeOwnerEmail(id: string, email: string) {
+    const { data } = await api.post<ApiEnvelope<{ email: string }>>(`/platform/clinics/${id}/owner-email`, { email })
+    return data.data
+  },
+
   async saveLogo(id: string, dataUrl: string | null) {
     if (dataUrl) {
       await api.put(`/platform/clinics/${id}/logo`, { dataUrl })

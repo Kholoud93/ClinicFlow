@@ -4,6 +4,7 @@ import { ApiError } from '../../utils/api-error.js'
 import { hashPassword } from '../../utils/password.js'
 import { Appointment } from '../appointments/appointment.model.js'
 import { Clinic, SUBSCRIPTION_STATUS } from '../clinics/clinic.model.js'
+import { Doctor } from '../doctors/doctor.model.js'
 import { Invoice } from '../invoices/invoice.model.js'
 import { Membership } from '../memberships/membership.model.js'
 import { Patient } from '../patients/patient.model.js'
@@ -409,6 +410,37 @@ export async function resetOwnerPassword(actor, clinicId, password) {
   await PushSubscription.deleteMany({ userId: user._id })
   await logPlatform(actor, 'owner.password', clinic, user.email)
   return { email: user.email }
+}
+
+/**
+ * Changes the email the clinic owner signs in with. Their clinician profiles under the old
+ * email follow, so the owner's own sessions (dollar ones too) stay theirs.
+ */
+export async function changeOwnerEmail(actor, clinicId, email) {
+  const clinic = await findClinic(clinicId)
+  if (clinic.isPublicDemo) {
+    throw new ApiError(409, 'The public demo sign-ins cannot be changed')
+  }
+  const membership = await Membership.findOne({ clinicId, role: CLINIC_ROLE.OWNER, status: MEMBERSHIP_STATUS.ACTIVE })
+  const user = membership && await User.findById(membership.userId)
+  if (!user) {
+    throw new ApiError(404, 'This clinic has no owner account')
+  }
+  if (user.isPlatformAdmin) {
+    throw new ApiError(403, 'A platform admin email cannot be changed from here')
+  }
+  const next = email.trim().toLowerCase()
+  const previous = user.email
+  if (next === previous) return { email: previous }
+  if (await User.exists({ email: next, _id: { $ne: user._id } })) {
+    throw new ApiError(409, 'Another account already uses this email', [{ path: 'email', message: 'Another account already uses this email' }])
+  }
+  user.email = next
+  await user.save()
+  const clinicIds = (await Membership.find({ userId: user._id }).select('clinicId')).map((item) => item.clinicId)
+  await Doctor.updateMany({ clinicId: { $in: clinicIds }, email: previous }, { $set: { email: next } })
+  await logPlatform(actor, 'owner.email', clinic, `${previous} → ${next}`)
+  return { email: next }
 }
 
 export const LOGO_MAX_BYTES = 300 * 1024

@@ -167,6 +167,11 @@ export const ownerPasswordSchema = z.object({
   body: z.object({ password: z.string().min(8).max(128) }),
 })
 
+export const ownerEmailSchema = z.object({
+  params: clinicParams,
+  body: z.object({ email: z.string().trim().email().max(200) }),
+})
+
 export const clinicLogoSchema = z.object({
   params: clinicParams,
   body: z.object({ dataUrl: z.string().max(450_000) }),
