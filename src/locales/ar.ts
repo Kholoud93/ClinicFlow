@@ -3511,7 +3511,7 @@ export const ar = {
         phone: 'رقم الهاتف',
         email: 'البريد الإلكتروني (اختياري)',
         position: 'الوظيفة المتقدَّم لها',
-        positions: { psychiatrist: 'طبيب نفسي', psychologist: 'أخصائي نفسي', nurse: 'تمريض', reception: 'استقبال وإدارة', other: 'أخرى' },
+        positions: { psychiatrist: 'طبيب نفسي', psychologist: 'أخصائي نفسي', reception: 'استقبال وإدارة' },
         message: 'نبذة عنك وعن خبرتك (اختياري)',
         cv: 'السيرة الذاتية',
         cvPick: 'اختر ملف PDF أو Word (حتى 5 ميجابايت)',

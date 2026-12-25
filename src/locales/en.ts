@@ -3505,7 +3505,7 @@ export const en = {
         phone: 'Phone number',
         email: 'Email (optional)',
         position: 'Position',
-        positions: { psychiatrist: 'Psychiatrist', psychologist: 'Psychologist', nurse: 'Nursing', reception: 'Reception and admin', other: 'Other' },
+        positions: { psychiatrist: 'Psychiatrist', psychologist: 'Psychologist', reception: 'Reception and admin' },
         message: 'About you and your experience (optional)',
         cv: 'CV',
         cvPick: 'Choose a PDF or Word file (up to 5 MB)',
