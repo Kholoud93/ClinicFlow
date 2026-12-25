@@ -960,6 +960,8 @@ export const bookingApi = {
     gender: 'female' | 'male'
     dateOfBirth: string
     reason: string
+    nationality?: string
+    nationalityCode?: string
     screening?: SiteScreeningInput | null
   }) {
     const raw = unwrapData(await api.post<ApiEnvelope<{
@@ -980,6 +982,7 @@ export const bookingApi = {
       gender: input.gender,
       dateOfBirth: input.dateOfBirth,
       reason: input.reason,
+      ...(input.nationalityCode ? { nationality: input.nationality, nationalityCode: input.nationalityCode } : {}),
       ...(input.screening ? { screening: input.screening } : {}),
     }))
     return {

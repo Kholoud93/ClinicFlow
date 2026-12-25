@@ -76,9 +76,20 @@ async function assertOnSite(clinic, serviceId) {
   }
 }
 
+/** With a nationality given, an Egyptian books pound sessions and anyone else dollar ones. */
+async function assertCurrencyForNationality(clinic, serviceId, nationalityCode) {
+  if (!nationalityCode || !mongoose.isValidObjectId(serviceId)) return
+  const service = await Service.findOne({ _id: serviceId, clinicId: clinic._id }).select('currency')
+  const wanted = nationalityCode === 'EG' ? 'EGP' : 'USD'
+  if (service && (service.currency || 'EGP') !== wanted) {
+    throw new ApiError(400, wanted === 'EGP' ? 'This session is for patients from outside Egypt' : 'This session is for patients from Egypt')
+  }
+}
+
 export async function createPublicBooking(slug, input) {
   const clinic = await getPublicClinicBySlug(slug)
   await assertOnSite(clinic, input.serviceId)
+  await assertCurrencyForNationality(clinic, input.serviceId, input.nationalityCode)
   const doctor = mongoose.isValidObjectId(input.doctorId) ? await Doctor.findOne({ _id: input.doctorId, clinicId: clinic._id }).select('byArrival workingHours') : null
   const lastTime = doctor?.byArrival ? openHours(doctor.workingHours, input.date)?.close ?? input.startTime : input.startTime
   if (hasPassed(clinic, input.date, lastTime)) {
@@ -144,6 +155,7 @@ async function bookVisit(clinic, input, book, afterBooked = null) {
         email: input.email || '',
         dateOfBirth: input.dateOfBirth,
         gender: input.gender,
+        nationality: input.nationality || '',
       })
       try {
         return { patient, appointment: await book(patient._id.toString()) }

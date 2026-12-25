@@ -615,6 +615,11 @@ export async function findOrCreateOnlinePatient(clinicId, input) {
   const byFirstName = samePhone.filter((item) => sameName(item.firstName, input.firstName))
   const matches = byFullName.length ? byFullName : byFirstName
   if (matches.length === 1) {
+    // A file with no nationality yet takes the one the booking gave.
+    if (input.nationality && !matches[0].nationality) {
+      matches[0].nationality = input.nationality
+      await matches[0].save()
+    }
     return matches[0]
   }
 
@@ -628,6 +633,7 @@ export async function findOrCreateOnlinePatient(clinicId, input) {
     phoneDigits,
     dateOfBirth: input.dateOfBirth,
     gender: input.gender,
+    nationality: input.nationality || '',
     status: 'active',
     notes: samePhone.length ? 'حجز أونلاين: رقم الهاتف مسجَّل لمريض آخر باسم مختلف. راجِع الملفين وادمجهما إن كانا للشخص نفسه.' : '',
   })

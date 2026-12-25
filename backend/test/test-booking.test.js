@@ -231,3 +231,29 @@ test('a visit booked on the site tells the desk and waits in the list to confirm
   assert.equal((await request(`/appointments/${id}/status`, { method: 'PATCH', ...owner, body: { status: 'confirmed' } })).status, 200)
   assert.equal((await list()).some((item) => item.id === id), false)
 })
+
+test('on the clinic site an Egyptian books the pound session and anyone else the dollar one', async () => {
+  const { owner, specialtyId } = shared
+  const hours = Array.from({ length: 7 }, (_, d) => ({ day: d, enabled: true, start: '10:00', end: '14:00' }))
+  const pounds = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 30, name: 'Online EGP', price: 1500 } })).json.data
+  const dollars = (await request('/services', { method: 'POST', ...owner, body: { specialtyId, durationMinutes: 30, name: 'Online USD', price: 100, currency: 'USD' } })).json.data
+  assert.equal(dollars.currency, 'USD')
+  // Dollar sessions are the owner's own, so this is the owner's profile.
+  const created = await request('/doctors', { method: 'POST', ...owner, body: { firstName: 'Dr', lastName: 'Online', specialtyId, email: 'owner@tests.test', phone: '+201000000961', serviceIds: [pounds.id, dollars.id], workingHours: hours } })
+  assert.equal(created.status, 201, JSON.stringify(created.json))
+  const doctorId = created.json.data.id
+  const book = (serviceId, nationalityCode, nationality, phone, startTime) => request('/public/clinics/tests-clinic/bookings', {
+    method: 'POST',
+    body: { doctorId, specialtyId, serviceId, date: '2027-01-18', startTime, firstName: 'Nat', lastName: nationalityCode, phone, dateOfBirth: '1990-01-01', gender: 'male', nationality, nationalityCode },
+  })
+  assert.equal((await book(dollars.id, 'EG', 'مصري', '01000000960', '10:00')).status, 400)
+  assert.equal((await book(pounds.id, 'SA', 'السعودية', '+966501234567', '10:00')).status, 400)
+  const egyptian = await book(pounds.id, 'EG', 'مصري', '01000000960', '10:00')
+  assert.equal(egyptian.status, 201, JSON.stringify(egyptian.json))
+  const saudi = await book(dollars.id, 'SA', 'السعودية', '+966501234567', '11:00')
+  assert.equal(saudi.status, 201, JSON.stringify(saudi.json))
+  const files = (await request('/patients?search=Nat', owner)).json.data
+  const nationalityOf = (lastName) => files.find((item) => item.lastName === lastName)?.nationality
+  assert.equal(nationalityOf('EG'), 'مصري')
+  assert.equal(nationalityOf('SA'), 'السعودية')
+})

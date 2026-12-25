@@ -3132,6 +3132,9 @@ export const ar = {
     },
   },
   booking: {
+    nationality: 'الجنسية',
+    phoneKey: 'مفتاح الدولة',
+    noSessionForNationality: 'الجلسات المتاحة لجنسيتك غير متوفرة مع هذا الطبيب. اختر طبيبًا آخر أو تواصل مع العيادة.',
     title: 'احجز زيارة',
     description: 'اختر التخصص والطبيب والوقت المتاح.',
     poweredBy: 'الحجز عبر Eyadix',

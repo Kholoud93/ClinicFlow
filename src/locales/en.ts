@@ -3126,6 +3126,9 @@ export const en = {
     },
   },
   booking: {
+    nationality: 'Nationality',
+    phoneKey: 'Country code',
+    noSessionForNationality: 'No sessions for your nationality with this doctor. Choose another doctor or contact the clinic.',
     title: 'Book a visit',
     description: 'Choose a specialty, a doctor, and an open time.',
     poweredBy: 'Booking powered by Eyadix',
