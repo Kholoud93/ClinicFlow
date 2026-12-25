@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
@@ -65,10 +65,10 @@ export function PatientInformationForm({ pending, onBack, onSubmit, initialValue
   // The phone key follows the nationality until it is chosen by hand.
   const nationality = useWatch({ control: form.control, name: 'nationality' })
   const phoneCountry = useWatch({ control: form.control, name: 'phoneCountry' })
-  const keyChosen = useRef(false)
+  const [keyChosen, setKeyChosen] = useState(Boolean(initialValues?.phoneCountry && initialValues.phoneCountry !== initialValues.nationality))
   useEffect(() => {
-    if (withCountry && nationality && !keyChosen.current) form.setValue('phoneCountry', nationality)
-  }, [form, nationality, withCountry])
+    if (withCountry && nationality && !keyChosen) form.setValue('phoneCountry', nationality)
+  }, [form, nationality, withCountry, keyChosen])
 
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)} noValidate>
@@ -103,7 +103,7 @@ export function PatientInformationForm({ pending, onBack, onSubmit, initialValue
                 hideLabel
                 searchable
                 options={COUNTRIES.map((item) => ({ value: item.code, label: `${flagOf(item.code)} +${item.dial} ${countryName(item.code)}` }))}
-                {...form.register('phoneCountry', { onChange: () => { keyChosen.current = true } })}
+                {...form.register('phoneCountry', { onChange: () => setKeyChosen(true) })}
                 value={phoneCountry ?? EGYPT}
               />
             </div>
