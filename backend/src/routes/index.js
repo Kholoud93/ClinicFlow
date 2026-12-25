@@ -32,6 +32,7 @@ import { serviceRouter } from '../modules/services/service.routes.js'
 import { specialtyRouter } from '../modules/specialties/specialty.routes.js'
 import { staffRouter } from '../modules/staff/staff.routes.js'
 import { demoRouter } from '../modules/demo/demo.routes.js'
+import { jobApplicationRouter, publicApplicationRouter } from '../modules/job-applications/job-application.routes.js'
 
 export const apiRouter = Router()
 
@@ -63,6 +64,7 @@ apiRouter.use('/patient-files', patientFileRouter)
 apiRouter.use('/examinations', examinationRouter)
 apiRouter.use('/screenings', screeningRouter)
 apiRouter.use('/contracts', contractRouter)
+apiRouter.use('/job-applications', jobApplicationRouter)
 apiRouter.use('/reports', reportRouter)
 apiRouter.use('/audit-logs', auditLogRouter)
 apiRouter.use('/notifications', notificationRouter)
@@ -71,5 +73,6 @@ apiRouter.use('/platform', platformRouter)
 apiRouter.use('/public/logos', publicLogoRouter)
 apiRouter.use('/public/photos', publicPhotoRouter)
 apiRouter.use('/public/measures', publicMeasureRouter)
+apiRouter.use('/public', publicApplicationRouter)
 apiRouter.use('/public', portalRouter)
 apiRouter.use('/public', publicBookingRouter)

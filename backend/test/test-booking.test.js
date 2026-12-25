@@ -257,3 +257,33 @@ test('on the clinic site an Egyptian books the pound session and anyone else the
   assert.equal(nationalityOf('EG'), 'مصري')
   assert.equal(nationalityOf('SA'), 'السعودية')
 })
+
+test('someone applies to join the team from the site with a CV; the owner reads it and the CV', async () => {
+  const { owner } = shared
+  const query = new URLSearchParams({ fullName: 'Applicant One', phone: '01000000950', email: 'applicant@tests.test', position: 'Psychologist', message: 'Two years in a hospital', fileName: 'cv.pdf' })
+  const send = (body, type = 'application/pdf') => fetch(`${baseUrl}/public/clinics/tests-clinic/applications?${query}`, { method: 'POST', headers: { 'Content-Type': type }, body })
+  // Not a real PDF, or no file at all: refused.
+  assert.equal((await send('hello')).status, 400)
+  assert.equal((await send(Buffer.from('%PDF-1.4 fake'), 'image/png')).status, 400)
+  const sent = await send(Buffer.from('%PDF-1.4\n% a small CV\n'))
+  assert.equal(sent.status, 201)
+
+  // Signed out: nothing to read.
+  assert.equal((await request('/job-applications', { clinicId: owner.clinicId })).status, 401)
+  const list = await request('/job-applications', owner)
+  assert.equal(list.status, 200)
+  const item = list.json.data.find((row) => row.fullName === 'Applicant One')
+  assert.ok(item)
+  assert.equal(item.status, 'new')
+  assert.equal(item.position, 'Psychologist')
+  assert.equal('data' in item, false)
+
+  const cv = await fetch(`${baseUrl}/job-applications/${item.id}/cv`, { headers: { Authorization: `Bearer ${owner.token}`, 'X-Clinic-Id': owner.clinicId } })
+  assert.equal(cv.status, 200)
+  assert.equal(cv.headers.get('content-type'), 'application/pdf')
+  assert.match(await cv.text(), /^%PDF-/)
+
+  assert.equal((await request(`/job-applications/${item.id}/status`, { method: 'PATCH', ...owner, body: { status: 'contacted' } })).json.data.status, 'contacted')
+  assert.equal((await request(`/job-applications/${item.id}`, { method: 'DELETE', ...owner })).status, 200)
+  assert.equal((await request('/job-applications', owner)).json.data.some((row) => row.id === item.id), false)
+})

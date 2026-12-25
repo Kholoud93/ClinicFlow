@@ -49,6 +49,7 @@ export function DashboardLayout() {
   const items = clinicNav.filter(
     (item) =>
       !hiddenForBrand.includes(item.to)
+      && (!item.ownSiteOnly || ownBrand)
       && (!item.feature || (clinic.data && profile.features.includes(item.feature)))
       && (!item.roles || (clinic.data?.myRole && item.roles.includes(clinic.data.myRole)))
       && (!item.permission || granted.includes(item.permission)),

@@ -54,6 +54,7 @@ const RecordDetailsPage = page(() => import('../features/medical-records/pages/R
 const RecordsPage = page(() => import('../features/medical-records/pages/RecordsPage.tsx'), 'RecordsPage')
 const PackagesPage = page(() => import('../features/packages/pages/PackagesPage.tsx'), 'PackagesPage')
 const ContractsPage = page(() => import('../features/contracts/pages/ContractsPage.tsx'), 'ContractsPage')
+const JobApplicationsPage = page(() => import('../features/job-applications/pages/JobApplicationsPage.tsx'), 'JobApplicationsPage')
 const PrescriptionDetailsPage = page(() => import('../features/prescriptions/pages/PrescriptionDetailsPage.tsx'), 'PrescriptionDetailsPage')
 const TreatmentPlanDetailsPage = page(() => import('../features/treatment-plans/pages/TreatmentPlanDetailsPage.tsx'), 'TreatmentPlanDetailsPage')
 const TreatmentPlansPage = page(() => import('../features/treatment-plans/pages/TreatmentPlansPage.tsx'), 'TreatmentPlansPage')
@@ -164,6 +165,7 @@ export function AppRoutes() {
             <Route path="packages" element={<PackagesPage />} />
           </Route>
           <Route path="contracts" element={<ContractsPage />} />
+          <Route path="job-applications" element={<JobApplicationsPage />} />
           <Route path="billing" element={<BillingPage />} />
           <Route path="billing/:invoiceId" element={<InvoiceDetailsPage />} />
           <Route path="cash-drawer" element={<CashDrawerPage />} />
