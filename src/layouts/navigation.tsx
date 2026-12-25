@@ -18,6 +18,7 @@ import {
   Settings,
   Stethoscope,
   UserCog,
+  UserPlus,
   Users,
   Wallet,
   type LucideIcon,
@@ -34,6 +35,8 @@ export type NavItem = {
   roles?: string[]
   /** Only shown to members with this permission. */
   permission?: string
+  /** Only in a clinic with its own brand and website. */
+  ownSiteOnly?: boolean
 }
 
 // Clinical notes and staff stay tied to roles; everything else follows the clinic's
@@ -51,6 +54,7 @@ export const clinicNav: NavItem[] = [
   { to: '/app/specialties', labelKey: 'nav.specialties', icon: Building2, permission: 'catalog.edit' },
   { to: '/app/services', labelKey: 'nav.services', icon: BriefcaseMedical, permission: 'catalog.edit' },
   { to: '/app/staff', labelKey: 'nav.staff', icon: UserCog, roles: MANAGERS },
+  { to: '/app/job-applications', labelKey: 'nav.jobApplications', icon: UserPlus, roles: MANAGERS, ownSiteOnly: true },
   { to: '/app/records', labelKey: 'nav.records', icon: ClipboardPlus, roles: MEDICAL },
   { to: '/app/treatment-plans', labelKey: 'nav.treatmentPlans', icon: ClipboardList, feature: 'treatment-plans', roles: MEDICAL },
   { to: '/app/prescriptions', labelKey: 'nav.prescriptions', icon: Pill, feature: 'prescriptions', roles: MEDICAL },

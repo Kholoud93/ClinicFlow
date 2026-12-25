@@ -15,6 +15,7 @@ import { ScreenersSection } from '../screeners/ScreenersSection.tsx'
 import type { SiteScreeningInput } from '../../../types/screening.types.ts'
 import { HamzaBookingChat } from './HamzaBookingChat.tsx'
 import { HamzaTestPicker } from './HamzaTestPicker.tsx'
+import { HamzaJoinTeam } from './HamzaJoinTeam.tsx'
 import { isTest } from '../../../utils/service-kind.ts'
 import { fullName } from '../../../utils/people.ts'
 import { foldText } from '../../../utils/search-text.ts'
@@ -1084,6 +1085,9 @@ export function HamzaClinicSite({
             ))}
           </ol>
         </section>
+
+        <GoldRule />
+        <HamzaJoinTeam slug={clinic.slug} />
 
         <GoldRule />
         <section className="mx-auto max-w-6xl px-4 py-14">
