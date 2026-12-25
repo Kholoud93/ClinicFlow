@@ -55,6 +55,10 @@
           document.documentElement.classList.add('dark')
         }
         var path = location.pathname
+        // Dr Hamza's site and system moved to his own domain: the old booking link goes there.
+        if (/^\/book\/hamza-clinic\/?$/i.test(path) && !/(^|\.)doctorhamza\.com$/i.test(location.hostname) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+          location.replace('https://doctorhamza.com/')
+        }
         var booking = /^\/book\/([^/]+)/.exec(path)
         var gold = booking && /hamza|حمزة|حمزه/i.test(decodeURIComponent(booking[1]))
         if (!gold && /^\/(app|queue|v)(\/|$)/.test(path) && localStorage.getItem('clinicflow-brand') === 'gold') gold = true

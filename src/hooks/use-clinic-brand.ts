@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { clinicSlugForHost } from '../config/clinic-domains.ts'
+import { clinicSlugForHost, sendToOwnDomain } from '../config/clinic-domains.ts'
 import { clinicBrand } from '../utils/clinic-brand.ts'
 
 const storageKey = 'clinicflow-brand'
@@ -20,6 +20,8 @@ export function useClinicBrand(clinic?: { slug?: string; name?: string } | null)
   const brand = clinicBrand(clinic)
   useEffect(() => {
     if (clinic === undefined) return
+    // A clinic on its own domain is only opened there.
+    if (sendToOwnDomain(clinic?.slug)) return
     const root = document.documentElement
     if (brand) {
       root.dataset.brand = brand
