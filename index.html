@@ -70,6 +70,9 @@
           if (manifest) manifest.setAttribute('href', booking || (ownDomain && path === '/') ? '/brand/hamza-site.webmanifest' : '/brand/hamza-app.webmanifest')
           var touchIcon = document.querySelector('link[rel="apple-touch-icon"]')
           if (touchIcon) touchIcon.setAttribute('href', '/brand/hamza-apple-touch-icon-v2.png')
+          // An iPhone names the home-screen app from this, not from the manifest.
+          var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]')
+          if (appleTitle) appleTitle.setAttribute('content', 'Dr Hamza')
           // The tab icon is the clinic's only on its own booking site; signed in, it stays Eyadix.
           var favicon = (booking || ownDomain) && document.querySelector('link[rel="icon"]')
           if (favicon) { favicon.setAttribute('type', 'image/png'); favicon.setAttribute('href', '/brand/hamza-icon-192-v2.png') }
