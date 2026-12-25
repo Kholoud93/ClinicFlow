@@ -118,6 +118,16 @@ test('platform admin: complex clinics, renewals, notes, owner password, logo and
   assert.equal((await request('/auth/me', { token: ownerToken })).status, 401)
   assert.equal((await request('/auth/login', { method: 'POST', body: { email: 'owner@nile.test', password: 'brand-new-pass' } })).status, 200)
 
+  // The owner's sign-in email can be changed; a taken one is refused, and the old one no longer signs in.
+  assert.equal((await request(`/platform/clinics/${clinicId}/owner-email`, { method: 'POST', token, body: { email: 'not-an-email' } })).status, 400)
+  assert.equal((await request(`/platform/clinics/${clinicId}/owner-email`, { method: 'POST', token, body: { email: 'admin@platform.test' } })).status, 409)
+  const changed = await request(`/platform/clinics/${clinicId}/owner-email`, { method: 'POST', token, body: { email: 'New.Owner@Nile.test' } })
+  assert.equal(changed.status, 200, JSON.stringify(changed.json))
+  assert.equal(changed.json.data.email, 'new.owner@nile.test')
+  assert.equal((await request('/auth/login', { method: 'POST', body: { email: 'owner@nile.test', password: 'brand-new-pass' } })).status, 401)
+  assert.equal((await request('/auth/login', { method: 'POST', body: { email: 'new.owner@nile.test', password: 'brand-new-pass' } })).status, 200)
+  assert.equal((await request(`/platform/clinics/${clinicId}`, { token })).json.data.owner.email, 'new.owner@nile.test')
+
   // Logo: only real images; served publicly with a cross-origin policy the web app can load.
   assert.equal((await request(`/platform/clinics/${clinicId}/logo`, { method: 'PUT', token, body: { dataUrl: 'data:image/png;base64,aGVsbG8=' } })).status, 400)
   const logo = await request(`/platform/clinics/${clinicId}/logo`, { method: 'PUT', token, body: { dataUrl: PNG } })

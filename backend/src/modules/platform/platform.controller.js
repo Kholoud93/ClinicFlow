@@ -88,6 +88,11 @@ export async function ownerPassword(req, res) {
   return sendSuccess(res, { message: 'Owner password changed', data })
 }
 
+export async function ownerEmail(req, res) {
+  const data = await adminService.changeOwnerEmail(req.user, req.params.clinicId, req.body.email)
+  return sendSuccess(res, { message: 'Owner email changed', data })
+}
+
 /** The address the API is reached at, so a saved logo link works from the web app. */
 function publicApiBase(req) {
   return `${req.protocol}://${req.get('host')}${req.baseUrl.replace(/\/platform$/, '')}`

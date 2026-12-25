@@ -861,6 +861,10 @@ export function useResetOwnerPassword() {
   return useAdminAction(({ id, password }: { id: string; password: string }) => platformApi.resetOwnerPassword(id, password))
 }
 
+export function useChangeOwnerEmail() {
+  return useAdminAction(({ id, email }: { id: string; email: string }) => platformApi.changeOwnerEmail(id, email))
+}
+
 export function usePlatformLogs(page: number, clinicId?: string) {
   return useQuery({
     queryKey: ['admin', 'logs', page, clinicId ?? ''],

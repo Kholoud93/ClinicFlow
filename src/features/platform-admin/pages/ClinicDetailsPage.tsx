@@ -12,8 +12,10 @@ import { useRecordDelete } from '../../../hooks/use-record-delete.ts'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 import { EmptyState } from '../../../components/ui/EmptyState.tsx'
 import { buttonClassName, cardClass } from '../../../components/ui/styles.ts'
-import { useAdminClinic, useClinicStatus, useResetOwnerPassword, useSaveClinicLogo, useSaveClinicNotes } from '../../../hooks/use-clinic.ts'
+import { useAdminClinic, useChangeOwnerEmail, useClinicStatus, useResetOwnerPassword, useSaveClinicLogo, useSaveClinicNotes } from '../../../hooks/use-clinic.ts'
 import { Textarea } from '../../../components/ui/Textarea.tsx'
+import { Input } from '../../../components/ui/Input.tsx'
+import { Modal } from '../../../components/ui/Modal.tsx'
 import { getApiErrorMessage } from '../../../lib/api.ts'
 import { generatePassword, logoDataUrl } from '../admin-data.ts'
 import { LastActivity } from '../components/SubscriptionEnd.tsx'
@@ -38,6 +40,8 @@ export function ClinicDetailsPage() {
   const [notes, setNotes] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const [newPassword, setNewPassword] = useState('')
+  const changeEmail = useChangeOwnerEmail()
+  const [emailDraft, setEmailDraft] = useState<string | null>(null)
   const current = query.data?.clinic
   const saveLogo = useSaveClinicLogo()
   const logoInput = useRef<HTMLInputElement>(null)
@@ -84,6 +88,20 @@ export function ClinicDetailsPage() {
       { id: current.id, password },
       {
         onSuccess: () => setNewPassword(password),
+        onError: (error) => toast.error(getApiErrorMessage(error, t('admin.actionFailed'))),
+      },
+    )
+  }
+
+  function saveOwnerEmail() {
+    if (!current || !emailDraft) return
+    changeEmail.mutate(
+      { id: current.id, email: emailDraft.trim() },
+      {
+        onSuccess: () => {
+          setEmailDraft(null)
+          toast.success(t('admin.ownerEmailSaved'))
+        },
         onError: (error) => toast.error(getApiErrorMessage(error, t('admin.actionFailed'))),
       },
     )
@@ -233,7 +251,10 @@ export function ClinicDetailsPage() {
                 <p><span className="block text-xs text-slate-500">{t('common.phone')}</span>{query.data.owner.phone}</p>
                 <p><span className="block text-xs text-slate-500">{t('admin.membershipRole')}</span>{query.data.owner.membership?.role ?? 'owner'}</p>
                 <div className="sm:col-span-2">
-                  <Button variant="secondary" onClick={() => setConfirmReset(true)} disabled={resetPassword.isPending}>{t('admin.resetOwnerPassword')}</Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" onClick={() => setConfirmReset(true)} disabled={resetPassword.isPending}>{t('admin.resetOwnerPassword')}</Button>
+                    <Button variant="secondary" onClick={() => setEmailDraft(query.data.owner?.email ?? '')}>{t('admin.changeOwnerEmail')}</Button>
+                  </div>
                   <p className="mt-1 text-xs text-slate-500">{t('admin.resetOwnerPasswordHint')}</p>
                 </div>
               </>
@@ -295,6 +316,21 @@ export function ClinicDetailsPage() {
             <ClinicLog clinicId={current.id} />
           </section>
 
+          <Modal open={emailDraft !== null} title={t('admin.changeOwnerEmail')} onClose={() => setEmailDraft(null)}>
+            <form
+              className="space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault()
+                saveOwnerEmail()
+              }}
+            >
+              <Input label={t('admin.ownerLoginEmail')} type="email" dir="ltr" required value={emailDraft ?? ''} onChange={(event) => setEmailDraft(event.target.value)} />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="secondary" onClick={() => setEmailDraft(null)}>{t('common.cancel')}</Button>
+                <Button type="submit" disabled={changeEmail.isPending || !emailDraft?.trim()}>{changeEmail.isPending ? t('common.saving') : t('common.save')}</Button>
+              </div>
+            </form>
+          </Modal>
           <ConfirmDialog
             open={confirmReset}
             title={t('admin.resetOwnerPassword')}
