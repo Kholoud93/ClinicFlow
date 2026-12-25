@@ -20,6 +20,13 @@ import { isTest } from '../../../utils/service-kind.ts'
 import { fullName } from '../../../utils/people.ts'
 import { foldText } from '../../../utils/search-text.ts'
 
+/** The clinic's own staff, shown under the clinicians. */
+const clinicStaff = [
+  { id: 'mirna', photo: '/team/mirna-khaled.jpg', frame: 'object-[center_20%]' },
+  { id: 'mahmoud', photo: '/team/mahmoud-elnahhas.jpg', frame: 'object-top' },
+  { id: 'adel', photo: '/team/adel-farag.jpg', frame: 'object-top' },
+] as const
+
 /** Where the site sends someone in crisis outside the clinic's hours. */
 const EMERGENCY_HOSPITAL = { phone: '01066649149', map: 'https://maps.app.goo.gl/6joxLET6EfjRi5XA7' }
 
@@ -987,6 +994,21 @@ export function HamzaClinicSite({
             {visibleProfiles.filter((profile) => profile.id === openProfile && profile.id !== 'hamza').map((profile) => (
               <TeamProfileCard key={profile.id} profile={profile} copy={copy} />
             ))}
+            {filtered ? null : (
+              <div className="mt-14">
+                <h3 className="text-2xl font-semibold text-[#1c1608]">{copy('staffTitle')}</h3>
+                <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:max-w-3xl">
+                  {clinicStaff.map((member) => (
+                    <figure key={member.id} className="card-float">
+                      <div className="aspect-[4/5] overflow-hidden rounded-[1.75rem] border-[3px] border-[#e6b422] bg-[#1c1608]">
+                        <img src={member.photo} alt={copy(`staff.${member.id}`)} loading="lazy" className={`h-full w-full object-cover ${member.frame}`} />
+                      </div>
+                      <figcaption className="mt-3 text-center text-base font-semibold text-[#1c1608]">{copy(`staff.${member.id}`)}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
