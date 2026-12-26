@@ -137,7 +137,8 @@ patientSchema.methods.toSafeObject = function toSafeObject(options = {}) {
     gender: this.gender,
     status: this.status,
     deleted: Boolean(this.deletedAt),
-    notes: this.notes,
+    // In a mental-health clinic the file notes are clinical: reception doesn't get them.
+    notes: options.hideNotes ? '' : this.notes,
     address: this.address || '',
     nationalId: this.nationalId || '',
     nationality: this.nationality || '',

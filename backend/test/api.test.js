@@ -1089,6 +1089,12 @@ test('patient file: emergency contact, consents and risk flag', async () => {
   const deskView = await request(`/patients/${patientId}`, desk)
   assert.equal(deskView.json.data.riskFlag.level, 'high')
   assert.equal(deskView.json.data.riskFlag.note, undefined)
+
+  // The file notes are clinical in a mental-health clinic: reception neither reads nor changes them.
+  assert.equal((await request(`/patients/${patientId}`, { method: 'PATCH', ...owner, body: { notes: 'Responds well to CBT.' } })).status, 200)
+  assert.equal((await request(`/patients/${patientId}`, desk)).json.data.notes, '')
+  assert.equal((await request(`/patients/${patientId}`, { method: 'PATCH', ...desk, body: { notes: '' } })).status, 200)
+  assert.equal((await request(`/patients/${patientId}`, doctor)).json.data.notes, 'Responds well to CBT.')
   const flagged = await request('/patients?risk=flagged', desk)
   assert.deepEqual(flagged.json.data.map((item) => item.id), [patientId])
 

@@ -1,4 +1,5 @@
 import { CLINIC_ROLE, MEDICAL_RECORD_ROLES } from '../../constants/roles.js'
+import { CLINIC_TYPE } from '../../constants/clinic-types.js'
 import { ApiError } from '../../utils/api-error.js'
 import { sendSuccess } from '../../utils/response.js'
 import { audit } from '../audit-logs/audit-log.service.js'
@@ -18,8 +19,10 @@ async function assertOwnPatient(req, patientId = req.params.patientId) {
 }
 
 // Clinical staff see why a patient is flagged; reception only sees the level.
+// In a mental-health clinic reception doesn't read or change the file notes either.
 function view(req) {
-  return { clinical: MEDICAL_RECORD_ROLES.includes(req.membership.role) }
+  const clinical = MEDICAL_RECORD_ROLES.includes(req.membership.role)
+  return { clinical, hideNotes: !clinical && req.clinic?.type === CLINIC_TYPE.MENTAL_HEALTH }
 }
 
 export async function create(req, res) {

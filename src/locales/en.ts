@@ -1481,6 +1481,7 @@ export const en = {
     },
   },
   patients: {
+    lastBooked: 'Last booked: {{date}}',
     deleteChoice: {
       title: 'This patient has visits, records or invoices',
       warning: 'Choose what to do. Deleting everything removes their visits, records, files, invoices and payments for good.',

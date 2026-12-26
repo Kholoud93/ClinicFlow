@@ -43,6 +43,13 @@ function workday(offset) {
   return date
 }
 
+/** The first working day after `date` (two offsets can land on the same day after a weekend). */
+function workdayAfter(date) {
+  let next = addDays(date, 1)
+  while ([5, 6].includes(new Date(`${next}T00:00:00Z`).getUTCDay())) next = addDays(next, 1)
+  return next
+}
+
 async function setUpClinic(tag = 'desk', n = 9) {
   const register = await request('/auth/register', {
     method: 'POST',
@@ -482,7 +489,7 @@ test('calling off and taking back a day: past times, visits set straight to arri
   assert.equal((await request(`/appointments/${a.id}`, { method: 'PATCH', ...owner, body: { status: 'arrived' } })).status, 409)
 
   // Another visit ends up at a's time (booking that day is refused, so it is moved there directly).
-  const b = await book(await addPatient('Tala', '+201000000612'), workday(7), '10:00')
+  const b = await book(await addPatient('Tala', '+201000000612'), workdayAfter(day), '10:00')
   const appointments = mongoose.connection.collection('appointments')
   const aSaved = await appointments.findOne({ _id: new mongoose.Types.ObjectId(a.id) })
   await appointments.updateOne({ _id: new mongoose.Types.ObjectId(b.id) }, { $set: { date: day, startAt: aSaved.startAt, endAt: aSaved.endAt } })
@@ -503,7 +510,7 @@ test('calling off and taking back a day: past times, visits set straight to arri
 
   // A visit busy for a moment when its day is taken back isn't lost: the day stays listed
   // and taking it back again brings the visit back.
-  const d = await book(await addPatient('Wafa', '+201000000615'), workday(8), '10:00')
+  const d = await book(await addPatient('Wafa', '+201000000615'), workdayAfter(day), '10:00')
   const dDay = d.date
   assert.equal((await request('/appointments/day-off', { method: 'POST', ...doctor, body: { doctorId, date: dDay } })).json.data.cancelled, 1)
   const dId = new mongoose.Types.ObjectId(d.id)
