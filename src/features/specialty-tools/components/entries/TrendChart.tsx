@@ -40,15 +40,16 @@ function ticks(min: number, max: number, count = 4) {
 /**
  * One measurement over time. Readings above `high` are drawn red, with a
  * dashed line at the limit so the doctor sees how far over they are.
+ * With `band`, the target range is shaded and readings outside it are red.
  */
-export function TrendChart({ points, unit, label, high, empty }: { points: TrendPoint[]; unit: string; label: string; high?: Limit; empty: string }) {
+export function TrendChart({ points, unit, label, high, band, empty }: { points: TrendPoint[]; unit: string; label: string; high?: Limit; band?: { low: number; high: number }; empty: string }) {
   const { i18n } = useTranslation()
   const [ref, width] = useWidth<HTMLDivElement>()
   const [active, setActive] = useState<number | null>(null)
   const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date))
   const xs = sorted.map((point) => parseDateOnly(point.date).getTime())
   const ys = sorted.map((point) => point.value)
-  const withLimit = high && sorted.length ? [...ys, high.value] : ys
+  const withLimit = [...ys, ...(high && sorted.length ? [high.value] : []), ...(band && sorted.length ? [band.low, band.high] : [])]
   const yTicks = sorted.length ? ticks(Math.min(...withLimit), Math.max(...withLimit)) : []
   const yMin = yTicks[0] ?? 0
   const yMax = yTicks.at(-1) ?? 1
@@ -60,7 +61,7 @@ export function TrendChart({ points, unit, label, high, empty }: { points: Trend
   const INSET = 14
   const x = (value: number) => PAD.left + (last === first ? plotWidth / 2 : INSET + ((value - first) / (last - first)) * (plotWidth - INSET * 2))
   const y = (value: number) => PAD.top + plotHeight - ((value - yMin) / (yMax - yMin || 1)) * plotHeight
-  const coords = sorted.map((point, index) => ({ point, cx: x(xs[index]), cy: y(ys[index]), over: isHigh(point.value, high) }))
+  const coords = sorted.map((point, index) => ({ point, cx: x(xs[index]), cy: y(ys[index]), over: isHigh(point.value, high) || (band != null && (point.value < band.low || point.value > band.high)) }))
   const path = coords.map(({ cx, cy }, index) => `${index === 0 ? 'M' : 'L'}${cx},${cy}`).join(' ')
   const current = active !== null ? coords[active] : null
   const rtl = i18n.dir() === 'rtl'
@@ -98,6 +99,7 @@ export function TrendChart({ points, unit, label, high, empty }: { points: Trend
               <text x={PAD.left + plotWidth + 6} y={y(value) + 4} className="fill-slate-500 text-[11px] tabular-nums dark:fill-slate-400">{value}</text>
             </g>
           ))}
+          {band ? <rect x={PAD.left} width={plotWidth} y={y(band.high)} height={Math.max(y(band.low) - y(band.high), 0)} className="fill-teal-500/15 dark:fill-teal-400/15" aria-hidden /> : null}
           {high ? <line x1={PAD.left} x2={PAD.left + plotWidth} y1={y(high.value)} y2={y(high.value)} stroke={HIGH} strokeOpacity={0.6} strokeDasharray="4 4" strokeWidth={1} /> : null}
           <text x={coords[0].cx} y={HEIGHT - 8} direction={rtl ? 'rtl' : 'ltr'} textAnchor={coords.length === 1 ? 'middle' : anchor('left')} className="fill-slate-500 text-[11px] dark:fill-slate-400">
             {day(coords[0].point.date)}
