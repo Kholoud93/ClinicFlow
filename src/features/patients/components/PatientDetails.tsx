@@ -177,12 +177,15 @@ export function PatientDetails({ patient, appointments, records, doctors, plans,
       {photos && (oversight || onCareTeam) ? <ClinicalPhotosCard patientId={patient.id} /> : null}
       {oversight || onCareTeam ? <EntryToolCards patientId={patient.id} patientName={fullName(patient)} /> : null}
       {oversight || onCareTeam ? <PatientFilesCard patientId={patient.id} /> : null}
-      <section className={cn(cardClass, 'p-5')}>
-        <h2 className="text-base font-semibold">{t('common.notes')}</h2>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          {contentText(t, patient.notesKey, patient.notes) || t('patients.noNotes')}
-        </p>
-      </section>
+      {/* In a mental-health clinic the file notes are clinical: reception doesn't see them. */}
+      {clinical || !mentalHealthCare ? (
+        <section className={cn(cardClass, 'p-5')}>
+          <h2 className="text-base font-semibold">{t('common.notes')}</h2>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+            {contentText(t, patient.notesKey, patient.notes) || t('patients.noNotes')}
+          </p>
+        </section>
+      ) : null}
       <section className={cn(cardClass, 'p-5')}>
         <h2 className="mb-3 text-base font-semibold">{t('patients.visits')}</h2>
         {visits.length === 0 ? (

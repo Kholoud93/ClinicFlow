@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { DataTable, MobileCards, THead, Th } from '../../../components/ui/Table.tsx'
 import type { Patient } from '../../../types/patient.types.ts'
 import { useAgeInsteadOfBirth } from '../../../hooks/use-specialty-tools.ts'
+import { useAppointments } from '../../../hooks/use-clinic.ts'
 import { PatientCard, PatientRow } from './PatientRow.tsx'
 
 type PatientsTableProps = {
@@ -17,6 +18,13 @@ type PatientsTableProps = {
 export function PatientsTable({ patients, onEdit, onDelete, selected, onSelect, onSelectPage }: PatientsTableProps) {
   const { t } = useTranslation()
   const byAge = useAgeInsteadOfBirth()
+  const appointments = useAppointments()
+  // The latest booking of each patient, shown for inactive patients.
+  const lastBooked = new Map<string, string>()
+  for (const item of appointments.data ?? []) {
+    const seen = lastBooked.get(item.patientId)
+    if (!seen || item.date > seen) lastBooked.set(item.patientId, item.date)
+  }
 
   return (
     <>
@@ -44,13 +52,13 @@ export function PatientsTable({ patients, onEdit, onDelete, selected, onSelect, 
         </THead>
         <tbody>
           {patients.map((patient) => (
-            <PatientRow key={patient.id} patient={patient} onEdit={onEdit} onDelete={onDelete} selected={selected?.has(patient.id)} onSelect={onSelect} />
+            <PatientRow key={patient.id} patient={patient} onEdit={onEdit} onDelete={onDelete} selected={selected?.has(patient.id)} onSelect={onSelect} lastBooked={lastBooked.get(patient.id)} />
           ))}
         </tbody>
       </DataTable>
       <MobileCards>
         {patients.map((patient) => (
-          <PatientCard key={patient.id} patient={patient} onEdit={onEdit} onDelete={onDelete} selected={selected?.has(patient.id)} onSelect={onSelect} />
+          <PatientCard key={patient.id} patient={patient} onEdit={onEdit} onDelete={onDelete} selected={selected?.has(patient.id)} onSelect={onSelect} lastBooked={lastBooked.get(patient.id)} />
         ))}
       </MobileCards>
     </>

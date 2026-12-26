@@ -21,6 +21,8 @@ type PatientRowProps = {
   /** When given, a tick box picks the patient (e.g. for export). */
   selected?: boolean
   onSelect?: (patient: Patient) => void
+  /** The date of the patient's latest booking. */
+  lastBooked?: string
 }
 
 function SelectBox({ patient, selected, onSelect }: Pick<PatientRowProps, 'patient' | 'selected' | 'onSelect'>) {
@@ -37,13 +39,20 @@ function SelectBox({ patient, selected, onSelect }: Pick<PatientRowProps, 'patie
   )
 }
 
+/** When an inactive patient last booked. */
+function LastBooked({ patient, date }: { patient: Patient; date?: string }) {
+  const { t, i18n } = useTranslation()
+  if (patient.status !== 'inactive') return null
+  return <span className="block text-xs text-slate-500">{t('patients.lastBooked', { date: date ? formatDate(date, i18n.language) : '—' })}</span>
+}
+
 /** The birth date, or the age where the clinic asks ages (aesthetic clinics). */
 function birthOrAge(patient: Patient, byAge: boolean, t: TFunction, language: string) {
   if (!patient.dateOfBirth) return <IncompleteBadge />
   return byAge ? t('patients.ageYears', { count: ageFromBirth(patient.dateOfBirth) ?? 0 }) : formatDate(patient.dateOfBirth, language)
 }
 
-export function PatientRow({ patient, onEdit, onDelete, selected, onSelect }: PatientRowProps) {
+export function PatientRow({ patient, onEdit, onDelete, selected, onSelect, lastBooked }: PatientRowProps) {
   const { t, i18n } = useTranslation()
   const byAge = useAgeInsteadOfBirth()
   const name = fullName(patient)
@@ -68,6 +77,7 @@ export function PatientRow({ patient, onEdit, onDelete, selected, onSelect }: Pa
       <Td>{birthOrAge(patient, byAge, t, i18n.language)}</Td>
       <Td>
         <StatusBadge status={patient.status} />
+        <LastBooked patient={patient} date={lastBooked} />
       </Td>
       <Td>
         <div className="flex items-center gap-2">
@@ -81,7 +91,7 @@ export function PatientRow({ patient, onEdit, onDelete, selected, onSelect }: Pa
   )
 }
 
-export function PatientCard({ patient, onEdit, onDelete, selected, onSelect }: PatientRowProps) {
+export function PatientCard({ patient, onEdit, onDelete, selected, onSelect, lastBooked }: PatientRowProps) {
   const { t, i18n } = useTranslation()
   const byAge = useAgeInsteadOfBirth()
 
@@ -102,6 +112,7 @@ export function PatientCard({ patient, onEdit, onDelete, selected, onSelect }: P
             <RiskFlagBadge level={patient.riskFlag.level} compact />
           <SpecialDiscountBadge discount={patient.specialDiscount} />
           </span>
+          <LastBooked patient={patient} date={lastBooked} />
         </>
       }
       action={

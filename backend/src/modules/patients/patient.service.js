@@ -142,7 +142,7 @@ export async function createPatient(clinicId, input, view = {}, createdBy = null
     dateOfBirth: input.dateOfBirth,
     gender: input.gender,
     status: input.status || 'active',
-    notes: input.notes || '',
+    notes: view.hideNotes ? '' : input.notes || '',
     address: input.address || '',
     nationalId: input.nationalId || '',
     emergencyContact: contactFrom(input.emergencyContact),
@@ -349,7 +349,7 @@ export async function updatePatient(clinicId, patientId, input, view = {}) {
   if (input.dateOfBirth !== undefined) patient.dateOfBirth = input.dateOfBirth
   if (input.gender !== undefined) patient.gender = input.gender
   if (input.status !== undefined) patient.status = input.status
-  if (input.notes !== undefined) patient.notes = input.notes
+  if (input.notes !== undefined && !view.hideNotes) patient.notes = input.notes
   if (input.address !== undefined) patient.address = input.address
   if (input.nationalId !== undefined) patient.nationalId = input.nationalId
   if (input.emergencyContact !== undefined) patient.emergencyContact = contactFrom(input.emergencyContact)
